@@ -2831,6 +2831,7 @@ scheme.PageScreencastStartParams = tObject({}, {
   fps: tInt,
   sendFrames: tBoolean,
   record: tBoolean,
+  format: tEnum(['webm', 'mp4']),
 });
 scheme.PageScreencastStartResult = tObject({}, {
   artifact: tChannel(['Artifact']),
