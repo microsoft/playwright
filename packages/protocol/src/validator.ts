@@ -199,6 +199,7 @@ scheme.AndroidDeviceLaunchBrowserParams = tObject({}, {
       height: tInt,
     }),
     fps: tInt,
+    format: tEnum(['webm', 'mp4']),
     showActions: tObject({}, {
       duration: tFloat,
       position: tEnum(['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right']),
@@ -520,6 +521,7 @@ scheme.BrowserNewContextParams = tObject({}, {
       height: tInt,
     }),
     fps: tInt,
+    format: tEnum(['webm', 'mp4']),
     showActions: tObject({}, {
       duration: tFloat,
       position: tEnum(['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right']),
@@ -603,6 +605,7 @@ scheme.BrowserNewContextForReuseParams = tObject({}, {
       height: tInt,
     }),
     fps: tInt,
+    format: tEnum(['webm', 'mp4']),
     showActions: tObject({}, {
       duration: tFloat,
       position: tEnum(['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right']),
@@ -708,6 +711,7 @@ scheme.BrowserContextInitializer = tObject({
         height: tInt,
       }),
       fps: tInt,
+      format: tEnum(['webm', 'mp4']),
       showActions: tObject({}, {
         duration: tFloat,
         position: tEnum(['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right']),
@@ -1135,6 +1139,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
       height: tInt,
     }),
     fps: tInt,
+    format: tEnum(['webm', 'mp4']),
     showActions: tObject({}, {
       duration: tFloat,
       position: tEnum(['top-left', 'top', 'top-right', 'bottom-left', 'bottom', 'bottom-right']),
