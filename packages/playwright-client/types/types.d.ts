@@ -18557,6 +18557,14 @@ export interface BrowserType<Unused = {}> {
        */
       height: number;
     };
+
+    /**
+     * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference
+     * names with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all
+     * contexts in the browser.  The available preferences and their effects depend on the platform and WebKit version.
+     * WebKit or Playwright can override them during page initialization.
+     */
+    webkitSettings?: { [key: string]: string|number|boolean; };
   }): Promise<BrowserContext>;
 
   /**
@@ -18741,6 +18749,14 @@ export interface BrowserType<Unused = {}> {
      * If specified, traces are saved into this directory.
      */
     tracesDir?: string;
+
+    /**
+     * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference
+     * names with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all
+     * contexts in the browser.  The available preferences and their effects depend on the platform and WebKit version.
+     * WebKit or Playwright can override them during page initialization.
+     */
+    webkitSettings?: { [key: string]: string|number|boolean; };
 
     /**
      * Path at which to serve the Browser Server. For security, this defaults to an unguessable string.
@@ -26507,6 +26523,14 @@ export interface LaunchOptions {
    * If specified, traces are saved into this directory.
    */
   tracesDir?: string;
+
+  /**
+   * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference
+   * names with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all
+   * contexts in the browser.  The available preferences and their effects depend on the platform and WebKit version.
+   * WebKit or Playwright can override them during page initialization.
+   */
+  webkitSettings?: { [key: string]: string|number|boolean; };
 }
 
 export interface ConnectOverCDPOptions {
