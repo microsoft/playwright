@@ -370,6 +370,7 @@ function filterLaunchOptions(options: LaunchOptionsWithTimeout, isExtension: boo
     proxy: options.proxy,
     chromiumSandbox: allowUnsafe ? options.chromiumSandbox : undefined,
     firefoxUserPrefs: (isUnderTest() || allowUnsafe) ? options.firefoxUserPrefs : undefined,
+    webkitSettings: (isUnderTest() || allowUnsafe) ? options.webkitSettings : undefined,
     slowMo: options.slowMo,
     executablePath: (isUnderTest() || allowUnsafe) ? options.executablePath : undefined,
     downloadsPath: (isUnderTest() || isExtension) ? options.downloadsPath : undefined,

@@ -36,7 +36,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC` | BrowserContext | `library/{browsercontext-basic, browsercontext-events, browsercontext-pages, browsercontext-page-event, browsercontext-reuse}` |
 | `BP` | Browsers path | `library/browsers-path` |
 | `BR` | Browser | `library/{browser, browser-server}` |
-| `BT` | BrowserType | `library/{browsertype-basic, browsertype-launch, launcher, browsertype-launch-server, browsertype-connect, browsertype-launch-selenium}` |
+| `BT` | BrowserType | `library/{browsertype-basic, browsertype-launch, launcher, browsertype-launch-server, browsertype-connect, browsertype-launch-selenium}`<br>`library/webkit/launcher` |
 | `BU` | Before unload | `library/beforeunload` |
 | `CA` | Capabilities | `library/{capabilities, modernizr}` |
 | `CC` | Client certificates | `library/client-certificates` |
@@ -617,6 +617,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-104` | `library/browsertype-launch-server.spec.ts` | launch server › should handle timeout |
 | `BT-105` | `library/browsertype-connect.spec.ts` | run-server should exit when stdin closes |
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
+| `BT-107` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
+| `BT-108` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 
 ### BU — Before unload
 
