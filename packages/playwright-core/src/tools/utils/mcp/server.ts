@@ -43,7 +43,7 @@ export type ClientInfo = {
 export interface ServerBackend {
   initialize?(clientInfo: ClientInfo): Promise<void>;
   callTool(name: string, args: CallToolRequest['params']['arguments'], signal: AbortSignal): Promise<CallToolResult>;
-  dynamicTools?(): Tool[];
+  dynamicTools?(): Tool[] | Promise<Tool[]>;
   on?(event: 'dynamictoolschange', listener: () => void): void;
   dispose?(): Promise<void>;
   once(event: 'disconnected', listener: () => void): void;
@@ -77,7 +77,7 @@ export function createServer(name: string, version: string, factory: ServerBacke
     serverDebug('listTools');
     const tools = factory.toolSchemas.map(s => toMcpTool(s));
     const backend = await backendPromise?.catch(() => undefined);
-    tools.push(...backend?.dynamicTools?.() ?? []);
+    tools.push(...(await backend?.dynamicTools?.()) ?? []);
     return { tools };
   });
 

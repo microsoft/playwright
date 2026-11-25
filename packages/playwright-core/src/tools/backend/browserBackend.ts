@@ -86,7 +86,10 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     });
   }
 
-  dynamicTools(): mcpServer.Tool[] {
+  async dynamicTools(): Promise<mcpServer.Tool[]> {
+    // Tools are collected with the page snapshot, so the cache can be older than
+    // the page. Refresh before listing to include tools registered after it.
+    await this._context?.currentTab()?.updateWebMCPTools();
     return this._context?.currentWebMCPTools().map(tool => tool.schema) ?? [];
   }
 
@@ -131,7 +134,12 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
       }
       handle = (params, response) => tool.handle(context, params, response, signal);
     } else {
-      const webmcpTool = context.currentWebMCPTools().find(tool => tool.schema.name === name);
+      let webmcpTool = context.currentWebMCPTools().find(tool => tool.schema.name === name);
+      if (!webmcpTool) {
+        // The cache can be older than the page, retry once after a refresh.
+        await context.currentTab()?.updateWebMCPTools();
+        webmcpTool = context.currentWebMCPTools().find(tool => tool.schema.name === name);
+      }
       if (!webmcpTool)
         return formatError(`Tool "${name}" not found`);
       // Page-registered WebMCP tools validate their own input, only strip the meta.

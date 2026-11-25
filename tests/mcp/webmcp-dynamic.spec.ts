@@ -17,6 +17,7 @@
 import { test, expect } from './fixtures';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
+import type { TestServer } from '../config/testserver';
 
 test.skip(({ mcpBrowser }) => mcpBrowser === 'webkit', 'WebKit does not implement WebMCP');
 
@@ -223,4 +224,55 @@ test('--no-webmcp opts out of page tools entirely', async ({ startClient, server
     page: expect.not.stringContaining('webmcp tool'),
   });
   expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
+});
+
+// The page registers its tool on a poll, so navigation snapshots the page before
+// the tool exists. Flipping state.register afterwards registers it with no snapshot.
+function serveToolRegisteredLater(server: TestServer, state: { register: boolean }) {
+  server.setRoute('/poll', (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end(state.register ? 'add' : '');
+  });
+  server.setRoute('/', (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(`<title>WebMCP</title><script>
+      const modelContext = document.modelContext || navigator.modelContext;
+      const timer = setInterval(async () => {
+        const response = await fetch('/poll');
+        if ((await response.text()) !== 'add')
+          return;
+        clearInterval(timer);
+        ${kAdd}
+      }, 50);
+    </script>`);
+  });
+}
+
+test('a tool registered after the last snapshot is listed', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44928' } }, async ({ startClient, server, mcpBrowser }) => {
+  const state = { register: false };
+  serveToolRegisteredLater(server, state);
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  const names = async () => (await client.listTools()).tools.map(tool => tool.name).filter(name => name.startsWith('webmcp_'));
+  expect(await names()).toEqual([]);
+
+  state.register = true;
+  await expect.poll(names, { timeout: 5000 }).toEqual(['webmcp_add']);
+});
+
+test('a tool registered after the last snapshot can be called', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44928' } }, async ({ startClient, server, mcpBrowser }) => {
+  const state = { register: false };
+  serveToolRegisteredLater(server, state);
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+
+  state.register = true;
+  const result = async () => {
+    const response = await client.callTool({ name: 'webmcp_add', arguments: { a: 1, b: 2 } });
+    return response.isError ? 'error' : (response.content as { text?: string }[])[0]?.text;
+  };
+  // The page registers the tool after the snapshot that navigation collected.
+  await expect.poll(result, { timeout: 5000 }).toContain('"text": "3"');
 });
