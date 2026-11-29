@@ -246,3 +246,20 @@ it('AU-016 should not override Authorization header set by the page', async ({ b
   expect(received).toBe('Bearer my-own-app-token');
   await context.close();
 });
+
+it('AU-025 should report the final response when cached credentials are reused', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44420' },
+}, async ({ browser, server, browserName }) => {
+  it.fixme(browserName === 'firefox', 'Juggler fix needs a Firefox roll');
+  for (const path of ['/a/', '/b/']) {
+    server.setAuth(path, 'user', 'pass');
+    server.setRoute(path, (req, res) => res.end('ok'));
+  }
+  const context = await browser.newContext({
+    httpCredentials: { username: 'user', password: 'pass' }
+  });
+  const page = await context.newPage();
+  expect((await page.goto(server.PREFIX + '/a/'))!.status()).toBe(200);
+  expect((await page.goto(server.PREFIX + '/b/'))!.status()).toBe(200);
+  await context.close();
+});

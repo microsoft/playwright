@@ -743,7 +743,10 @@ export class NetworkObserver {
       new NetworkRequest(this, httpChannel, redirectedFrom);
     } else {
       const redirectedRequest = this._channelToRequest.get(httpChannel);
-      if (redirectedRequest)
+      // Auth retry with cached credentials: Firefox skips promptAuth(), so nothing expected it.
+      if (redirectedRequest?._sentOnResponse)
+        new NetworkRequest(this, httpChannel, redirectedRequest);
+      else if (redirectedRequest)
         redirectedRequest._onInternalRedirectReady();
       else
         new NetworkRequest(this, httpChannel);
