@@ -253,7 +253,7 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
     await this._waitAndScrollIntoViewIfNeeded(progress, false /* waitForVisible */, true /* frameVisible */);
   }
 
-  private async _clickablePoint(progress: Progress): Promise<{ point: types.Point, box: types.Rect } | 'error:notvisible' | 'error:notinviewport' | 'error:notconnected'> {
+  private async _clickablePoint(progress: Progress, retry: number): Promise<{ point: types.Point, box: types.Rect } | 'error:notvisible' | 'error:notinviewport' | 'error:notconnected'> {
     const intersectQuadWithViewport = (quad: types.Quad): types.Quad => {
       return quad.map(point => ({
         x: Math.min(Math.max(point.x, 0), metrics.width),
@@ -283,9 +283,12 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       return 'error:notvisible';
 
     // Allow 1x1 elements. Compensate for rounding errors by comparing with 0.99 instead.
-    const filtered = quads.map(quad => intersectQuadWithViewport(quad)).filter(quad => computeQuadArea(quad) > 0.99);
+    let filtered = quads.map(quad => intersectQuadWithViewport(quad)).filter(quad => computeQuadArea(quad) > 0.99);
     if (!filtered.length)
       return 'error:notinviewport';
+    // Start from a different quad on each retry, in case the point in the first one is covered.
+    const start = retry % filtered.length;
+    filtered = [...filtered.slice(start), ...filtered.slice(0, start)];
     const quad = filtered[0];
     const box = quadToRect(quad);
     if (this._page.browserContext._browser.options.name === 'firefox') {
@@ -393,7 +396,7 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
         { block: 'start', inline: 'start' },
       ];
       const forceScrollOptions = scrollOptions[retry % scrollOptions.length];
-      return await this._performPointerAction(progress, action, forceScrollOptions, options, frameVisible);
+      return await this._performPointerAction(progress, action, forceScrollOptions, retry, options, frameVisible);
     }, { trial: options.trial, force: options.force, skipActionPreChecks: action.skipActionPreChecks });
   }
 
@@ -401,6 +404,7 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
     progress: Progress,
     action: PointerAction,
     forceScrollOptions: ScrollIntoViewOptions | undefined,
+    retry: number,
     options: types.PointerActionOptions & types.PointerActionWaitOptions,
     frameVisible: boolean,
   ): Promise<PerformActionResult> {
@@ -449,7 +453,7 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       return scrolled;
     progress.log('  done scrolling');
 
-    const maybeResult = position ? await this._offsetPoint(progress, position) : await this._clickablePoint(progress);
+    const maybeResult = position ? await this._offsetPoint(progress, position) : await this._clickablePoint(progress, retry);
     if (typeof maybeResult === 'string')
       return maybeResult;
     const point = roundPoint(maybeResult.point);
