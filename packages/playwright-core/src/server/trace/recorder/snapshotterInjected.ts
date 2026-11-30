@@ -75,6 +75,9 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
 
   const kObserverConfig: MutationObserverInit = { attributes: true, subtree: true };
 
+  // LINK rel values that make the browser send a request on its own, outside of the snapshot resources.
+  const kResourceHintRels = new Set(['preload', 'modulepreload', 'prefetch', 'prerender', 'preconnect', 'dns-prefetch']);
+
   function removeHash(url: string) {
     try {
       const u = new URL(url);
@@ -391,10 +394,10 @@ export function frameSnapshotStreamer(snapshotStreamer: string, removeNoScript: 
           return;
         if (nodeName === 'SCRIPT')
           return;
-        // Don't preload resources.
+        // Don't preload resources, and drop the other resource hints.
         if (nodeName === 'LINK' && nodeType === Node.ELEMENT_NODE) {
-          const rel = (node as Element).getAttribute('rel')?.toLowerCase();
-          if (rel === 'preload' || rel === 'prefetch')
+          const rel = ((node as Element).getAttribute('rel') || '').toLowerCase().split(/\s+/);
+          if (rel.some(token => kResourceHintRels.has(token)))
             return;
         }
         if (removeNoScript && nodeName === 'NOSCRIPT')
