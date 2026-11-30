@@ -34,7 +34,7 @@ test('EE-032 should not throw with ignoreErrors', async () => {
   releaseHandler.resolve();
 });
 
-test('EE-036 ignoreErrors should not suppress errors from other events', async () => {
+test('EE-061 ignoreErrors should not suppress errors from other events', async () => {
   const ee = new EventEmitter();
   const releaseHandler = new ManualPromise();
   const errors: Error[] = [];
@@ -59,7 +59,7 @@ test('EE-036 ignoreErrors should not suppress errors from other events', async (
   expect(errors.map(error => error.message)).toEqual(['Error in event B']);
 });
 
-test('EE-037 ignoreErrors should not affect listeners added after removal', async () => {
+test('EE-062 ignoreErrors should not affect listeners added after removal', async () => {
   const ee = new EventEmitter();
   const errors: Error[] = [];
 
