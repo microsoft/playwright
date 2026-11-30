@@ -16,41 +16,62 @@
 
 /* eslint-disable no-console */
 
-import { loadTrace, actionFullTitle } from './traceUtils';
+import { loadTrace, actionFullTitle, stdioText } from './traceUtils';
 
-export type TraceErrorItem = {
-  actionOrdinal?: number;
-  actionTitle?: string;
+import type { LoadedTrace } from './traceUtils';
+import type { StackFrame } from '@isomorphic/trace/trace';
+
+type TraceError = {
+  type: 'assertion' | 'stderr' | 'console' | 'pageError';
   message: string;
-  stack: Array<{
-    file: string;
-    line?: number;
-    column?: number;
-  }>;
+  location: string | null;
+  stack?: StackFrame[] | string;
 };
+
+export function collectTraceErrors(trace: LoadedTrace): TraceError[] {
+  const errors: TraceError[] = trace.model.errorDescriptors.map(error => {
+    const frame = error.stack?.[0];
+    return {
+      type: 'assertion',
+      message: error.message,
+      location: frame ? `${frame.file}:${frame.line}:${frame.column}` : null,
+      stack: error.stack,
+    };
+  });
+  for (const event of trace.model.events) {
+    if (event.type === 'console' && event.messageType === 'error') {
+      errors.push({
+        type: 'console',
+        message: event.text,
+        location: event.location.url ? `${event.location.url}:${event.location.lineNumber}` : null,
+      });
+    } else if (event.type === 'event' && event.method === 'pageError') {
+      const error = event.params.error;
+      errors.push({
+        type: 'pageError',
+        message: error?.error?.message || String(error?.value || ''),
+        location: null,
+        stack: error?.error?.stack,
+      });
+    }
+  }
+  for (const event of trace.model.stdio) {
+    if (event.type === 'stderr') {
+      const text = stdioText(event);
+      if (text)
+        errors.push({ type: 'stderr', message: text, location: null });
+    }
+  }
+  return errors;
+}
 
 export async function traceErrors(options: { json?: boolean } = {}) {
   const trace = await loadTrace();
-  const model = trace.model;
-
   if (options.json) {
-    const list: TraceErrorItem[] = model.errorDescriptors.map(error => {
-      const actionOrdinal = error.action ? trace.callIdToOrdinal.get(error.action.callId) : undefined;
-      const actionTitle = error.action ? actionFullTitle(error.action) : undefined;
-      return {
-        actionOrdinal,
-        actionTitle,
-        message: error.message,
-        stack: error.stack?.map(f => ({
-          file: f.file,
-          line: f.line,
-          column: f.column,
-        })) ?? [],
-      };
-    });
-    console.log(JSON.stringify(list, null, 2));
+    console.log(JSON.stringify(collectTraceErrors(trace), null, 2));
     return;
   }
+  const model = trace.model;
 
   if (!model.errorDescriptors.length) {
     console.log('  No errors');

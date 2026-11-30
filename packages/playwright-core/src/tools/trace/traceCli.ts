@@ -22,11 +22,11 @@ import { traceRequests } from './traceRequests';
 import { traceRequest } from './traceRequests';
 import { traceConsole } from './traceConsole';
 import { traceErrors } from './traceErrors';
+import { traceSummary } from './traceSummary';
 import { traceSnapshot } from './traceSnapshot';
 import { traceScreenshot } from './traceScreenshot';
 import { traceAttachments } from './traceAttachments';
 import { traceAttachment } from './traceAttachments';
-import { traceSummary } from './traceSummary';
 import { installSkills } from '../utils/installSkills';
 
 import type { Command } from 'commander';
@@ -63,9 +63,8 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
   traceCommand
       .command('action <action-id>')
       .description('show details of a specific action')
-      .option('--json', 'output in JSON format')
-      .action(async (actionId: string, options: { json?: boolean }) => {
-        traceAction(actionId, options).catch(logErrorAndExit);
+      .action(async (actionId: string) => {
+        traceAction(actionId).catch(logErrorAndExit);
       });
 
   traceCommand
@@ -74,7 +73,7 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
       .option('--grep <pattern>', 'filter by URL pattern')
       .option('--method <method>', 'filter by HTTP method')
       .option('--status <code>', 'filter by status code')
-      .option('--failed', 'only show failed requests (status >= 400)')
+      .option('--failed', 'only show HTTP errors or failed transfers')
       .option('--json', 'output in JSON format')
       .action(async (options: { grep?: string, method?: string, status?: string, failed?: boolean, json?: boolean }) => {
         traceRequests(options).catch(logErrorAndExit);
@@ -83,9 +82,8 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
   traceCommand
       .command('request <request-id>')
       .description('show details of a specific network request')
-      .option('--json', 'output in JSON format')
-      .action(async (requestId: string, options: { json?: boolean }) => {
-        traceRequest(requestId, options).catch(logErrorAndExit);
+      .action(async (requestId: string) => {
+        traceRequest(requestId).catch(logErrorAndExit);
       });
 
   traceCommand
@@ -110,11 +108,11 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
       });
 
   traceCommand
-      .command('summary [trace]')
-      .description('show execution summary of the trace')
+      .command('summary')
+      .description('show trace metadata and diagnostic counts')
       .option('--json', 'output in JSON format')
-      .action(async (trace: string | undefined, options: { json?: boolean }) => {
-        traceSummary(trace, options).catch(logErrorAndExit);
+      .action(async (options: { json?: boolean }) => {
+        traceSummary(options).catch(logErrorAndExit);
       });
 
   traceCommand

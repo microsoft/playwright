@@ -10,68 +10,43 @@ Inspect `.zip` trace files produced by Playwright tests without opening a browse
 
 ## Workflow
 
-1. Start with `trace open <trace.zip>` to extract the trace and see its metadata, or run `trace summary <trace.zip>` for a quick overview.
+1. Start with `trace open <trace.zip>` to extract the trace and see its metadata.
 2. Use `trace actions` to see all actions with their action IDs.
 3. Use `trace action <action-id>` to drill into a specific action — see parameters, logs, source location, and available snapshots.
 4. Use `trace requests`, `trace console`, or `trace errors` for cross-cutting views.
 5. Use `trace snapshot <action-id>` to get the DOM snapshot, or run a browser command against it.
 6. Use `trace close` to remove the extracted trace data when done.
 
-All commands after `open` operate on the currently opened trace — no need to pass the trace file again. Opening a new trace replaces the previous one. `trace summary` can inspect a trace archive directly or operate on the opened trace.
+All commands after `open` operate on the currently opened trace — no need to pass the trace file again. Opening a new trace replaces the previous one.
+
+`actions`, `requests`, `console`, `errors`, and `summary` accept `--json` for machine-readable output, with no table headings. Existing filters also apply to JSON output. Action and request ordinals match their detail commands; console ordinals are assigned before filtering.
+
+JSON lists contain these fields:
+
+- Actions: `ordinal`, `callId`, `startTime` (milliseconds from trace start), `duration` (milliseconds, or `null` for unfinished actions), `title`, `status` (`passed` or `failed`, based on the recorded action error), `error` (message or `null`).
+- Requests: `ordinal`, `method`, `url`, `status`, `duration` (milliseconds), `failure` (transfer error or `null`). HTTP error responses can have a `null` transfer error.
+- Console: `ordinal`, `type` (console level, `stdout`, or `stderr`), `text`, `location` (string or `null`).
+- Errors: `type` (`assertion`, `stderr`, `console`, or `pageError`), `message`, `location` (string or `null`), and `stack` when recorded. `assertion` includes recorded test and action errors. Unlike the default errors view, JSON also includes browser console errors, uncaught page errors, and nonempty stderr entries.
 
 ## Commands
 
-### Summary of trace
+### Summary
 
 ```bash
-# High-level execution summary: metadata, action counts, failures, request errors, and console errors
+# Metadata and diagnostic counts for the opened trace
 npx playwright trace summary
-
-# Open and summarize a trace archive directly
-npx playwright trace summary <trace.zip>
-
-# Output machine-readable JSON for agents and CI
 npx playwright trace summary --json
-npx playwright trace summary <trace.zip> --json
 ```
 
-JSON output schema:
-```json
-{
-  "status": "passed | failed",
-  "metadata": {
-    "browser": "chromium",
-    "platform": "darwin",
-    "playwrightVersion": "1.50.0",
-    "title": "test title",
-    "duration": "1.2s",
-    "durationMs": 1200,
-    "startTime": "2025-01-01T00:00:00.000Z",
-    "viewport": "1280x720"
-  },
-  "actions": {
-    "total": 5,
-    "passed": 4,
-    "failed": 1,
-    "firstFailure": { "ordinal": 5, "title": "page.click", "error": "Timeout 5000ms exceeded" }
-  },
-  "network": {
-    "total": 10,
-    "successful": 9,
-    "failed": 1,
-    "failures": [
-      { "ordinal": 8, "method": "GET", "url": "https://api.example.com/data", "status": 500, "failure": "net::ERR_FAILED" }
-    ]
-  },
-  "errors": {
-    "total": 1,
-    "testErrors": 1,
-    "consoleErrors": 0,
-    "pageErrors": 0,
-    "stderr": 0
-  }
-}
-```
+The JSON object contains:
+
+- `metadata`: `browser`, `viewport` (`{ width, height }`), `platform`, `testTitle` (each `null` when unavailable), and `duration` in milliseconds.
+- `actions`: `total`, `passed`, `failed`, and `firstFailed` (`{ ordinal, title }` or `null`).
+- `network`: `total`, `ok` (completed 2xx/3xx responses), and `errors` (HTTP errors or failed transfers). A failed transfer is never counted as successful, even if response headers were received.
+- `console.errors`: browser console error count.
+- `errors`: `total` error entries and `pageErrors` (uncaught page error count).
+
+Action counts describe recorded action errors, not the test's final result. Caught action errors can appear in passing tests; console errors and stderr do not necessarily fail a test.
 
 ### Open a trace
 
@@ -98,24 +73,6 @@ npx playwright trace actions --grep "click"
 
 # Only failed actions
 npx playwright trace actions --errors-only
-
-# Output structured JSON
-npx playwright trace actions --json
-```
-
-JSON output (`Array<TraceActionSummary>`):
-```json
-[
-  {
-    "ordinal": 1,
-    "callId": "call@1",
-    "title": "page.goto",
-    "startTime": 12.5,
-    "duration": 150.2,
-    "durationFormatted": "150ms",
-    "status": "passed"
-  }
-]
 ```
 
 ### Action details
@@ -123,27 +80,6 @@ JSON output (`Array<TraceActionSummary>`):
 ```bash
 # Show full details for one action: params, result, logs, source, snapshots
 npx playwright trace action <action-id>
-
-# Output action details in JSON
-npx playwright trace action <action-id> --json
-```
-
-JSON output (`TraceActionDetails`):
-```json
-{
-  "ordinal": 1,
-  "callId": "call@1",
-  "title": "page.click",
-  "startTime": 12.5,
-  "duration": 50.0,
-  "durationFormatted": "50ms",
-  "status": "passed",
-  "params": { "selector": "button#submit" },
-  "result": {},
-  "log": [{ "time": 13.0, "message": "waiting for element" }],
-  "stack": [{ "file": "test.spec.ts", "line": 15, "column": 5 }],
-  "snapshots": ["before", "action", "after"]
-}
 ```
 
 The `action` command displays available snapshot phases (before, action, after) and the exact command to extract them.
@@ -160,29 +96,8 @@ npx playwright trace requests --grep "api"
 # Filter by HTTP method
 npx playwright trace requests --method POST
 
-# Only failed requests (status >= 400)
+# Only HTTP errors or failed transfers
 npx playwright trace requests --failed
-
-# Output structured JSON
-npx playwright trace requests --json
-```
-
-JSON output (`Array<TraceRequestSummary>`):
-```json
-[
-  {
-    "ordinal": 1,
-    "method": "GET",
-    "url": "https://example.com/api",
-    "status": 200,
-    "statusText": "OK",
-    "startTime": 10.5,
-    "duration": 45.0,
-    "durationFormatted": "45ms",
-    "bodySize": 1024,
-    "contentType": "application/json"
-  }
-]
 ```
 
 ### Request details
@@ -190,29 +105,6 @@ JSON output (`Array<TraceRequestSummary>`):
 ```bash
 # Show full details for one request: headers, body, security
 npx playwright trace request <request-id>
-
-# Output request details in JSON
-npx playwright trace request <request-id> --json
-```
-
-JSON output (`TraceRequestDetails`):
-```json
-{
-  "ordinal": 1,
-  "method": "POST",
-  "url": "https://example.com/api",
-  "status": 200,
-  "statusText": "OK",
-  "startTime": 10.5,
-  "duration": 45.0,
-  "durationFormatted": "45ms",
-  "size": 1024,
-  "contentType": "application/json",
-  "requestHeaders": [{ "name": "Content-Type", "value": "application/json" }],
-  "requestBody": "{\"query\":\"test\"}",
-  "responseHeaders": [{ "name": "Content-Type", "value": "application/json" }],
-  "responseBody": "{\"status\":\"ok\"}"
-}
 ```
 
 ### Console
@@ -232,23 +124,6 @@ npx playwright trace console --stdio
 
 # Filter by message text pattern
 npx playwright trace console --grep "failed to fetch"
-
-# Output structured JSON
-npx playwright trace console --json
-```
-
-JSON output (`Array<TraceConsoleItem>`):
-```json
-[
-  {
-    "ordinal": 1,
-    "type": "browser",
-    "level": "error",
-    "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-    "location": "app.js:42",
-    "timestamp": 12345.6
-  }
-]
 ```
 
 ### Errors
@@ -256,21 +131,6 @@ JSON output (`Array<TraceConsoleItem>`):
 ```bash
 # All errors with stack traces and associated actions
 npx playwright trace errors
-
-# Output structured JSON
-npx playwright trace errors --json
-```
-
-JSON output (`Array<TraceErrorItem>`):
-```json
-[
-  {
-    "actionOrdinal": 5,
-    "actionTitle": "page.click",
-    "message": "Error: element not found",
-    "stack": [{ "file": "test.spec.ts", "line": 20, "column": 3 }]
-  }
-]
 ```
 
 ### Snapshots
