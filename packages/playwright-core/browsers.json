@@ -17,14 +17,14 @@
     },
     {
       "name": "firefox",
-      "revision": "1578",
+      "revision": "1584",
       "installByDefault": true,
-      "browserVersion": "159.0",
+      "browserVersion": "160.0",
       "title": "Firefox"
     },
     {
       "name": "webkit",
-      "revision": "2401",
+      "revision": "2403",
       "installByDefault": true,
       "revisionOverrides": {
         "mac14": "2251",
