@@ -21,17 +21,34 @@ import { test, expect } from '@playwright/test';
 
 const { ManualPromise } = iso;
 
-test('EE-032 should not throw with ignoreErrors', async () => {
+test('EE-032 should not throw with ignoreErrors', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44430' },
+}, async () => {
   const ee = new EventEmitter();
-  ee.on('error', () => { throw new Error('Should ignore listener errors'); });
+  const errors: Error[] = [];
+  ee.on('error', error => errors.push(error));
   const releaseHandler = new ManualPromise();
   ee.on('console', async () => {
     await releaseHandler;
     throw new Error('Error in console handler');
   });
+  ee.on('other', async () => {
+    await releaseHandler;
+    throw new Error('Error in other handler');
+  });
   ee.emit('console');
+  ee.emit('other');
   await ee.removeAllListeners('console', { behavior: 'ignoreErrors' });
+  ee.on('console', async () => {
+    await releaseHandler;
+    throw new Error('Error in new console handler');
+  });
+  ee.emit('console');
   releaseHandler.resolve();
+  await expect.poll(() => errors.map(error => error.message)).toEqual([
+    'Error in other handler',
+    'Error in new console handler',
+  ]);
 });
 
 test('EE-033 should wait', async () => {
