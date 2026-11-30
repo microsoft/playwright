@@ -95,13 +95,15 @@ export const printReceivedStringContainExpectedSubstring = (
   start: number,
   length: number, // not end
 ): string =>
-  utils.RECEIVED_COLOR(
-      '"' +
-      printSubstring(received.slice(0, start)) +
-      utils.INVERTED_COLOR(printSubstring(received.slice(start, start + length))) +
-      printSubstring(received.slice(start + length)) +
-      '"',
-  );
+  start === -1
+    ? utils.printReceived(received)
+    : utils.RECEIVED_COLOR(
+        '"' +
+        printSubstring(received.slice(0, start)) +
+        utils.INVERTED_COLOR(printSubstring(received.slice(start, start + length))) +
+        printSubstring(received.slice(start + length)) +
+        '"',
+    );
 
 export const printReceivedStringContainExpectedResult = (
   utils: InternalMatcherUtils,

@@ -205,6 +205,15 @@ test.describe('not.toHaveText', () => {
     expect(stripAnsi(error.message)).toContain('Received: "Text content');
   });
 
+  test('EX-329 fail with normalized whitespace or ignoreCase', async ({ page }) => {
+    await page.setContent('<div id=node>Text   content</div>');
+    const locator = page.locator('#node');
+    const error1 = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
+    expect(stripAnsi(error1.message)).toContain('Received: "Text   content"\n');
+    const error2 = await expect(locator).not.toContainText('text', { ignoreCase: true, timeout: 1000 }).catch(e => e);
+    expect(stripAnsi(error2.message)).toContain('Received string: "Text   content"\n');
+  });
+
   test('EX-290 should work when selector does not match', async ({ page }) => {
     await page.setContent('<div>hello</div>');
     const error = await expect(page.locator('span')).not.toHaveText('hello', { timeout: 1000 }).catch(e => e);
