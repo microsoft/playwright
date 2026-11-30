@@ -1997,7 +1997,7 @@ const banana = await page.getByRole('listitem').last();
 ```
 
 ```python async
-banana = await page.get_by_role("listitem").last
+banana = page.get_by_role("listitem").last
 ```
 
 ```python sync
@@ -2094,7 +2094,7 @@ const banana = await page.getByRole('listitem').nth(2);
 ```
 
 ```python async
-banana = await page.get_by_role("listitem").nth(2)
+banana = page.get_by_role("listitem").nth(2)
 ```
 
 ```python sync
@@ -2106,7 +2106,7 @@ Locator banana = page.getByRole(AriaRole.LISTITEM).nth(2);
 ```
 
 ```csharp
-var banana = await page.GetByRole(AriaRole.Listitem).Nth(2);
+var banana = page.GetByRole(AriaRole.Listitem).Nth(2);
 ```
 
 ### param: Locator.nth.index
@@ -3026,7 +3026,7 @@ order_sent.wait_for()
 
 ```csharp
 var orderSent = page.Locator("#order-sent");
-orderSent.WaitForAsync();
+await orderSent.WaitForAsync();
 ```
 
 ### option: Locator.waitFor.state = %%-wait-for-selector-state-%%
