@@ -2024,7 +2024,7 @@ expect(page.get_by_title("Issues count")).to_have_text("25 issues")
 ```
 
 ```csharp
-await Expect(Page.GetByTitle("Issues count")).toHaveText("25 issues");
+await Expect(Page.GetByTitle("Issues count")).ToHaveTextAsync("25 issues");
 ```
 
 ## test-config-snapshot-path-template

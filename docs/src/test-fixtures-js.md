@@ -804,7 +804,7 @@ import { test } from './fixtures';
 import { expect } from '@playwright/test';
 
 test('basic', async ({ page }) => {
-  expect(page).toHaveURL('http://localhost:8000');
+  await expect(page).toHaveURL('http://localhost:8000');
   await page.goto('https://playwright.dev');
 });
 ```
