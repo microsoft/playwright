@@ -2764,6 +2764,28 @@ test('TV-117 should neutralize meta http-equiv refresh during rendering', async 
   await expect(traceViewer.page).toHaveTitle(/Playwright Trace Viewer/);
 });
 
+test('TV-139 should not render link resource hints', async ({ runAndTrace, page, server }) => {
+  const traceViewer = await runAndTrace(async () => {
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(prefix => {
+      for (const rel of ['prerender', 'prefetch', 'preload', 'modulepreload', 'preconnect', 'dns-prefetch', 'icon']) {
+        const link = document.createElement('link');
+        link.rel = rel;
+        link.as = 'fetch';
+        link.href = `${prefix}/hint-${rel}`;
+        document.head.appendChild(link);
+      }
+      const div = document.createElement('div');
+      div.textContent = 'safe';
+      document.body.appendChild(div);
+    }, server.CROSS_PROCESS_PREFIX);
+  });
+  const frame = await traceViewer.snapshotFrame('Evaluate');
+  await expect(frame.locator('div')).toHaveText('safe');
+  // The recorder drops the hints, and the renderer disables the rel of what is left.
+  await expect(frame.locator('link[rel]')).toHaveCount(0);
+});
+
 test('TV-118 snapshots should be served with a script-src policy', async ({ runAndTrace, page, server }) => {
   const traceViewer = await runAndTrace(async () => {
     await page.goto(server.EMPTY_PAGE);

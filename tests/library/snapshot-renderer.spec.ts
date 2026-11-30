@@ -192,6 +192,32 @@ test('TV-133 snapshot renderer still renders ordinary custom elements', () => {
   expect(html).toContain('<my-élément id="e">elem</my-élément>');
 });
 
+test('TV-138 snapshot renderer neutralizes link resource hints', () => {
+  const link = (attrs: Record<string, string>) => ['LINK', { href: 'x', ...attrs }] as any;
+  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
+    html: ['HTML', {}, ['HEAD', {},
+      link({ rel: 'prerender' }),
+      link({ rel: 'preconnect' }),
+      link({ rel: 'dns-prefetch' }),
+      link({ rel: 'icon' }),
+      link({ REL: 'Stylesheet\tPrerender' }),
+      link({ rel: 'stylesheet' }),
+      link({ rel: 'alternate stylesheet' }),
+    ], ['BODY', {}]],
+  })], [], 0);
+  const { html } = renderer.render();
+  // Only the stylesheets keep their rel. A link without rel does not send a request.
+  expect(html.match(/ _?rel="[^"]*"/gi)).toEqual([
+    ' _rel="prerender"',
+    ' _rel="preconnect"',
+    ' _rel="dns-prefetch"',
+    ' _rel="icon"',
+    ' _REL="Stylesheet\tPrerender"',
+    ' rel="stylesheet"',
+    ' rel="alternate stylesheet"',
+  ]);
+});
+
 test('TV-134 stripAnsiEscapes should not exhibit polynomial backtracking', () => {
   // \x1b[ + 50000 semicolons + non-terminal character.
   // Before the fix this took >3 seconds due to O(n^2) backtracking.

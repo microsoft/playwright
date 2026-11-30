@@ -175,6 +175,10 @@ export class SnapshotRenderer {
             // Neutralize the META directive by renaming the attribute so the browser ignores it.
             attrName = '_' + attr;
           }
+          if (upperName === 'LINK' && attr.toLowerCase() === 'rel' && !isAllowedLinkRel(value)) {
+            // Neutralize the LINK by renaming rel so the browser ignores it.
+            attrName = '_' + attr;
+          }
           let attrValue = value;
           if (!isAnchor && (attr.toLowerCase() === 'href' || attr.toLowerCase() === 'src' || attr === kCurrentSrcAttribute))
             attrValue = rewriteURLForCustomProtocol(value);
@@ -285,6 +289,15 @@ const autoClosing = new Set(['AREA', 'BASE', 'BR', 'COL', 'COMMAND', 'EMBED', 'H
 // Whitelist of META http-equiv directives that are safe to render in the trace viewer.
 // Notably excludes 'refresh' (auto-navigation), 'set-cookie' and 'content-security-policy'.
 const kAllowedMetaHttpEquivs = new Set(['content-type', 'content-language', 'default-style', 'x-ua-compatible']);
+
+// Whitelist of LINK rel values that are safe to render in the trace viewer. The service worker
+// serves stylesheets from the trace. Everything else is either not needed or makes the browser
+// send requests that the service worker does not see: prerender, preconnect, dns-prefetch, icon.
+const kAllowedLinkRels = new Set(['stylesheet', 'alternate']);
+
+function isAllowedLinkRel(rel: string): boolean {
+  return rel.trim().toLowerCase().split(/\s+/).every(token => kAllowedLinkRels.has(token));
+}
 
 function snapshotNodes(snapshot: FrameSnapshot): NodeSnapshot[] {
   if (!(snapshot as any)._nodes) {
