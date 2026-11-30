@@ -2862,7 +2862,7 @@ test('TV-138 should display relative playback time in the toolbar', {
   const wallTime = model.wallTime! + action.startTime - model.startTime;
   const localTime = await traceViewer.page.evaluate(time => new Date(time).toLocaleString(undefined, { timeZoneName: 'short' }), wallTime);
   await expect(timestamp).toHaveAttribute('datetime', new Date(wallTime).toISOString());
-  await expect(timestamp).toHaveAttribute('title', `${localTime} (UTC ${new Date(wallTime).toISOString()})`);
+  await expect(timestamp).toHaveAttribute('title', `${localTime}\nUTC ${new Date(wallTime).toISOString()}`);
   await expect(traceViewer.page.locator('.snapshot-timestamp, .timeline-timestamp')).toHaveCount(0);
 
   await traceViewer.selectAction('Navigate');
