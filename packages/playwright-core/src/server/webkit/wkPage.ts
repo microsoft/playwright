@@ -256,7 +256,6 @@ export class WKPage implements PageDelegate {
     this._provisionalPage = null;
     provisionalPage._session.dispose();
     provisionalPage.dispose();
-    this._failOrphanedRequests(provisionalPage.coopNavigationRequest());
   }
 
   private _onTargetDestroyed(event: Protocol.Target.targetDestroyedPayload) {
@@ -305,7 +304,11 @@ export class WKPage implements PageDelegate {
     let errorText = event.error;
     if (errorText.includes('cancelled'))
       errorText += '; maybe frame was detached?';
+    const pendingDocument = this._page.mainFrame().pendingDocument();
+    const navigationRequest = pendingDocument?.documentId === event.loaderId ? pendingDocument.request : undefined;
     this._page.frameManager.frameAbortedNavigation(this._page.mainFrame()._id, errorText, event.loaderId);
+    if (navigationRequest)
+      this._cancelPendingNavigationRequestIfNeeded(navigationRequest);
   }
 
   handleWindowOpen(event: Protocol.Playwright.windowOpenPayload) {
@@ -1051,23 +1054,18 @@ export class WKPage implements PageDelegate {
     return createHandle(context, result.object) as dom.ElementHandle;
   }
 
-  // WebKit stops reporting on requests of a provisional page once it is discarded, make sure
-  // they complete. Same for the request that the discarded page was continuing after COOP.
-  private _failOrphanedRequests(coopNavigationRequest?: network.Request) {
-    // Failing the pending navigation request would abort the navigation. It continues in the
-    // next provisional page.
-    const pendingRequest = this._page.mainFrame().pendingDocument()?.request;
-    for (const [requestId, request] of this._requestIdToRequest) {
-      const orphaned = request.session().isDisposed() && request.request !== pendingRequest;
-      if (!orphaned && request.request !== coopNavigationRequest)
-        continue;
-      this._onLoadingFailed(request.session(), {
-        requestId,
-        errorText: 'Provisional navigation canceled.',
-        timestamp: request._timestamp,
-        canceled: true,
-      });
-    }
+  // WebKit does not report the request of a canceled provisional navigation as failed.
+  private _cancelPendingNavigationRequestIfNeeded(navigationRequest: network.Request) {
+    const entry = [...this._requestIdToRequest].find(([, request]) => request.request === navigationRequest);
+    if (!entry)
+      return;
+    const [requestId, request] = entry;
+    this._onLoadingFailed(request.session(), {
+      requestId,
+      errorText: 'Provisional navigation canceled.',
+      timestamp: request._timestamp,
+      canceled: true,
+    });
   }
 
   _adoptRequestFromNewProcess(navigationRequest: network.Request, newSession: WKSession, newRequestId: string) {
