@@ -24,6 +24,7 @@ import type { Log } from '../../packages/isomorphic/trace/versions/har';
 import { parseHar } from '../config/utils';
 import { TestServer } from '../config/testserver';
 import { utils } from '../../packages/playwright-core/lib/coreBundle';
+import { ManualPromise } from '../../packages/isomorphic/manualPromise';
 const { createHttp2Server } = utils;
 
 async function pageWithHar(contextFactory: (options?: BrowserContextOptions) => Promise<BrowserContext>, testInfo: any, options: { outputPath?: string } & Partial<Pick<BrowserContextOptions['recordHar'], 'content' | 'omitContent' | 'mode'>> = {}) {
@@ -1105,6 +1106,56 @@ it('HA-059 should record resource type', async ({ contextFactory, server, asset 
 });
 
 it.describe('tracing.startHar', () => {
+  it('HA-115 should wait for response bodies added while flushing', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44427' },
+  }, async ({ contextFactory, server, toImpl }, testInfo) => {
+    const context = await contextFactory();
+    const page = await context.newPage();
+    const page2 = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    await page2.goto(server.EMPTY_PAGE);
+
+    const bodies = ['/body-1', '/body-2'].map(url => ({
+      url: server.PREFIX + url,
+      started: new ManualPromise(),
+      release: new ManualPromise(),
+    }));
+    for (const body of bodies) {
+      server.setRoute(new URL(body.url).pathname, (_, res) => {
+        res.setHeader('Content-Type', 'text/plain');
+        res.end(body.url);
+      });
+    }
+    toImpl(context).on('response', (response: { url(): string, internalBody(): Promise<Buffer> }) => {
+      const body = bodies.find(body => body.url === response.url());
+      if (!body)
+        return;
+      const internalBody = response.internalBody.bind(response);
+      response.internalBody = async () => {
+        const buffer = await internalBody();
+        body.started.resolve();
+        await body.release;
+        return buffer;
+      };
+    });
+
+    const harPath = testInfo.outputPath('tracing.har');
+    await context.tracing.startHar(harPath);
+    await page.evaluate(url => fetch(url).then(response => response.text()), bodies[0].url);
+    await bodies[0].started;
+    const stopPromise = context.tracing.stopHar();
+    await page2.evaluate(url => fetch(url).then(response => response.text()), bodies[1].url);
+    await bodies[1].started;
+
+    bodies[0].release.resolve();
+    // Let the first body finish flushing before releasing the second in the next task.
+    setImmediate(() => bodies[1].release.resolve());
+    await stopPromise;
+
+    const log = JSON.parse(fs.readFileSync(harPath).toString()).log as Log;
+    expect(log.entries.map(entry => entry.response.content.text)).toEqual(bodies.map(body => body.url));
+  });
+
   it('HA-060 should record a HAR with options', async ({ contextFactory, server }, testInfo) => {
     const context = await contextFactory();
     const harPath = testInfo.outputPath('tracing.har');
