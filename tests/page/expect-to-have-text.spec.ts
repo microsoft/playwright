@@ -197,14 +197,17 @@ test.describe('not.toHaveText', () => {
     await expect(locator).not.toHaveText('TEXT');
   });
 
-  test('EX-289 fail', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44445' } }, async ({ page }) => {
+  test('EX-289 fail', async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
     const error = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: not "Text content"');
     expect(stripAnsi(error.message)).toContain('Received: "Text content');
+  });
 
+  test('EX-329 should preserve received text when negated normalized matches fail', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44445' } }, async ({ page }) => {
     await page.setContent('<div id=node>Text   content</div>');
+    const locator = page.locator('#node');
     const whitespaceError = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
     expect.soft(stripAnsi(whitespaceError.message)).toContain('Received: "Text   content"\n');
     const caseError = await expect(locator).not.toContainText('text', { ignoreCase: true, timeout: 1000 }).catch(e => e);
