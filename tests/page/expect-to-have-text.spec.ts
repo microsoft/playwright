@@ -197,12 +197,18 @@ test.describe('not.toHaveText', () => {
     await expect(locator).not.toHaveText('TEXT');
   });
 
-  test('EX-289 fail', async ({ page }) => {
+  test('EX-289 fail', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44445' } }, async ({ page }) => {
     await page.setContent('<div id=node>Text content</div>');
     const locator = page.locator('#node');
     const error = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
     expect(stripAnsi(error.message)).toContain('Expected: not "Text content"');
     expect(stripAnsi(error.message)).toContain('Received: "Text content');
+
+    await page.setContent('<div id=node>Text   content</div>');
+    const whitespaceError = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
+    expect.soft(stripAnsi(whitespaceError.message)).toContain('Received: "Text   content"\n');
+    const caseError = await expect(locator).not.toContainText('text', { ignoreCase: true, timeout: 1000 }).catch(e => e);
+    expect.soft(stripAnsi(caseError.message)).toContain('Received string: "Text   content"\n');
   });
 
   test('EX-290 should work when selector does not match', async ({ page }) => {
