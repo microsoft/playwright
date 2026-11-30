@@ -24,7 +24,7 @@ import { resolveWithinRoot } from '@utils/fileUtils';
 import { DirTraceLoaderBackend, extractTrace } from './traceParser';
 
 import type { ActionEntry } from '@isomorphic/trace/entries';
-import type { ActionPhase } from '@isomorphic/trace/trace';
+import type { ActionPhase, StdioTraceEvent } from '@isomorphic/trace/trace';
 
 const traceDir = path.join('.playwright-cli', 'trace');
 const cliOutputDir = '.playwright-cli';
@@ -93,6 +93,12 @@ export async function loadTrace(): Promise<LoadedTrace> {
   await loader.load(backend, traceFile);
   const model = new TraceModel(traceDir, loader.contextEntries);
   return new LoadedTrace(model, loader, buildOrdinalMap(model));
+}
+
+export function stdioText(event: StdioTraceEvent): string {
+  if (event.base64)
+    return Buffer.from(event.base64, 'base64').toString('utf-8').trim();
+  return event.text?.trim() ?? '';
 }
 
 export function formatTimestamp(ms: number, base: number): string {
