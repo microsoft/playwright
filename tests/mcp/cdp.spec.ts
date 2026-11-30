@@ -21,15 +21,21 @@ test.describe.configure({
   retries: 1,
 });
 
-test('cdp server', async ({ cdpServer, startClient, server }) => {
-  await cdpServer.start();
-  const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
+test('cdp server', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44380' },
+}, async ({ cdpServer, startClient, server }) => {
+  const browserContext = await cdpServer.start();
+  const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`, '--extension', '--close-tabs-on-disconnect'] });
   expect(await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.HELLO_WORLD },
   })).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
+  const pages = browserContext.pages();
+  await client.close();
+  expect(browserContext.pages()).toEqual(pages);
+  expect(await pages[0].title()).toBe('Title');
 });
 
 test('cdp server reuse tab', async ({ cdpServer, startClient, server }) => {

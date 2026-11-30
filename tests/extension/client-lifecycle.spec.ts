@@ -73,7 +73,10 @@ test('client resumes the same group several times without the token', async ({ u
   expect(await user.groups()).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Delta'] }]);
 });
 
-test('client with the token gets a blank tab, the group it left waits for the user', async ({ user, connect, connectWithToken }) => {
+test('client with the token gets a blank tab, the group it left waits for the user', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44380' },
+}, async ({ user, connect, connectWithToken }) => {
+  const userTabs = await user.tabs();
   const first = await connectWithToken('agent');
   await first.navigate('Alpha');
   expect(await user.groups()).toEqual([{ title: 'Playwright · agent', color: 'green', tabs: ['Alpha'] }]);
@@ -94,13 +97,18 @@ test('client with the token gets a blank tab, the group it left waits for the us
   const third = await connect('human', {
     offered: ['Playwright · agent', 'about:blank', 'Alpha'],
     group: 'Playwright · agent',
-  });
+  }, { args: ['--close-tabs-on-disconnect'] });
   expect(await third.tabs()).toEqual(['Alpha']);
   expect(await second.tabs()).toEqual(['Beta']);
   await expect.poll(user.groups).toEqual([
     { title: 'Playwright · agent', color: 'blue', tabs: ['Alpha'] },
     { title: 'Playwright · agent', color: 'green', tabs: ['Beta'] },
   ]);
+
+  await third.openTab('Gamma');
+  await third.close();
+  await expect.poll(() => user.tabs()).toEqual([...userTabs, 'Beta']);
+  await second.expectControls('Beta');
 });
 
 test('user gives one of two free groups to each new client', async ({ user, connect, connectWithToken }) => {

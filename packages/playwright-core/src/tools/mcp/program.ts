@@ -15,8 +15,9 @@
  */
 
 import { Option as ProgramOption } from 'commander';
+import { gracefullyCloseSet } from '@utils/processLauncher';
 import * as mcpServer from '../utils/mcp/server';
-import { commaSeparatedList, defaultCodegenLanguage, dotenvFileLoader, enumParser, headerParser, numberParser, resolutionParser, resolveCLIConfigForMCP, semicolonSeparatedList } from './config';
+import { commaSeparatedList, defaultCodegenLanguage, dotenvFileLoader, enumParser, headerParser, isExtensionURL, numberParser, resolutionParser, resolveCLIConfigForMCP, semicolonSeparatedList } from './config';
 import { setupExitWatchdog } from './watchdog';
 import { connectToBrowserEndpoint, createBrowserWithInfo, createIdleTimer } from './browserFactory';
 import { BrowserBackend } from '../backend/browserBackend';
@@ -43,6 +44,7 @@ export function decorateMCPCommand(command: Command) {
       .option('--cdp-endpoint <endpoint>', 'CDP endpoint to connect to. Also a URL such as remote-debugging://chrome, or extension://chrome/Default to connect to a browser profile with the Playwright Extension.')
       .option('--cdp-header <headers...>', 'CDP headers to send with the connect request, multiple can be specified.', headerParser)
       .option('--cdp-timeout <timeout>', 'timeout in milliseconds for connecting to CDP endpoint, defaults to 30000ms', numberParser)
+      .option('--close-tabs-on-disconnect', 'with --extension, close the tabs of the session when the MCP client disconnects, including tabs selected by the user.')
       .option('--codegen <lang>', `specify the language to use for code generation, possible values: "typescript", "python", "java", "csharp", "none". Default is "${defaultCodegenLanguage}".`, enumParser.bind(null, '--codegen', ['none', 'typescript', 'python', 'java', 'csharp']))
       .option('--config <path>', 'path to the configuration file.')
       .option('--console-level <level>', 'level of console messages to return: "error", "warning", "info", "debug". Each level includes the messages of more severe levels.', enumParser.bind(null, '--console-level', ['error', 'warning', 'info', 'debug']))
@@ -105,6 +107,8 @@ export function decorateMCPCommand(command: Command) {
           options.caps.push('devtools');
 
         const config = await resolveCLIConfigForMCP(options);
+        const closeTabsOnDisconnect = config.closeTabsOnDisconnect && config.extension && !config.browser.remoteEndpoint &&
+            (config.browser.cdpEndpoint ? isExtensionURL(config.browser.cdpEndpoint) : !config.browser.isolated);
         const tools = filteredTools(config);
         const useSharedBrowser = config.sharedBrowserContext || config.browser.isolated;
         let sharedBrowserPromise: Promise<BrowserWithInfo> | undefined;
@@ -170,9 +174,11 @@ export function decorateMCPCommand(command: Command) {
             // Otherwise an idle client keeps its context open while other clients are active.
             const clientIdleTimer = shared && config.browser.isolated ? createIdleTimer(config, shared.ownership, () => browserContext.close().catch(() => { })) : undefined;
 
-            return new BrowserBackend(config, browserContext, tools, {
+            const dispose = () => backend.dispose();
+            const backend = new BrowserBackend(config, browserContext, tools, {
               idleTimer: clientIdleTimer ?? info.idleTimer,
               dispose: async () => {
+                gracefullyCloseSet.delete(dispose);
                 clientIdleTimer?.dispose();
                 clientCount--;
                 const last = !shared || !clientCount;
@@ -191,11 +197,20 @@ export function decorateMCPCommand(command: Command) {
                 }
 
                 testDebug('close browser');
-                await browserContext.close().catch(() => { });
-                await browser.close().catch(() => { });
-                await shared?.browser.close().catch(() => { });
+                try {
+                  if (closeTabsOnDisconnect)
+                    await Promise.all(browserContext.pages().map(page => page.close()));
+                } finally {
+                  await browserContext.close().catch(() => { });
+                  await browser.close().catch(() => { });
+                  await shared?.browser.close().catch(() => { });
+                }
               },
             });
+            // Stdio shutdown goes through the exit watchdog rather than the transport's close event.
+            if (closeTabsOnDisconnect)
+              gracefullyCloseSet.add(dispose);
+            return backend;
           },
         };
         await mcpServer.start(factory, config.server);

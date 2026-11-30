@@ -54,6 +54,8 @@ playwright-cli attach --extension=msedge --session="my session" --session-color=
 
 When a client disconnects, its tab group stays and turns gray. Select that group on the connect page of the next client to continue with the same tabs.
 
+With the MCP server, pass `--close-tabs-on-disconnect` alongside `--extension`, or set `PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT=1`, to close the session's tabs before the MCP client disconnects. This includes tabs you selected for the session, not only tabs the client opened. Tabs outside the session stay open. With `--shared-browser-context`, the tabs close when the last MCP client disconnects. This requires an active extension connection and cannot close tabs after the browser connection is lost or the MCP server is force-killed.
+
 With the CLI, `detach --close-tabs` closes the tabs of the session before it disconnects, so no group stays:
 
 ```bash

@@ -160,6 +160,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'sessionName': 'string',
   'sessionColor': 'string',
   'background': 'boolean',
+  'closeTabsOnDisconnect': 'boolean',
   'capabilities': 'string[]',
   'redactUrlParams': 'string[]',
   'saveSession': 'boolean',

@@ -155,7 +155,7 @@ The client gives the other values to the relay in the headers of `connectOverCDP
 | `x-playwright-extension-tab-group-color` | The color of the group |
 | `x-playwright-extension-background` | `true` if the tabs of the client must not become active |
 
-The MCP server has the options `--session-name`, `--session-color`, `--no-tab-group` and `--background`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `chrome.tabs.remove` before the client stops, so the session leaves no gray group.
+The MCP server has the options `--session-name`, `--session-color`, `--no-tab-group` and `--background`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `chrome.tabs.remove` before the client stops, so the session leaves no gray group. The MCP option `--close-tabs-on-disconnect` does the same before disconnecting the extension session, or when the last MCP client disconnects from a shared browser context.
 
 ### Runtime messages
 
