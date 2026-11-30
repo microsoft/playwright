@@ -4137,13 +4137,13 @@ Triggers a `change` and `input` event once all the provided options have been se
 
 ```js
 // Single selection matching the value or label
-page.selectOption('select#colors', 'blue');
+await page.selectOption('select#colors', 'blue');
 
 // single selection matching the label
-page.selectOption('select#colors', { label: 'Blue' });
+await page.selectOption('select#colors', { label: 'Blue' });
 
 // multiple selection
-page.selectOption('select#colors', ['red', 'green', 'blue']);
+await page.selectOption('select#colors', ['red', 'green', 'blue']);
 
 ```
 

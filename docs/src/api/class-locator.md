@@ -2485,13 +2485,13 @@ Triggers a `change` and `input` event once all the provided options have been se
 
 ```js
 // single selection matching the value or label
-element.selectOption('blue');
+await element.selectOption('blue');
 
 // single selection matching the label
-element.selectOption({ label: 'Blue' });
+await element.selectOption({ label: 'Blue' });
 
 // multiple selection for red, green and blue options
-element.selectOption(['red', 'green', 'blue']);
+await element.selectOption(['red', 'green', 'blue']);
 ```
 
 ```java
