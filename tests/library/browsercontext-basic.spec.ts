@@ -255,7 +255,8 @@ it('BC-086 should not allow isMobile with maximized viewport', async ({ browser 
   expect(error.message).toContain('"isMobile" option is not supported with "maximized" viewport');
 });
 
-it('BC-087 should not allow maximized viewport in headless mode', async ({ browser }) => {
+it('BC-087 should not allow maximized viewport in headless mode', async ({ browser, headless }) => {
+  it.skip(!headless, 'requires a headless browser');
   const error = await browser.newContext({ viewport: 'maximized' }).catch(e => e);
   expect(error.message).toContain('"maximized" viewport is not supported in headless mode');
 });
