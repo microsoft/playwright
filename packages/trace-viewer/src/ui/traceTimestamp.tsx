@@ -26,7 +26,8 @@ export const TraceTimestamp: React.FC<{
   if (!model?.actions.length)
     return null;
 
-  const date = model.wallTimeOffset !== undefined ? new Date(model.wallTimeOffset + time) : undefined;
+  const wallTime = new Date(model.wallTimeOffset !== undefined ? model.wallTimeOffset + time : NaN);
+  const date = !isNaN(wallTime.getTime()) ? wallTime : undefined;
   const title = date ? `${date.toLocaleString(undefined, { timeZoneName: 'short' })}\nUTC ${date.toISOString()}` : undefined;
   return <time className='trace-timestamp' dateTime={date?.toISOString()} title={title}>{msToString(time - model.startTime)}</time>;
 };

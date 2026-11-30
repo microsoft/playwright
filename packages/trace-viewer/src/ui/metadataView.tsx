@@ -31,7 +31,7 @@ export const MetadataView: React.FunctionComponent<{
 
   return <div style={{ flex: 'auto', display: 'block', overflow: 'hidden auto' }}>
     <div className='call-section' style={{ paddingTop: 2 }}>Time</div>
-    {!!wallTime && <div className='call-line'>start time:<span className='call-value datetime' title={`UTC ${date.toISOString()}`}>{wallTime}</span></div>}
+    {!!wallTime && <div className='call-line'>start time:<span className='call-value datetime' title={`${wallTime}\nUTC ${date.toISOString()}`}>{wallTime}</span></div>}
     <div className='call-line'>duration:<span className='call-value number' title={msToString(model.endTime - model.startTime)}>{msToString(model.endTime - model.startTime)}</span></div>
     {model.testTimeout !== undefined && <div className='call-line'>test timeout:<span className='call-value number' title={msToString(model.testTimeout)}>{msToString(model.testTimeout)}</span></div>}
     <div className='call-section'>Browser</div>
