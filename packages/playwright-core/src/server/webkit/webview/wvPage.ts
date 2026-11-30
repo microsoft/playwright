@@ -303,9 +303,7 @@ export class WVPage implements PageDelegate {
       await this._page.reportAsNew(undefined, pageOrError instanceof Page ? undefined : pageOrError);
       this._initializedPromise.resolve();
     } else {
-      // WebKit may create a new provisional target before destroying the one it replaces.
-      if (this._provisionalPage)
-        this._discardProvisionalPage();
+      assert(!this._provisionalPage);
       this._provisionalPage = new WVProvisionalPage(session, this);
       if (targetInfo.isPaused) {
         void this._provisionalPage.initializationPromise.then(() => {
@@ -335,17 +333,12 @@ export class WVPage implements PageDelegate {
     this._setSession(newSession);
   }
 
-  private _discardProvisionalPage() {
-    const provisionalPage = this._provisionalPage!;
-    this._provisionalPage = null;
-    provisionalPage._session.dispose();
-    provisionalPage.dispose();
-  }
-
   private _onTargetDestroyed(event: Protocol.Target.targetDestroyedPayload) {
     const { targetId } = event;
     if (this._provisionalPage && this._provisionalPage._session.sessionId === targetId) {
-      this._discardProvisionalPage();
+      this._provisionalPage._session.dispose();
+      this._provisionalPage.dispose();
+      this._provisionalPage = null;
     } else if (this._session && this._session.sessionId === targetId) {
       this._session.dispose();
       eventsHelper.removeEventListeners(this._sessionListeners);
