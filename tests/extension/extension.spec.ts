@@ -214,7 +214,7 @@ test('token is not in the url of the connect page', {
   expect(JSON.stringify(response)).not.toContain(await user.token());
 });
 
-test('client reports an error when the extension refuses the token', {
+test('client retries when the extension does not connect', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1732' },
 }, async ({ user, start }) => {
   const client = await start('worker', {
@@ -230,6 +230,26 @@ test('client reports an error when the extension refuses the token', {
 
   // The client does not keep the failed attempt. The next tool call opens a new connect page.
   await Promise.all([user.waitForConnectPage(), client.tabs()]);
+});
+
+test('client retries when the user closes the connect page without approving', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1877' },
+}, async ({ user, start }) => {
+  const client = await start('worker', {
+    env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: '', PWTEST_EXTENSION_CONNECT_TIMEOUT: '1000' },
+  });
+  const connectPage = user.waitForConnectPage();
+  const response = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  await (await connectPage).close();
+  expect(await response).toHaveResponse({
+    error: expect.stringContaining('Playwright extension did not connect within 1s after opening the connect page. Make sure the extension is installed in the Chrome profile "Default", and allow the connection on the connect page.'),
+    isError: true,
+  });
+
+  const retryConnectPage = user.waitForConnectPage();
+  const retryResponse = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  await user.allow(await retryConnectPage);
+  expect(await retryResponse).toHaveResponse({ result: expect.stringContaining('about:blank') });
 });
 
 test('client reconnects after the user disconnects it', {
