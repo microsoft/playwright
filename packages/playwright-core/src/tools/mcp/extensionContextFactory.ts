@@ -23,6 +23,7 @@ export type ExtensionSessionOptions = {
   // Undefined for a client without a tab group.
   tabGroup?: { title?: string, color?: string };
   background?: boolean;
+  closeTabsOnDisconnect?: boolean;
   // The CDP headers and the CDP timeout of the config. The headers can give the options of the extension connection.
   headers?: Record<string, string>;
   timeout?: number;
@@ -37,6 +38,7 @@ export async function createExtensionBrowser(extensionURL: string, options: Exte
     'x-playwright-extension-tab-group-title': options.tabGroup?.title,
     'x-playwright-extension-tab-group-color': options.tabGroup?.color,
     'x-playwright-extension-background': options.background ? 'true' : undefined,
+    'x-playwright-extension-close-tabs-on-disconnect': options.closeTabsOnDisconnect ? 'true' : undefined,
   };
   for (const [name, value] of Object.entries(options.headers ?? {}))
     headers[name.toLowerCase()] = value;

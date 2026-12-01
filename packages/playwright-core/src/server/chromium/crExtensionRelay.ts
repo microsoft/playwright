@@ -92,6 +92,7 @@ export type ExtensionRelayOptions = {
   // Undefined for a client without a tab group.
   tabGroup?: { title?: string, color?: string };
   background: boolean;
+  closeTabsOnDisconnect: boolean;
 };
 
 // Starts the relay, opens the connect page in the browser and waits for the extension.
@@ -118,6 +119,7 @@ export async function startExtensionRelay(progress: Progress, extensionURL: Exte
       color: headers['x-playwright-extension-tab-group-color'],
     },
     background: headers['x-playwright-extension-background'] === 'true',
+    closeTabsOnDisconnect: headers['x-playwright-extension-close-tabs-on-disconnect'] === 'true',
   });
   const started = relay.start();
   try {
@@ -207,7 +209,7 @@ export class CDPRelayServer {
   }
 
   private _openConnectPageInBrowser() {
-    const { clientName, tabGroup, background, token } = this._options;
+    const { clientName, tabGroup, background, closeTabsOnDisconnect, token } = this._options;
     const mcpRelayEndpoint = `${this._wsHost}${this._extensionPath}`;
     const url = new URL(`chrome-extension://${playwrightExtensionId}/connect.html`);
     url.searchParams.set('mcpRelayUrl', mcpRelayEndpoint);
@@ -226,6 +228,8 @@ export class CDPRelayServer {
       url.searchParams.set('tabGroupColor', tabGroup.color);
     if (background)
       url.searchParams.set('background', 'true');
+    if (closeTabsOnDisconnect)
+      url.searchParams.set('closeTabsOnDisconnect', 'true');
     if (token)
       url.searchParams.set('token', token);
     const href = url.toString();

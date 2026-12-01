@@ -274,3 +274,39 @@ test('extension service worker stops: the groups turn gray and the client connec
   const human = await connect('human', { group: 'Playwright · agent' });
   await human.expectControls('Alpha');
 });
+
+// With --close-tabs-on-disconnect, the extension closes the tabs of a client that leaves.
+
+test('client with --close-tabs-on-disconnect leaves no tabs and no group', async ({ user, connect, connectWithToken }) => {
+  await user.openTab('Alpha');
+  await user.openTab('Beta');
+  const userTabs = (await user.tabs()).filter(title => title !== 'Alpha');
+
+  const other = await connectWithToken('other');
+  await other.navigate('Delta');
+  // The client gets a tab that the user picked, and opens one more.
+  const worker = await connect('worker', { tabs: ['Alpha'] }, { args: ['--close-tabs-on-disconnect'] });
+  await worker.openTab('Gamma');
+  await expect.poll(user.groups).toEqual([
+    { title: 'Playwright · worker', color: 'blue', tabs: ['Alpha', 'Gamma'] },
+    { title: 'Playwright · other', color: 'green', tabs: ['Delta'] },
+  ]);
+
+  await worker.close();
+  await expect.poll(() => user.tabs()).toEqual([...userTabs, 'Delta']);
+  expect(await user.groups()).toEqual([{ title: 'Playwright · other', color: 'green', tabs: ['Delta'] }]);
+  await other.expectControls('Delta');
+});
+
+test('extension service worker stops: the tabs of a client with --close-tabs-on-disconnect close', async ({ user, connectWithToken }) => {
+  const userTabs = await user.tabs();
+  const worker = await connectWithToken('worker', { args: ['--close-tabs-on-disconnect'] });
+  await worker.navigate('Alpha');
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha'] }]);
+
+  // The new service worker finds the group of the previous one.
+  await user.stopExtensionWorker();
+  await expect.poll(user.connectedClients).toEqual([]);
+  await expect.poll(() => user.tabs()).toEqual(userTabs);
+  expect(await user.groups()).toEqual([]);
+});

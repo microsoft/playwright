@@ -73,14 +73,19 @@ export class ConnectionBroker {
     session.onClose = () => {
       this._sessions.delete(sessionId);
       this._didChangeActivity();
+      const tabIds = session.closesTabs ? this._registry.tabIdsOf(session) : [];
       void this._registry.releaseAll(session);
       void this._groups.orphan(session);
+      for (const tabId of tabIds)
+        void chrome.tabs.remove(tabId).catch(() => {});
     };
 
     try {
       this._groups.register(session);
       const tabs = await this._picker.apply(selection, session, connectTabId);
       session.didInitialize();
+      // A connection that fails leaves the tabs that the user picked.
+      session.closesTabs = options.closeTabsOnDisconnect;
       await this._show(tabs, connectTabId, options.background);
     } catch (error: any) {
       session.close(error.message);
@@ -89,7 +94,12 @@ export class ConnectionBroker {
   }
 
   disconnect(sessionId: number): void {
-    this._sessions.get(sessionId)?.close('User disconnected');
+    const session = this._sessions.get(sessionId);
+    if (!session)
+      return;
+    // The user ends the session, so the tabs stay.
+    session.closesTabs = false;
+    session.close('User disconnected');
   }
 
   status(): SessionStatus[] {

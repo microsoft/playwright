@@ -44,6 +44,7 @@ export type CLIOptions = {
   cdpEndpoint?: string;
   cdpHeader?: Record<string, string>;
   cdpTimeout?: number;
+  closeTabsOnDisconnect?: boolean;
   codegen?: 'typescript' | 'python' | 'java' | 'csharp' | 'none';
   config?: string;
   consoleLevel?: 'error' | 'warning' | 'info' | 'debug';
@@ -401,6 +402,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     sessionName: cliOptions.sessionName,
     sessionColor: cliOptions.sessionColor,
     background: cliOptions.background,
+    closeTabsOnDisconnect: cliOptions.closeTabsOnDisconnect,
     server: {
       port: cliOptions.port,
       host: cliOptions.host,
@@ -463,6 +465,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.cdpEndpoint = envToString(e.PLAYWRIGHT_MCP_CDP_ENDPOINT);
   options.cdpHeader = headerParser(envToString(e.PLAYWRIGHT_MCP_CDP_HEADERS));
   options.cdpTimeout = numberParser(e.PLAYWRIGHT_MCP_CDP_TIMEOUT);
+  options.closeTabsOnDisconnect = envToBoolean(e.PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT);
   if (e.PLAYWRIGHT_MCP_CODEGEN)
     options.codegen = enumParser<'typescript' | 'python' | 'java' | 'csharp' | 'none'>('--codegen', ['none', 'typescript', 'python', 'java', 'csharp'], e.PLAYWRIGHT_MCP_CODEGEN);
   options.config = envToString(e.PLAYWRIGHT_MCP_CONFIG);

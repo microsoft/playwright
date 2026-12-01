@@ -82,6 +82,7 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
       clientName: clientInfo.clientName,
       tabGroup,
       background: config.background,
+      closeTabsOnDisconnect: config.closeTabsOnDisconnect,
       headers: config.browser.cdpHeaders,
       timeout: config.browser.cdpTimeout,
     });
