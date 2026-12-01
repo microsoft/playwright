@@ -251,13 +251,17 @@ export class WKPage implements PageDelegate {
     this._setSession(newSession);
   }
 
+  private _discardProvisionalPage() {
+    const provisionalPage = this._provisionalPage!;
+    this._provisionalPage = null;
+    provisionalPage._session.dispose();
+    provisionalPage.dispose();
+  }
+
   private _onTargetDestroyed(event: Protocol.Target.targetDestroyedPayload) {
     const { targetId, crashed } = event;
     if (this._provisionalPage && this._provisionalPage._session.sessionId === targetId) {
-      this._maybeCancelCoopNavigationRequest(this._provisionalPage);
-      this._provisionalPage._session.dispose();
-      this._provisionalPage.dispose();
-      this._provisionalPage = null;
+      this._discardProvisionalPage();
     } else if (this._session.sessionId === targetId) {
       this._session.dispose();
       eventsHelper.removeEventListeners(this._sessionListeners);
@@ -300,7 +304,11 @@ export class WKPage implements PageDelegate {
     let errorText = event.error;
     if (errorText.includes('cancelled'))
       errorText += '; maybe frame was detached?';
+    const pendingDocument = this._page.mainFrame().pendingDocument();
+    const navigationRequest = pendingDocument?.documentId === event.loaderId ? pendingDocument.request : undefined;
     this._page.frameManager.frameAbortedNavigation(this._page.mainFrame()._id, errorText, event.loaderId);
+    if (navigationRequest)
+      this._cancelPendingNavigationRequestIfNeeded(navigationRequest);
   }
 
   handleWindowOpen(event: Protocol.Playwright.windowOpenPayload) {
@@ -356,7 +364,9 @@ export class WKPage implements PageDelegate {
       void this._page.reportAsNew(this._opener?._page, pageOrError instanceof Page ? undefined : pageOrError);
     } else {
       assert(targetInfo.isProvisional);
-      assert(!this._provisionalPage);
+      // WebKit may create a new provisional target before destroying the one it replaces.
+      if (this._provisionalPage)
+        this._discardProvisionalPage();
       this._provisionalPage = new WKProvisionalPage(session, this);
       if (targetInfo.isPaused) {
         void this._provisionalPage.initializationPromise.then(() => {
@@ -1044,20 +1054,18 @@ export class WKPage implements PageDelegate {
     return createHandle(context, result.object) as dom.ElementHandle;
   }
 
-  private _maybeCancelCoopNavigationRequest(provisionalPage: WKProvisionalPage) {
-    const navigationRequest = provisionalPage.coopNavigationRequest();
-    for (const [requestId, request] of this._requestIdToRequest) {
-      if (request.request === navigationRequest) {
-        // Make sure the request completes if the provisional navigation is canceled.
-        this._onLoadingFailed(provisionalPage._session, {
-          requestId: requestId,
-          errorText: 'Provisional navigation canceled.',
-          timestamp: request._timestamp,
-          canceled: true,
-        });
-        return;
-      }
-    }
+  // WebKit does not report the request of a canceled provisional navigation as failed.
+  private _cancelPendingNavigationRequestIfNeeded(navigationRequest: network.Request) {
+    const entry = [...this._requestIdToRequest].find(([, request]) => request.request === navigationRequest);
+    if (!entry)
+      return;
+    const [requestId, request] = entry;
+    this._onLoadingFailed(request.session(), {
+      requestId,
+      errorText: 'Provisional navigation canceled.',
+      timestamp: request._timestamp,
+      canceled: true,
+    });
   }
 
   _adoptRequestFromNewProcess(navigationRequest: network.Request, newSession: WKSession, newRequestId: string) {
