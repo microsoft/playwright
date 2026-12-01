@@ -138,8 +138,9 @@ export type Config = {
   background?: boolean;
 
   /**
-   * Close the tabs of the session when the client disconnects from the extension.
-   * This includes the tabs that the user picked for the session. Defaults to false.
+   * Only with the extension: close the tabs of the session when the client disconnects.
+   * This includes the tabs that the user picked for the session. Has no effect on
+   * other browsers. Defaults to false.
    */
   closeTabsOnDisconnect?: boolean;
 
