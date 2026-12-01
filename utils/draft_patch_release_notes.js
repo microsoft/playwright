@@ -137,10 +137,8 @@ for (const commit of commits) {
 }
 
 const sections = [];
-if (issueLines.size)
-  sections.push(['### Bug Fixes', '', ...issueLines.values()]);
-if (otherLines.length)
-  sections.push(['### Other Changes', '', ...otherLines]);
+if (issueLines.size || otherLines.length)
+  sections.push(['### Bug Fixes', '', ...issueLines.values(), ...otherLines]);
 const versions = browserVersions(previousTag);
 if (versions.length)
   sections.push(['### Browser Versions', '', ...versions]);
