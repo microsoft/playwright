@@ -172,6 +172,9 @@ export async function startTraceViewerServer(options: TraceViewerServerOptions &
 
 export function traceViewerPath(traceUrl: string | undefined, options: TraceViewerRedirectOptions): string {
   const params = new URLSearchParams();
+  // The viewer of a local server shows the traces that its user opens.
+  // It does not take a trace from another page.
+  params.set('localServer', '');
   if (path.sep !== path.posix.sep)
     params.set('pathSeparator', path.sep);
   if (traceUrl)
