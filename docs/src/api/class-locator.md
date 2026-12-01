@@ -1993,7 +1993,7 @@ Returns locator to the last matching element.
 **Usage**
 
 ```js
-const banana = await page.getByRole('listitem').last();
+const banana = page.getByRole('listitem').last();
 ```
 
 ```python async
@@ -2090,7 +2090,7 @@ Returns locator to the n-th matching element. It's zero based, `nth(0)` selects 
 **Usage**
 
 ```js
-const banana = await page.getByRole('listitem').nth(2);
+const banana = page.getByRole('listitem').nth(2);
 ```
 
 ```python async

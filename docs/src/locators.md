@@ -1530,7 +1530,7 @@ await page.GetByTestId("orange").ClickAsync();
 If you have a list of identical elements, and the only way to distinguish between them is the order, you can choose a specific element from a list with [`method: Locator.first`], [`method: Locator.last`] or [`method: Locator.nth`].
 
 ```js
-const banana = await page.getByRole('listitem').nth(1);
+const banana = page.getByRole('listitem').nth(1);
 ```
 
 ```python async

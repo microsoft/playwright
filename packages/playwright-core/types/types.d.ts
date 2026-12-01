@@ -16500,7 +16500,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').last();
+   * const banana = page.getByRole('listitem').last();
    * ```
    *
    */
@@ -16584,7 +16584,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').nth(2);
+   * const banana = page.getByRole('listitem').nth(2);
    * ```
    *
    * @param index

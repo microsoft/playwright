@@ -13,7 +13,7 @@ inside the frame.
 
 ```js
 // Locate element inside frame
-const username = await page.frameLocator('.frame-class').getByLabel('User Name');
+const username = page.frameLocator('.frame-class').getByLabel('User Name');
 await username.fill('John');
 ```
 
