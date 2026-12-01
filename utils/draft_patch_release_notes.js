@@ -33,8 +33,8 @@ const ROOT_PATH = path.join(__dirname, '..');
 const REPOSITORY = 'microsoft/playwright';
 const BROWSERS_JSON = 'packages/playwright-core/browsers.json';
 const BROWSER_TITLES = { chromium: 'Chromium', firefox: 'Mozilla Firefox', webkit: 'WebKit' };
-// Commits with these labels that fixed no issue are not in the notes. A browser roll shows in the browser versions.
-const SKIPPED_LABELS = new Set(['browser', 'devops', 'docs', 'test']);
+// Commits with these labels that fixed no issue are not in the notes.
+const SKIPPED_LABELS = new Set(['devops', 'docs', 'test']);
 
 /**
  * @param {string} command
