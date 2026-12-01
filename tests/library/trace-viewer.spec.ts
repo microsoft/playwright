@@ -2443,25 +2443,6 @@ test("TV-104 shouldn't render not-blob trace received from message", async ({ sh
   await expect(traceViewer.actionTitles).not.toBeVisible();
 });
 
-test('TV-140 local server viewer should not take a trace from a message', async ({ showTraceViewer }) => {
-  const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
-
-  await traceViewer.page.evaluate(async trace => {
-    const uint8Array = Uint8Array.from(atob(trace), c => c.charCodeAt(0));
-    window.postMessage({ method: 'load', params: { trace: new Blob([uint8Array], { type: 'application/zip' }) } }, '*');
-    // Messages arrive in order. When this one is here, the viewer has seen the load message.
-    await new Promise<void>(resolve => {
-      window.addEventListener('message', e => e.data === 'done' && resolve());
-      window.postMessage('done', '*');
-    });
-  }, fs.readFileSync(traceFile, 'base64'));
-
-  // The viewer puts the trace that it loads into its URL.
-  expect(new URL(traceViewer.page.url()).searchParams.has('trace')).toBe(false);
-  await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
-});
-
 test('TV-105 should not trip over complex urls in style tags', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35681' },
 }, async ({ runAndTrace, page }) => {

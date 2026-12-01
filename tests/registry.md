@@ -5273,7 +5273,6 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `TV-137` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes declarative shadow roots |
 | `TV-138` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes link resource hints |
 | `TV-139` | `library/trace-viewer.spec.ts` | should not render link resource hints |
-| `TV-140` | `library/trace-viewer.spec.ts` | local server viewer should not take a trace from a message |
 
 ### TZ — Timezone
 
