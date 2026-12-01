@@ -557,7 +557,7 @@ Clears all permission overrides for the browser context.
 const context = await browser.newContext();
 await context.grantPermissions(['clipboard-read']);
 // do stuff ..
-context.clearPermissions();
+await context.clearPermissions();
 ```
 
 ```java

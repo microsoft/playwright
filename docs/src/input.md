@@ -90,7 +90,7 @@ Using [`method: Locator.setChecked`] is the easiest way to check and uncheck a c
 await page.getByLabel('I agree to the terms above').check();
 
 // Assert the checked state
-expect(page.getByLabel('Subscribe to newsletter')).toBeChecked();
+await expect(page.getByLabel('Subscribe to newsletter')).toBeChecked();
 
 // Select the radio button
 await page.getByLabel('XL').check();

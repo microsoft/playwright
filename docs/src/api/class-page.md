@@ -280,7 +280,7 @@ try {
   // Crash might happen during a click.
   await page.ClickAsync("button");
   // Or while waiting for an event.
-  await page.WaitForPopup();
+  await page.WaitForPopupAsync();
 } catch (PlaywrightException e) {
   // When the page crashes, exception message contains "crash".
 }
@@ -4137,13 +4137,13 @@ Triggers a `change` and `input` event once all the provided options have been se
 
 ```js
 // Single selection matching the value or label
-page.selectOption('select#colors', 'blue');
+await page.selectOption('select#colors', 'blue');
 
 // single selection matching the label
-page.selectOption('select#colors', { label: 'Blue' });
+await page.selectOption('select#colors', { label: 'Blue' });
 
 // multiple selection
-page.selectOption('select#colors', ['red', 'green', 'blue']);
+await page.selectOption('select#colors', ['red', 'green', 'blue']);
 
 ```
 
@@ -4879,13 +4879,13 @@ const download = await downloadPromise;
 
 ```python async
 async with page.expect_event("framenavigated") as event_info:
-    await page.get_by_role("button")
+    await page.get_by_role("button").click()
 frame = await event_info.value
 ```
 
 ```python sync
 with page.expect_event("framenavigated") as event_info:
-    page.get_by_role("button")
+    page.get_by_role("button").click()
 frame = event_info.value
 ```
 

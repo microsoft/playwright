@@ -4615,13 +4615,13 @@ export interface Page {
    *
    * ```js
    * // Single selection matching the value or label
-   * page.selectOption('select#colors', 'blue');
+   * await page.selectOption('select#colors', 'blue');
    *
    * // single selection matching the label
-   * page.selectOption('select#colors', { label: 'Blue' });
+   * await page.selectOption('select#colors', { label: 'Blue' });
    *
    * // multiple selection
-   * page.selectOption('select#colors', ['red', 'green', 'blue']);
+   * await page.selectOption('select#colors', ['red', 'green', 'blue']);
    *
    * ```
    *
@@ -8419,13 +8419,13 @@ export interface Frame {
    *
    * ```js
    * // Single selection matching the value or label
-   * frame.selectOption('select#colors', 'blue');
+   * await frame.selectOption('select#colors', 'blue');
    *
    * // single selection matching both the value and the label
-   * frame.selectOption('select#colors', { label: 'Blue' });
+   * await frame.selectOption('select#colors', { label: 'Blue' });
    *
    * // multiple selection
-   * frame.selectOption('select#colors', ['red', 'green', 'blue']);
+   * await frame.selectOption('select#colors', ['red', 'green', 'blue']);
    * ```
    *
    * @param selector A selector to query for.
@@ -10266,7 +10266,7 @@ export interface BrowserContext {
    * const context = await browser.newContext();
    * await context.grantPermissions(['clipboard-read']);
    * // do stuff ..
-   * context.clearPermissions();
+   * await context.clearPermissions();
    * ```
    *
    */
@@ -13851,13 +13851,13 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
    *
    * ```js
    * // Single selection matching the value or label
-   * handle.selectOption('blue');
+   * await handle.selectOption('blue');
    *
    * // single selection matching the label
-   * handle.selectOption({ label: 'Blue' });
+   * await handle.selectOption({ label: 'Blue' });
    *
    * // multiple selection
-   * handle.selectOption(['red', 'green', 'blue']);
+   * await handle.selectOption(['red', 'green', 'blue']);
    * ```
    *
    * @param values Options to select. If the `<select>` has the `multiple` attribute, all matching options are selected, otherwise
@@ -16503,7 +16503,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').last();
+   * const banana = page.getByRole('listitem').last();
    * ```
    *
    */
@@ -16587,7 +16587,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').nth(2);
+   * const banana = page.getByRole('listitem').nth(2);
    * ```
    *
    * @param index
@@ -16848,13 +16848,13 @@ export interface Locator {
    *
    * ```js
    * // single selection matching the value or label
-   * element.selectOption('blue');
+   * await element.selectOption('blue');
    *
    * // single selection matching the label
-   * element.selectOption({ label: 'Blue' });
+   * await element.selectOption({ label: 'Blue' });
    *
    * // multiple selection for red, green and blue options
-   * element.selectOption(['red', 'green', 'blue']);
+   * await element.selectOption(['red', 'green', 'blue']);
    * ```
    *
    * @param values Options to select. If the `<select>` has the `multiple` attribute, all matching options are selected, otherwise
