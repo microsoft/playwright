@@ -11857,6 +11857,9 @@ export interface Browser {
      * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
      * fullscreen mode or trigger the web Fullscreen API.
      *
+     * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+     * fixed viewport if you need consistent page dimensions without a window manager.
+     *
      * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
      * window size defined by the operating system. It makes the execution of the tests non-deterministic.
      *
@@ -18340,6 +18343,9 @@ export interface BrowserType<Unused = {}> {
      * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
      * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
      * fullscreen mode or trigger the web Fullscreen API.
+     *
+     * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+     * fixed viewport if you need consistent page dimensions without a window manager.
      *
      * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
      * window size defined by the operating system. It makes the execution of the tests non-deterministic.
@@ -25667,6 +25673,9 @@ export interface AndroidDevice {
      * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
      * fullscreen mode or trigger the web Fullscreen API.
      *
+     * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+     * fixed viewport if you need consistent page dimensions without a window manager.
+     *
      * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
      * window size defined by the operating system. It makes the execution of the tests non-deterministic.
      *
@@ -27024,6 +27033,9 @@ export interface BrowserContextOptions {
    * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
    * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
    * fullscreen mode or trigger the web Fullscreen API.
+   *
+   * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+   * fixed viewport if you need consistent page dimensions without a window manager.
    *
    * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
    * window size defined by the operating system. It makes the execution of the tests non-deterministic.
