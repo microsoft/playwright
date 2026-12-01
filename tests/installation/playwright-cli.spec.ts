@@ -18,8 +18,22 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 
-test('cli should work', async ({ exec, tmpWorkspace }) => {
+test('cli should work', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44476' } }, async ({ exec, tmpWorkspace }) => {
   await exec('npm i playwright');
+
+  await test.step('init-skills', async () => {
+    await exec('npx playwright init-skills --loop agents');
+    const skillDir = path.join(tmpWorkspace, '.agents', 'skills', 'playwright-component-testing');
+    for (const file of [
+      'references/gallery-spec.md',
+      'templates/react/Button.story.tsx',
+      'templates/react/button.spec.ts',
+      'templates/vue/Button.story.ts',
+      'templates/vue/button.spec.ts',
+    ])
+      expect(fs.existsSync(path.join(skillDir, file)), file).toBe(true);
+  });
+
   await exec('npx playwright install chromium');
 
   await test.step('codegen without arguments', async () => {
