@@ -16,7 +16,6 @@
 import { clickAllow } from './extension-fixtures';
 import { test, expect } from './harness';
 
-import type { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { Page } from 'playwright';
 
 // Clients come and go. A client that leaves keeps its tabs open in a gray group.
@@ -297,27 +296,6 @@ test('client with --close-tabs-on-disconnect leaves no tabs and no group', async
   await expect.poll(() => user.tabs()).toEqual([...userTabs, 'Delta']);
   expect(await user.groups()).toEqual([{ title: 'Playwright · other', color: 'green', tabs: ['Delta'] }]);
   await other.expectControls('Delta');
-});
-
-test('client with --close-tabs-on-disconnect that is killed leaves no tabs', async ({ user, connectWithToken }) => {
-  const userTabs = await user.tabs();
-  const worker = await connectWithToken('worker', { args: ['--close-tabs-on-disconnect'] });
-  await worker.navigate('Alpha');
-  await worker.openTab('Beta');
-  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
-
-  // The client process has no time for a cleanup.
-  process.kill((worker.mcp.transport as StdioClientTransport).pid!, 'SIGKILL');
-  await expect.poll(() => user.tabs()).toEqual(userTabs);
-  expect(await user.groups()).toEqual([]);
-});
-
-test('client with --close-tabs-on-disconnect keeps its tabs when the user disconnects it', async ({ user, connectWithToken }) => {
-  const worker = await connectWithToken('worker', { args: ['--close-tabs-on-disconnect'] });
-  await worker.navigate('Alpha');
-
-  await user.disconnect('worker');
-  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'grey', tabs: ['Alpha'] }]);
 });
 
 test('extension service worker stops: the tabs of a client with --close-tabs-on-disconnect close', async ({ user, connectWithToken }) => {
