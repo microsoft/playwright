@@ -26326,6 +26326,8 @@ export interface ConnectOverCDPOptions {
    * - `x-playwright-extension-tab-group-color` - the color of the tab group: `green`, `blue`, `purple`, `orange`,
    *   `pink`, `cyan`, `yellow` or `red`.
    * - `x-playwright-extension-background` - pass `true` to keep the tabs from becoming active.
+   * - `x-playwright-extension-close-tabs-on-disconnect` - pass `true` to close the tabs of the connection when the
+   *   client disconnects. This includes the tabs that the user picked for the connection.
    */
   headers?: { [key: string]: string; };
 

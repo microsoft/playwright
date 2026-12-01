@@ -23,7 +23,9 @@ import type { GroupColor } from './types';
 // Green first, so a lone client keeps the familiar look. Grey marks a group that its client left.
 const CLIENT_COLORS: GroupColor[] = ['green', 'blue', 'purple', 'orange', 'pink', 'cyan', 'yellow', 'red'];
 const ORPHAN_COLOR: GroupColor = 'grey';
-const STORAGE_KEY = 'clientGroupIds';
+const STORAGE_KEY = 'clientGroups';
+
+type RecordedGroup = { groupId: number, closeTabs: boolean };
 
 class ClientTabGroup {
   readonly color: GroupColor;
@@ -162,14 +164,18 @@ export class TabGroupManager {
   }
 
   private async _recordClientGroups(): Promise<void> {
-    const groupIds = [...this._groups.values()].map(group => group.groupId).filter(groupId => groupId !== undefined);
-    await chrome.storage.session.set({ [STORAGE_KEY]: groupIds });
+    const groups: RecordedGroup[] = [];
+    for (const [session, group] of this._groups) {
+      if (group.groupId !== undefined)
+        groups.push({ groupId: group.groupId, closeTabs: session.options.closeTabsOnDisconnect });
+    }
+    await chrome.storage.session.set({ [STORAGE_KEY]: groups });
   }
 
   // A new service worker has no sessions, so the client groups it finds have no client.
   private async _orphanGroupsOfPreviousServiceWorker(): Promise<void> {
-    const { [STORAGE_KEY]: groupIds = [] } = await chrome.storage.session.get(STORAGE_KEY);
-    await Promise.all((groupIds as number[]).map(markOrphan));
+    const { [STORAGE_KEY]: groups = [] } = await chrome.storage.session.get(STORAGE_KEY);
+    await Promise.all((groups as RecordedGroup[]).map(group => group.closeTabs ? closeTabsOfGroup(group.groupId) : markOrphan(group.groupId)));
     await chrome.storage.session.remove(STORAGE_KEY);
   }
 }
@@ -177,6 +183,11 @@ export class TabGroupManager {
 async function markOrphan(groupId: number): Promise<void> {
   // The group can be gone already.
   await changeGroups(() => chrome.tabGroups.update(groupId, { color: ORPHAN_COLOR })).catch(() => {});
+}
+
+async function closeTabsOfGroup(groupId: number): Promise<void> {
+  const tabs = await chrome.tabs.query({ groupId });
+  await Promise.all(tabs.map(tab => chrome.tabs.remove(tab.id!).catch(() => {})));
 }
 
 let pendingGroupChanges: Promise<unknown> = Promise.resolve();

@@ -137,6 +137,12 @@ export type Config = {
    */
   background?: boolean;
 
+  /**
+   * Close the tabs of the session when the client disconnects from the extension.
+   * This includes the tabs that the user picked for the session. Defaults to false.
+   */
+  closeTabsOnDisconnect?: boolean;
+
   server?: {
     /**
      * The port to listen on for SSE or MCP transport.

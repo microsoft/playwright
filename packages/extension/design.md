@@ -134,6 +134,7 @@ The relay starts the browser with `connect.html` and these parameters:
 | `tabGroupTitle` | Optional title of the group. The default is `Playwright · <client name>`. |
 | `tabGroupColor` | Optional color: `green`, `blue`, `purple`, `orange`, `pink`, `cyan`, `yellow` or `red`. The default is the first of these, in this order, that no other client group has. `grey` is refused, because it marks a group that its client left. |
 | `background` | `true` if the tabs of the client must not become active |
+| `closeTabsOnDisconnect` | `true` if the tabs of the session must close when the session closes |
 
 The endpoint of `connectOverCDP` tells which browser profile to connect to: `extension://<channel>[/<profile directory>][?userDataDir=<path>&executablePath=<path>]`, for example `extension://chrome/Profile 1`.
 
@@ -154,8 +155,9 @@ The client gives the other values to the relay in the headers of `connectOverCDP
 | `x-playwright-extension-tab-group-title` | The title of the group |
 | `x-playwright-extension-tab-group-color` | The color of the group |
 | `x-playwright-extension-background` | `true` if the tabs of the client must not become active |
+| `x-playwright-extension-close-tabs-on-disconnect` | `true` if the tabs of the session must close when the session closes |
 
-The MCP server has the options `--session-name`, `--session-color`, `--no-tab-group` and `--background`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `chrome.tabs.remove` before the client stops, so the session leaves no gray group.
+The MCP server has the options `--session-name`, `--session-color`, `--no-tab-group`, `--background` and `--close-tabs-on-disconnect`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `chrome.tabs.remove` before the client stops, so the session leaves no gray group.
 
 ### Runtime messages
 
@@ -217,6 +219,11 @@ A session with no tabs stays open. The client opens a blank tab with `chrome.tab
 
 A client without grouping leaves no group. Its tabs become free and stay where they are.
 
+With `closeTabsOnDisconnect`, the extension closes the tabs of the session in step 2, after it releases them. Chrome removes the group with its last tab. The tabs stay open in two cases:
+
+- The user clicked Disconnect on the manage page. The session then closes as a session without the option.
+- The connection failed before the client got its tabs. The tabs that the user picked stay.
+
 ## Service worker
 
 The sessions, the owner table and the pending connect pages are in the memory of the service worker. Chrome stops an idle service worker after 30 seconds. Two timers prevent that:
@@ -228,7 +235,7 @@ Chrome starts a stopped service worker for each event that has a listener. Thus 
 
 If the service worker stops in spite of the timers, its sessions close, and the clients connect again on their next tool call. A new service worker has no sessions, so it cleans up what the previous one left, before it answers a message:
 
-- `TabGroupManager` records the ids of the client groups in `chrome.storage.session`. The new worker makes each recorded group gray.
+- `TabGroupManager` records the ids of the client groups in `chrome.storage.session`. The new worker makes each recorded group gray. It closes the tabs of a group that has `closeTabsOnDisconnect`. The tabs of a session without grouping stay open, because no record has them.
 - The new worker detaches the debuggers that the previous worker left attached, and clears their badges. The debugger of another tool stays attached.
 
 The cleanup runs when the new worker starts, which is at the next runtime message. Until then, the group keeps the color of its client.
