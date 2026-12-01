@@ -216,6 +216,7 @@ it('HE-011 should not override viewport size when passed null', async function({
 
 it.describe('maximized viewport', () => {
   it.skip(({ isBidi }) => isBidi, 'maximized viewport is not supported by BiDi');
+  const noWindowManager = process.env.PWTEST_NO_WINDOW_MANAGER === '1';
 
   async function windowIsMaximized(page: Page, browserName: string) {
     const useScreenHeight = browserName === 'firefox' && process.platform === 'darwin';
@@ -227,6 +228,7 @@ it.describe('maximized viewport', () => {
   }
 
   it('HE-017 should create context in maximized window without entering fullscreen', async ({ browser, browserName }) => {
+    it.skip(noWindowManager, 'native maximization requires a window manager');
     const context = await browser.newContext({ viewport: 'maximized' });
     const page = await context.newPage();
     expect(await windowIsMaximized(page, browserName)).toBe(true);
@@ -235,6 +237,7 @@ it.describe('maximized viewport', () => {
   });
 
   it('HE-018 should open shift-clicked links in maximized windows', async ({ browser, browserName, server }) => {
+    it.skip(noWindowManager, 'native maximization requires a window manager');
     const context = await browser.newContext({ viewport: 'maximized' });
     const page = await context.newPage();
     await page.setContent(`<a href="${server.EMPTY_PAGE}">link</a>`);
@@ -262,6 +265,7 @@ it.describe('maximized viewport', () => {
   it('HE-020 should override maximized viewport when resizing a page', {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/1086' },
   }, async ({ browser, browserName }) => {
+    it.skip(noWindowManager, 'native maximization requires a window manager');
     const context = await browser.newContext({ viewport: 'maximized' });
     const page = await context.newPage();
     expect(await windowIsMaximized(page, browserName)).toBe(true);
@@ -279,6 +283,7 @@ it.describe('maximized viewport', () => {
   });
 
   it('HE-021 should launch persistent context in maximized window', async ({ browserName, launchPersistent }) => {
+    it.skip(noWindowManager, 'native maximization requires a window manager');
     const { page } = await launchPersistent({ viewport: 'maximized' });
     expect(await windowIsMaximized(page, browserName)).toBe(true);
   });
