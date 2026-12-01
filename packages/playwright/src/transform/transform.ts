@@ -203,6 +203,7 @@ export function resolveHook(filename: string, specifier: string): string | undef
         if (existing) {
           longestPrefixLength = keyPrefix.length;
           pathMatchedByLongestPrefix = existing;
+          break;
         }
       }
     }
