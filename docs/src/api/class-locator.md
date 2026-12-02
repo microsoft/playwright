@@ -242,7 +242,7 @@ Defaults to `false`.
 
 ## async method: Locator.ariaSnapshotJSON
 * since: v1.63
-* langs: js
+* langs: js, csharp
 - returns: <[Serializable]>
 
 Captures the aria snapshot of the given element as a free form JSON object.
@@ -251,6 +251,10 @@ Captures the aria snapshot of the given element as a free form JSON object.
 
 ```js
 await page.getByRole('list').ariaSnapshotJSON();
+```
+
+```csharp
+await page.GetByRole(AriaRole.List).AriaSnapshotJSONAsync();
 ```
 
 **Details**
@@ -266,6 +270,11 @@ The result is a list of nodes, each node being an object with the following prop
 * `ref` Element reference for AI-optimized snapshots.
 * `cursor` Set to `"pointer"` for clickable elements in AI-optimized snapshots.
 * `box` Bounding box of the element when [`option: Locator.ariaSnapshotJSON.boxes`] is set.
+
+## async method: Locator.ariaSnapshotJSON
+* since: v1.63
+* langs: csharp
+- returns: <[string]>
 
 ### option: Locator.ariaSnapshotJSON.mode
 * since: v1.63

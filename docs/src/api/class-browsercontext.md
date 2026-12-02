@@ -1498,7 +1498,7 @@ its geolocation.
 
 ## async method: BrowserContext.setHTTPCredentials
 * since: v1.8
-* langs: js
+* langs: js, csharp
 
 Sets the credentials for HTTP authentication for this browser context.
 
@@ -1514,6 +1514,10 @@ Browsers may cache credentials per origin after a successful authentication, so 
   - `origin` ?<[string]> Restrain sending http credentials on specific origin (scheme://host:port).
 
 Pass an array to use different credentials for different origins. The first entry that matches the request origin is used, and entries with no origin match any request.
+
+### param: BrowserContext.setHTTPCredentials.httpCredentials = %%-context-option-httpcredentials-%%
+* since: v1.66
+* langs: csharp
 
 ## async method: BrowserContext.setOffline
 * since: v1.8

@@ -91,6 +91,23 @@ session.on('event', ({ method, params }) => {
 });
 ```
 
+## event: CDPSession.event
+* since: v1.66
+* langs: csharp
+  - alias-csharp: AnyEvent
+- argument: "CDPEvent" <[Object]>
+  - `method` <[string]> CDP event name.
+  - `params` ?<[JsonElement]> CDP event parameters.
+
+Emitted for every CDP event received from the session. Allows subscribing to all CDP events at once without knowing
+their names ahead of time.
+
+**Usage**
+
+```csharp
+session.AnyEvent += (_, e) => Console.WriteLine($"CDP event: {e.Method} {e.Params}");
+```
+
 ## async method: CDPSession.detach
 * since: v1.8
 
