@@ -127,7 +127,7 @@ export class CRPage implements PageDelegate {
         () => this._page.reportAsNew(this._opener?._page, undefined),
         error => {
           debugLogger.log('error', `Failed to initialize page ${targetId}: ${error?.stack || error}`);
-          this._page.reportAsNew(this._opener?._page, error);
+          return this._page.reportAsNew(this._opener?._page, error);
         });
   }
 
