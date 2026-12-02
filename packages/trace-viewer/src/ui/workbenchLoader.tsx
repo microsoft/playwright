@@ -68,6 +68,9 @@ export const WorkbenchLoader: React.FunctionComponent<{
     return () => document.removeEventListener('paste', listener);
   });
   React.useEffect(() => {
+    // Only a hosted viewer takes a trace from the page that embeds or opens it.
+    if (new URL(window.location.href).searchParams.has('localServer'))
+      return;
     const listener = (e: MessageEvent) => {
       const { method, params } = e.data;
 

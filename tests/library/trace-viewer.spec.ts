@@ -25,7 +25,7 @@ import path from 'path';
 import type http from 'http';
 import { pathToFileURL } from 'url';
 import { expect, playwrightTest } from '../config/browserTest';
-import type { FrameLocator, Locator } from '@playwright/test';
+import type { FrameLocator, Locator, Page } from '@playwright/test';
 import { parseTrace, rafraf, roundBox } from '../config/utils';
 
 const test = playwrightTest.extend<TraceViewerFixtures>(traceViewerFixtures);
@@ -2322,9 +2322,16 @@ test('TV-101 should force aria mode when there are no dom snapshots', async ({ r
   await expect(traceViewer.displayAriaSetting).toBeChecked({ checked: true });
 });
 
+// A hosted viewer has no localServer parameter.
+function hostedViewerURL(traceViewer: { page: Page }) {
+  const url = new URL(traceViewer.page.url());
+  url.searchParams.delete('localServer');
+  return url.toString();
+}
+
 test('TV-102 should notify parent when ready to receive messages', async ({ browser, server, showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  const traceViewerURL = traceViewer.page.url();
+  const traceViewerURL = hostedViewerURL(traceViewer);
   await using context = await browser.newContext();
   const host = await context.newPage();
   await host.goto(server.EMPTY_PAGE);
@@ -2355,7 +2362,7 @@ test('TV-102 should notify parent when ready to receive messages', async ({ brow
 
 test('TV-103 should render blob trace received from opener', async ({ browser, server, showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  const traceViewerURL = traceViewer.page.url();
+  const traceViewerURL = hostedViewerURL(traceViewer);
   await using context = await browser.newContext();
   const opener = await context.newPage();
   await opener.goto(server.EMPTY_PAGE);
@@ -2418,6 +2425,7 @@ test('TV-103 should render blob trace received from opener', async ({ browser, s
 
 test("TV-104 shouldn't render not-blob trace received from message", async ({ showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
+  await traceViewer.page.goto(hostedViewerURL(traceViewer));
 
   await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
   await expect(traceViewer.actionTitles).not.toBeVisible();
