@@ -119,12 +119,16 @@ Either a predicate that receives an event or an options object. Optional.
 
 ## async method: WebSocket.waitForFrameReceived
 * since: v1.10
-* langs: java
+* langs: java, csharp
+  - alias-csharp: RunAndWaitForFrameReceived
 - returns: <[WebSocketFrame]>
 
-Performs action and waits for a frame to be sent. If predicate is provided, it passes
+Performs action and waits for a frame to be received. If predicate is provided, it passes
 [WebSocketFrame] value into the `predicate` function and waits for `predicate(webSocketFrame)` to return a truthy value.
 Will throw an error if the WebSocket or Page is closed before the frame is received.
+
+### param: WebSocket.waitForFrameReceived.action = %%-csharp-wait-for-event-action-%%
+* since: v1.66
 
 ### option: WebSocket.waitForFrameReceived.predicate
 * since: v1.9
@@ -141,12 +145,16 @@ Receives the [WebSocketFrame] object and resolves to truthy value when the waiti
 
 ## async method: WebSocket.waitForFrameSent
 * since: v1.10
-* langs: java
+* langs: java, csharp
+  - alias-csharp: RunAndWaitForFrameSent
 - returns: <[WebSocketFrame]>
 
 Performs action and waits for a frame to be sent. If predicate is provided, it passes
 [WebSocketFrame] value into the `predicate` function and waits for `predicate(webSocketFrame)` to return a truthy value.
 Will throw an error if the WebSocket or Page is closed before the frame is sent.
+
+### param: WebSocket.waitForFrameSent.action = %%-csharp-wait-for-event-action-%%
+* since: v1.66
 
 ### option: WebSocket.waitForFrameSent.predicate
 * since: v1.9

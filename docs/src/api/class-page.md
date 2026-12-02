@@ -2889,7 +2889,6 @@ Controls which messages are returned:
 
 ## async method: Page.pageErrors
 * since: v1.56
-* langs: js, python
 - returns: <[Array]<[Error]>>
 
 Returns up to (currently) 200 last page errors from this page. See [`event: Page.pageError`] for more details.
@@ -2898,8 +2897,6 @@ Returns up to (currently) 200 last page errors from this page. See [`event: Page
 * since: v1.56
 * langs: csharp, java
 - returns: <[Array]<[string]>>
-
-Returns up to (currently) 200 last page errors from this page. See [`event: Page.pageError`] for more details.
 
 ### option: Page.pageErrors.filter
 * since: v1.59
@@ -4475,12 +4472,16 @@ Defaults to `false`.
 
 ## async method: Page.ariaSnapshotJSON
 * since: v1.63
-* langs: js
 - returns: <[Serializable]>
 
 Captures the aria snapshot of the page as a free form JSON object.
 Returns the same tree as [`method: Page.ariaSnapshot`], serialized as a JSON value instead of YAML markup.
 See [`method: Locator.ariaSnapshotJSON`] for the details of the format.
+
+## async method: Page.ariaSnapshotJSON
+* since: v1.63
+* langs: csharp, java
+- returns: <[string]>
 
 ### option: Page.ariaSnapshotJSON.mode
 * since: v1.63
