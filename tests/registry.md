@@ -2252,6 +2252,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EV-135` | `page/page-evaluate-no-stall.spec.ts` | should work |
 | `EV-136` | `page/page-evaluate-no-stall.spec.ts` | should throw while pending navigation |
 | `EV-137` | `page/page-evaluate-no-stall.spec.ts` | should throw when no main execution context |
+| `EV-138` | `page/page-evaluate.spec.ts` | should pass a deeply nested argument |
 
 ### EX — Expect
 
@@ -5059,6 +5060,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-030` | `page/page-localstorage.spec.ts` | localStorage and sessionStorage are independent |
 | `ST-031` | `page/page-localstorage.spec.ts` | storage methods are scoped to the current origin |
 | `ST-032` | `page/page-cache-storage.spec.ts` | CacheStorage entry should survive page.reload() |
+| `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
 
 ### TA — Tap
 

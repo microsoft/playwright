@@ -16,6 +16,8 @@
 
 import { parseEvaluationResultValue, serializeAsCallArgument } from '@isomorphic/utilityScriptSerializers';
 
+import type { SerializedValue } from '@isomorphic/utilityScriptSerializers';
+
 // Keep in sync with eslint.config.mjs
 export type Builtins = {
   setTimeout: Window['setTimeout'],
@@ -65,9 +67,7 @@ export class UtilityScript {
       (global as any).builtins = this.builtins;
   }
 
-  evaluate(isFunction: boolean | undefined, returnByValue: boolean, expression: string, argCount: number, ...argsAndHandles: any[]) {
-    const args = argsAndHandles.slice(0, argCount);
-    const handles = argsAndHandles.slice(argCount);
+  evaluate(isFunction: boolean | undefined, returnByValue: boolean, expression: string, args: SerializedValue[], handles: any[]) {
     const parameters = [];
     for (let i = 0; i < args.length; i++)
       parameters[i] = parseEvaluationResultValue(args[i], handles);
@@ -95,7 +95,7 @@ export class UtilityScript {
     return returnByValue ? this._jsonValueNoThrow(result) : result;
   }
 
-  jsonValue(returnByValue: true, value: any) {
+  jsonValue(value: any) {
     // Special handling of undefined to work-around multi-step returnByValue handling in WebKit.
     if (value === undefined)
       return undefined;
@@ -104,7 +104,7 @@ export class UtilityScript {
 
   private _jsonValueNoThrow(value: any) {
     try {
-      return this.jsonValue(true, value);
+      return this.jsonValue(value);
     } catch (e) {
       return undefined;
     }

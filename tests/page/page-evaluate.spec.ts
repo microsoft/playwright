@@ -276,6 +276,15 @@ it('EV-032 should return complex objects', async ({ page }) => {
   expect(result).toEqual(object);
 });
 
+it('EV-138 should pass a deeply nested argument', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44060' }
+}, async ({ page }) => {
+  let argument: unknown = 0;
+  for (let i = 0; i < 100; i++)
+    argument = { children: [argument] };
+  expect(await page.evaluate(value => JSON.stringify(value), argument)).toBe(JSON.stringify(argument));
+});
+
 it('EV-033 should return NaN', async ({ page }) => {
   const result = await page.evaluate(() => NaN);
   expect(Object.is(result, NaN)).toBe(true);
@@ -456,6 +465,8 @@ it('EV-046 should properly serialize window.performance object', async ({ page }
 
 it('EV-047 should return undefined for non-serializable objects', async ({ page }) => {
   expect(await page.evaluate(() => function() {})).toBe(undefined);
+  expect(await page.evaluate(() => [function() {}, 1])).toStrictEqual([undefined, 1]);
+  expect(await page.evaluate(() => ({ f: function() {}, n: 1 }))).toStrictEqual({ f: undefined, n: 1 });
 });
 
 it('EV-048 should throw for too deep reference chain', {
@@ -484,7 +495,7 @@ it('EV-049 should throw for too deep reference chain 2', {
     for (let i = 0; i < depth; i++)
       node = { child: node };
     return node;
-  }, 200)).rejects.toThrow('Cannot serialize result: object reference chain is too long.');
+  }, 400)).rejects.toThrow('Cannot serialize result: object reference chain is too long.');
 });
 
 it('EV-050 should throw usable message for unserializable shallow function', async ({ page }) => {
