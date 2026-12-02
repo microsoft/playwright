@@ -670,6 +670,41 @@ test('should throw when workers is an invalid percentage via CLI (regression for
   expect(result.output).toContain('Workers abc% must be a number or percentage.');
 });
 
+test('should validate non-negative CLI options', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44488' } }, async ({ runInlineTest }) => {
+  const invalidOptions = {
+    'retries': 'abc',
+    'timeout': '-5',
+    'repeat-each': '5ms',
+    'max-failures': '',
+    'global-timeout': 'Infinity',
+  };
+  for (const [option, value] of Object.entries(invalidOptions)) {
+    const result = await runInlineTest({
+      'a.test.ts': `
+        import { test } from '@playwright/test';
+        test('pass', () => {});
+      `,
+    }, { [option]: value });
+    expect.soft(result.exitCode, `--${option}=${value}`).toBe(1);
+    expect.soft(result.output).toContain(`--${option} must be a non-negative number`);
+  }
+
+  const result = await runInlineTest({}, {
+    'retries': 0,
+    'timeout': 0,
+    'repeat-each': 0,
+    'max-failures': 0,
+    'global-timeout': 0,
+    'pass-with-no-tests': true,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.report.config).toMatchObject({
+    globalTimeout: 0,
+    maxFailures: 0,
+    projects: [{ repeatEach: 0, retries: 0, timeout: 0 }],
+  });
+});
+
 test('should work with undefined values and base', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
