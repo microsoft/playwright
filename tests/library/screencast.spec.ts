@@ -20,6 +20,7 @@ import { expect, browserTest as test } from '../config/browserTest';
 import { ensureSomeFrames } from '../config/utils';
 import { kTargetClosedErrorMessage } from '../config/errors';
 import { VideoPlayer } from './videoPlayer';
+import { registry } from '../../packages/playwright-core/lib/coreBundle';
 
 test.skip(({ mode }) => mode !== 'default', 'screencast is not available in remote mode');
 test.skip(({ video }) => video === 'on', 'conflicts with built-in video recording');
@@ -293,6 +294,32 @@ test('SC-015 start dispose stops recording', async ({ browser }, testInfo) => {
   await disposable.dispose();
   expectRedFrames(videoPath, size);
   await context.close();
+});
+
+test('SC-039 start should allow retry after ffmpeg is installed', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44485' },
+}, async ({ browserType, startRemoteServer, headless, server }, testInfo) => {
+  const browsersPath = testInfo.outputPath('browsers');
+  const remoteServer = await startRemoteServer('run-server', { env: { PLAYWRIGHT_BROWSERS_PATH: browsersPath } });
+  const browser = await browserType.connect(remoteServer.wsEndpoint(), {
+    launchOptions: { executablePath: browserType.executablePath(), headless },
+  });
+  const page = await browser.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  const videoPath = testInfo.outputPath('video.webm');
+  await expect(page.screencast.start({ path: videoPath, onFrame: () => {} })).rejects.toThrow('Executable doesn\'t exist');
+
+  const ffmpeg = registry.registry.findExecutable('ffmpeg')!;
+  const executablePath = ffmpeg.executablePath()!;
+  const installedPath = path.join(browsersPath, path.basename(ffmpeg.directory!), path.relative(ffmpeg.directory!, executablePath));
+  await fs.promises.mkdir(path.dirname(installedPath), { recursive: true });
+  await fs.promises.copyFile(executablePath, installedPath);
+
+  await page.screencast.start({ path: videoPath });
+  await ensureSomeFrames(page);
+  await page.screencast.stop();
+  expect(new VideoPlayer(videoPath).frames).toBeGreaterThan(0);
+  await browser.close();
 });
 
 type Pixel = { r: number, g: number, b: number, alpha: number };

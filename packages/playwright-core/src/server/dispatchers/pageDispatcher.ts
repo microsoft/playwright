@@ -419,7 +419,12 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     let artifact: Artifact | undefined;
     if (params.record) {
       this._videoRecorder = new VideoRecorder(this._page.screencast);
-      artifact = this._videoRecorder.start(params);
+      try {
+        artifact = this._videoRecorder.start(params);
+      } catch (error) {
+        await this.screencastStop({}, progress);
+        throw error;
+      }
     }
     return { artifact: artifact ? createVideoDispatcher(this.parentScope(), artifact) : undefined };
   }

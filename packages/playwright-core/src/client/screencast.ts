@@ -57,7 +57,11 @@ export class Screencast implements api.Screencast {
       fps: options.fps,
       sendFrames: !!options.onFrame,
       record: !!options.path,
-    }, kNoTimeout);
+    }, kNoTimeout).catch(error => {
+      this._started = false;
+      this._onFrame = null;
+      throw error;
+    });
     if (result.artifact) {
       this._artifact = Artifact.from(result.artifact);
       this._savePath = options.path;
