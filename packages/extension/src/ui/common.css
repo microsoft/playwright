@@ -332,7 +332,6 @@ body {
   text-overflow: ellipsis;
 }
 
-.tab-item.setting .tab-title,
-.tab-item.setting .tab-url {
+.tab-item.setting .tab-title {
   white-space: normal;
 }
