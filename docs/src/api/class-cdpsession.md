@@ -75,7 +75,7 @@ Emitted when the session is closed, either because the target was closed or `ses
 
 ## event: CDPSession.event
 * since: v1.59
-* langs: js
+* langs: js, python
 - argument: <[Object]>
   - `method` <[string]> CDP event name.
   - `params` ?<[Object]> CDP event parameters.
@@ -89,6 +89,14 @@ their names ahead of time.
 session.on('event', ({ method, params }) => {
   console.log(`CDP event: ${method}`, params);
 });
+```
+
+```python async
+session.on("event", lambda event: print("CDP event:", event["method"], event.get("params")))
+```
+
+```python sync
+session.on("event", lambda event: print("CDP event:", event["method"], event.get("params")))
 ```
 
 ## event: CDPSession.event
@@ -106,6 +114,22 @@ their names ahead of time.
 
 ```csharp
 session.AnyEvent += (_, e) => Console.WriteLine($"CDP event: {e.Method} {e.Params}");
+```
+
+## event: CDPSession.event
+* since: v1.66
+* langs: java
+- argument: "CDPEvent" <[Object]>
+  - `method` <[string]> CDP event name.
+  - `params` ?<[JsonObject]> CDP event parameters.
+
+Emitted for every CDP event received from the session. Allows subscribing to all CDP events at once without knowing
+their names ahead of time.
+
+**Usage**
+
+```java
+session.onEvent(event -> System.out.println("CDP event: " + event.method + " " + event.params));
 ```
 
 ## async method: CDPSession.detach

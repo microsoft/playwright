@@ -4472,7 +4472,6 @@ Defaults to `false`.
 
 ## async method: Page.ariaSnapshotJSON
 * since: v1.63
-* langs: js, csharp
 - returns: <[Serializable]>
 
 Captures the aria snapshot of the page as a free form JSON object.
@@ -4481,7 +4480,7 @@ See [`method: Locator.ariaSnapshotJSON`] for the details of the format.
 
 ## async method: Page.ariaSnapshotJSON
 * since: v1.63
-* langs: csharp
+* langs: csharp, java
 - returns: <[string]>
 
 ### option: Page.ariaSnapshotJSON.mode

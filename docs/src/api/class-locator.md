@@ -242,7 +242,6 @@ Defaults to `false`.
 
 ## async method: Locator.ariaSnapshotJSON
 * since: v1.63
-* langs: js, csharp
 - returns: <[Serializable]>
 
 Captures the aria snapshot of the given element as a free form JSON object.
@@ -251,6 +250,18 @@ Captures the aria snapshot of the given element as a free form JSON object.
 
 ```js
 await page.getByRole('list').ariaSnapshotJSON();
+```
+
+```java
+page.getByRole(AriaRole.LIST).ariaSnapshotJSON();
+```
+
+```python async
+await page.get_by_role("list").aria_snapshot_json()
+```
+
+```python sync
+page.get_by_role("list").aria_snapshot_json()
 ```
 
 ```csharp
@@ -273,7 +284,7 @@ The result is a list of nodes, each node being an object with the following prop
 
 ## async method: Locator.ariaSnapshotJSON
 * since: v1.63
-* langs: csharp
+* langs: csharp, java
 - returns: <[string]>
 
 ### option: Locator.ariaSnapshotJSON.mode
