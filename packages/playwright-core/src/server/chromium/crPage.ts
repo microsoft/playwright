@@ -145,7 +145,7 @@ export class CRPage implements PageDelegate {
     }));
   }
 
-  isLocalRoot(frameId: string): boolean {
+  _isLocalRoot(frameId: string): boolean {
     return !!this.localRootSession(frameId);
   }
 
@@ -782,7 +782,7 @@ class FrameSession {
   }
 
   _onFrameDetached(frameId: string, reason: 'remove' | 'swap') {
-    if (this._crPage.isLocalRoot(frameId)) {
+    if (this._crPage._isLocalRoot(frameId)) {
       // This is a local -> remote frame transition, where
       // Page.frameDetached arrives after Target.attachedToTarget.
       // We've already handled the new target and frame reattach - nothing to do here.

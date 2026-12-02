@@ -641,7 +641,7 @@ export class CRBrowserContext extends BrowserContext<CREventsMap> {
     if (page instanceof Page) {
       targetId = (page.delegate as CRPage)._targetId;
     } else if (page instanceof Frame) {
-      const session = (page._page.delegate as CRPage)._sessions.get(page._id);
+      const session = (page._page.delegate as CRPage).localRootSession(page._id);
       if (!session)
         throw new Error(`This frame does not have a separate CDP session, it is a part of the parent frame's session`);
       targetId = session._targetId;
