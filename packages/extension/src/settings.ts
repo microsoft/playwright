@@ -23,9 +23,13 @@ export type Settings = {
 const STORAGE_KEY = 'settings';
 const defaultSettings: Settings = { tabGroup: true, closeTabsOnDisconnect: false };
 
+function withDefaults(stored: unknown): Settings {
+  return { ...defaultSettings, ...stored as Partial<Settings> };
+}
+
 export async function loadSettings(): Promise<Settings> {
   const { [STORAGE_KEY]: stored } = await chrome.storage.local.get(STORAGE_KEY);
-  return { ...defaultSettings, ...stored as Partial<Settings> };
+  return withDefaults(stored);
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
@@ -46,8 +50,13 @@ export class SettingsStore {
       if (!changes[STORAGE_KEY])
         return;
       await this.ready;
-      this.current = { ...defaultSettings, ...changes[STORAGE_KEY].newValue as Partial<Settings> };
+      this.current = withDefaults(changes[STORAGE_KEY].newValue);
       this.onChange?.();
     });
+  }
+
+  // The tabs of a client close when the client or the user asks for it.
+  closesTabs(clientOption: boolean): boolean {
+    return clientOption || this.current.closeTabsOnDisconnect;
   }
 }

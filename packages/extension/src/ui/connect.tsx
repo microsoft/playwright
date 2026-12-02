@@ -104,8 +104,9 @@ const ConnectApp: React.FC = () => {
 
       const token = params.get('token');
       if (!token) {
-        setGroupsTabs((await loadSettings()).tabGroup);
-        setCandidates(await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' }));
+        const [settings, candidates] = await Promise.all([loadSettings(), chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' })]);
+        setGroupsTabs(settings.tabGroup);
+        setCandidates(candidates);
         return;
       }
       // With a token, this page becomes the blank tab of the client; keep the token out of its history.

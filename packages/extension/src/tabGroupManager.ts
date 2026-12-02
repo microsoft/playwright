@@ -87,10 +87,10 @@ export class TabGroupManager {
   constructor(registry: TabRegistry, listeners: ChromeListeners, settings: SettingsStore) {
     this._registry = registry;
     this._settings = settings;
-    this.ready = settings.ready.then(() => {
+    const enabledReady = settings.ready.then(() => {
       this._enabled = settings.current.tabGroup;
-      return this._orphanGroupsOfPreviousServiceWorker();
     });
+    this.ready = Promise.all([enabledReady, this._orphanGroupsOfPreviousServiceWorker()]).then(() => {});
     settings.onChange = () => {
       // One change at a time, so that the last change wins.
       this._settingChange = this._settingChange.then(() => this._setEnabled(settings.current.tabGroup));
@@ -185,9 +185,11 @@ export class TabGroupManager {
       return;
     this._enabled = enabled;
     for (const [session, group] of this._groups) {
-      if (!enabled)
+      if (!enabled) {
         await group.dissolve();
-      for (const tabId of enabled ? this._registry.tabIdsOf(session) : [])
+        continue;
+      }
+      for (const tabId of this._registry.tabIdsOf(session))
         await group.add(tabId).catch(() => {});
     }
     await this._recordClientGroups();
@@ -216,8 +218,8 @@ export class TabGroupManager {
 
   // A new service worker has no sessions, so the client groups it finds have no client.
   private async _orphanGroupsOfPreviousServiceWorker(): Promise<void> {
-    const { [STORAGE_KEY]: groups = [] } = await chrome.storage.session.get(STORAGE_KEY);
-    await Promise.all((groups as RecordedGroup[]).map(group => group.closeTabs || this._settings.current.closeTabsOnDisconnect ? closeTabsOfGroup(group.groupId) : markOrphan(group.groupId)));
+    const [{ [STORAGE_KEY]: groups = [] }] = await Promise.all([chrome.storage.session.get(STORAGE_KEY), this._settings.ready]);
+    await Promise.all((groups as RecordedGroup[]).map(group => this._settings.closesTabs(group.closeTabs) ? closeTabsOfGroup(group.groupId) : markOrphan(group.groupId)));
     await chrome.storage.session.remove(STORAGE_KEY);
   }
 }

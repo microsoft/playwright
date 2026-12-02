@@ -34,7 +34,7 @@ class Extension {
     const registry = new TabRegistry(listeners);
     const settings = new SettingsStore();
     const groups = new TabGroupManager(registry, listeners, settings);
-    this._ready = Promise.all([registry.ready, groups.ready]);
+    this._ready = Promise.all([settings.ready, registry.ready, groups.ready]);
     this._picker = new TabPicker(registry, groups);
     this._broker = new ConnectionBroker(registry, groups, this._picker, listeners, settings);
     chrome.runtime.onMessage.addListener(this._onMessage.bind(this));

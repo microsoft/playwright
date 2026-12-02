@@ -244,7 +244,7 @@ Chrome starts a stopped service worker for each event that has a listener. Thus 
 
 If the service worker stops in spite of the timers, its sessions close, and the clients connect again on their next tool call. A new service worker has no sessions, so it cleans up what the previous one left, before it answers a message:
 
-- `TabGroupManager` records the ids of the client groups in `chrome.storage.session`. The new worker makes each recorded group gray. It closes the tabs of a group that has `closeTabsOnDisconnect`. The tabs of a session without grouping stay open, because no record has them.
+- `TabGroupManager` records the ids of the client groups in `chrome.storage.session`. The new worker makes each recorded group gray. It closes the tabs of a group that has `closeTabsOnDisconnect`, or of each group when that setting of the user is on. The tabs of a session without grouping stay open, because no record has them. This applies to all sessions when the grouping setting is off.
 - The new worker detaches the debuggers that the previous worker left attached, and clears their badges. The debugger of another tool stays attached.
 
 The cleanup runs when the new worker starts, which is at the next runtime message. Until then, the group keeps the color of its client.

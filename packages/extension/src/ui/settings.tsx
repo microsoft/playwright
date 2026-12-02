@@ -19,16 +19,10 @@ import { loadSettings, saveSettings } from '../settings';
 
 import type { Settings } from '../settings';
 
-const descriptions: { name: keyof Settings, title: string }[] = [
-  {
-    name: 'tabGroup',
-    title: 'Group the tabs of a client',
-  },
-  {
-    name: 'closeTabsOnDisconnect',
-    title: 'Close the tabs of a client when it disconnects',
-  },
-];
+const titles: Record<keyof Settings, string> = {
+  tabGroup: 'Group the tabs of a client',
+  closeTabsOnDisconnect: 'Close the tabs of a client when it disconnects',
+};
 
 export const SettingsSection: React.FC = () => {
   const [settings, setSettings] = useState<Settings>();
@@ -52,11 +46,11 @@ export const SettingsSection: React.FC = () => {
         <h2 className='card-title'>Settings</h2>
       </div>
       <div className='list'>
-        {descriptions.map(({ name, title }) => (
-          <label className='tab-item clickable setting' key={name}>
+        {(Object.keys(titles) as (keyof Settings)[]).map(name => (
+          <label className='tab-item clickable' key={name}>
             <input type='checkbox' className='tab-checkbox' checked={settings[name]} onChange={() => toggle(name)} />
             <div className='tab-content'>
-              <div className='tab-title'>{title}</div>
+              <div className='tab-title'>{titles[name]}</div>
             </div>
           </label>
         ))}

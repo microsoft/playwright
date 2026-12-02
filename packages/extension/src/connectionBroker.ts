@@ -76,7 +76,7 @@ export class ConnectionBroker {
     session.onClose = () => {
       this._sessions.delete(sessionId);
       this._didChangeActivity();
-      const closeTabs = session.canCloseTabs && (options.closeTabsOnDisconnect || this._settings.current.closeTabsOnDisconnect);
+      const closeTabs = session.canCloseTabs && this._settings.closesTabs(options.closeTabsOnDisconnect);
       const tabIds = closeTabs ? this._registry.tabIdsOf(session) : [];
       void this._registry.releaseAll(session);
       void this._groups.orphan(session);
