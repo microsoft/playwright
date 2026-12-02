@@ -141,3 +141,21 @@ it('BT-017 should allow await using', async ({ browserType, nodeVersion }) => {
   }
   expect(b.isConnected()).toBeFalsy();
 });
+
+it('BT-106 should remain responsive after a fresh-profile launch', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44495' },
+}, async ({ browserType, server }) => {
+  const browser = await browserType.launch();
+  const page = await browser.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  const durations: number[] = [];
+  const start = performance.now();
+  while (performance.now() - start < 3000) {
+    const before = performance.now();
+    await page.context().cookies();
+    durations.push(performance.now() - before);
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  await browser.close();
+  expect(Math.max(...durations)).toBeLessThan(1000);
+});
