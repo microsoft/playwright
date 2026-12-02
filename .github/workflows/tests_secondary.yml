@@ -35,6 +35,8 @@ jobs:
     - uses: ./.github/actions/run-test
       with:
         browsers-to-install: ${{ matrix.browser }} chromium
+        # The first launch of a browser is slow on the macOS 15 Intel bots.
+        setup-command: ${{ matrix.os == 'macos-15-large' && format('node utils/warm_up_browsers.js {0}', matrix.browser) || '' }}
         command: npm run test -- --project=${{ matrix.browser }}-*
         bot-name: "${{ matrix.browser }}-${{ matrix.os }}"
 

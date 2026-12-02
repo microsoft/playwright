@@ -196,6 +196,8 @@ jobs:
       with:
         node-version: 24
         browsers-to-install: chromium
+        # The first launch of a browser is slow on the macOS 15 Intel bots.
+        setup-command: ${{ matrix.runs-on == 'macos-15-large' && 'node utils/warm_up_browsers.js chromium' || '' }}
         command: npm run ctest ${{ matrix.mode == 'headed' && '-- --headed --workers=2' || '' }}
         bot-name: "chromium-roll-${{ matrix.runs-on }}-${{ matrix.mode }}"
 
