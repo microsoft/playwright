@@ -27,8 +27,8 @@ export class ClientSession {
   private _channel: Channel;
   private _registry: TabRegistry;
 
-  // True when the tabs of the session close with it.
-  closesTabs = false;
+  // False before the session initializes, and after the user ends it. Then its tabs stay.
+  canCloseTabs = false;
 
   onClose?: () => void;
 

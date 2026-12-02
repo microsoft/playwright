@@ -14,22 +14,16 @@
  * limitations under the License.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { loadSettings, saveSettings } from '../settings';
 
-// The settings of the user apply to each client. A client changes them for itself with its options.
-export type Settings = {
-  tabGroup: boolean;
-  closeTabsOnDisconnect: boolean;
-};
-
-const STORAGE_KEY = 'settings';
-const defaultSettings: Settings = { tabGroup: true, closeTabsOnDisconnect: false };
+import type { Settings } from '../settings';
 
 const descriptions: { name: keyof Settings, title: string, subtitle: string }[] = [
   {
     name: 'tabGroup',
     title: 'Group the tabs of a client',
-    subtitle: 'The tabs of a client are in a tab group that has its name. A client can turn this off for itself.',
+    subtitle: 'The tabs of a client are in a tab group that has its name. When off, the tab groups of the clients go away. A client can turn this off for itself.',
   },
   {
     name: 'closeTabsOnDisconnect',
@@ -38,21 +32,20 @@ const descriptions: { name: keyof Settings, title: string, subtitle: string }[] 
   },
 ];
 
-export function getSettings(): Settings {
-  try {
-    return { ...defaultSettings, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
-  } catch {
-    return defaultSettings;
-  }
-}
-
 export const SettingsSection: React.FC = () => {
-  const [settings, setSettings] = useState<Settings>(getSettings);
+  const [settings, setSettings] = useState<Settings>();
+
+  useEffect(() => {
+    void loadSettings().then(setSettings);
+  }, []);
+
+  if (!settings)
+    return null;
 
   const toggle = (name: keyof Settings) => {
     const changed = { ...settings, [name]: !settings[name] };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(changed));
     setSettings(changed);
+    void saveSettings(changed);
   };
 
   return (
@@ -60,7 +53,7 @@ export const SettingsSection: React.FC = () => {
       <div className='card-header'>
         <div>
           <h2 className='card-title'>Settings</h2>
-          <div className='muted'>The settings apply to the clients that connect after the change.</div>
+          <div className='muted'>A change applies at once, also to the clients that are connected.</div>
         </div>
       </div>
       <div className='list'>

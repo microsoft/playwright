@@ -17,6 +17,7 @@
 
 import type { ChromeListeners } from './chromeListeners';
 import type { ClientSession } from './clientSession';
+import type { SettingsStore } from './settings';
 import type { TabRegistry } from './tabRegistry';
 import type { GroupColor } from './types';
 
@@ -57,6 +58,17 @@ class ClientTabGroup {
     await this._applyStyle(this._title);
   }
 
+  // Takes the tabs out of the group, and Chrome then deletes it.
+  async dissolve(): Promise<void> {
+    await changeGroups(async () => {
+      if (this.groupId === undefined)
+        return;
+      const tabs = await chrome.tabs.query({ groupId: this.groupId });
+      this.groupId = undefined;
+      await chrome.tabs.ungroup(tabs.map(tab => tab.id!));
+    }).catch(() => {});
+  }
+
   private async _applyStyle(title: string | undefined): Promise<void> {
     const style = title === undefined ? { color: this.color } : { color: this.color, title };
     await changeGroups(() => chrome.tabGroups.update(this.groupId!, style));
@@ -66,11 +78,23 @@ class ClientTabGroup {
 export class TabGroupManager {
   readonly ready: Promise<void>;
   private _registry: TabRegistry;
+  private _settings: SettingsStore;
+  // The groups of all registered sessions. They have no effect while the setting is off.
   private _groups = new Map<ClientSession, ClientTabGroup>();
+  private _enabled = true;
+  private _settingChange = Promise.resolve();
 
-  constructor(registry: TabRegistry, listeners: ChromeListeners) {
+  constructor(registry: TabRegistry, listeners: ChromeListeners, settings: SettingsStore) {
     this._registry = registry;
-    this.ready = this._orphanGroupsOfPreviousServiceWorker();
+    this._settings = settings;
+    this.ready = settings.ready.then(() => {
+      this._enabled = settings.current.tabGroup;
+      return this._orphanGroupsOfPreviousServiceWorker();
+    });
+    settings.onChange = () => {
+      // One change at a time, so that the last change wins.
+      this._settingChange = this._settingChange.then(() => this._setEnabled(settings.current.tabGroup));
+    };
     this._registry.onTabClaimed = (tab, session) => void this._moveIntoGroup(tab, session);
     listeners.add(chrome.tabs.onUpdated, (tabId, changeInfo, tab) => {
       if (changeInfo.groupId !== undefined)
@@ -96,7 +120,7 @@ export class TabGroupManager {
   }
 
   async adopt(groupId: number, session: ClientSession): Promise<void> {
-    const group = this._groups.get(session);
+    const group = this._groupOf(session);
     if (!group)
       return;
     await group.adopt(groupId);
@@ -124,7 +148,7 @@ export class TabGroupManager {
 
   // The registry changed an owner: bring the group in line with it.
   private async _moveIntoGroup(tab: chrome.tabs.Tab, session: ClientSession): Promise<void> {
-    const group = this._groups.get(session);
+    const group = this._groupOf(session);
     if (!group || tab.groupId === group.groupId)
       return;
     const isNewGroup = group.groupId === undefined;
@@ -147,8 +171,26 @@ export class TabGroupManager {
       await this.ungroup(tabId);
     else if (groupOwner)
       await this._registry.transfer(tab, groupOwner);
-    else if (this._groups.has(owner!))
+    else if (this._groupOf(owner))
       await this._registry.release(tabId);
+  }
+
+  private _groupOf(session: ClientSession | undefined): ClientTabGroup | undefined {
+    return this._enabled && session ? this._groups.get(session) : undefined;
+  }
+
+  // The user changed the setting: bring the groups of the connected clients in line with it.
+  private async _setEnabled(enabled: boolean): Promise<void> {
+    if (this._enabled === enabled)
+      return;
+    this._enabled = enabled;
+    for (const [session, group] of this._groups) {
+      if (!enabled)
+        await group.dissolve();
+      for (const tabId of enabled ? this._registry.tabIdsOf(session) : [])
+        await group.add(tabId).catch(() => {});
+    }
+    await this._recordClientGroups();
   }
 
   private _sessionOfGroup(groupId: number): ClientSession | undefined {
@@ -175,7 +217,7 @@ export class TabGroupManager {
   // A new service worker has no sessions, so the client groups it finds have no client.
   private async _orphanGroupsOfPreviousServiceWorker(): Promise<void> {
     const { [STORAGE_KEY]: groups = [] } = await chrome.storage.session.get(STORAGE_KEY);
-    await Promise.all((groups as RecordedGroup[]).map(group => group.closeTabs ? closeTabsOfGroup(group.groupId) : markOrphan(group.groupId)));
+    await Promise.all((groups as RecordedGroup[]).map(group => group.closeTabs || this._settings.current.closeTabsOnDisconnect ? closeTabsOfGroup(group.groupId) : markOrphan(group.groupId)));
     await chrome.storage.session.remove(STORAGE_KEY);
   }
 }

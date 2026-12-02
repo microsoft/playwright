@@ -329,25 +329,32 @@ test('user rotates the token on the manage page', async ({ user, connectWithToke
 });
 
 test('setting on the manage page closes the tabs of a client that disconnects', async ({ user, connectWithToken }) => {
-  await user.changeSetting('Close the tabs of a client when it disconnects', true);
   const userTabs = await user.tabs();
 
   const client = await connectWithToken('worker');
   await client.navigate('Alpha');
   await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha'] }]);
 
+  await user.changeSetting('Close the tabs of a client when it disconnects', true);
   await client.close();
   await expect.poll(() => user.tabs()).toEqual(userTabs);
   expect(await user.groups()).toEqual([]);
 });
 
-test('setting on the manage page keeps the tabs of a client out of a tab group', async ({ user, connectWithToken }) => {
-  await user.changeSetting('Group the tabs of a client', false);
-
+test('setting on the manage page removes and restores the tab groups of the clients', async ({ user, connectWithToken }) => {
   const client = await connectWithToken('worker');
   await client.navigate('Alpha');
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha'] }]);
+
+  await user.changeSetting('Group the tabs of a client', false);
+  await expect.poll(user.groups).toEqual([]);
   expect(await user.tab('Alpha')).toEqual({ group: null, badge: '✓' });
+
+  await client.openTab('Beta');
   expect(await user.groups()).toEqual([]);
+
+  await user.changeSetting('Group the tabs of a client', true);
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
 });
 
 // Protocol versions.

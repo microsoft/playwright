@@ -136,7 +136,7 @@ The relay starts the browser with `connect.html` and these parameters:
 | `background` | `true` if the tabs of the client must not become active |
 | `closeTabsOnDisconnect` | `true` if the tabs of the session must close when the session closes |
 
-The manage page has two settings of the user, which apply to each client that connects after the change. The pages keep them in `localStorage`, as they keep the token. The connect page joins them with the parameters, before it sends the options of the session to the service worker.
+The manage page has two settings of the user. They are in `chrome.storage.local`, and the service worker follows their changes (`settings.ts`). A change applies at once, also to the clients that are connected: when the user turns the grouping off, the extension takes the tabs out of the client groups, and when the user turns it on again, it groups the tabs of each client again. The setting for the tabs on disconnect is read when a client disconnects.
 
 | Setting | Default | Session option |
 | --- | --- | --- |

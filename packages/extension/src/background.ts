@@ -17,6 +17,7 @@
 
 import { ChromeListeners } from './chromeListeners';
 import { ConnectionBroker } from './connectionBroker';
+import { SettingsStore } from './settings';
 import { TabGroupManager } from './tabGroupManager';
 import { TabPicker } from './tabPicker';
 import { TabRegistry } from './tabRegistry';
@@ -31,10 +32,11 @@ class Extension {
   constructor() {
     const listeners = new ChromeListeners();
     const registry = new TabRegistry(listeners);
-    const groups = new TabGroupManager(registry, listeners);
+    const settings = new SettingsStore();
+    const groups = new TabGroupManager(registry, listeners, settings);
     this._ready = Promise.all([registry.ready, groups.ready]);
     this._picker = new TabPicker(registry, groups);
-    this._broker = new ConnectionBroker(registry, groups, this._picker, listeners);
+    this._broker = new ConnectionBroker(registry, groups, this._picker, listeners, settings);
     chrome.runtime.onMessage.addListener(this._onMessage.bind(this));
     chrome.action.onClicked.addListener(() => void this._showManagePage());
   }

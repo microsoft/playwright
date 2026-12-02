@@ -19,6 +19,7 @@ import { Channel } from './channel';
 import { ClientSession } from './clientSession';
 
 import type { ChromeListeners } from './chromeListeners';
+import type { SettingsStore } from './settings';
 import type { TabGroupManager } from './tabGroupManager';
 import type { TabPicker } from './tabPicker';
 import type { TabRegistry } from './tabRegistry';
@@ -31,16 +32,18 @@ export class ConnectionBroker {
   private _groups: TabGroupManager;
   private _picker: TabPicker;
   private _listeners: ChromeListeners;
+  private _settings: SettingsStore;
   private _relayUrls = new Map<number, string>();
   private _sessions = new Map<number, ClientSession>();
   private _lastSessionId = 0;
   private _keepaliveTimer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(registry: TabRegistry, groups: TabGroupManager, picker: TabPicker, listeners: ChromeListeners) {
+  constructor(registry: TabRegistry, groups: TabGroupManager, picker: TabPicker, listeners: ChromeListeners, settings: SettingsStore) {
     this._registry = registry;
     this._groups = groups;
     this._picker = picker;
     this._listeners = listeners;
+    this._settings = settings;
     listeners.add(chrome.tabs.onRemoved, tabId => {
       this._relayUrls.delete(tabId);
       this._didChangeActivity();
@@ -73,7 +76,8 @@ export class ConnectionBroker {
     session.onClose = () => {
       this._sessions.delete(sessionId);
       this._didChangeActivity();
-      const tabIds = session.closesTabs ? this._registry.tabIdsOf(session) : [];
+      const closeTabs = session.canCloseTabs && (options.closeTabsOnDisconnect || this._settings.current.closeTabsOnDisconnect);
+      const tabIds = closeTabs ? this._registry.tabIdsOf(session) : [];
       void this._registry.releaseAll(session);
       void this._groups.orphan(session);
       for (const tabId of tabIds)
@@ -85,7 +89,7 @@ export class ConnectionBroker {
       const tabs = await this._picker.apply(selection, session, connectTabId);
       session.didInitialize();
       // A connection that fails leaves the tabs that the user picked.
-      session.closesTabs = options.closeTabsOnDisconnect;
+      session.canCloseTabs = true;
       await this._show(tabs, connectTabId, options.background);
     } catch (error: any) {
       session.close(error.message);
@@ -98,7 +102,7 @@ export class ConnectionBroker {
     if (!session)
       return;
     // The user ends the session, so the tabs stay.
-    session.closesTabs = false;
+    session.canCloseTabs = false;
     session.close('User disconnected');
   }
 

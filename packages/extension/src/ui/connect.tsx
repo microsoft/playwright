@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, ListItem, PageHeader, TabItem } from './tabItem';
 import { getOrCreateAuthToken } from './authToken';
-import { getSettings } from './settings';
+import { loadSettings } from '../settings';
 import * as icons from './icons';
 
 import type { CandidateGroup, Candidates, PageMessage, Selection, SessionOptions } from '../types';
@@ -38,8 +38,7 @@ function sessionOptions(): SessionOptions {
     clientName = JSON.parse(params.get('client') || '{}').name || clientName;
   } catch {
   }
-  const settings = getSettings();
-  const tabGroup = params.get('tabGroup') === 'false' || !settings.tabGroup ? undefined : {
+  const tabGroup = params.get('tabGroup') === 'false' ? undefined : {
     title: params.get('tabGroupTitle') ?? undefined,
     color: params.get('tabGroupColor') ?? undefined,
   };
@@ -47,7 +46,7 @@ function sessionOptions(): SessionOptions {
     clientName,
     tabGroup,
     background: params.get('background') === 'true',
-    closeTabsOnDisconnect: params.get('closeTabsOnDisconnect') === 'true' || settings.closeTabsOnDisconnect,
+    closeTabsOnDisconnect: params.get('closeTabsOnDisconnect') === 'true',
   };
 }
 
@@ -76,6 +75,7 @@ const ConnectApp: React.FC = () => {
   const [status, setStatus] = useState<Status | null>(null);
   const [candidates, setCandidates] = useState<Candidates | null>(null);
   const [selection, setSelection] = useState<Selection>({});
+  const [groupsTabs, setGroupsTabs] = useState(false);
 
   const connect = useCallback(async (selection: Selection) => {
     setCandidates(null);
@@ -104,6 +104,7 @@ const ConnectApp: React.FC = () => {
 
       const token = params.get('token');
       if (!token) {
+        setGroupsTabs((await loadSettings()).tabGroup);
         setCandidates(await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' }));
         return;
       }
@@ -151,7 +152,7 @@ const ConnectApp: React.FC = () => {
             {candidates && <>
               <div className='muted'>
                 Select one tab group or some tabs for the client.
-                {options.tabGroup && <> You can drag more tabs into the tab group of the client later.</>}
+                {options.tabGroup && groupsTabs && <> You can drag more tabs into the tab group of the client later.</>}
               </div>
               {candidates.groups.length > 0 && (
                 <div>

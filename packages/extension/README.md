@@ -56,7 +56,7 @@ When a client disconnects, its tab group stays and turns gray. Select that group
 
 With the MCP server, pass `--close-tabs-on-disconnect` alongside `--extension`, or set `PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT=1`, to close the tabs of the session when the client disconnects, so no group stays. This includes the tabs that you selected for the session, not only the tabs that the client opened. Other tabs stay open. The extension closes the tabs, so they also close when the MCP server stops without a cleanup. The tabs stay open when you click **Disconnect** on the page of the extension. This option requires an extension version later than 0.6.0.
 
-To get the same for all clients, also for the CLI, turn on **Close the tabs of a client when it disconnects** in the settings on the page of the extension. To open that page, click the icon of the extension. The setting **Group the tabs of a client** on the same page, when turned off, keeps the tabs of all clients out of tab groups.
+To get the same for all clients, also for the CLI, turn on **Close the tabs of a client when it disconnects** in the settings on the page of the extension. To open that page, click the icon of the extension. The setting **Group the tabs of a client** on the same page, when turned off, removes the tab groups of all clients and keeps their tabs out of tab groups. Both settings apply at once, also to the clients that are connected.
 
 With the CLI, `detach --close-tabs` closes the tabs of the session before it disconnects, so no group stays:
 
