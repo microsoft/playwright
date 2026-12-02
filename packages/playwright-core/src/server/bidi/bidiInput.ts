@@ -92,12 +92,12 @@ export class RawMouseImpl implements input.RawMouse {
     await this._performActions(progress, [{ type: 'pointerMove', x, y }]);
   }
 
-  async down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void> {
-    await this._performActions(progress, [{ type: 'pointerDown', button: toBidiButton(button) }]);
+  async down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number, keepClickCounter?: boolean): Promise<void> {
+    await this._performActions(progress, [{ type: 'pointerDown', button: toBidiButton(button) }], keepClickCounter);
   }
 
-  async up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void> {
-    await this._performActions(progress, [{ type: 'pointerUp', button: toBidiButton(button) }]);
+  async up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number, keepClickCounter?: boolean): Promise<void> {
+    await this._performActions(progress, [{ type: 'pointerUp', button: toBidiButton(button) }], keepClickCounter);
   }
 
   async wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void> {
@@ -116,7 +116,7 @@ export class RawMouseImpl implements input.RawMouse {
     }));
   }
 
-  private async _performActions(progress: Progress, actions: bidi.Input.PointerSourceAction[]) {
+  private async _performActions(progress: Progress, actions: bidi.Input.PointerSourceAction[], keepClickCounter?: boolean) {
     await progress.race(this._session.send('input.performActions', {
       context: this._session.sessionId,
       actions: [
@@ -128,7 +128,8 @@ export class RawMouseImpl implements input.RawMouse {
           },
           actions,
         }
-      ]
+      ],
+      keepClickCounter,
     }));
   }
 }

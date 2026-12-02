@@ -189,8 +189,8 @@ export function resolveSmartModifier(m: types.SmartKeyboardModifier): types.Keyb
 
 export interface RawMouse {
   move(progress: Progress, x: number, y: number, button: types.MouseButton | 'none', buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, forClick: boolean): Promise<void>;
-  down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void>;
-  up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void>;
+  down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number, keepClickCounter?: boolean): Promise<void>;
+  up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number, keepClickCounter?: boolean): Promise<void>;
   wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void>;
 }
 
@@ -236,11 +236,11 @@ export class Mouse {
     await this.down(progress, options);
   }
 
-  async down(progress: Progress, options: { button?: types.MouseButton, clickCount?: number } = {}) {
-    const { button = 'left', clickCount = 1 } = options;
+  async down(progress: Progress, options: { button?: types.MouseButton, clickCount?: number, keepClickCounter?: boolean } = {}) {
+    const { button = 'left', clickCount = 1, keepClickCounter = false } = options;
     this._lastButton = button;
     this._buttons.add(button);
-    await this._raw.down(progress, this._x, this._y, this._lastButton, this._buttons, this._keyboard._modifiers(), clickCount);
+    await this._raw.down(progress, this._x, this._y, this._lastButton, this._buttons, this._keyboard._modifiers(), clickCount, keepClickCounter);
   }
 
   async apiUp(progress: Progress, options: { button?: types.MouseButton, clickCount?: number } = {}) {
@@ -248,11 +248,11 @@ export class Mouse {
     await this.up(progress, options);
   }
 
-  async up(progress: Progress, options: { button?: types.MouseButton, clickCount?: number } = {}) {
-    const { button = 'left', clickCount = 1 } = options;
+  async up(progress: Progress, options: { button?: types.MouseButton, clickCount?: number, keepClickCounter?: boolean } = {}) {
+    const { button = 'left', clickCount = 1, keepClickCounter = false } = options;
     this._lastButton = 'none';
     this._buttons.delete(button);
-    await this._raw.up(progress, this._x, this._y, button, this._buttons, this._keyboard._modifiers(), clickCount);
+    await this._raw.up(progress, this._x, this._y, button, this._buttons, this._keyboard._modifiers(), clickCount, keepClickCounter);
   }
 
   async apiClick(progress: Progress, x: number, y: number, options: { delay?: number, button?: types.MouseButton, clickCount?: number, steps?: number } = {}) {
@@ -265,9 +265,9 @@ export class Mouse {
     if (delay) {
       await this.move(progress, x, y, { forClick: true, steps });
       for (let cc = 1; cc <= clickCount; ++cc) {
-        await this.down(progress, { ...options, clickCount: cc });
+        await this.down(progress, { ...options, clickCount: cc, keepClickCounter: true });
         await progress.wait(delay);
-        await this.up(progress, { ...options, clickCount: cc });
+        await this.up(progress, { ...options, clickCount: cc, keepClickCounter: cc < clickCount });
         if (cc < clickCount)
           await progress.wait(delay);
       }
@@ -280,8 +280,8 @@ export class Mouse {
       else
         promises.push(movePromise);
       for (let cc = 1; cc <= clickCount; ++cc) {
-        promises.push(this.down(progress, { ...options, clickCount: cc }));
-        promises.push(this.up(progress, { ...options, clickCount: cc }));
+        promises.push(this.down(progress, { ...options, clickCount: cc, keepClickCounter: true }));
+        promises.push(this.up(progress, { ...options, clickCount: cc, keepClickCounter: cc < clickCount }));
       }
       await Promise.all(promises);
       progress.setAllowConcurrentOrNestedRaces(false);

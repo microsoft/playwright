@@ -2915,6 +2915,7 @@ export namespace Input {
   export type PerformActionsParameters = {
     context: BrowsingContext.BrowsingContext;
     actions: [...Input.SourceActions[]];
+    keepClickCounter?: boolean;
   };
 }
 export namespace Input {
