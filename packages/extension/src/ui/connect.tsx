@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, ListItem, PageHeader, TabItem } from './tabItem';
 import { getOrCreateAuthToken } from './authToken';
+import { getSettings } from './settings';
 import * as icons from './icons';
 
 import type { CandidateGroup, Candidates, PageMessage, Selection, SessionOptions } from '../types';
@@ -37,7 +38,8 @@ function sessionOptions(): SessionOptions {
     clientName = JSON.parse(params.get('client') || '{}').name || clientName;
   } catch {
   }
-  const tabGroup = params.get('tabGroup') === 'false' ? undefined : {
+  const settings = getSettings();
+  const tabGroup = params.get('tabGroup') === 'false' || !settings.tabGroup ? undefined : {
     title: params.get('tabGroupTitle') ?? undefined,
     color: params.get('tabGroupColor') ?? undefined,
   };
@@ -45,7 +47,7 @@ function sessionOptions(): SessionOptions {
     clientName,
     tabGroup,
     background: params.get('background') === 'true',
-    closeTabsOnDisconnect: params.get('closeTabsOnDisconnect') === 'true',
+    closeTabsOnDisconnect: params.get('closeTabsOnDisconnect') === 'true' || settings.closeTabsOnDisconnect,
   };
 }
 

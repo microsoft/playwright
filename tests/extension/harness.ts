@@ -311,6 +311,11 @@ export class User {
     });
   }
 
+  // Turns a setting on or off on the manage page of the extension.
+  async changeSetting(title: string, checked: boolean): Promise<void> {
+    await this._onManagePage(managePage => managePage.getByRole('checkbox', { name: title }).setChecked(checked));
+  }
+
   // Runs code with the extension API. `tabOf(title)` gives the tab with that title, and waits for it.
   async chrome<Args extends any[]>(action: ChromeAction<Args>, ...args: Args): Promise<any> {
     return await (await this._serviceWorker()).evaluate(async ({ source, args }) => {

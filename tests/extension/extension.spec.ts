@@ -328,6 +328,28 @@ test('user rotates the token on the manage page', async ({ user, connectWithToke
   expect(await client.snapshot()).toContain('Page Alpha');
 });
 
+test('setting on the manage page closes the tabs of a client that disconnects', async ({ user, connectWithToken }) => {
+  await user.changeSetting('Close the tabs of a client when it disconnects', true);
+  const userTabs = await user.tabs();
+
+  const client = await connectWithToken('worker');
+  await client.navigate('Alpha');
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha'] }]);
+
+  await client.close();
+  await expect.poll(() => user.tabs()).toEqual(userTabs);
+  expect(await user.groups()).toEqual([]);
+});
+
+test('setting on the manage page keeps the tabs of a client out of a tab group', async ({ user, connectWithToken }) => {
+  await user.changeSetting('Group the tabs of a client', false);
+
+  const client = await connectWithToken('worker');
+  await client.navigate('Alpha');
+  expect(await user.tab('Alpha')).toEqual({ group: null, badge: '✓' });
+  expect(await user.groups()).toEqual([]);
+});
+
 // Protocol versions.
 
 test('connect page asks for protocol version 2', async ({ openConnectPage }) => {

@@ -64,7 +64,7 @@ Each Chrome API has one class that calls it: `chrome.debugger` belongs to `Owned
 | `ClientTabGroup` | `tabGroupManager.ts` | 1 per client with grouping | One Chrome group: its id, title and color. Makes the Chrome group when the first tab comes. |
 | `ChromeListeners` | `chromeListeners.ts` | 1 | The listeners of all Chrome tab, tab group and debugger events. Adds and removes them together. |
 
-The extension has two pages. The connect page (`ui/connect.tsx`) is for one client that asks to connect: it checks the request and shows the pick list. The manage page (`ui/manage.tsx`) is the landing page of the extension, and the extension icon in the toolbar opens it. It shows the connected clients and their tabs, and it lets the user disconnect a client or rotate the token.
+The extension has two pages. The connect page (`ui/connect.tsx`) is for one client that asks to connect: it checks the request and shows the pick list. The manage page (`ui/manage.tsx`) is the landing page of the extension, and the extension icon in the toolbar opens it. It shows the connected clients and their tabs, and it lets the user disconnect a client, change the settings or rotate the token.
 
 ### How `TabGroupManager` keeps groups and owners the same
 
@@ -135,6 +135,15 @@ The relay starts the browser with `connect.html` and these parameters:
 | `tabGroupColor` | Optional color: `green`, `blue`, `purple`, `orange`, `pink`, `cyan`, `yellow` or `red`. The default is the first of these, in this order, that no other client group has. `grey` is refused, because it marks a group that its client left. |
 | `background` | `true` if the tabs of the client must not become active |
 | `closeTabsOnDisconnect` | `true` if the tabs of the session must close when the session closes |
+
+The manage page has two settings of the user, which apply to each client that connects after the change. The pages keep them in `localStorage`, as they keep the token. The connect page joins them with the parameters, before it sends the options of the session to the service worker.
+
+| Setting | Default | Session option |
+| --- | --- | --- |
+| Group the tabs of a client | On | No grouping, if the setting is off or the `tabGroup` parameter is `false` |
+| Close the tabs of a client when it disconnects | Off | `closeTabsOnDisconnect`, if the setting is on or the parameter is `true` |
+
+`background` has no setting, because the relay does most of it: it starts the browser with `--open-in-background` and opens the tabs of the client as not active.
 
 The endpoint of `connectOverCDP` tells which browser profile to connect to: `extension://<channel>[/<profile directory>][?userDataDir=<path>&executablePath=<path>]`, for example `extension://chrome/Profile 1`.
 

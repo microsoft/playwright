@@ -18,6 +18,7 @@ import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, PageHeader, TabItem } from './tabItem';
 import { AuthTokenSection } from './authToken';
+import { SettingsSection } from './settings';
 
 import type { PageMessage, SessionStatus } from '../types';
 
@@ -90,6 +91,7 @@ const ManageApp: React.FC = () => {
           </div>
         </div>
       )}
+      <SettingsSection />
       <AuthTokenSection />
     </div>
   );
