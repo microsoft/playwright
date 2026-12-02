@@ -25,7 +25,7 @@ const videoStart = defineTool({
     title: 'Start video',
     description: 'Start video recording',
     inputSchema: z.object({
-      filename: z.string().optional().describe('File name to save the video to. Relative file names are resolved against the workspace root. If not specified, the video is saved into the output directory as `video-{timestamp}.webm`.'),
+      filename: z.string().optional().describe('File name to save the video to. Relative file names are resolved against the workspace root. The extension selects the format: `.webm` records VP9 video, `.mp4` records AV1 video and works in Chromium only. If not specified, the video is saved into the output directory as `video-{timestamp}.mp4` in Chromium, and as `video-{timestamp}.webm` in other browsers and in the extension mode.'),
       size: z.object({
         width: z.number().describe('Video width'),
         height: z.number().describe('Video height'),
@@ -37,8 +37,17 @@ const videoStart = defineTool({
   },
 
   handle: async (context, params, response) => {
-    const resolvedFile = await response.resolveClientOutputFile({ prefix: 'video', ext: 'webm', suggestedFilename: params.filename }, 'Video');
-    await context.startVideoRecording(resolvedFile.fileName, { size: params.size, fps: params.fps, cursor: params.cursor });
+    // Without a file name, record mp4 in Chromium, the only browser that supports it.
+    // The extension cannot open the CDP session that the mp4 recorder needs.
+    const browserContext = await context.ensureBrowserContext();
+    const isChromium = browserContext.browser()?.browserType().name() === 'chromium';
+    const ext = isChromium && !context.config.extension ? 'mp4' : 'webm';
+    const resolvedFile = await response.resolveClientOutputFile({ prefix: 'video', ext, suggestedFilename: params.filename }, 'Video');
+    await context.startVideoRecording(resolvedFile.fileName, { size: params.size, fps: params.fps, cursor: params.cursor }).catch(error => {
+      if (!params.filename && ext === 'mp4')
+        error.message += '\nTo record WebM video, pass a file name with the .webm extension.';
+      throw error;
+    });
     response.addTextResult('Video recording started.');
   },
 });

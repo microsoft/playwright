@@ -1,6 +1,6 @@
 # Video Recording
 
-Capture browser automation sessions as video for debugging, documentation, or verification. Produces WebM (VP8/VP9 codec).
+Capture browser automation sessions as video for debugging, documentation, or verification. The file extension selects the format: `.webm` records VP9 video in all browsers, `.mp4` records AV1 video in Chromium only. Without a file name, the video is `.mp4` in Chromium, and `.webm` in other browsers and in the extension mode.
 
 ## Basic Recording
 

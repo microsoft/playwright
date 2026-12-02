@@ -268,8 +268,13 @@ export class Context {
       throw new Error('Video recording has already been started.');
     await this.ensureBrowserContext();
     this._video = { params, fileName, fileNames: [] };
-    for (const tab of this._tabs)
-      await this._startPageVideo(tab.page);
+    try {
+      for (const tab of this._tabs)
+        await this._startPageVideo(tab.page);
+    } catch (error) {
+      await this.stopVideoRecording().catch(() => {});
+      throw error;
+    }
   }
 
   async stopVideoRecording(): Promise<string[]> {
