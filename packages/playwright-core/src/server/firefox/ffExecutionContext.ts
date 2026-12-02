@@ -17,7 +17,6 @@
 
 import { assert } from '@isomorphic/assert';
 import { rewriteErrorMessage } from '@utils/stackTrace';
-import { parseEvaluationResultValue } from '@isomorphic/utilityScriptSerializers';
 import * as js from '../javascript';
 import * as dom from '../dom';
 import { isSessionClosedError } from '../protocolError';
@@ -56,13 +55,12 @@ export class FFExecutionContext implements js.ExecutionContextDelegate {
     return createHandle(context, payload.result!);
   }
 
-  async evaluateWithArguments(expression: string, returnByValue: boolean, utilityScript: js.JSHandle, values: any[], handles: js.JSHandle[]): Promise<any> {
+  async callFunction(functionDeclaration: string, returnByValue: boolean, utilityScript: js.JSHandle, handles: js.JSHandle[]): Promise<any> {
     const payload = await this._session.send('Runtime.callFunction', {
-      functionDeclaration: expression,
+      functionDeclaration,
       userGesture: true,
       args: [
         { objectId: utilityScript._objectId, value: undefined },
-        ...values.map(value => ({ value })),
         ...handles.map(handle => ({ objectId: handle._objectId!, value: undefined })),
       ],
       returnByValue,
@@ -70,7 +68,7 @@ export class FFExecutionContext implements js.ExecutionContextDelegate {
     }).catch(rewriteError);
     checkException(payload.exceptionDetails);
     if (returnByValue)
-      return parseEvaluationResultValue(payload.result!.value);
+      return payload.result!.value;
     return createHandle(utilityScript._context, payload.result!);
   }
 
