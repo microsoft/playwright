@@ -25,7 +25,7 @@ const defaultSettings: Settings = { tabGroup: true, closeTabsOnDisconnect: false
 
 export async function loadSettings(): Promise<Settings> {
   const { [STORAGE_KEY]: stored } = await chrome.storage.local.get(STORAGE_KEY);
-  return { ...defaultSettings, ...stored };
+  return { ...defaultSettings, ...stored as Partial<Settings> };
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
@@ -46,7 +46,7 @@ export class SettingsStore {
       if (!changes[STORAGE_KEY])
         return;
       await this.ready;
-      this.current = { ...defaultSettings, ...changes[STORAGE_KEY].newValue };
+      this.current = { ...defaultSettings, ...changes[STORAGE_KEY].newValue as Partial<Settings> };
       this.onChange?.();
     });
   }

@@ -65,7 +65,7 @@ class ClientTabGroup {
         return;
       const tabs = await chrome.tabs.query({ groupId: this.groupId });
       this.groupId = undefined;
-      await chrome.tabs.ungroup(tabs.map(tab => tab.id!));
+      await chrome.tabs.ungroup(tabs.map(tab => tab.id!) as [number, ...number[]]);
     }).catch(() => {});
   }
 
