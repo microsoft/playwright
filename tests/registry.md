@@ -772,6 +772,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CD-054` | `library/chromium/connect-over-cdp.spec.ts` | should not wait for a busy page longer than maxPageAttachTime |
 | `CD-055` | `library/chromium/connect-over-cdp.spec.ts` | should work with registered selector engines |
 | `CD-056` | `library/chromium/connect-over-cdp.spec.ts` | should respect the test id attribute in strict mode errors |
+| `CD-057` | `library/chromium/connect-over-cdp.spec.ts` | should connect to an existing page that activated a prerender |
 
 ### CF — Code frame
 
@@ -4077,6 +4078,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `OO-027` | `library/chromium/oopif.spec.ts` | should navigate a local frame to oopif with frame.goto |
 | `OO-028` | `library/chromium/oopif.spec.ts` | should allow to re-connect to OOPIFs with CDP when iframes were there already |
 | `OO-029` | `library/chromium/oopif.spec.ts` | should report the whole frame tree when connecting over CDP to nested OOPIFs |
+| `OO-030` | `library/chromium/oopif.spec.ts` | should detach an oopif that was removed right after it went cross-process |
 
 ### PA — Page
 
