@@ -421,9 +421,7 @@ export class CRPage implements PageDelegate {
   }
 
   async setFocusEmulationEnabled(enabled: boolean): Promise<void> {
-    // Without noDefaults, focus emulation is always enabled.
-    if (this._browserContext._browser.options.noDefaults && this._browserContext === this._browserContext._browser._defaultContext)
-      await this._mainFrameSession._client.send('Emulation.setFocusEmulationEnabled', { enabled });
+    await this._mainFrameSession._client.send('Emulation.setFocusEmulationEnabled', { enabled });
   }
 
   async setDockTile(image: Buffer): Promise<void> {

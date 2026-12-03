@@ -33,6 +33,8 @@ const backendDebug = debug('pw:mcp:backend');
 export type BrowserBackendOptions = {
   dispose?: () => Promise<void>;
   idleTimer?: IdleTimer;
+  // The pages of the browser context do not emulate focus, see noDefaults of connectOverCDP.
+  noFocusEmulation?: boolean;
 };
 
 export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictoolschange: [] }> implements ServerBackend {
@@ -45,6 +47,7 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
   private _browserContext: playwright.BrowserContext;
   private _disposeCallback: (() => Promise<void>) | undefined;
   private _idleTimer: IdleTimer | undefined;
+  private _noFocusEmulation: boolean;
 
   constructor(config: ContextConfig, browserContext: playwright.BrowserContext, tools: Tool[], options: BrowserBackendOptions = {}) {
     super();
@@ -53,6 +56,7 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     this._browserContext = browserContext;
     this._disposeCallback = options.dispose;
     this._idleTimer = options.idleTimer;
+    this._noFocusEmulation = !!options.noFocusEmulation;
     const markDisconnected = () => {
       if (this._disconnected)
         return;
@@ -70,6 +74,7 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
       config: this._config,
       sessionLog: this._sessionLog,
       cwd: clientInfo.cwd,
+      noFocusEmulation: this._noFocusEmulation,
       onWebMCPToolsChanged: () => this.emit('dynamictoolschange'),
     });
   }

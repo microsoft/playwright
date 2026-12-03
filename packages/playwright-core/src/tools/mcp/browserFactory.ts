@@ -43,6 +43,8 @@ export type BrowserWithInfo = {
   browserInfo: BrowserInfo,
   endpoint: string,
   ownership: 'attached' | 'own',
+  // The browser was connected with noDefaults, so the pages of its default context do not emulate focus.
+  noDefaults?: boolean,
   idleTimer?: IdleTimer,
 };
 
@@ -69,10 +71,12 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
 
   let browser: playwrightTypes.Browser;
   let ownership: 'attached' | 'own' = 'own';
+  let noDefaults = false;
   const cdpEndpoint = config.browser.cdpEndpoint;
   if (cdpEndpoint && !isExtensionURL(cdpEndpoint)) {
     browser = await createCDPBrowser(config, clientInfo);
     ownership = 'attached';
+    noDefaults = true;
   } else if (config.browser.isolated && !cdpEndpoint) {
     browser = await createIsolatedBrowser(config, clientInfo);
     ownership = 'own';
@@ -87,6 +91,7 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
       timeout: config.browser.cdpTimeout,
     });
     ownership = 'attached';
+    noDefaults = true;
   } else {
     browser = await createPersistentBrowser(config, clientInfo);
     ownership = 'own';
@@ -94,7 +99,7 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
 
   try {
     const { endpoint } = await browser.bind(bindOptions.title, { workspaceDir: bindOptions.workspaceDir });
-    return { browser, browserInfo: browserInfo(browser, config), endpoint, ownership };
+    return { browser, browserInfo: browserInfo(browser, config), endpoint, ownership, noDefaults };
   } catch (error) {
     await browser.close().catch(() => {});
     throw error;

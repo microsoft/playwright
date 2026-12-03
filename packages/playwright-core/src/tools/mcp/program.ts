@@ -173,6 +173,7 @@ export function decorateMCPCommand(command: Command) {
 
             return new BrowserBackend(config, browserContext, tools, {
               idleTimer: clientIdleTimer ?? info.idleTimer,
+              noFocusEmulation: info.noDefaults && !config.browser.isolated,
               dispose: async () => {
                 clientIdleTimer?.dispose();
                 clientCount--;
