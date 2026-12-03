@@ -317,7 +317,7 @@ Run tests on a specific browser:
 dotnet test -- Playwright.BrowserName=webkit
 ```
 
-To run your test on multiple browsers or configurations you need to invoke the `dotnet test` command multiple times. You can either specify the `BROWSER` environment variable or set the `Playwright.BrowserName` via the runsettings file:
+To run your test on multiple browsers or configurations you need to invoke the `dotnet test` command multiple times. You can either specify the `PLAYWRIGHT_BROWSER` environment variable or set the `Playwright.BrowserName` via the runsettings file:
 
 ```bash
 dotnet test --settings:chromium.runsettings
