@@ -29,7 +29,7 @@ import { FrameDispatcher } from './frameDispatcher';
 import { APIRequestContextDispatcher, RequestDispatcher, ResponseDispatcher, RouteDispatcher, parseClearCookiesParams } from './networkDispatchers';
 import { BindingCallDispatcher, PageDispatcher, WorkerDispatcher } from './pageDispatcher';
 import { CRBrowser, CRBrowserContext } from '../chromium/crBrowser';
-import { serializeError } from '../errors';
+import { serializeError, TargetClosedError } from '../errors';
 import { DisposableDispatcher } from './disposableDispatcher';
 import { TracingDispatcher } from './tracingDispatcher';
 import { WebSocketRouteDispatcher } from './webSocketRouteDispatcher';
@@ -256,6 +256,10 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
       this._dispatchEvent('bindingCall', { binding });
       return binding.promise();
     }, undefined, params.noGlobal);
+    if (this._disposed) {
+      await progress.race(binding.dispose());
+      throw new TargetClosedError(this._context.closeReason());
+    }
     this._disposables.push(binding);
     return { disposable: new DisposableDispatcher(this, binding) };
   }
@@ -308,6 +312,10 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
 
   async addInitScript(params: channels.BrowserContextAddInitScriptParams, progress: Progress): Promise<channels.BrowserContextAddInitScriptResult> {
     const initScript = await this._context.addInitScript(progress, params.source);
+    if (this._disposed) {
+      await progress.race(initScript.dispose());
+      throw new TargetClosedError(this._context.closeReason());
+    }
     this._disposables.push(initScript);
     return { disposable: new DisposableDispatcher(this, initScript) };
   }

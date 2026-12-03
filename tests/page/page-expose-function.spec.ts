@@ -254,3 +254,15 @@ it('EF-021 exposeBinding should work in parallel', { annotation: { type: 'issue'
     (window as any).bar();
   });
 });
+
+it('EF-029 should not crash when the page closes while exposing a binding', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44506' },
+}, async ({ page }) => {
+  const closed = page.waitForEvent('close');
+  const closing = page.evaluate(() => window.close()).catch(e => e);
+  await page.exposeBinding('foo', () => {}).catch(error => {
+    expect(error.message).toContain('Target page, context or browser has been closed');
+  });
+  await closing;
+  await closed;
+});

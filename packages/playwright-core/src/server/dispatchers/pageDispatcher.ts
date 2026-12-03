@@ -19,7 +19,7 @@ import { deserializeURLMatch, urlMatches } from '@isomorphic/urlMatch';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { Page, Worker } from '../page';
 import { Dispatcher } from './dispatcher';
-import { parseError, serializeError } from '../errors';
+import { parseError, serializeError, TargetClosedError } from '../errors';
 import { ArtifactDispatcher } from './artifactDispatcher';
 import { ElementHandleDispatcher } from './elementHandlerDispatcher';
 import { FrameDispatcher } from './frameDispatcher';
@@ -146,6 +146,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
       this._dispatchEvent('bindingCall', { binding });
       return binding.promise();
     }, params.noGlobal);
+    if (this._disposed) {
+      await progress.race(binding.dispose());
+      throw new TargetClosedError(this._page.closeReason());
+    }
     this._disposables.push(binding);
     return { disposable: new DisposableDispatcher(this, binding) };
   }
@@ -201,6 +205,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
 
   async addInitScript(params: channels.PageAddInitScriptParams, progress: Progress): Promise<channels.PageAddInitScriptResult> {
     const initScript = await this._page.addInitScript(progress, params.source);
+    if (this._disposed) {
+      await progress.race(initScript.dispose());
+      throw new TargetClosedError(this._page.closeReason());
+    }
     this._disposables.push(initScript);
     return { disposable: new DisposableDispatcher(this, initScript) };
   }
