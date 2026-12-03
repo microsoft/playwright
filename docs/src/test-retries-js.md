@@ -146,6 +146,43 @@ export default defineConfig({
 
 Worker crashes and timeouts are matched by their error message like any other failure. The latest failed attempt decides: a test that first crashes and then fails on an assertion only gets the retries of the assertion failure.
 
+## Retry strategy
+
+By default, Playwright Test retries a failed test as soon as possible. A new worker process starts with the retry, and then runs the remaining tests from the same file, as described in [Failures](#failures). Use [`property: TestConfig.retryStrategy`] to run retries later instead.
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  retries: 2,
+  // Run retries after the tests that did not run yet.
+  retryStrategy: 'deferred',
+});
+```
+
+The following strategies are available:
+* `'immediate'` - The retry runs before the tests that did not run yet. This is the default. You get the result of a flaky test early, but a test that fails on every attempt delays the first run of the other tests.
+* `'deferred'` - The retry goes to the end of the queue, after the tests that did not run yet. Retries use any free worker, so they run in parallel with each other and with the tests that are still running. Use this strategy when every test must get its first attempt early, for example when the CI job has a time limit.
+* `'isolated'` - Retries wait until all other tests have finished, and then run one at a time. No other test runs in parallel with a retry. Use this strategy when tests fail because other tests run at the same time, for example under high load on the machine. The total run time is longer, because retries do not run in parallel.
+
+With `'deferred'` and `'isolated'`, the snippet from the [Failures](#failures) section runs in a different order. The remaining tests from the same file keep their place in the queue, and only the retry moves to the end:
+* Worker process #1 starts
+  * `beforeAll` hook runs
+  * `first good` passes
+  * `second flaky` fails
+  * `afterAll` hook runs
+* Worker process #2 starts
+  * `beforeAll` hook runs again
+  * `third good` passes
+  * `afterAll` hook runs
+* Tests from other files run
+* `second flaky` is retried
+  * `beforeAll` hook runs again
+  * `second flaky` passes
+  * `afterAll` hook runs
+
+A test that fails again goes to the end of the queue again, so each test gets its first retry before any test gets its second retry. Tests in [serial mode](#serial-mode) are retried together as a group with any strategy.
+
 ## Serial mode
 
 Use [`method: Test.describe.serial`] to group dependent tests to ensure they will always run together and in order. If one of the tests fails, all subsequent tests are skipped. All tests in the group are retried together.
