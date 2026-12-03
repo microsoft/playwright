@@ -590,18 +590,25 @@ test('CD-019 should return valid browser from context.browser()', async ({ brows
 });
 
 test('CD-055 should work with registered selector engines', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44381' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44381' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44416' },
+  ],
 }, async ({ playwright, browserType }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
     args: ['--remote-debugging-port=' + port]
   });
   try {
+    const existingPage = await browserServer.newPage();
+    await existingPage.setContent('<div>existing</div>');
+    await existingPage.evaluate(() => console.log(document.querySelector('div')));
     await playwright.selectors.register('cdpTag', () => ({
       query: (root, selector) => root.querySelector(selector),
       queryAll: (root, selector) => Array.from(root.querySelectorAll(selector)),
     }));
     const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
+    expect(await cdpBrowser.contexts()[0].pages()[0].locator('cdpTag=div').textContent()).toBe('existing');
     const page = await cdpBrowser.contexts()[0].newPage();
     await page.setContent('<div>hello</div>');
     expect(await page.locator('cdpTag=div').textContent()).toBe('hello');
