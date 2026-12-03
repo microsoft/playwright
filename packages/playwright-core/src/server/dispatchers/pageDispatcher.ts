@@ -19,7 +19,7 @@ import { deserializeURLMatch, urlMatches } from '@isomorphic/urlMatch';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { Page, Worker } from '../page';
 import { Dispatcher } from './dispatcher';
-import { parseError, serializeError } from '../errors';
+import { parseError, serializeError, TargetClosedError } from '../errors';
 import { ArtifactDispatcher } from './artifactDispatcher';
 import { ElementHandleDispatcher } from './elementHandlerDispatcher';
 import { FrameDispatcher } from './frameDispatcher';
@@ -44,7 +44,7 @@ import type { BrowserContextDispatcher } from './browserContextDispatcher';
 import type { Frame } from '../frames';
 import type { RouteHandler } from '../network';
 import type { InitScript } from '../page';
-import type { Disposable } from '../disposable';
+import type { Disposable, DisposableObject } from '../disposable';
 import type { ConsoleMessage } from '../console';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
@@ -146,8 +146,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
       this._dispatchEvent('bindingCall', { binding });
       return binding.promise();
     }, params.noGlobal);
-    this._disposables.push(binding);
-    return { disposable: new DisposableDispatcher(this, binding) };
+    return { disposable: this._registerDisposable(binding) };
   }
 
   async setExtraHTTPHeaders(params: channels.PageSetExtraHTTPHeadersParams, progress: Progress): Promise<void> {
@@ -201,8 +200,18 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
 
   async addInitScript(params: channels.PageAddInitScriptParams, progress: Progress): Promise<channels.PageAddInitScriptResult> {
     const initScript = await this._page.addInitScript(progress, params.source);
-    this._disposables.push(initScript);
-    return { disposable: new DisposableDispatcher(this, initScript) };
+    return { disposable: this._registerDisposable(initScript) };
+  }
+
+  private _registerDisposable(disposable: DisposableObject): DisposableDispatcher {
+    // The page can close, or the client can disconnect, while the call is in progress.
+    // The client does not have this page anymore, so it cannot receive a new child object.
+    if (this._disposed) {
+      disposable.dispose().catch(() => {});
+      throw new TargetClosedError(this._page.closeReason());
+    }
+    this._disposables.push(disposable);
+    return new DisposableDispatcher(this, disposable);
   }
 
   async setNetworkInterceptionPatterns(params: channels.PageSetNetworkInterceptionPatternsParams, progress: Progress): Promise<void> {

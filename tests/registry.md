@@ -1885,6 +1885,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EF-026` | `library/browsercontext-expose-function.spec.ts` | should be callable from-inside addInitScript |
 | `EF-027` | `library/browsercontext-expose-function.spec.ts` | should work with CSP |
 | `EF-028` | `library/browsercontext-expose-function.spec.ts` | should call binding from pagehide handler when navigating away |
+| `EF-029` | `page/page-expose-function.spec.ts` | should not crash when the page closes during exposeBinding |
 
 ### EH — ElementHandle
 
