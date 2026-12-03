@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import * as path from 'path';
 import { playwrightTest as it, expect } from '../config/browserTest';
 
 it.describe('launch server', () => {
@@ -28,6 +29,18 @@ it.describe('launch server', () => {
 
   it('BT-023 should validate options', async ({ browserType }) => {
     await expect(browserType.launchServer({ channel: null })).rejects.toThrow(/channel: expected string, got object/);
+  });
+
+  it('BT-106 launch-server should exit with an error when startup fails', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44433' } }, async ({ childProcess, browserName }, testInfo) => {
+    const configFile = testInfo.outputPath('missing.json');
+    const server = childProcess({
+      command: ['node', '--unhandled-rejections=warn', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'launch-server', '--browser', browserName, '--config', configFile],
+    });
+    expect(await server.exited).toEqual({ exitCode: 1, signal: null });
+    expect(server.stderr).toContain('ENOENT');
+    expect(server.stderr).toContain(configFile);
+    expect(server.stderr).not.toContain('UnhandledPromiseRejectionWarning');
+    expect(server.stdout).toBe('');
   });
 
   it('BT-104 should handle timeout', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43819' } }, async ({ browserType }) => {

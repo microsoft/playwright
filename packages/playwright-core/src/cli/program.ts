@@ -200,7 +200,7 @@ export function decorateProgram(program: Command) {
       .requiredOption('--browser <browserName>', 'Browser name, one of "chromium", "firefox" or "webkit"')
       .option('--config <path-to-config-file>', 'JSON file with launchServer options')
       .action(async function(options) {
-        launchBrowserServer(options.browser, options.config);
+        launchBrowserServer(options.browser, options.config).catch(logErrorAndExit);
       });
 
   program
