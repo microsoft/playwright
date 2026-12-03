@@ -895,3 +895,23 @@ it('AR-171 should include inert elements and elements outside of a modal dialog'
       - button "Inside"
   `);
 });
+
+it('AR-173 should snapshot option and optgroup with label attribute', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44537' } }, async ({ page }) => {
+  await page.setContent(`
+    <select size=3>
+      <optgroup label="Sizes">
+        <option label="Small">S - small size</option>
+        <option label="">Medium</option>
+        <option>Large</option>
+      </optgroup>
+    </select>
+  `);
+
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - listbox:
+      - group "Sizes":
+        - option "Small"
+        - option "Medium"
+        - option "Large"
+  `);
+});

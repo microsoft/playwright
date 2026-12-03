@@ -307,6 +307,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-169` | `library/role-utils.spec.ts` | should ignore invalid aria-labelledby |
 | `AR-170` | `library/role-utils.spec.ts` | should support search element |
 | `AR-171` | `page/page-aria-snapshot.spec.ts` | should include inert elements and elements outside of a modal dialog |
+| `AR-172` | `library/role-utils.spec.ts` | option and optgroup should use label attribute |
+| `AR-173` | `page/page-aria-snapshot.spec.ts` | should snapshot option and optgroup with label attribute |
 
 ### AT — Add script and style tags
 
