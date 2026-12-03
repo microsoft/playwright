@@ -523,10 +523,6 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     this.screencastStop({}, undefined).catch(() => {});
   }
 
-  async setFocusEmulationEnabled(params: channels.PageSetFocusEmulationEnabledParams): Promise<void> {
-    await this._page.delegate.setFocusEmulationEnabled?.(params.enabled);
-  }
-
   async setDockTile(params: channels.PageSetDockTileParams): Promise<void> {
     await this._page.setDockTile(params.image);
   }

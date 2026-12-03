@@ -4042,7 +4042,6 @@ export interface PageChannel extends PageEventTarget, Channel {
   screencastFrameAck(params: PageScreencastFrameAckParams, options: TimeoutOptions): Promise<PageScreencastFrameAckResult>;
   screencastStop(params: PageScreencastStopParams, options: TimeoutOptions): Promise<PageScreencastStopResult>;
   updateSubscription(params: PageUpdateSubscriptionParams, options: TimeoutOptions): Promise<PageUpdateSubscriptionResult>;
-  setFocusEmulationEnabled(params: PageSetFocusEmulationEnabledParams, options: TimeoutOptions): Promise<PageSetFocusEmulationEnabledResult>;
   setDockTile(params: PageSetDockTileParams, options: TimeoutOptions): Promise<PageSetDockTileResult>;
   webStorageItems(params: PageWebStorageItemsParams, options: TimeoutOptions): Promise<PageWebStorageItemsResult>;
   webStorageGetItem(params: PageWebStorageGetItemParams, options: TimeoutOptions): Promise<PageWebStorageGetItemResult>;
@@ -4673,13 +4672,6 @@ export type PageUpdateSubscriptionOptions = {
 
 };
 export type PageUpdateSubscriptionResult = void;
-export type PageSetFocusEmulationEnabledParams = {
-  enabled: boolean,
-};
-export type PageSetFocusEmulationEnabledOptions = {
-
-};
-export type PageSetFocusEmulationEnabledResult = void;
 export type PageSetDockTileParams = {
   image: Binary,
 };

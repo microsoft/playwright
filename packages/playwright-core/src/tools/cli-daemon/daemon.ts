@@ -81,7 +81,6 @@ export async function startCliDaemonServer(
     persistent?: boolean,
     idleTimer?: IdleTimer,
     extension?: boolean,
-    noFocusEmulation?: boolean,
   }
 ): Promise<string> {
   const sessionConfig = createSessionConfig(clientInfo, sessionName, browserInfo, options);
@@ -96,7 +95,7 @@ export async function startCliDaemonServer(
     }
   }
 
-  const backend = new BrowserBackend(contextConfig, browserContext, browserTools, { idleTimer: options.idleTimer, noFocusEmulation: options.noFocusEmulation });
+  const backend = new BrowserBackend(contextConfig, browserContext, browserTools, { idleTimer: options.idleTimer });
   await backend.initialize(mcpClientInfo);
 
   if (browserContext.isClosed())

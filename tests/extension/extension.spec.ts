@@ -19,20 +19,12 @@ import path from 'path';
 
 import WebSocket from 'ws';
 import { chromium } from 'playwright';
-import type { Page } from 'playwright';
 
 import { test as base, expect } from './harness';
 import { extensionId, clickAllow } from './extension-fixtures';
 import { utils } from '../../packages/playwright-core/lib/coreBundle';
 
 const { defaultUserDataDirForChannel } = utils;
-
-// The test drives the browser of the user with Playwright, which enables focus emulation.
-// A tab of a real user does not have it. Only the session that enabled it can disable it.
-async function disableFocusEmulation(page: Page) {
-  const session = (page as any)._connection.toImpl(page).delegate._mainFrameSession._client;
-  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
-}
 
 const connectPageUrl = expect.stringContaining(`chrome-extension://${extensionId}/connect.html?`);
 
@@ -147,33 +139,16 @@ test('client clicks in a tab that is not active', {
 }, async ({ user, connect }) => {
   user.definePage('Alpha', `<button onclick="this.textContent = 'Clicked'">Click me</button>`);
   const page = await user.openTab('Alpha');
-  await disableFocusEmulation(page);
+  // The test drives the browser of the user with Playwright, which enables focus emulation.
+  // A tab of a real user does not have it. Only the session that enabled it can disable it.
+  const session = (page as any)._connection.toImpl(page).delegate._mainFrameSession._client;
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
 
   const client = await connect('worker', { tabs: ['Alpha'] });
   await (await user.openTab('Beta')).bringToFront();
   await client.runCode(`page => page.getByRole('button', { name: 'Click me' }).click({ timeout: 5000 })`);
   await expect(page.getByRole('button')).toHaveText('Clicked');
   expect(await user.activeTabs()).toEqual(['Beta']);
-});
-
-test('client emulates focus only in its current tab', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
-}, async ({ user, connect }) => {
-  const alpha = await user.openTab('Alpha');
-  const beta = await user.openTab('Beta');
-  await disableFocusEmulation(alpha);
-  await disableFocusEmulation(beta);
-  const visibility = (page: Page) => page.evaluate(() => document.visibilityState);
-
-  const client = await connect('worker', { tabs: ['Alpha', 'Beta'] }, { args: ['--background'] });
-  await (await user.openTab('Gamma')).bringToFront();
-  await client.selectTab('Alpha');
-  await expect.poll(() => visibility(alpha)).toBe('visible');
-  await expect.poll(() => visibility(beta)).toBe('hidden');
-
-  await client.selectTab('Beta');
-  await expect.poll(() => visibility(alpha)).toBe('hidden');
-  await expect.poll(() => visibility(beta)).toBe('visible');
 });
 
 test('client evaluates in the web worker of each tab', async ({ user, connect, server }) => {

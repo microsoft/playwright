@@ -949,10 +949,6 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
     return result.snapshot;
   }
 
-  async _setFocusEmulationEnabled(enabled: boolean) {
-    await this._channel.setFocusEmulationEnabled({ enabled }, kNoTimeout);
-  }
-
   async _setDockTile(image: Buffer) {
     await this._channel.setDockTile({ image }, kNoTimeout);
   }
