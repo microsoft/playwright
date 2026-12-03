@@ -167,6 +167,7 @@ export class FullProjectInternal {
   readonly snapshotPathTemplate: string | undefined;
   readonly retries: RetriesEntry[];
   readonly default: boolean;
+  readonly if: Project['if'];
   id = '';
   deps: FullProjectInternal[] = [];
   teardown: FullProjectInternal | undefined;
@@ -223,6 +224,7 @@ export class FullProjectInternal {
     if (configCLIOverrides.debug && this.project.workers)
       this.project.workers = 1;
     this.default = projectConfig.default ?? true;
+    this.if = projectConfig.if;
   }
 }
 

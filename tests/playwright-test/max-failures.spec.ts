@@ -145,7 +145,7 @@ test('max-failures should properly shutdown', async ({ runInlineTest }) => {
   expect(result.output).toContain('expect(false).toBeTruthy()');
 });
 
-test('max-failures should work across phases', async ({ runInlineTest }) => {
+test('max-failures should work across phases', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44514' } }, async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/26344' });
 
   const result = await runInlineTest({
@@ -157,7 +157,7 @@ test('max-failures should work across phases', async ({ runInlineTest }) => {
           { name: 'a', testMatch: ['example.spec.ts'] },
           { name: 'b', testMatch: ['example.spec.ts'], dependencies: ['a'] },
           { name: 'c', testMatch: ['example.spec.ts'], dependencies: ['a'] },
-          { name: 'd', testMatch: ['example.spec.ts'], dependencies: ['b'] },
+          { name: 'd', testMatch: ['example.spec.ts'], dependencies: ['b'], if: 'always' },
         ]
       };
       export default config;

@@ -459,7 +459,7 @@ function createRunTestsTask(): Task<TestRun> {
       for (const { dispatcher, projects } of testRun.phases) {
         // Each phase contains dispatcher and a set of test groups.
         // We don't want to run the test groups belonging to the projects
-        // that depend on the projects that failed previously.
+        // that depend on the projects that failed previously, unless explicitly configured to always run.
         const phaseTestGroups: TestGroup[] = [];
         for (const { project, testGroups } of projects) {
           // Inherit extra environment variables from dependencies.
@@ -470,7 +470,7 @@ function createRunTestsTask(): Task<TestRun> {
             extraEnv = { ...extraEnv, ...extraEnvByProjectId.get(setup.id) };
           extraEnvByProjectId.set(project.id, extraEnv);
 
-          const hasFailedDeps = project.deps.some(p => !successfulProjects.has(p));
+          const hasFailedDeps = project.if !== 'always' && project.deps.some(p => !successfulProjects.has(p));
           if (!hasFailedDeps)
             phaseTestGroups.push(...testGroups);
         }
@@ -491,7 +491,7 @@ function createRunTestsTask(): Task<TestRun> {
         // projects failed.
         if (!testRun.hasWorkerErrors) {
           for (const { project, projectSuite } of projects) {
-            const hasFailedDeps = project.deps.some(p => !successfulProjects.has(p));
+            const hasFailedDeps = project.if !== 'always' && project.deps.some(p => !successfulProjects.has(p));
             if (!hasFailedDeps && !projectSuite.allTests().some(test => !test.ok()))
               successfulProjects.add(project);
           }

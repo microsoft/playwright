@@ -111,32 +111,36 @@ test('should not run projects with dependencies when --no-deps is passed', async
   expect(result.outputLines).toEqual(['B', 'C']);
 });
 
-test('should not run project if dependency failed', async ({ runInlineTest }) => {
-  const result = await runInlineTest({
-    'playwright.config.ts': `
-      export default {
-        projects: [
-          { name: 'A' },
-          { name: 'B', dependencies: ['A'] },
-          { name: 'C', dependencies: ['B'] },
-        ],
-      };`,
-    'test.spec.ts': `
-      import { test, expect } from '@playwright/test';
-      test('test', async ({}, testInfo) => {
-        console.log('\\n%%' + testInfo.project.name);
-        if (testInfo.project.name === 'B')
-          throw new Error('Failed project B');
-      });
-    `,
-  }, { workers: 1 });
-  expect(result.exitCode).toBe(1);
-  expect(result.passed).toBe(1);
-  expect(result.failed).toBe(1);
-  expect(result.didNotRun).toBe(1);
-  expect(result.output).toContain('Failed project B');
-  expect(result.outputLines).toEqual(['A', 'B']);
-});
+for (const always of [false, true]) {
+  test(`should ${always ? '' : 'not '}run project if dependency failed${always ? ' with if: always' : ''}`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44514' } }, async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'playwright.config.ts': `
+        import { defineConfig } from '@playwright/test';
+        export default defineConfig({
+          projects: [
+            { name: 'A' },
+            { name: 'B', dependencies: ['A'] },
+            { name: 'C', dependencies: ['B'], ${always ? "if: 'always'" : ''} },
+            { name: 'D', dependencies: ['C'] },
+          ],
+        });`,
+      'test.spec.ts': `
+        import { test, expect } from '@playwright/test';
+        test('test', async ({}, testInfo) => {
+          console.log('\\n%%' + testInfo.project.name);
+          if (testInfo.project.name === 'B')
+            throw new Error('Failed project B');
+        });
+      `,
+    }, { workers: 1 });
+    expect(result.exitCode).toBe(1);
+    expect(result.passed).toBe(always ? 3 : 1);
+    expect(result.failed).toBe(1);
+    expect(result.didNotRun).toBe(always ? 0 : 2);
+    expect(result.output).toContain('Failed project B');
+    expect(result.outputLines).toEqual(always ? ['A', 'B', 'C', 'D'] : ['A', 'B']);
+  });
+}
 
 test('should not run project if dependency failed (2)', async ({ runInlineTest }) => {
   const result = await runInlineTest({

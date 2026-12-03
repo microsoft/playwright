@@ -200,6 +200,9 @@ Running order:
 
 If there are more than one dependency then these project dependencies will be run first and in parallel. If the tests from a dependency fails then the tests that rely on this project will not be run.
 
+Set [`property: TestProject.if`] to `'always'` on a dependent project to run it after its dependencies finish,
+even if they fail. Dependency failures still fail the overall test run.
+
 Running order:
 1. Tests in the 'Browser Login' and 'DataBase' projects run in parallel:
   - 'Browser Login' passes

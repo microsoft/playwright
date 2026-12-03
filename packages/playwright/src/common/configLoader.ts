@@ -328,6 +328,11 @@ function validateProject(file: string, project: Project, title: string) {
       throw errorWithFile(file, `${title}.ignoreSnapshots must be a boolean`);
   }
 
+  if ('if' in project && project.if !== undefined) {
+    if (project.if !== 'always')
+      throw errorWithFile(file, `${title}.if must be "always"`);
+  }
+
   if ('workers' in project && project.workers !== undefined) {
     if (typeof project.workers === 'number' && project.workers <= 0)
       throw errorWithFile(file, `${title}.workers must be a positive number`);

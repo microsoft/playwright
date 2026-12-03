@@ -228,6 +228,10 @@ interface TestProject<TestArgs = {}, WorkerArgs = {}> {
    * the global setup actions in a way that every action is in a form of a test. Passing `--no-deps` argument ignores
    * the dependencies and behaves as if they were not specified.
    *
+   * By default, this project does not run if any dependency fails. Set
+   * [testProject.if](https://playwright.dev/docs/api/class-testproject#test-project-if) to `'always'` to run it
+   * regardless of dependency failures.
+   *
    * Using dependencies allows global setup to produce traces and other artifacts, see the setup steps in the test
    * report, etc.
    *
@@ -438,6 +442,39 @@ interface TestProject<TestArgs = {}, WorkerArgs = {}> {
    * `grepInvert` option is also useful for [tagging tests](https://playwright.dev/docs/test-annotations#tag-tests).
    */
   grepInvert?: RegExp|Array<RegExp>;
+
+  /**
+   * Set to `'always'` to run this project even if any of its
+   * [testProject.dependencies](https://playwright.dev/docs/api/class-testproject#test-project-dependencies) fail or do
+   * not run because their own dependencies failed. The project still waits for all its dependencies to finish. By
+   * default, a project only runs if all its dependencies succeed.
+   *
+   * This option does not change the overall test result: dependency failures still fail the test run. Test filters,
+   * [testConfig.maxFailures](https://playwright.dev/docs/api/class-testconfig#test-config-max-failures), global
+   * timeouts and interruption still apply.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   projects: [
+   *     { name: 'testA' },
+   *     {
+   *       name: 'testB',
+   *       dependencies: ['testA'],
+   *       if: 'always',
+   *     },
+   *   ],
+   * });
+   * ```
+   *
+   * In this example, `testB` runs after `testA`, even if `testA` fails. Tests within each project can still run in
+   * parallel.
+   */
+  if?: "always";
 
   /**
    * Whether to skip snapshot expectations, such as `expect(value).toMatchSnapshot()` and `await
