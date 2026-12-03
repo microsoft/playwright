@@ -622,16 +622,21 @@ class Type {
    * @param {LanguageOptions=} options
    */
   filterForLanguage(lang, options = {}) {
-    if (!this.properties)
-      return;
-    const properties = [];
-    for (const prop of this.properties) {
-      if (prop.langs.only && !prop.langs.only.includes(lang))
+    // The object can be a part of the type, for example in `[null]|[Object]` or `[Array]<[Object]>`.
+    const types = [];
+    this._collectAllTypes(types);
+    for (const type of types) {
+      if (!type.properties)
         continue;
-      prop.filterForLanguage(lang, options);
-      properties.push(prop);
+      const properties = [];
+      for (const prop of type.properties) {
+        if (prop.langs.only && !prop.langs.only.includes(lang))
+          continue;
+        prop.filterForLanguage(lang, options);
+        properties.push(prop);
+      }
+      type.properties = properties;
     }
-    this.properties = properties;
   }
 
   /**

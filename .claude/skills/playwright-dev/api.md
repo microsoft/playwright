@@ -38,9 +38,25 @@ Description of the option.
 - `<[null]|[Response]>` — union type
 - `<[Array]<[Locator]>>` — array type
 - `<[Object]>` with indented `- \`field\` <[type]>` — object type
+- `* langs: csharp, java` indented below a field of an object — the field is only for these languages
 - `### param:` — required parameter
 - `### option:` — optional parameter
 - `= %%-placeholder-name-%%` — reuse shared param definition from `docs/src/api/params.md`
+
+**Object field that differs between languages:**
+
+Define the field one time for each group of languages. No language can get the same field two times.
+
+```markdown
+### option: Page.methodName.optionName
+* since: v1.XX
+- `optionName` <[Object]>
+  - `common` <[string]> The same in all languages.
+  - `prefs` <[Object]<[string], [string]|[float]|[boolean]>> Preferences.
+    * langs: js, python
+  - `prefs` <[Object]<[string], [any]>> Preferences.
+    * langs: csharp, java
+```
 
 **Property definition:**
 ```markdown
