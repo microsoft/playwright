@@ -661,3 +661,26 @@ test('AR-170 should support search element', async ({ page }) => {
 function toArray(x: any): any[] {
   return Array.isArray(x) ? x : [x];
 }
+
+test('AR-172 option and optgroup should use label attribute', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44537' } }, async ({ page }) => {
+  await page.setContent(`
+    <select size=3>
+      <optgroup label="Sizes">
+        <option id=labeled label="Small">S - small size</option>
+        <option id=empty label="">Medium</option>
+        <option id=plain>Large</option>
+      </optgroup>
+    </select>
+  `);
+  expect.soft(await getNameAndRole(page, 'optgroup')).toEqual({ role: 'group', name: 'Sizes' });
+  expect.soft(await getNameAndRole(page, '#labeled')).toEqual({ role: 'option', name: 'Small' });
+  expect.soft(await getNameAndRole(page, '#empty')).toEqual({ role: 'option', name: 'Medium' });
+  expect.soft(await getNameAndRole(page, '#plain')).toEqual({ role: 'option', name: 'Large' });
+  await expect.soft(page.locator('select')).toMatchAriaSnapshot(`
+    - listbox:
+      - group "Sizes":
+        - option "Small"
+        - option "Medium"
+        - option "Large"
+  `);
+});

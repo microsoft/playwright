@@ -426,6 +426,11 @@ function queryInAriaOwned(element: Element, selector: string): Element[] {
 export function getCSSContent(element: Element, pseudo?: '::before' | '::after') {
   // Relevant spec: 2.6.2 from https://w3c.github.io/accname/#computation-steps.
   // Additional considerations: https://github.com/w3c/accname/issues/204.
+  // Firefox renders the "label" attribute of <option> and <optgroup> through ::before
+  // in its user agent stylesheet. The label is accounted for separately.
+  if (pseudo === '::before' && isOptionOrOptgroupWithLabel(element))
+    return undefined;
+
   const cache = pseudo === '::before' ? cachePseudoContentBefore : (pseudo === '::after' ? cachePseudoContentAfter : cachePseudoContent);
   if (cache?.has(element))
     return cache?.get(element);
@@ -454,6 +459,11 @@ export function getCSSContent(element: Element, pseudo?: '::before' | '::after')
   if (cache)
     cache.set(element, content);
   return content;
+}
+
+function isOptionOrOptgroupWithLabel(element: Element): boolean {
+  const tagName = elementSafeTagName(element);
+  return (tagName === 'OPTION' || tagName === 'OPTGROUP') && element.hasAttribute('label');
 }
 
 function parseCSSContentPropertyAsString(element: Element, content: string, isPseudo: boolean): string | undefined {
@@ -945,6 +955,15 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
         return compositeString(alt, element, options.collectElements);
       const title = element.getAttribute('title') || '';
       return compositeString(title, element, options.collectElements);
+    }
+
+    // https://w3c.github.io/html-aam/#att-label
+    if (tagName === 'OPTION' || tagName === 'OPTGROUP') {
+      const label = element.getAttribute('label') || '';
+      if (trimFlatString(label)) {
+        options.visitedElements.add(element);
+        return compositeString(label, element, options.collectElements);
+      }
     }
 
     // https://w3c.github.io/html-aam/#table-element
