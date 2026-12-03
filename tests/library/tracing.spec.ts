@@ -297,14 +297,24 @@ test('TR-011 should record context API request trace independently', async ({ co
   expect(apiTrace.events.filter(event => event.type === 'resource-snapshot').map(event => event.snapshot._apiRequestRef)).toEqual([expect.stringMatching(/^request-context@/)]);
 });
 
-test('TR-012 should collect two traces', async ({ context, page, server }, testInfo) => {
+test('TR-012 should collect two traces', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44423' }
+}, async ({ context, page, server, mode, toImplInWorkerScope }, testInfo) => {
+  const frame = mode === 'default' ? toImplInWorkerScope(page).mainFrame() : undefined;
+  const lifecycleListeners = frame?.listeners('addlifecycle');
   await context.tracing.start({ screenshots: true, snapshots: true });
+  if (frame)
+    expect(frame.listenerCount('addlifecycle')).toBe(lifecycleListeners.length + 1);
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<button>Click</button>');
   await page.click('"Click"');
   await context.tracing.stop({ path: testInfo.outputPath('trace1.zip') });
+  if (frame)
+    expect(frame.listeners('addlifecycle')).toEqual(lifecycleListeners);
 
   await context.tracing.start({ screenshots: true, snapshots: true });
+  if (frame)
+    expect(frame.listenerCount('addlifecycle')).toBe(lifecycleListeners.length + 1);
   await page.dblclick('"Click"');
   await page.close();
   await context.tracing.stop({ path: testInfo.outputPath('trace2.zip') });
