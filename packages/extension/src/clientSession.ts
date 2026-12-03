@@ -27,6 +27,9 @@ export class ClientSession {
   private _channel: Channel;
   private _registry: TabRegistry;
 
+  // True when the tabs of the session close with it.
+  closesTabs = false;
+
   onClose?: () => void;
 
   constructor(channel: Channel, registry: TabRegistry, options: SessionOptions) {

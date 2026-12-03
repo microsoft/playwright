@@ -47,6 +47,11 @@ test('TR-001 should collect trace with resources, but no js', {
   await page.keyboard.insertText('abc');
   await page.goto(server.PREFIX + '/input/fileupload.html');
   await page.locator('input[type="file"]').setInputFiles(asset('file-to-upload.txt'));
+  const input = await page.$('input[type="file"]');
+  await input.setInputFiles(asset('file-to-upload.txt'));
+  await page.addLocatorHandler(page.locator('dialog'), async () => {});
+  await page.addLocatorHandler(page.locator('dialog'), async () => {});
+  await page.removeLocatorHandler(page.locator('dialog'));
   await page.waitForTimeout(2000);  // Give it some time to produce screenshots.
   await page.close();
   await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
@@ -62,6 +67,11 @@ test('TR-001 should collect trace with resources, but no js', {
     'Insert "abc"',
     `Navigate ${server.HOST}/input/fileupload.html`,
     `Set input files locator('input[type="file"]')`,
+    `Query selector locator('input[type="file"]')`,
+    'Set input files',
+    `Register locator handler locator('dialog')`,
+    `Register locator handler locator('dialog')`,
+    'Unregister locator handler',
     'Wait for timeout',
     'Close page',
   ]);
@@ -319,9 +329,12 @@ test('TR-012 should collect two traces', async ({ context, page, server }, testI
   }
 });
 
-test('TR-013 should respect tracesDir and name', async ({ browserType, server, mode }, testInfo) => {
+test('TR-013 should respect tracesDir and name', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44086' }
+}, async ({ browserType, server, mode }, testInfo) => {
   const tracesDir = testInfo.outputPath('traces');
-  const browser = await browserType.launch({ tracesDir });
+  // A relative path resolves against the current directory.
+  const browser = await browserType.launch({ tracesDir: path.relative(process.cwd(), tracesDir) });
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -336,6 +349,25 @@ test('TR-013 should respect tracesDir and name', async ({ browserType, server, m
   await context.tracing.stop({ path: testInfo.outputPath('trace2.zip') });
   expect(fs.existsSync(path.join(tracesDir, 'name2.trace'))).toBe(true);
   expect(fs.existsSync(path.join(tracesDir, 'name2.network'))).toBe(true);
+
+  await context.tracing.start({ name: 'discarded', screenshots: true, snapshots: { dom: true, screen: true, aria: true } });
+  await page.goto(server.PREFIX + '/har.html');
+  // A stylesheet changed through CSSOM is saved as a snapshot resource.
+  await page.evaluate(() => document.styleSheets[0].insertRule('.discarded-rule { color: red }'));
+  await page.click('body');
+  const snapshotResources = () => fs.readdirSync(path.join(tracesDir, 'resources')).filter(file => fs.readFileSync(path.join(tracesDir, 'resources', file), 'utf8').includes('.discarded-rule'));
+  for (const dir of ['screencast', 'screenshots', 'aria'])
+    await expect.poll(() => fs.readdirSync(path.join(tracesDir, dir)).length).toBeGreaterThan(0);
+  await expect.poll(snapshotResources).toHaveLength(1);
+  const networkResources = fs.readdirSync(path.join(tracesDir, 'resources')).filter(file => !snapshotResources().includes(file));
+  await context.tracing.stopChunk();
+  // Discarded files are removed in the background.
+  await expect.poll(() => fs.existsSync(path.join(tracesDir, 'discarded.trace'))).toBe(false);
+  for (const dir of ['screencast', 'screenshots', 'aria'])
+    await expect.poll(() => fs.readdirSync(path.join(tracesDir, dir))).toEqual([]);
+  await expect.poll(() => fs.readdirSync(path.join(tracesDir, 'resources'))).toEqual(networkResources);
+  expect(fs.existsSync(path.join(tracesDir, 'discarded.network'))).toBe(true);
+  await context.tracing.stop();
 
   await browser.close();
 
@@ -424,19 +456,20 @@ test('TR-015 should overwrite existing file', async ({ context, page, server }, 
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<button>Click</button>');
   await page.click('"Click"');
-  const path = testInfo.outputPath('trace1.zip');
-  await context.tracing.stop({ path });
+  const tracePath = testInfo.outputPath('trace1.zip');
+  await context.tracing.stop({ path: tracePath });
   {
-    const { resources } = await parseTraceRaw(path);
+    const { resources } = await parseTraceRaw(tracePath);
     const names = Array.from(resources.keys());
     expect(names.filter(n => n.endsWith('.html')).length).toBe(1);
   }
 
   await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
-  await context.tracing.stop({ path });
+  // A relative path resolves against the current directory.
+  await context.tracing.stop({ path: path.relative(process.cwd(), tracePath) });
 
   {
-    const { resources } = await parseTraceRaw(path);
+    const { resources } = await parseTraceRaw(tracePath);
     const names = Array.from(resources.keys());
     expect(names.filter(n => n.endsWith('.html')).length).toBe(0);
   }

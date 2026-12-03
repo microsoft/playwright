@@ -32,7 +32,7 @@ import { DisposableDispatcher } from './disposableDispatcher';
 import { SdkObject } from '../instrumentation';
 import { Recorder } from '../recorder';
 import { disposeAll } from '../disposable';
-import { VideoRecorder } from '../videoRecorder';
+import { kMp4NotSupportedError, VideoRecorder } from '../videoRecorder';
 import { nullProgress } from '../progress';
 
 import type { Artifact } from '../artifact';
@@ -45,7 +45,6 @@ import type { Frame } from '../frames';
 import type { RouteHandler } from '../network';
 import type { InitScript } from '../page';
 import type { Disposable } from '../disposable';
-import type { BrowserTypeDispatcher } from './browserTypeDispatcher';
 import type { ConsoleMessage } from '../console';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
@@ -68,7 +67,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   private _screencastClient: ScreencastClient | undefined;
   private _screencastFrameId = 0;
   private _screencastFrameAcks = new Map<number, ManualPromise<void>>();
-  private _videoRecorder: VideoRecorder | undefined;
+  private _videoRecorder: { stop(): Promise<void> } | undefined;
 
   static from(parentScope: BrowserContextDispatcher, page: Page): PageDispatcher {
     return PageDispatcher.fromNullable(parentScope, page)!;
@@ -399,6 +398,20 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     if (params.fps !== undefined && params.fps <= 0)
       throw new Error(`"fps" must be a positive number, got ${params.fps}`);
 
+    const mp4 = params.record && params.format === 'mp4';
+    let artifact: Artifact | undefined;
+    if (mp4) {
+      if (!this._page.delegate.startMp4Recording)
+        throw new Error(kMp4NotSupportedError);
+      const recorder = this._page.delegate.startMp4Recording(params);
+      await recorder.started.catch(async e => {
+        await recorder.stop();
+        throw e;
+      });
+      this._videoRecorder = recorder;
+      artifact = recorder.artifact;
+    }
+
     if (params.sendFrames) {
       this._screencastClient = {
         onFrame: async (frame: ScreencastFrame) => {
@@ -417,10 +430,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
       this._page.screencast.addClient(this._screencastClient);
     }
 
-    let artifact: Artifact | undefined;
-    if (params.record) {
-      this._videoRecorder = new VideoRecorder(this._page.screencast);
-      artifact = this._videoRecorder.start(params);
+    if (params.record && !mp4) {
+      const recorder = new VideoRecorder(this._page.screencast);
+      this._videoRecorder = recorder;
+      artifact = recorder.start(params);
     }
     return { artifact: artifact ? createVideoDispatcher(this.parentScope(), artifact) : undefined };
   }
@@ -536,19 +549,19 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
 }
 
 
-export class WorkerDispatcher extends Dispatcher<Worker, channels.WorkerChannel, PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher> implements channels.WorkerChannel {
+export class WorkerDispatcher extends Dispatcher<Worker, channels.WorkerChannel, PageDispatcher | BrowserContextDispatcher> implements channels.WorkerChannel {
   _type_Worker = true;
 
   readonly _subscriptions = new Set<channels.WorkerUpdateSubscriptionParams['event']>();
 
-  static fromNullable(scope: PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher, worker: Worker | null): WorkerDispatcher | undefined {
+  static fromNullable(scope: PageDispatcher | BrowserContextDispatcher, worker: Worker | null): WorkerDispatcher | undefined {
     if (!worker)
       return undefined;
     const result = scope.connection.existingDispatcher<WorkerDispatcher>(worker);
     return result || new WorkerDispatcher(scope, worker);
   }
 
-  constructor(scope: PageDispatcher | BrowserContextDispatcher | BrowserTypeDispatcher, worker: Worker) {
+  constructor(scope: PageDispatcher | BrowserContextDispatcher, worker: Worker) {
     super(scope, worker, 'Worker', {
       url: worker.url
     });
@@ -567,10 +580,6 @@ export class WorkerDispatcher extends Dispatcher<Worker, channels.WorkerChannel,
       this._dispatchEvent('close');
       this._dispose();
     });
-  }
-
-  async disconnect(params: channels.WorkerDisconnectParams, progress: Progress): Promise<void> {
-    await this._object.disconnect(progress, params);
   }
 
   async evaluateExpression(params: channels.WorkerEvaluateExpressionParams, progress: Progress): Promise<channels.WorkerEvaluateExpressionResult> {

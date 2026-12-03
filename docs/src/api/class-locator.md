@@ -242,7 +242,6 @@ Defaults to `false`.
 
 ## async method: Locator.ariaSnapshotJSON
 * since: v1.63
-* langs: js
 - returns: <[Serializable]>
 
 Captures the aria snapshot of the given element as a free form JSON object.
@@ -253,6 +252,22 @@ Captures the aria snapshot of the given element as a free form JSON object.
 await page.getByRole('list').ariaSnapshotJSON();
 ```
 
+```java
+page.getByRole(AriaRole.LIST).ariaSnapshotJSON();
+```
+
+```python async
+await page.get_by_role("list").aria_snapshot_json()
+```
+
+```python sync
+page.get_by_role("list").aria_snapshot_json()
+```
+
+```csharp
+await page.GetByRole(AriaRole.List).AriaSnapshotJSONAsync();
+```
+
 **Details**
 
 This method returns the same tree as [`method: Locator.ariaSnapshot`], serialized as a JSON value instead of YAML markup.
@@ -261,11 +276,16 @@ The result is a list of nodes, each node being an object with the following prop
 * `name` Accessible name of the element, if any.
 * `text` Text content of the element when it is the only child, or the content of a static text fragment.
 * `children` Child nodes and text fragments.
-* Boolean and value properties for element state flags: `checked`, `disabled`, `expanded`, `active`, `invalid`, `level`, `pressed` and `selected`.
+* Boolean and value properties for element state flags: `checked`, `disabled`, `expanded`, `active`, `invalid`, `level`, `pressed`, `required` and `selected`.
 * Additional element properties, for example `url` for links and `placeholder` for text boxes.
 * `ref` Element reference for AI-optimized snapshots.
 * `cursor` Set to `"pointer"` for clickable elements in AI-optimized snapshots.
 * `box` Bounding box of the element when [`option: Locator.ariaSnapshotJSON.boxes`] is set.
+
+## async method: Locator.ariaSnapshotJSON
+* since: v1.63
+* langs: csharp, java
+- returns: <[string]>
 
 ### option: Locator.ariaSnapshotJSON.mode
 * since: v1.63
@@ -1153,12 +1173,12 @@ System.out.println(result); // prints "myId text 56"
 ```
 
 ```python async
-result = await page.get_by_testid("myId").evaluate("(element, [x, y]) => element.textContent + ' ' + x * y", [7, 8])
+result = await page.get_by_test_id("myId").evaluate("(element, [x, y]) => element.textContent + ' ' + x * y", [7, 8])
 print(result) # prints "myId text 56"
 ```
 
 ```python sync
-result = page.get_by_testid("myId").evaluate("(element, [x, y]) => element.textContent + ' ' + x * y", [7, 8])
+result = page.get_by_test_id("myId").evaluate("(element, [x, y]) => element.textContent + ' ' + x * y", [7, 8])
 print(result) # prints "myId text 56"
 ```
 
@@ -1993,11 +2013,11 @@ Returns locator to the last matching element.
 **Usage**
 
 ```js
-const banana = await page.getByRole('listitem').last();
+const banana = page.getByRole('listitem').last();
 ```
 
 ```python async
-banana = await page.get_by_role("listitem").last
+banana = page.get_by_role("listitem").last
 ```
 
 ```python sync
@@ -2090,11 +2110,11 @@ Returns locator to the n-th matching element. It's zero based, `nth(0)` selects 
 **Usage**
 
 ```js
-const banana = await page.getByRole('listitem').nth(2);
+const banana = page.getByRole('listitem').nth(2);
 ```
 
 ```python async
-banana = await page.get_by_role("listitem").nth(2)
+banana = page.get_by_role("listitem").nth(2)
 ```
 
 ```python sync
@@ -2106,7 +2126,7 @@ Locator banana = page.getByRole(AriaRole.LISTITEM).nth(2);
 ```
 
 ```csharp
-var banana = await page.GetByRole(AriaRole.Listitem).Nth(2);
+var banana = page.GetByRole(AriaRole.Listitem).Nth(2);
 ```
 
 ### param: Locator.nth.index
@@ -2485,13 +2505,13 @@ Triggers a `change` and `input` event once all the provided options have been se
 
 ```js
 // single selection matching the value or label
-element.selectOption('blue');
+await element.selectOption('blue');
 
 // single selection matching the label
-element.selectOption({ label: 'Blue' });
+await element.selectOption({ label: 'Blue' });
 
 // multiple selection for red, green and blue options
-element.selectOption(['red', 'green', 'blue']);
+await element.selectOption(['red', 'green', 'blue']);
 ```
 
 ```java
@@ -3026,7 +3046,7 @@ order_sent.wait_for()
 
 ```csharp
 var orderSent = page.Locator("#order-sent");
-orderSent.WaitForAsync();
+await orderSent.WaitForAsync();
 ```
 
 ### option: Locator.waitFor.state = %%-wait-for-selector-state-%%

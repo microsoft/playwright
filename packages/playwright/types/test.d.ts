@@ -24,7 +24,7 @@ export type FailuresReporterOptions = { omitTags?: boolean };
 export type LineReporterOptions = { omitTags?: boolean };
 export type ListReporterOptions = { printSteps?: boolean, printFailuresInline?: boolean, omitTags?: boolean };
 export type GitHubReporterOptions = { omitTags?: boolean };
-export type JUnitReporterOptions = { outputFile?: string, stripANSIControlSequences?: boolean, includeProjectInTestName?: boolean, includeRetries?: boolean, omitTags?: boolean, onlyFailures?: boolean };
+export type JUnitReporterOptions = { outputFile?: string, stripANSIControlSequences?: boolean, includeProjectInTestName?: boolean, includeRetries?: boolean, omitTags?: boolean, onlyFailures?: boolean, addFileAttribute?: boolean, fileRoot?: string };
 export type JsonReporterOptions = { outputFile?: string, onlyFailures?: boolean };
 export type PerfettoReporterOptions = { outputFile?: string };
 export type HtmlReporterOptions = {
@@ -964,6 +964,15 @@ export interface FullProject<TestArgs = {}, WorkerArgs = {}> {
    * See [testProject.timeout](https://playwright.dev/docs/api/class-testproject#test-project-timeout).
    */
   timeout: number;
+
+  /**
+   * The project-specific worker limit from
+   * [testProject.workers](https://playwright.dev/docs/api/class-testproject#test-project-workers), with percentages
+   * resolved to a number. This is `undefined` when no project-specific limit is configured. The global
+   * [fullConfig.workers](https://playwright.dev/docs/api/class-fullconfig#full-config-workers) limit still applies, so
+   * this value can be larger than the number of workers available to the project.
+   */
+  workers?: number;
 }
 
 type LiteralUnion<T extends U, U = string> = T | (U & { zz_IGNORE_ME?: never });
@@ -1811,6 +1820,9 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    * Controls when failed tests are retried. Defaults to `'immediate'`.
    * - `'immediate'` - A failed test is retried as soon as a worker is available, interleaved with the rest of the
    *   run. This is the default.
+   * - `'deferred'` - Retries are queued after tests that have not yet run. They can run in parallel with other tests
+   *   and retries, up to the configured number of
+   *   [testConfig.workers](https://playwright.dev/docs/api/class-testconfig#test-config-workers).
    * - `'isolated'` - Retries are run at the end, after all other tests have finished, one by one in a single worker.
    *   This minimizes the interference between retried tests and the rest of the suite, at the expense of the total
    *   run time.
@@ -1830,7 +1842,7 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    * ```
    *
    */
-  retryStrategy?: "immediate"|"isolated";
+  retryStrategy?: "immediate"|"deferred"|"isolated";
 
   /**
    * Shard tests and execute only the selected shard. Specify in the one-based form like `{ total: 5, current: 2 }`.
@@ -8339,10 +8351,15 @@ export interface PlaywrightTestOptions {
   userAgent: string | undefined;
   /**
    * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent
-   * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport).
+   * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
+   * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
+   * fullscreen mode or trigger the web Fullscreen API.
    *
-   * **NOTE** The `null` value opts out from the default presets, makes viewport depend on the host window size defined
-   * by the operating system. It makes the execution of the tests non-deterministic.
+   * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+   * fixed viewport if you need consistent page dimensions without a window manager.
+   *
+   * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
+   * window size defined by the operating system. It makes the execution of the tests non-deterministic.
    *
    * **Usage**
    *
@@ -8358,7 +8375,7 @@ export interface PlaywrightTestOptions {
    * ```
    *
    */
-  viewport: ViewportSize | null;
+  viewport: ViewportSize | 'maximized' | null;
   /**
    * When using [page.goto(url[, options])](https://playwright.dev/docs/api/class-page#page-goto),
    * [page.route(url, handler[, options])](https://playwright.dev/docs/api/class-page#page-route),
@@ -8647,6 +8664,26 @@ export interface PlaywrightTestArgs {
   page: Page;
   /**
    * Isolated [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) instance for each test.
+   *
+   * The instance respects configuration options such as
+   * [testOptions.storageState](https://playwright.dev/docs/api/class-testoptions#test-options-storage-state),
+   * [testOptions.extraHTTPHeaders](https://playwright.dev/docs/api/class-testoptions#test-options-extra-http-headers)
+   * and [testOptions.baseURL](https://playwright.dev/docs/api/class-testoptions#test-options-base-url), like the
+   * [fixtures.context](https://playwright.dev/docs/api/class-fixtures#fixtures-context) fixture. Cookies from the
+   * configured `storageState` are sent with matching requests, which can authenticate those requests.
+   *
+   * To start the `request` fixture without stored cookies, override `storageState`:
+   *
+   * ```js
+   * test.use({ storageState: { cookies: [], origins: [] } });
+   * ```
+   *
+   * Alternatively, create a separate [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) with
+   * `playwright.request.newContext({ storageState: undefined })` to ignore the configured storage state. These
+   * overrides do not clear authentication headers or HTTP credentials; override
+   * [testOptions.extraHTTPHeaders](https://playwright.dev/docs/api/class-testoptions#test-options-extra-http-headers)
+   * or [testOptions.httpCredentials](https://playwright.dev/docs/api/class-testoptions#test-options-http-credentials)
+   * separately if configured.
    *
    * **Usage**
    *

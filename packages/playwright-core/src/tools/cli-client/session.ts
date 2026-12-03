@@ -142,11 +142,13 @@ export class Session {
       args.push(`--idle-timeout=${cliArgs['idle-timeout']}`);
     if (cliArgs.extension)
       args.push('--extension');
+    if (cliArgs['profile-dir-name'])
+      args.push(`--profile-dir-name=${cliArgs['profile-dir-name']}`);
     if (cliArgs['tab-group'] === false)
       args.push('--no-tab-group');
     if (cliArgs['session-color'])
       args.push(`--session-color=${cliArgs['session-color']}`);
-    else if (cliArgs.cdp)
+    if (cliArgs.cdp)
       args.push(`--cdp=${cliArgs.cdp}`);
     else if (cliArgs.endpoint)
       args.push(`--endpoint=${cliArgs.endpoint}`);

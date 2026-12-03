@@ -128,6 +128,14 @@ test('TV-128 snapshot renderer neutralizes iframe sandbox', () => {
   expect(html).toContain('__playwright_sandbox__');
 });
 
+test('TV-137 snapshot renderer neutralizes declarative shadow roots', () => {
+  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
+    html: ['HTML', {}, ['BODY', {}, ['DIV', {}, ['TEMPLATE', { 'shadowrootmode': 'closed', 'SHADOWROOT': 'closed' }, ['A', { href: 'x' }, 'link']]]]],
+  })], [], 0);
+  const { html } = renderer.render();
+  expect(html).toContain('<TEMPLATE _shadowrootmode="closed" _SHADOWROOT="closed">');
+});
+
 test('TV-129 snapshot renderer neutralizes object data attribute', () => {
   const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
     html: ['HTML', {}, ['BODY', {}, ['OBJECT', { 'data': '/sha1/malicious', 'type': 'text/html' }]]],
@@ -182,6 +190,32 @@ test('TV-133 snapshot renderer still renders ordinary custom elements', () => {
   expect(html).toContain('<MY-WIDGET.V2 id="w3">dot</MY-WIDGET.V2>');
   expect(html).toContain('<math-α id="m">alpha</math-α>');
   expect(html).toContain('<my-élément id="e">elem</my-élément>');
+});
+
+test('TV-138 snapshot renderer neutralizes link resource hints', () => {
+  const link = (attrs: Record<string, string>) => ['LINK', { href: 'x', ...attrs }] as any;
+  const renderer = new SnapshotRenderer(new LRUCache(1_000_000), [], [makeSnapshot({
+    html: ['HTML', {}, ['HEAD', {},
+      link({ rel: 'prerender' }),
+      link({ rel: 'preconnect' }),
+      link({ rel: 'dns-prefetch' }),
+      link({ rel: 'icon' }),
+      link({ REL: 'Stylesheet\tPrerender' }),
+      link({ rel: 'stylesheet' }),
+      link({ rel: 'alternate stylesheet' }),
+    ], ['BODY', {}]],
+  })], [], 0);
+  const { html } = renderer.render();
+  // Only the stylesheets keep their rel. A link without rel does not send a request.
+  expect(html.match(/ _?rel="[^"]*"/gi)).toEqual([
+    ' _rel="prerender"',
+    ' _rel="preconnect"',
+    ' _rel="dns-prefetch"',
+    ' _rel="icon"',
+    ' _REL="Stylesheet\tPrerender"',
+    ' rel="stylesheet"',
+    ' rel="alternate stylesheet"',
+  ]);
 });
 
 test('TV-134 stripAnsiEscapes should not exhibit polynomial backtracking', () => {

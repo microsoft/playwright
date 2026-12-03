@@ -35,6 +35,8 @@ jobs:
     - uses: ./.github/actions/run-test
       with:
         browsers-to-install: ${{ matrix.browser }} chromium
+        # The first launch of a browser is slow on the macOS 15 Intel bots.
+        setup-command: ${{ matrix.os == 'macos-15-large' && format('node utils/warm_up_browsers.js {0}', matrix.browser) || '' }}
         command: npm run test -- --project=${{ matrix.browser }}-*
         bot-name: "${{ matrix.browser }}-${{ matrix.os }}"
 
@@ -201,7 +203,7 @@ jobs:
     runs-on: playwright-x64-ubuntu24-64-core
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'temurin'
         java-version: '21'

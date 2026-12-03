@@ -3,7 +3,8 @@
 name: "Agent: review"
 
 on:
-  # Runs from the default branch, for PRs from forks too. It never checks out the PR.
+  # Runs from the default branch, also when the PR has a merge conflict. It never checks out the
+  # PR. The job skips a PR from a fork: the bot cannot push to a fork.
   pull_request_target:
     types: [labeled]
 
@@ -12,11 +13,13 @@ permissions: {}
 jobs:
   pr:
     name: Hand the PR to the bot
-    if: github.repository_owner == 'microsoft' && github.event.label.name == 'agent-review'
+    if: >-
+      github.repository_owner == 'microsoft' && github.event.label.name == 'agent-review'
+      && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-    - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+    - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
       id: app-token
       with:
         client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}

@@ -735,3 +735,16 @@ page/retarget.spec.ts › RE-005 should check the box outside shadow dom label [
 # ============================================================================
 page/page-set-content.spec.ts › PA-037 should handle timeout properly 2 [fail]
 
+
+# ============================================================================
+# provisional-page-replacement  (5 tests)
+# The fix for https://github.com/microsoft/playwright/issues/43067 is only in the
+# driver of Playwright's WebKit. It needs Playwright.provisionalLoadFailed, which the
+# stock iOS Web Inspector protocol does not have. The first test also needs a third
+# site on http://[::1], which the simulator does not load.
+# ============================================================================
+page/page-goto.spec.ts › NA-098 should work with redirect chain through visited sites [fail]
+page/page-goto.spec.ts › NA-099 should fail request of a canceled cross-process navigation [fail]
+page/page-goto.spec.ts › NA-100 should report cross-process redirect chain back to the initial site [fail]
+page/page-goto.spec.ts › NA-101 should report cross-process redirect chain through visited sites [fail]
+page/page-goto.spec.ts › NA-101 should report cross-process redirect chain through visited sites with route [fail]

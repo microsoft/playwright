@@ -64,8 +64,8 @@ export type ClientCertificate = {
   passphrase?: string;
 };
 
-export type BrowserContextOptions = Omit<channels.BrowserNewContextOptions, 'viewport' | 'noDefaultViewport' | 'extraHTTPHeaders' | 'clientCertificates' | 'storageState' | 'recordHar' | 'colorScheme' | 'reducedMotion' | 'forcedColors' | 'acceptDownloads' | 'contrast' | 'agent' | 'httpCredentials'> & {
-  viewport?: Size | null;
+export type BrowserContextOptions = Omit<channels.BrowserNewContextOptions, 'viewport' | 'viewportMode' | 'extraHTTPHeaders' | 'clientCertificates' | 'storageState' | 'recordHar' | 'colorScheme' | 'reducedMotion' | 'forcedColors' | 'acceptDownloads' | 'contrast' | 'agent' | 'httpCredentials'> & {
+  viewport?: Size | 'maximized' | null;
   extraHTTPHeaders?: Headers;
   httpCredentials?: HttpCredentials | HttpCredentials[];
   logger?: Logger;
@@ -104,6 +104,7 @@ export type ConnectOptions = {
   endpoint: string;
   browserName?: string;
   headers?: { [key: string]: string; };
+  launchOptions?: LaunchOptions;
   exposeNetwork?: string;
   slowMo?: number;
   timeout?: number;

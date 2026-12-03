@@ -13,7 +13,7 @@ inside the frame.
 
 ```js
 // Locate element inside frame
-const username = await page.frameLocator('.frame-class').getByLabel('User Name');
+const username = page.frameLocator('.frame-class').getByLabel('User Name');
 await username.fill('John');
 ```
 
@@ -25,7 +25,7 @@ username.fill("John");
 
 ```python async
 # Locate element inside frame
-username = await page.frame_locator('.frame-class').get_by_label('User Name')
+username = page.frame_locator('.frame-class').get_by_label('User Name')
 await username.fill('John')
 ```
 
@@ -38,7 +38,7 @@ username.fill('John')
 
 ```csharp
 // Locate element inside frame
-var username = await page.FrameLocator(".frame-class").GetByLabel("User Name");
+var username = page.FrameLocator(".frame-class").GetByLabel("User Name");
 await username.FillAsync("John");
 ```
 

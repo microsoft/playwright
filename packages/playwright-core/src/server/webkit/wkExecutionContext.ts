@@ -16,7 +16,6 @@
  */
 
 import { assert } from '@isomorphic/assert';
-import { parseEvaluationResultValue } from '@isomorphic/utilityScriptSerializers';
 import * as js from '../javascript';
 import * as dom from '../dom';
 import { isSessionClosedError } from '../protocolError';
@@ -63,12 +62,10 @@ export class WKExecutionContext implements js.ExecutionContextDelegate {
     }
   }
 
-  async evaluateWithArguments(expression: string, returnByValue: boolean, utilityScript: js.JSHandle<any>, values: any[], handles: js.JSHandle[]): Promise<any> {
+  async callFunction(functionDeclaration: string, returnByValue: boolean, utilityScript: js.JSHandle<any>, handles: js.JSHandle[]): Promise<any> {
     try {
-      // Keep serialized values out of the protocol arguments to avoid WebKit's JSON depth limit.
-      const serializedValues = values.map(value => JSON.stringify(value) ?? 'undefined').join(',');
       const response = await this._session.send('Runtime.callFunctionOn', {
-        functionDeclaration: `(utilityScript, ...handles) => (${expression})(utilityScript, ...[${serializedValues}], ...handles)`,
+        functionDeclaration,
         objectId: utilityScript._objectId!,
         arguments: [
           { objectId: utilityScript._objectId },
@@ -81,7 +78,7 @@ export class WKExecutionContext implements js.ExecutionContextDelegate {
       if (response.wasThrown)
         throw new js.JavaScriptErrorInEvaluate(response.result.description);
       if (returnByValue)
-        return parseEvaluationResultValue(response.result.value);
+        return response.result.value;
       return createHandle(utilityScript._context, response.result);
     } catch (error) {
       throw rewriteError(error);

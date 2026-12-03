@@ -18,10 +18,11 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import WebSocket from 'ws';
+import { chromium } from 'playwright';
 
 import { test as base, expect } from './harness';
 import { extensionId, clickAllow } from './extension-fixtures';
-import { inprocess, utils } from '../../packages/playwright-core/lib/coreBundle';
+import { utils } from '../../packages/playwright-core/lib/coreBundle';
 
 const { defaultUserDataDirForChannel } = utils;
 
@@ -70,7 +71,7 @@ const testWithOldExtension = test.extend({
 });
 
 // Creates a user data directory with the given profiles.
-async function createUserDataDir(profiles: Record<string, Profile>, options: { lastUsedProfile?: string } = {}): Promise<string> {
+async function createUserDataDir(profiles: Record<string, Profile>): Promise<string> {
   const userDataDir = test.info().outputPath('user-data-dir');
   for (const [name, profile] of Object.entries(profiles)) {
     await fs.mkdir(path.join(userDataDir, name), { recursive: true });
@@ -79,8 +80,6 @@ async function createUserDataDir(profiles: Record<string, Profile>, options: { l
     if (profile.preferences)
       await fs.writeFile(path.join(userDataDir, name, 'Preferences'), JSON.stringify(profile.preferences));
   }
-  if (options.lastUsedProfile)
-    await fs.writeFile(path.join(userDataDir, 'Local State'), JSON.stringify({ profile: { last_used: options.lastUsedProfile } }));
   return userDataDir;
 }
 
@@ -123,27 +122,32 @@ test('client controls the tab that the user picks', async ({ user, connect }) =>
 });
 
 test('client does not reset the emulation of the tab that the user picks', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42117' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
-  ],
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42117' },
 }, async ({ user, connect }) => {
-  user.definePage('Alpha', `<button onclick="this.textContent = 'Clicked'">Click me</button>`);
   const page = await user.openTab('Alpha');
   await page.emulateMedia({ media: 'print' });
-  // The fixture enables focus emulation; a normal user's tab does not have it.
-  const session = inprocess.playwright._connection.toImpl(page).delegate._mainFrameSession._client;
-  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
   const isPrint = () => page.evaluate(() => matchMedia('print').matches);
   expect(await isPrint()).toBe(true);
 
-  const client = await connect('worker', { tabs: ['Alpha'] }, { args: ['--background'] });
-  await (await user.openTab('Beta')).bringToFront();
-  expect(await client.runCode(`async page => {
-    await page.getByRole('button', { name: 'Click me' }).click({ timeout: 5000 });
-    return await page.getByRole('button').textContent();
-  }`)).toContain('"Clicked"');
+  const client = await connect('worker', { tabs: ['Alpha'] });
+  expect(await client.snapshot()).toContain('Page Alpha');
   expect(await isPrint()).toBe(true);
+});
+
+test('client clicks in a tab that is not active', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
+}, async ({ user, connect }) => {
+  user.definePage('Alpha', `<button onclick="this.textContent = 'Clicked'">Click me</button>`);
+  const page = await user.openTab('Alpha');
+  // The test drives the browser of the user with Playwright, which enables focus emulation.
+  // A tab of a real user does not have it. Only the session that enabled it can disable it.
+  const session = (page as any)._connection.toImpl(page).delegate._mainFrameSession._client;
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+
+  const client = await connect('worker', { tabs: ['Alpha'] });
+  await (await user.openTab('Beta')).bringToFront();
+  await client.runCode(`page => page.getByRole('button', { name: 'Click me' }).click({ timeout: 5000 })`);
+  await expect(page.getByRole('button')).toHaveText('Clicked');
   expect(await user.activeTabs()).toEqual(['Beta']);
 });
 
@@ -181,6 +185,33 @@ test('client lists the cookies of the browser', {
 
 // Connection with the token.
 
+test('connectOverCDP connects through the extension', async ({ user, browserWithExtension }) => {
+  const { PLAYWRIGHT_MCP_EXECUTABLE_PATH: executablePath, ...stubEnv } = browserWithExtension.chromeStubEnv;
+  // The relay runs in this process, and the Chrome stub gets its environment.
+  Object.assign(process.env, stubEnv);
+  try {
+    const browser = await chromium.connectOverCDP(`extension://chromium?${new URLSearchParams({ userDataDir: browserWithExtension.userDataDir, executablePath })}`, {
+      headers: {
+        'x-playwright-extension-token': await user.token(),
+        'x-playwright-extension-client-name': 'library',
+        'x-playwright-extension-tab-group-title': 'Library tabs',
+        'x-playwright-extension-tab-group-color': 'purple',
+      },
+    });
+    const [page] = browser.contexts()[0].pages();
+    await page.goto(user.urlOf('Alpha'));
+    expect(await page.textContent('body')).toBe('Page Alpha');
+    expect(await user.connectedClients()).toEqual(['library']);
+    expect(await user.groups()).toEqual([{ title: 'Library tabs', color: 'purple', tabs: ['Alpha'] }]);
+
+    await browser.close();
+    await expect.poll(user.connectedClients).toEqual([]);
+  } finally {
+    for (const name of Object.keys(stubEnv))
+      delete process.env[name];
+  }
+});
+
 test('client with the token skips the connect page', async ({ user, connectWithToken }) => {
   const client = await connectWithToken('token-client');
   await client.navigate('Alpha');
@@ -200,7 +231,7 @@ test('token is not in the url of the connect page', {
   expect(JSON.stringify(response)).not.toContain(await user.token());
 });
 
-test('client reports an error when the extension refuses the token', {
+test('client retries when the extension does not connect', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1732' },
 }, async ({ user, start }) => {
   const client = await start('worker', {
@@ -209,13 +240,33 @@ test('client reports an error when the extension refuses the token', {
 
   const connectPage = user.waitForConnectPage();
   expect(await client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } })).toHaveResponse({
-    error: expect.stringContaining(`Playwright extension did not connect within 0.5s after opening the connect page. Make sure the extension is installed in the Chrome profile "Default" and PLAYWRIGHT_MCP_EXTENSION_TOKEN matches its token.`),
+    error: expect.stringContaining(`Playwright extension did not connect within 0.5s after opening the connect page. Make sure the extension is installed in the Chrome profile "Default" and the extension token is correct.`),
     isError: true,
   });
   await expect((await connectPage).locator('.status-banner')).toContainText('Invalid token provided.');
 
   // The client does not keep the failed attempt. The next tool call opens a new connect page.
   await Promise.all([user.waitForConnectPage(), client.tabs()]);
+});
+
+test('client retries when the user closes the connect page without approving', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1877' },
+}, async ({ user, start }) => {
+  const client = await start('worker', {
+    env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: '', PWTEST_EXTENSION_CONNECT_TIMEOUT: '1000' },
+  });
+  const connectPage = user.waitForConnectPage();
+  const response = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  await (await connectPage).close();
+  expect(await response).toHaveResponse({
+    error: expect.stringContaining('Playwright extension did not connect within 1s after opening the connect page. Make sure the extension is installed in the Chrome profile "Default", and allow the connection on the connect page.'),
+    isError: true,
+  });
+
+  const retryConnectPage = user.waitForConnectPage();
+  const retryResponse = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  await user.allow(await retryConnectPage);
+  expect(await retryResponse).toHaveResponse({ result: expect.stringContaining('about:blank') });
 });
 
 test('client reconnects after the user disconnects it', {
@@ -333,45 +384,13 @@ test('PLAYWRIGHT_MCP_PROFILE_DIR_NAME gives the profile of the extension', async
   expect(await client.snapshot()).toContain('Page Alpha');
 });
 
-test('client starts the profile that has the extension', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41916' },
-}, async ({ chromeArgs }) => {
-  const userDataDir = await createUserDataDir({
-    'Default': {},
-    'Profile 1': { hasExtension: true },
-  });
-
-  const args = await chromeArgs({ env: { PWTEST_EXTENSION_USER_DATA_DIR: userDataDir } });
-  expect(args).toContain('--profile-directory=Profile 1');
-});
-
-test('client ignores the preferences that an uninstalled extension left in a profile', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1712' },
-}, async ({ chromeArgs }) => {
-  const userDataDir = await createUserDataDir({
-    'Default': {
-      preferences: {
-        extensions: { settings: { [extensionId]: {} } },
-        protection: { macs: { extensions: { settings: { [extensionId]: 'DEADBEEF' } } } },
-        updateclientdata: { apps: { [extensionId]: { pv: '0.3.0' } } },
-      },
-    },
-    'Profile 1': {
-      preferences: { extensions: { settings: { [extensionId]: { path: '/tmp/extension', location: 4 } } } },
-    },
-  }, { lastUsedProfile: 'Default' });
-
-  const args = await chromeArgs({ env: { PWTEST_EXTENSION_USER_DATA_DIR: userDataDir } });
-  expect(args).toContain('--profile-directory=Profile 1');
-});
-
 test('--profile-dir-name selects one of the profiles that have the extension', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1732' },
 }, async ({ chromeArgs }) => {
   const userDataDir = await createUserDataDir({
     'Default': { hasExtension: true },
     'Profile 1': { hasExtension: true },
-  }, { lastUsedProfile: 'Default' });
+  });
 
   const args = await chromeArgs({ args: [`--user-data-dir=${userDataDir}`, '--profile-dir-name=Profile 1'] });
   expect(args).toEqual([`--user-data-dir=${userDataDir}`, '--profile-directory=Profile 1', connectPageUrl]);
@@ -384,15 +403,25 @@ test('--executable-path skips the check that the profile has the extension', {
   expect(args).toContainEqual(connectPageUrl);
 });
 
-test('client reports an error when the profile does not have the extension', async ({ startClient, server }) => {
-  const userDataDir = test.info().outputPath('empty-profile');
+test('client reports an error when the profile does not have the extension', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1712' },
+}, async ({ startClient, server }) => {
+  const userDataDir = await createUserDataDir({
+    'Default': {
+      preferences: {
+        extensions: { settings: { [extensionId]: {} } },
+        protection: { macs: { extensions: { settings: { [extensionId]: 'DEADBEEF' } } } },
+        updateclientdata: { apps: { [extensionId]: { pv: '0.3.0' } } },
+      },
+    },
+  });
   const { client } = await startClient({
     args: ['--extension'],
     env: { PWTEST_EXTENSION_USER_DATA_DIR: userDataDir },
   });
 
   expect(await client.callTool({ name: 'browser_navigate', arguments: { url: server.HELLO_WORLD } })).toHaveResponse({
-    error: expect.stringContaining(`Playwright Extension not found in "${userDataDir}"`),
+    error: expect.stringContaining(`Playwright Extension not found in "${path.join(userDataDir, 'Default')}"`),
     isError: true,
   });
 });
@@ -406,7 +435,7 @@ test('--browser selects the user data directory of that channel', {
   });
 
   expect(await client.callTool({ name: 'browser_navigate', arguments: { url: server.HELLO_WORLD } })).toHaveResponse({
-    error: expect.stringContaining(`Playwright Extension not found in "${defaultUserDataDirForChannel('chrome-dev')}"`),
+    error: expect.stringContaining(`Playwright Extension not found in "${path.join(defaultUserDataDirForChannel('chrome-dev')!, 'Default')}"`),
     isError: true,
   });
 });

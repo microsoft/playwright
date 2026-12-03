@@ -91,6 +91,7 @@ export namespace Protocol {
     export type removeBrowserContextReturnValue = void;
     export type newPageParameters = {
       browserContextId?: string;
+      background?: boolean;
     };
     export type newPageReturnValue = {
       targetId: string;
@@ -215,7 +216,7 @@ export namespace Protocol {
     export type setTouchOverrideReturnValue = void;
     export type setDefaultViewportParameters = {
       browserContextId?: string;
-      viewport: {
+      viewport: (("maximized")|{
         viewportSize: {
           width: number;
           height: number;
@@ -226,7 +227,7 @@ export namespace Protocol {
           height: number;
         };
         isMobile?: boolean;
-      }|null;
+      })|null;
     };
     export type setDefaultViewportReturnValue = void;
     export type setInitScriptsParameters = {
@@ -816,6 +817,7 @@ export namespace Protocol {
       executionContextId: string;
       expression: string;
       returnByValue?: boolean;
+      userGesture?: boolean;
     };
     export type evaluateReturnValue = {
       result?: {
@@ -835,6 +837,7 @@ export namespace Protocol {
       executionContextId: string;
       functionDeclaration: string;
       returnByValue?: boolean;
+      userGesture?: boolean;
       args: {
         objectId?: string;
         unserializableValue?: ("Infinity"|"-Infinity"|"-0"|"NaN");

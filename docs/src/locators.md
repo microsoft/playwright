@@ -504,7 +504,7 @@ expect(page.get_by_title("Issues count")).to_have_text("25 issues")
 ```
 
 ```csharp
-await Expect(Page.GetByTitle("Issues count")).toHaveText("25 issues");
+await Expect(Page.GetByTitle("Issues count")).ToHaveTextAsync("25 issues");
 ```
 
 :::note[When to use title locators]
@@ -1530,11 +1530,11 @@ await page.GetByTestId("orange").ClickAsync();
 If you have a list of identical elements, and the only way to distinguish between them is the order, you can choose a specific element from a list with [`method: Locator.first`], [`method: Locator.last`] or [`method: Locator.nth`].
 
 ```js
-const banana = await page.getByRole('listitem').nth(1);
+const banana = page.getByRole('listitem').nth(1);
 ```
 
 ```python async
-banana = await page.get_by_role("listitem").nth(1)
+banana = page.get_by_role("listitem").nth(1)
 ```
 
 ```python sync
@@ -1546,7 +1546,7 @@ Locator banana = page.getByRole(AriaRole.LISTITEM).nth(1);
 ```
 
 ```csharp
-var banana = await page.GetByRole(AriaRole.Listitem).Nth(1);
+var banana = page.GetByRole(AriaRole.Listitem).Nth(1);
 ```
 However, use this method with caution. Often times, the page might change, and the locator will point to a completely different element from the one you expected. Instead, try to come up with a unique locator that will pass the [strictness criteria](#strictness).
 

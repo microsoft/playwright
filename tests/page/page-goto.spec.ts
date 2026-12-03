@@ -17,6 +17,7 @@
 
 import url from 'url';
 import { test as it, expect } from './pageTest';
+import type { Page, Request, Response } from '@playwright/test';
 import { expectedSSLError } from '../config/utils';
 
 it('NA-001 should work @smoke', async ({ page, server }) => {
@@ -86,6 +87,97 @@ it('NA-007 should work with cross-process that fails before committing', async (
   const error = await page.goto(server.EMPTY_PAGE).catch(e => e);
   expect(error instanceof Error).toBeTruthy();
 });
+
+it('NA-098 should work with redirect chain through visited sites', async ({ page, server, channel }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43067' });
+  it.skip(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');
+  it.skip(channel === 'webkit-wsl', 'WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803');
+
+  const thirdSite = `http://[::1]:${server.PORT}`;
+  server.setRedirect('/redirect1', server.CROSS_PROCESS_PREFIX + '/redirect2');
+  server.setRedirect('/redirect2', server.EMPTY_PAGE);
+  // WebKit reuses the processes of the previously visited sites for the redirects.
+  for (const site of [server.PREFIX, server.CROSS_PROCESS_PREFIX, thirdSite])
+    await (await page.goto(site + '/empty.html')).finished();
+
+  const response = await page.goto(thirdSite + '/redirect1');
+  expect(response.status()).toBe(200);
+  expect(page.url()).toBe(server.EMPTY_PAGE);
+});
+
+it('NA-099 should fail request of a canceled cross-process navigation', async ({ page, server }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43067' });
+  server.setRoute('/hang.html', () => {});
+  await page.goto(server.EMPTY_PAGE);
+  const requestFailedPromise = page.waitForEvent('requestfailed');
+  const error = page.goto(server.CROSS_PROCESS_PREFIX + '/hang.html').catch(e => e);
+  await server.waitForRequest('/hang.html');
+  await page.goto(server.PREFIX + '/title.html');
+  expect((await requestFailedPromise).url()).toBe(server.CROSS_PROCESS_PREFIX + '/hang.html');
+  expect(await error).toBeInstanceOf(Error);
+});
+
+async function expectRedirectChain(page: Page, navigate: () => Promise<Response>, urls: string[]) {
+  const finished: string[] = [];
+  const failed: string[] = [];
+  page.on('requestfinished', request => finished.push(request.url()));
+  page.on('requestfailed', request => failed.push(request.url()));
+  const response = await navigate();
+  const chain: Request[] = [];
+  for (let request = response.request(); request; request = request.redirectedFrom())
+    chain.unshift(request);
+  expect(chain.map(request => request.url())).toEqual(urls);
+  const statuses = await Promise.all(chain.map(async request => (await request.response()).status()));
+  expect(statuses).toEqual([...urls.slice(1).map(() => 302), 200]);
+  await expect.poll(() => urls.filter(url => !finished.includes(url))).toEqual([]);
+  expect(failed).toEqual([]);
+}
+
+it('NA-100 should report cross-process redirect chain back to the initial site', async ({ page, server }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43067' });
+  server.setRedirect('/redirect1', server.CROSS_PROCESS_PREFIX + '/redirect2');
+  server.setRedirect('/redirect2', server.EMPTY_PAGE);
+  // WebKit reuses the process of the previously visited site for the redirect.
+  await (await page.goto(server.CROSS_PROCESS_PREFIX + '/empty.html')).finished();
+  await (await page.goto(server.PREFIX + '/title.html')).finished();
+
+  await expectRedirectChain(page, () => page.goto(server.PREFIX + '/redirect1'), [
+    server.PREFIX + '/redirect1',
+    server.CROSS_PROCESS_PREFIX + '/redirect2',
+    server.EMPTY_PAGE,
+  ]);
+});
+
+for (const withRoute of [false, true]) {
+  it(`NA-101 should report cross-process redirect chain through visited sites${withRoute ? ' with route' : ''}`, async ({ page, server, channel }) => {
+    it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43067' });
+    it.skip(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');
+    it.skip(channel === 'webkit-wsl', 'WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803');
+
+    const thirdSite = `http://[::1]:${server.PORT}`;
+    server.setRedirect('/redirect1', server.CROSS_PROCESS_PREFIX + '/redirect2');
+    server.setRedirect('/redirect2', server.EMPTY_PAGE);
+    // WebKit reuses the processes of the previously visited sites for the redirects.
+    for (const site of [server.PREFIX, server.CROSS_PROCESS_PREFIX, thirdSite])
+      await (await page.goto(site + '/empty.html')).finished();
+
+    const routed: string[] = [];
+    if (withRoute) {
+      await page.route('**/*', route => {
+        routed.push(route.request().url());
+        void route.continue();
+      });
+    }
+    await expectRedirectChain(page, () => page.goto(thirdSite + '/redirect1'), [
+      thirdSite + '/redirect1',
+      server.CROSS_PROCESS_PREFIX + '/redirect2',
+      server.EMPTY_PAGE,
+    ]);
+    // Redirects are not intercepted.
+    if (withRoute)
+      expect(routed).toEqual([thirdSite + '/redirect1']);
+  });
+}
 
 it('NA-008 should work with Cross-Origin-Opener-Policy', async ({ page, server }) => {
   server.setRoute('/empty.html', (req, res) => {
@@ -403,7 +495,7 @@ it('NA-030 should fail when exceeding maximum navigation timeout', async ({ page
   server.setRoute('/empty.html', (req, res) => { });
   let error = null;
   await page.goto(server.PREFIX + '/empty.html', { timeout: 1 }).catch(e => error = e);
-  expect(error.message).toContain('page.goto: Timeout 1ms exceeded.');
+  expect(error.message).toContain('Timeout 1ms exceeded.');
   expect(error.message).toContain(server.PREFIX + '/empty.html');
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
@@ -417,7 +509,7 @@ it('NA-031 should fail when exceeding default maximum navigation timeout', async
   page.context().setDefaultNavigationTimeout(2);
   page.setDefaultNavigationTimeout(1);
   await page.goto(server.PREFIX + '/empty.html').catch(e => error = e);
-  expect(error.message).toContain('page.goto: Timeout 1ms exceeded.');
+  expect(error.message).toContain('Timeout 1ms exceeded.');
   expect(error.message).toContain(server.PREFIX + '/empty.html');
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
@@ -430,7 +522,7 @@ it('NA-032 should fail when exceeding browser context navigation timeout', async
   let error = null;
   page.context().setDefaultNavigationTimeout(2);
   await page.goto(server.PREFIX + '/empty.html').catch(e => error = e);
-  expect(error.message).toContain('page.goto: Timeout 2ms exceeded.');
+  expect(error.message).toContain('Timeout 2ms exceeded.');
   expect(error.message).toContain(server.PREFIX + '/empty.html');
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
@@ -446,7 +538,7 @@ it('NA-033 should fail when exceeding default maximum timeout', async ({ page, s
   page.context().setDefaultTimeout(2);
   page.setDefaultTimeout(1);
   await page.goto(server.PREFIX + '/empty.html').catch(e => error = e);
-  expect(error.message).toContain('page.goto: Timeout 1ms exceeded.');
+  expect(error.message).toContain('Timeout 1ms exceeded.');
   expect(error.message).toContain(server.PREFIX + '/empty.html');
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
@@ -461,7 +553,7 @@ it('NA-034 should fail when exceeding browser context timeout', async ({ page, s
   page.context().setDefaultNavigationTimeout(undefined);
   page.context().setDefaultTimeout(2);
   await page.goto(server.PREFIX + '/empty.html').catch(e => error = e);
-  expect(error.message).toContain('page.goto: Timeout 2ms exceeded.');
+  expect(error.message).toContain('Timeout 2ms exceeded.');
   expect(error.message).toContain(server.PREFIX + '/empty.html');
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
@@ -473,7 +565,7 @@ it('NA-035 should prioritize default navigation timeout over default timeout', a
   page.setDefaultTimeout(0);
   page.setDefaultNavigationTimeout(1);
   await page.goto(server.PREFIX + '/empty.html').catch(e => error = e);
-  expect(error.message).toContain('page.goto: Timeout 1ms exceeded.');
+  expect(error.message).toContain('Timeout 1ms exceeded.');
   expect(error.message).toContain(server.PREFIX + '/empty.html');
   expect(error).toBeInstanceOf(playwright.errors.TimeoutError);
 });
@@ -498,13 +590,13 @@ it('NA-037 should fail when replaced by another navigation', async ({ page, serv
   if (browserName === 'chromium') {
     expect(error.message).toContain('net::ERR_ABORTED');
   } else if (browserName === 'webkit') {
-    expect(error.message).toContain(`page.goto: Navigation to "${server.PREFIX + '/empty.html'}" is interrupted by another navigation to "${server.PREFIX + '/one-style.html'}"`);
+    expect(error.message).toContain(`Navigation to "${server.PREFIX + '/empty.html'}" is interrupted by another navigation to "${server.PREFIX + '/one-style.html'}"`);
   } else if (browserName === 'firefox') {
     if (isBidi)
-      expect(error.message).toContain('page.goto: Protocol error (browsingContext.navigate): unknown error');
+      expect(error.message).toContain('Protocol error (browsingContext.navigate): unknown error');
     else
       // Firefox might yield either NS_BINDING_ABORTED or 'navigation interrupted by another one'
-      expect(error.message.includes(`page.goto: Navigation to "${server.PREFIX + '/empty.html'}" is interrupted by another navigation to "${server.PREFIX + '/one-style.html'}"`) || error.message.includes('NS_BINDING_ABORTED')).toBe(true);
+      expect(error.message.includes(`Navigation to "${server.PREFIX + '/empty.html'}" is interrupted by another navigation to "${server.PREFIX + '/one-style.html'}"`) || error.message.includes('NS_BINDING_ABORTED')).toBe(true);
   }
 });
 
@@ -551,7 +643,7 @@ it('NA-038 js redirect overrides url bar navigation ', async ({ page, server, br
     expect(error).toBeFalsy();
     await expect(page).toHaveURL(server.PREFIX + '/b');
   } else if (browserName === 'webkit') {
-    expect(error.message).toContain(`page.goto: Navigation to "${server.PREFIX + '/b'}" is interrupted by another navigation to "${server.PREFIX + '/c'}"`);
+    expect(error.message).toContain(`Navigation to "${server.PREFIX + '/b'}" is interrupted by another navigation to "${server.PREFIX + '/c'}"`);
     await expect(page).toHaveURL(server.PREFIX + '/c');
   } else if (browserName === 'firefox') {
     expect(error.message).toContain('NS_BINDING_ABORTED');
@@ -942,4 +1034,44 @@ it('NA-066 should return url with basic auth info', async ({ page, server, loopb
   const url = `http://admin:admin@${loopback || 'localhost'}:${server.PORT}/empty.html`;
   await page.goto(url);
   expect(page.url()).toBe(url);
+});
+
+it('NA-097 should navigate while a new service worker takes over', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44287' },
+}, async ({ page, server, browserName }) => {
+  it.fixme(browserName === 'chromium', 'https://issues.chromium.org/issues/589233823');
+
+  let version = 0;
+  server.setRoute('/sw.js', (req, res) => {
+    res.setHeader('Content-Type', 'text/javascript');
+    res.end(`
+      // version ${++version}
+      let release;
+      self.addEventListener('install', () => self.skipWaiting());
+      self.addEventListener('fetch', event => event.respondWith(fetch(event.request)));
+      self.addEventListener('message', event => {
+        if (event.data === 'hold') {
+          event.waitUntil(new Promise(f => release = f));
+          return;
+        }
+        // Block the worker, so that the navigation starts before the worker becomes idle.
+        const end = Date.now() + 500;
+        while (Date.now() < end) {}
+        release();
+      });
+    `);
+  });
+
+  await page.goto(server.EMPTY_PAGE);
+  const registration = await page.evaluateHandle(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    const registration = await navigator.serviceWorker.ready;
+    registration.active.postMessage('hold');
+    return registration;
+  });
+  await registration.evaluate(r => r.update());
+  await page.waitForFunction(r => r.waiting, registration);
+  await registration.evaluate(r => r.active.postMessage('release'));
+  await page.goto(server.PREFIX + '/title.html');
+  await expect(page).toHaveTitle('Woof-Woof');
 });

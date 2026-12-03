@@ -17,7 +17,6 @@
 
 import { assert } from '@isomorphic/assert';
 import { rewriteErrorMessage } from '@utils/stackTrace';
-import { parseEvaluationResultValue } from '@isomorphic/utilityScriptSerializers';
 import { getExceptionMessage, releaseObject } from './crProtocolHelper';
 import * as js from '../javascript';
 import * as dom from '../dom';
@@ -56,11 +55,9 @@ export class CRExecutionContext implements js.ExecutionContextDelegate {
     return createHandle(context, remoteObject);
   }
 
-  async evaluateWithArguments(expression: string, returnByValue: boolean, utilityScript: js.JSHandle, values: any[], handles: js.JSHandle[]): Promise<any> {
-    // Keep serialized values out of the protocol arguments to avoid Chromium's JSON depth limit.
-    const serializedValues = values.map(value => JSON.stringify(value) ?? 'undefined').join(',');
+  async callFunction(functionDeclaration: string, returnByValue: boolean, utilityScript: js.JSHandle, handles: js.JSHandle[]): Promise<any> {
     const { exceptionDetails, result: remoteObject } = await this._client.send('Runtime.callFunctionOn', {
-      functionDeclaration: `(utilityScript, ...handles) => (${expression})(utilityScript, ...[${serializedValues}], ...handles)`,
+      functionDeclaration,
       objectId: utilityScript._objectId,
       arguments: [
         { objectId: utilityScript._objectId },
@@ -72,7 +69,7 @@ export class CRExecutionContext implements js.ExecutionContextDelegate {
     }).catch(rewriteError);
     if (exceptionDetails)
       throw new js.JavaScriptErrorInEvaluate(getExceptionMessage(exceptionDetails));
-    return returnByValue ? parseEvaluationResultValue(remoteObject.value) : createHandle(utilityScript._context, remoteObject);
+    return returnByValue ? remoteObject.value : createHandle(utilityScript._context, remoteObject);
   }
 
   async getProperties(object: js.JSHandle): Promise<Map<string, js.JSHandle>> {

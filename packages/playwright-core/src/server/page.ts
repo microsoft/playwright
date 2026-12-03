@@ -41,7 +41,6 @@ import * as rawBindingsControllerSource from '../generated/bindingsControllerSou
 import { Overlay } from './overlay';
 import { NonRecoverableDOMError } from './dom';
 import { Screencast } from './screencast';
-import { saveGlobalsSnapshotSource } from './javascript';
 
 import type { Artifact } from './artifact';
 import type { BrowserContextEventMap } from './browserContext';
@@ -51,7 +50,7 @@ import type * as network from './network';
 import type { Progress } from './progress';
 import type { ScreenshotOptions } from './screenshotter';
 import type * as types from './types';
-import type { ImageComparatorOptions } from '@utils/comparators';
+import type { ComparatorResult, ImageComparatorOptions } from '@utils/comparators';
 import type * as channels from './channels';
 import type { BindingPayload } from '@injected/bindingsController';
 import type { AriaNodeJSON, AriaSnapshotJSON } from '@isomorphic/ariaSnapshot';
@@ -91,6 +90,9 @@ export interface PageDelegate {
   scrollRectIntoViewIfNeeded(handle: dom.ElementHandle, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'>;
   startScreencast(options: { width: number, height: number, quality: number, fps?: number }): void;
   stopScreencast(): void;
+  // Records mp4 video with the browser's own encoder.
+  startMp4Recording?: (options: { size?: types.Size, fps?: number }) => { artifact: Artifact, started: Promise<void>, stop(): Promise<void> };
+  stopMp4Recordings?: () => Promise<void>;
 
   pdf?: (options: channels.PagePdfParams) => Promise<Buffer>;
   coverage?: () => any;
@@ -224,10 +226,6 @@ export class Page extends SdkObject<PageEventMap> {
   }
 
   async reportAsNew(opener: Page | undefined, error?: Error) {
-    if (this.delegate.noUtilityWorld?.()) {
-      await this._addInitScript(saveGlobalsSnapshotSource);
-      await this.safeNonStallingEvaluateInAllFrames(saveGlobalsSnapshotSource, 'main');
-    }
     if (opener) {
       const openerPageOrError = await opener.waitForInitializedOrError();
       if (openerPageOrError instanceof Page && !openerPageOrError.isClosedOrClosingOrCrashed())
@@ -725,11 +723,11 @@ export class Page extends SdkObject<PageEventMap> {
       return await this.screenshotter.screenshotPage(progress, options || {});
     };
 
-    let intermediateResult: {
-      actual?: Buffer,
+    let lastMismatch: {
+      actual: Buffer,
       previous?: Buffer,
       errorMessage: string,
-      diff?: Buffer,
+      diff?(): Buffer,
     } | undefined;
 
     try {
@@ -737,75 +735,97 @@ export class Page extends SdkObject<PageEventMap> {
         throw new Error('"not" matcher requires expected result');
       const format = validateScreenshotOptions(options || {});
       const comparator = getComparator(`image/${format}`);
-      const areEqualScreenshots = (actual: Buffer | undefined, expected: Buffer | undefined, previous: Buffer | undefined) => {
-        const comparatorResult = actual && expected ? comparator(actual, expected, options) : undefined;
-        if (comparatorResult !== undefined && !!comparatorResult === !!options.isNot)
-          return true;
-        if (comparatorResult)
-          intermediateResult = { errorMessage: comparatorResult.errorMessage, diff: comparatorResult.diff, actual, previous };
-        return false;
-      };
-      let actual: Buffer | undefined;
-      let previous: Buffer | undefined;
       const pollIntervals = [0, 100, 250, 500];
       if (options.expected)
         progress.log(`  verifying given screenshot expectation`);
       else
         progress.log(`  generating new stable screenshot expectation`);
-      let isFirstIteration = true;
-      while (true) {
+
+      // Returns undefined when the screenshot failed and it is safe to try again.
+      const takeScreenshot = async (progress: Progress): Promise<Buffer | undefined> => {
         if (this.isClosed())
           throw new Error('The page has closed');
         const screenshotTimeout = pollIntervals.shift() ?? 1000;
         if (screenshotTimeout)
           progress.log(`waiting ${screenshotTimeout}ms before taking screenshot`);
-        previous = actual;
-        actual = await rafrafScreenshot(progress, screenshotTimeout).catch(e => {
+        return await rafrafScreenshot(progress, screenshotTimeout).catch(e => {
           if (this.mainFrame().isNonRetriableError(e))
             throw e;
           progress.log(`failed to take screenshot - ` + e.message);
           return undefined;
         });
-        if (!actual)
+      };
+
+      if (options.isNot) {
+        // Pass as soon as a screenshot differs from the expectation, otherwise poll until the timeout.
+        while (true) {
+          const actual = await takeScreenshot(progress);
+          if (actual && comparator(actual, options.expected!, options)) {
+            progress.log(`screenshot matched expectation`);
+            return {};
+          }
+        }
+      }
+
+      // Step 1: take the first screenshot. When it matches the expectation, we are done.
+      let first: Buffer | undefined;
+      while (!first)
+        first = await takeScreenshot(progress);
+      let firstMismatch: ComparatorResult = null;
+      if (options.expected) {
+        firstMismatch = comparator(first, options.expected, options);
+        if (!firstMismatch) {
+          progress.log(`screenshot matched expectation`);
+          return {};
+        }
+        lastMismatch = { ...firstMismatch, actual: first };
+        progress.log(firstMismatch.errorMessage);
+      }
+
+      // Step 2: take screenshots until two consecutive ones are equal.
+      let stable = first;
+      while (true) {
+        const next = await takeScreenshot(progress);
+        if (!next)
           continue;
-        // Compare against expectation for the first iteration.
-        const expectation = options.expected && isFirstIteration ? options.expected : previous;
-        if (areEqualScreenshots(actual, expectation, previous))
+        const previous = stable;
+        stable = next;
+        const mismatch = comparator(next, previous, options);
+        if (!mismatch)
           break;
-        if (intermediateResult)
-          progress.log(intermediateResult.errorMessage);
-        isFirstIteration = false;
+        lastMismatch = { ...mismatch, actual: next, previous };
+        progress.log(mismatch.errorMessage);
       }
+      progress.log(`captured a stable screenshot`);
 
-      if (!isFirstIteration)
-        progress.log(`captured a stable screenshot`);
-
+      // Step 3: compare the stable screenshot with the expectation.
       if (!options.expected)
-        return { actual };
-
-      if (isFirstIteration) {
+        return { actual: stable };
+      const stableMismatch = stable.equals(first) ? firstMismatch : comparator(stable, options.expected, options);
+      if (!stableMismatch) {
         progress.log(`screenshot matched expectation`);
         return {};
       }
-
-      if (areEqualScreenshots(actual, options.expected, undefined)) {
-        progress.log(`screenshot matched expectation`);
-        return {};
-      }
-      throw new Error(intermediateResult!.errorMessage);
+      lastMismatch = { ...stableMismatch, actual: stable };
+      throw new Error(stableMismatch.errorMessage);
     } catch (e) {
       // Q: Why not throw upon isNonRetriableError(e) as in other places?
       // A: We want user to receive a friendly diff between actual and expected/previous.
       if (js.isJavaScriptErrorInEvaluate(e) || isInvalidSelectorError(e))
         throw e;
       let errorMessage = e.message;
-      if (e instanceof TimeoutError && intermediateResult?.previous)
+      if (e instanceof TimeoutError && lastMismatch?.previous)
         errorMessage = `Failed to take two consecutive stable screenshots.`;
+      let diff: Buffer | undefined;
+      try {
+        diff = lastMismatch?.diff?.();
+      } catch {
+      }
       const details: channels.PageExpectScreenshotErrorDetails = {
         log: compressCallLog(e.message ? [...progress.metadata.log, e.message] : progress.metadata.log),
-        actual: intermediateResult?.actual,
-        previous: intermediateResult?.previous,
-        diff: intermediateResult?.diff,
+        actual: lastMismatch?.actual,
+        previous: lastMismatch?.previous,
+        diff,
         timedOut: (e instanceof TimeoutError),
         customErrorMessage: errorMessage,
       };
@@ -834,6 +854,7 @@ export class Page extends SdkObject<PageEventMap> {
       await this.instrumentation.onPageWillClose(this).catch(() => {});
 
     await this.screencast.handlePageOrContextClose();
+    await this.delegate.stopMp4Recordings?.();
 
     if (this._lifecycle !== 'closing') {
       this._lifecycle = 'closing';
@@ -991,18 +1012,16 @@ export class Worker extends SdkObject<WorkerEventMap> {
   static Events = WorkerEvent;
 
   readonly url: string;
-  private _onDisconnect?: () => Promise<void>;
   private _executionContextPromise = new ManualPromise<js.ExecutionContext>();
   private _workerScriptLoaded = false;
   existingExecutionContext: js.ExecutionContext | null = null;
   readonly openScope = new LongStandingScope();
   _closeReason: string | undefined;
 
-  constructor(parent: SdkObject, url: string, onDisconnect?: () => Promise<void>) {
+  constructor(parent: SdkObject, url: string) {
     super(parent, 'worker');
     this.attribution.worker = this;
     this.url = url;
-    this._onDisconnect = onDisconnect;
   }
 
   createExecutionContext(delegate: js.ExecutionContextDelegate) {
@@ -1044,13 +1063,6 @@ export class Worker extends SdkObject<WorkerEventMap> {
   private async _executionContext(progress: Progress): Promise<js.ExecutionContext> {
     // The worker may close before its execution context is ready.
     return await progress.race(this.openScope.race(this._executionContextPromise));
-  }
-
-  async disconnect(progress: Progress, options: { reason?: string } = {}) {
-    if (!this._onDisconnect)
-      throw new Error('Cannot disconnect from this worker');
-    this._closeReason = options.reason;
-    await progress.race(this._onDisconnect());
   }
 }
 
@@ -1121,12 +1133,13 @@ export class InitScript extends DisposableObject {
 }
 
 export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: { mode?: 'ai' | 'default', doNotRenderActive?: boolean, depth?: number, boxes?: boolean, strict?: boolean } = {}): Promise<AriaSnapshotJSON> {
+  const documentRootSelector = 'body,frameset,:root:not(html)';
   const snapshot = await frame.retryWithProgressAndTimeouts(progress, [1000, 2000, 4000, 8000], async (progress, continuePolling) => {
     try {
       // Note: the resolved frame might differ from the original |frame|.
       // See https://developer.mozilla.org/en-US/docs/Web/API/Document/body for body/frameset explanation.
       // Non-strict, because pages with nested framesets have multiple "frameset" elements.
-      const resolved = await progress.race(frame.selectors.callOnSelector({ selector: selector || 'body,frameset', strict: options.strict ?? !!selector }, ({ injected, elements }, ariaOptions) => {
+      const resolved = await progress.race(frame.selectors.callOnSelector({ selector: selector || documentRootSelector, strict: options.strict ?? !!selector }, ({ injected, elements }, ariaOptions) => {
         return injected.ariaSnapshotJSON(elements[0], ariaOptions);
       }, {
         mode: options.mode ?? 'default',
@@ -1154,7 +1167,7 @@ export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames
   const childSnapshotPromises = renderedIframeRefs.map(async ref => {
     const childDepth = options.depth ? options.depth - snapshot.iframeDepths[ref] - 1 : undefined;
     // Non-strict, because child frameset documents have multiple "frameset" elements.
-    const frameRootSelector = `aria-ref=${ref} >> internal:control=enter-frame >> body,frameset`;
+    const frameRootSelector = `aria-ref=${ref} >> internal:control=enter-frame >> ${documentRootSelector}`;
     try {
       return await ariaSnapshotJSONForFrame(progress, snapshot.resolvedFrame, frameRootSelector, { ...options, depth: childDepth, strict: false });
     } catch {

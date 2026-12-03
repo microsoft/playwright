@@ -374,11 +374,11 @@ export type AndroidDeviceInputDragOptions = {
 };
 export type AndroidDeviceInputDragResult = void;
 export type AndroidDeviceLaunchBrowserParams = {
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -448,11 +448,11 @@ export type AndroidDeviceLaunchBrowserParams = {
   },
 };
 export type AndroidDeviceLaunchBrowserOptions = {
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -879,11 +879,11 @@ export type BrowserDefaultUserAgentForTestResult = {
   userAgent: string,
 };
 export type BrowserNewContextParams = {
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -956,11 +956,11 @@ export type BrowserNewContextParams = {
   },
 };
 export type BrowserNewContextOptions = {
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -1036,11 +1036,11 @@ export type BrowserNewContextResult = {
   context: BrowserContextChannel,
 };
 export type BrowserNewContextForReuseParams = {
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -1113,11 +1113,11 @@ export type BrowserNewContextForReuseParams = {
   },
 };
 export type BrowserNewContextForReuseOptions = {
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -1232,11 +1232,11 @@ export type BrowserContextInitializer = {
   requestContext: APIRequestContextChannel,
   tracing: TracingChannel,
   options: {
-    noDefaultViewport?: boolean,
     viewport?: {
       width: number,
       height: number,
     },
+    viewportMode?: 'none' | 'maximized' | 'fixed',
     screen?: {
       width: number,
       height: number,
@@ -1814,7 +1814,6 @@ export interface BrowserTypeChannel extends BrowserTypeEventTarget, Channel {
   launch(params: BrowserTypeLaunchParams, options: TimeoutOptions): Promise<BrowserTypeLaunchResult>;
   launchPersistentContext(params: BrowserTypeLaunchPersistentContextParams, options: TimeoutOptions): Promise<BrowserTypeLaunchPersistentContextResult>;
   connectOverCDP(params: BrowserTypeConnectOverCDPParams, options: TimeoutOptions): Promise<BrowserTypeConnectOverCDPResult>;
-  connectToWorker(params: BrowserTypeConnectToWorkerParams, options: TimeoutOptions): Promise<BrowserTypeConnectToWorkerResult>;
 }
 export type BrowserTypeLaunchParams = {
   channel?: string,
@@ -1892,11 +1891,11 @@ export type BrowserTypeLaunchPersistentContextParams = {
   chromiumSandbox?: boolean,
   firefoxUserPrefs?: any,
   cdpPort?: number,
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -1982,11 +1981,11 @@ export type BrowserTypeLaunchPersistentContextOptions = {
   chromiumSandbox?: boolean,
   firefoxUserPrefs?: any,
   cdpPort?: number,
-  noDefaultViewport?: boolean,
   viewport?: {
     width: number,
     height: number,
   },
+  viewportMode?: 'none' | 'maximized' | 'fixed',
   screen?: {
     width: number,
     height: number,
@@ -2059,6 +2058,7 @@ export type BrowserTypeConnectOverCDPParams = {
   isLocal?: boolean,
   noDefaults?: boolean,
   isWebView?: boolean,
+  maxPageAttachTime?: number,
   artifactsDir?: string,
   transport?: Binary,
 };
@@ -2069,21 +2069,13 @@ export type BrowserTypeConnectOverCDPOptions = {
   isLocal?: boolean,
   noDefaults?: boolean,
   isWebView?: boolean,
+  maxPageAttachTime?: number,
   artifactsDir?: string,
   transport?: Binary,
 };
 export type BrowserTypeConnectOverCDPResult = {
   browser: BrowserChannel,
   defaultContext?: BrowserContextChannel,
-};
-export type BrowserTypeConnectToWorkerParams = {
-  endpoint: string,
-};
-export type BrowserTypeConnectToWorkerOptions = {
-
-};
-export type BrowserTypeConnectToWorkerResult = {
-  worker: WorkerChannel,
 };
 
 export interface BrowserTypeEvents {
@@ -4646,6 +4638,7 @@ export type PageScreencastStartParams = {
   fps?: number,
   sendFrames?: boolean,
   record?: boolean,
+  format?: 'webm' | 'mp4',
 };
 export type PageScreencastStartOptions = {
   size?: {
@@ -4656,6 +4649,7 @@ export type PageScreencastStartOptions = {
   fps?: number,
   sendFrames?: boolean,
   record?: boolean,
+  format?: 'webm' | 'mp4',
 };
 export type PageScreencastStartResult = {
   artifact?: ArtifactChannel,
@@ -5320,7 +5314,6 @@ export interface WorkerEventTarget {
 }
 export interface WorkerChannel extends WorkerEventTarget, Channel {
   _type_Worker: boolean;
-  disconnect(params: WorkerDisconnectParams, options: TimeoutOptions): Promise<WorkerDisconnectResult>;
   evaluateExpression(params: WorkerEvaluateExpressionParams, options: TimeoutOptions): Promise<WorkerEvaluateExpressionResult>;
   evaluateExpressionHandle(params: WorkerEvaluateExpressionHandleParams, options: TimeoutOptions): Promise<WorkerEvaluateExpressionHandleResult>;
   updateSubscription(params: WorkerUpdateSubscriptionParams, options: TimeoutOptions): Promise<WorkerUpdateSubscriptionResult>;
@@ -5337,13 +5330,6 @@ export type WorkerConsoleEvent = {
   timestamp: number,
 };
 export type WorkerCloseEvent = {};
-export type WorkerDisconnectParams = {
-  reason?: string,
-};
-export type WorkerDisconnectOptions = {
-  reason?: string,
-};
-export type WorkerDisconnectResult = void;
 export type WorkerEvaluateExpressionParams = {
   expression: string,
   isFunction?: boolean,

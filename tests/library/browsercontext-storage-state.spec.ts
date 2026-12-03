@@ -51,7 +51,7 @@ it('ST-001 should capture local storage', async ({ contextFactory }) => {
   }]);
 });
 
-it('ST-002 should set local storage', async ({ contextFactory, channel }) => {
+it('ST-002 should set local storage', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44329' } }, async ({ contextFactory, channel }) => {
   it.fixme(channel?.startsWith('msedge'), 'Network.clearBrowserCache sometimes stalls');
 
   const context = await contextFactory({
@@ -94,6 +94,17 @@ it('ST-002 should set local storage', async ({ contextFactory, channel }) => {
   const localStorage2 = await page.evaluate('window.localStorage');
   expect(localStorage2).toEqual({ name2: 'value2' });
 
+  const disabledContext = await contextFactory({
+    javaScriptEnabled: false,
+    storageState: await context.storageState(),
+  });
+  const disabledPage = await disabledContext.newPage();
+  await disabledPage.route('**/*', route => route.fulfill({
+    body: '<script>localStorage.clear()</script>',
+  }));
+  await disabledPage.goto('https://www.example.com');
+  expect(await disabledPage.evaluate('window.localStorage')).toEqual({ name2: 'value2' });
+
   await context.close();
 });
 
@@ -112,7 +123,7 @@ it('ST-003 should report good error if the url is not valid', async ({ contextFa
       ]
     }
   }).catch(e => e);
-  expect(error.message).toContain('browser.newContext: Error setting storage state:');
+  expect(error.message).toContain('Error setting storage state:');
   expect(error.message).toContain('foo');
 });
 
@@ -574,19 +585,17 @@ it('ST-016 should support IndexedDB', async ({ page, server, contextFactory }) =
               keyPath: 'taskTitle',
               records: [
                 {
-                  valueEncoded: {
-                    id: 1,
-                    o: [
-                      { k: 'taskTitle', v: 'Pet the cat' },
-                      { k: 'hours', v: '1' },
-                      { k: 'minutes', v: '1' },
-                      { k: 'day', v: '01' },
-                      { k: 'month', v: 'January' },
-                      { k: 'year', v: '2025' },
-                      { k: 'notified', v: 'no' },
-                      { k: 'binaryTitle', v: { ab: { b: 'UGV0IHRoZSBjYXQ=' } }, }
-                    ]
-                  },
+                  valueEncoded: [
+                    'o',
+                    'taskTitle', 'Pet the cat',
+                    'hours', '1',
+                    'minutes', '1',
+                    'day', '01',
+                    'month', 'January',
+                    'year', '2025',
+                    'notified', 'no',
+                    'binaryTitle', { ab: { b: 'UGV0IHRoZSBjYXQ=' } },
+                  ],
                 },
               ],
               indexes: [
@@ -725,6 +734,69 @@ for (const restore of ['newContext', 'setStorageState'] as const) {
     ]);
   });
 }
+
+it('ST-033 should read IndexedDB values in the encoding of older versions', async ({ contextFactory, server }) => {
+  const storageState = {
+    cookies: [],
+    origins: [{
+      origin: server.PREFIX,
+      localStorage: [],
+      indexedDB: [{
+        name: 'db',
+        version: 1,
+        stores: [{
+          name: 'store',
+          autoIncrement: false,
+          indexes: [],
+          records: [{
+            key: 'key',
+            // The ids are not the numbers in the order of serialization.
+            valueEncoded: {
+              id: 1,
+              o: [
+                { k: 'list', v: { id: 3, a: [1, { d: '2020-01-01T00:00:00.000Z' }] } },
+                { k: 'self', v: { ref: 1 } },
+                { k: 'map', v: { id: 5, m: [{ k: 'mk', v: { ref: 3 } }] } },
+                { k: 'set', v: { id: 6, s: ['item'] } },
+                { k: 'sameSet', v: { ref: 6 } },
+              ],
+            },
+          }],
+        }],
+      }],
+    }],
+  };
+  const context = await contextFactory({ storageState });
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  const result = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('db', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const request = db.transaction('store', 'readonly').objectStore('store').get('key');
+    const value = await new Promise<any>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return {
+      list: [value.list[0], value.list[1].toISOString()],
+      self: value.self === value,
+      map: value.map.get('mk') === value.list,
+      set: [...value.set],
+      sameSet: value.sameSet === value.set,
+    };
+  });
+  expect(result).toEqual({
+    list: [1, '2020-01-01T00:00:00.000Z'],
+    self: true,
+    map: true,
+    set: ['item'],
+    sameSet: true,
+  });
+});
 
 it('ST-018 should support empty indexedDB', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35760' } }, async ({ page, server, contextFactory }) => {
   await page.goto(server.EMPTY_PAGE);

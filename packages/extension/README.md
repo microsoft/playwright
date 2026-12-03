@@ -54,6 +54,8 @@ playwright-cli attach --extension=msedge --session="my session" --session-color=
 
 When a client disconnects, its tab group stays and turns gray. Select that group on the connect page of the next client to continue with the same tabs.
 
+With the MCP server, pass `--close-tabs-on-disconnect` alongside `--extension`, or set `PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT=1`, to close the tabs of the session when the client disconnects, so no group stays. This includes the tabs that you selected for the session, not only the tabs that the client opened. Other tabs stay open. The extension closes the tabs, so they also close when the MCP server stops without a cleanup. The tabs stay open when you click **Disconnect** on the page of the extension. This option requires an extension version later than 0.6.0.
+
 With the CLI, `detach --close-tabs` closes the tabs of the session before it disconnects, so no group stays:
 
 ```bash
@@ -97,7 +99,7 @@ By default, the connected tab becomes active and the browser window is focused. 
 
 ### Selecting a Chrome Profile
 
-If the extension is installed in several Chrome profiles, the connection is made to the one you used last. To always connect to a specific profile, pass the name of its directory, the last component of "Profile Path" at `chrome://version`, via `--profile-dir-name`:
+The connection is made to the `Default` profile. To connect to another profile, pass the name of its directory, the last component of "Profile Path" at `chrome://version`, via `--profile-dir-name`:
 
 ```json
 {
@@ -116,6 +118,8 @@ If the extension is installed in several Chrome profiles, the connection is made
 ```
 
 The `PLAYWRIGHT_MCP_PROFILE_DIR_NAME` environment variable can be used instead of the option. The authentication token is specific to the profile, so use the one displayed in that profile.
+
+A URL can also tell the browser and the profile: `--cdp-endpoint "extension://chrome/Profile 2"` is the same as `--extension --browser chrome --profile-dir-name "Profile 2"`. For Edge, use `extension://msedge/<profile directory>`. With the CLI, `playwright-cli list --all` shows the URL of each profile, and `playwright-cli attach --cdp="extension://chrome/Profile 2"` connects to it.
 
 ## Troubleshooting
 

@@ -67,9 +67,10 @@ const attach = declareCommand({
     name: z.string().optional().describe('Bound browser name to attach to'),
   }),
   options: z.object({
-    cdp: z.string().optional().describe('Connect to an existing browser via CDP endpoint URL.'),
+    cdp: z.string().optional().describe('Connect to an existing browser via CDP endpoint URL, or via a URL from "list --all", such as remote-debugging://chrome or extension://chrome.'),
     endpoint: z.string().optional().describe('Playwright browser server endpoint to attach to.'),
     extension: z.union([z.boolean(), z.string()]).optional().describe('Connect to browser extension, optionally specify browser name (e.g. --extension=chrome)'),
+    ['profile-dir-name']: z.string().optional().describe('With --extension, name of the profile directory to connect to, as shown by "list --all". Defaults to the Default profile directory.'),
     config: z.string().optional().describe('Path to the configuration file, defaults to .playwright/cli.config.json'),
     session: z.string().optional().describe('Session name (defaults to bound browser name or "default"). With --extension, it is the title of the tab group.'),
     ['session-color']: z.string().optional().describe('With --extension, color of the tab group of the session: blue, red, yellow, green, pink, purple, cyan or orange.'),
@@ -446,9 +447,10 @@ const evaluate = declareCommand({
   }),
   options: z.object({
     filename: z.string().optional().describe('Save evaluation result to a file instead of returning it in the response.'),
+    format: z.enum(['json', 'string', 'default']).optional().describe('Result format: json (JSON.stringify), string (String), or default (JSON for JSON-compatible values, JavaScript inspection otherwise).'),
   }),
   toolName: 'browser_evaluate',
-  toolParams: ({ func, target, filename }) => ({ function: func, filename, target }),
+  toolParams: ({ func, target, filename, format }) => ({ function: func, filename, target, format }),
 });
 
 const dialogAccept = declareCommand({

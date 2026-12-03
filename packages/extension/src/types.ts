@@ -21,6 +21,7 @@ export type SessionOptions = {
   clientName: string;
   tabGroup?: { title?: string, color?: string };
   background: boolean;
+  closeTabsOnDisconnect: boolean;
 };
 
 export type Selection = {

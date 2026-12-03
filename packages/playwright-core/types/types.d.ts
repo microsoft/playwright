@@ -4615,13 +4615,13 @@ export interface Page {
    *
    * ```js
    * // Single selection matching the value or label
-   * page.selectOption('select#colors', 'blue');
+   * await page.selectOption('select#colors', 'blue');
    *
    * // single selection matching the label
-   * page.selectOption('select#colors', { label: 'Blue' });
+   * await page.selectOption('select#colors', { label: 'Blue' });
    *
    * // multiple selection
-   * page.selectOption('select#colors', ['red', 'green', 'blue']);
+   * await page.selectOption('select#colors', ['red', 'green', 'blue']);
    *
    * ```
    *
@@ -8419,13 +8419,13 @@ export interface Frame {
    *
    * ```js
    * // Single selection matching the value or label
-   * frame.selectOption('select#colors', 'blue');
+   * await frame.selectOption('select#colors', 'blue');
    *
    * // single selection matching both the value and the label
-   * frame.selectOption('select#colors', { label: 'Blue' });
+   * await frame.selectOption('select#colors', { label: 'Blue' });
    *
    * // multiple selection
-   * frame.selectOption('select#colors', ['red', 'green', 'blue']);
+   * await frame.selectOption('select#colors', ['red', 'green', 'blue']);
    * ```
    *
    * @param selector A selector to query for.
@@ -10266,7 +10266,7 @@ export interface BrowserContext {
    * const context = await browser.newContext();
    * await context.grantPermissions(['clipboard-read']);
    * // do stuff ..
-   * context.clearPermissions();
+   * await context.clearPermissions();
    * ```
    *
    */
@@ -11853,13 +11853,18 @@ export interface Browser {
 
     /**
      * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent
-     * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport).
+     * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
+     * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
+     * fullscreen mode or trigger the web Fullscreen API.
      *
-     * **NOTE** The `null` value opts out from the default presets, makes viewport depend on the host window size defined
-     * by the operating system. It makes the execution of the tests non-deterministic.
+     * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+     * fixed viewport if you need consistent page dimensions without a window manager.
+     *
+     * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
+     * window size defined by the operating system. It makes the execution of the tests non-deterministic.
      *
      */
-    viewport?: null|{
+    viewport?: null|"maximized"|{
       /**
        * page width in pixels.
        */
@@ -13846,13 +13851,13 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
    *
    * ```js
    * // Single selection matching the value or label
-   * handle.selectOption('blue');
+   * await handle.selectOption('blue');
    *
    * // single selection matching the label
-   * handle.selectOption({ label: 'Blue' });
+   * await handle.selectOption({ label: 'Blue' });
    *
    * // multiple selection
-   * handle.selectOption(['red', 'green', 'blue']);
+   * await handle.selectOption(['red', 'green', 'blue']);
    * ```
    *
    * @param values Options to select. If the `<select>` has the `multiple` attribute, all matching options are selected, otherwise
@@ -14723,7 +14728,7 @@ export interface Locator {
    * - `text` Text content of the element when it is the only child, or the content of a static text fragment.
    * - `children` Child nodes and text fragments.
    * - Boolean and value properties for element state flags: `checked`, `disabled`, `expanded`, `active`, `invalid`,
-   *   `level`, `pressed` and `selected`.
+   *   `level`, `pressed`, `required` and `selected`.
    * - Additional element properties, for example `url` for links and `placeholder` for text boxes.
    * - `ref` Element reference for AI-optimized snapshots.
    * - `cursor` Set to `"pointer"` for clickable elements in AI-optimized snapshots.
@@ -16498,7 +16503,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').last();
+   * const banana = page.getByRole('listitem').last();
    * ```
    *
    */
@@ -16582,7 +16587,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').nth(2);
+   * const banana = page.getByRole('listitem').nth(2);
    * ```
    *
    * @param index
@@ -16843,13 +16848,13 @@ export interface Locator {
    *
    * ```js
    * // single selection matching the value or label
-   * element.selectOption('blue');
+   * await element.selectOption('blue');
    *
    * // single selection matching the label
-   * element.selectOption({ label: 'Blue' });
+   * await element.selectOption({ label: 'Blue' });
    *
    * // multiple selection for red, green and blue options
-   * element.selectOption(['red', 'green', 'blue']);
+   * await element.selectOption(['red', 'green', 'blue']);
    * ```
    *
    * @param values Options to select. If the `<select>` has the `multiple` attribute, all matching options are selected, otherwise
@@ -17532,9 +17537,26 @@ export interface BrowserType<Unused = {}> {
    * @param endpointURL A CDP websocket endpoint or http url to connect to. For example `http://localhost:9222/` or
    * `ws://127.0.0.1:9222/devtools/browser/387adf4c-243f-4051-a181-46798f4a46f4`.
    *
-   * Alternatively, a browser channel name such as `chrome` or `msedge` to connect to a browser with remote debugging
-   * enabled in its default user data directory. On Linux, Playwright uses `CHROME_USER_DATA_DIR` when set. Otherwise,
-   * it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config` to locate that directory.
+   * Alternatively, a URL that tells which running browser to connect to:
+   * - `remote-debugging://<channel>` - a browser with remote debugging enabled, for example
+   * `remote-debugging://msedge`. The optional `userDataDir` parameter is the user data directory of the browser,
+   * when it is not the default one: `remote-debugging://chrome?userDataDir=/path/to/data`. A bare channel name such
+   * as `chrome` is the same as `remote-debugging://chrome`.
+   * - `extension://<channel>/<profile directory>` - the tabs of a browser profile, through the
+   * [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm),
+   * for example `extension://chrome/Profile 1`. Playwright opens the connect page of the extension in that profile,
+   * and the user selects the tabs to share. Without the profile directory, Playwright uses the `Default` profile.
+   * The optional parameters are `userDataDir`, the user data directory of the browser when it is not the default
+   * one, and `executablePath`, the path to the browser executable when it is not at the standard location:
+   * `extension://chromium?executablePath=/path/to/chrome&userDataDir=/path/to/data`. Pass the other options of this
+   * connection in
+   * [`headers`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-headers).
+   *
+   * The values of `userDataDir` and `executablePath` must be URL-encoded, for example with `encodeURIComponent` or
+   * `URLSearchParams`. The channel is a browser channel name such as `chrome`, `chrome-beta` or `msedge`. The default
+   * user data directory of the channel is where the browser keeps its data. On Linux, Playwright uses
+   * `CHROME_USER_DATA_DIR` when set. Otherwise, it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config`
+   * to locate that directory.
    * @param options
    */
   connectOverCDP(endpointURL: string, options?: ConnectOverCDPOptions): Promise<Browser>;
@@ -17566,9 +17588,26 @@ export interface BrowserType<Unused = {}> {
    * @param endpointURL A CDP websocket endpoint or http url to connect to. For example `http://localhost:9222/` or
    * `ws://127.0.0.1:9222/devtools/browser/387adf4c-243f-4051-a181-46798f4a46f4`.
    *
-   * Alternatively, a browser channel name such as `chrome` or `msedge` to connect to a browser with remote debugging
-   * enabled in its default user data directory. On Linux, Playwright uses `CHROME_USER_DATA_DIR` when set. Otherwise,
-   * it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config` to locate that directory.
+   * Alternatively, a URL that tells which running browser to connect to:
+   * - `remote-debugging://<channel>` - a browser with remote debugging enabled, for example
+   * `remote-debugging://msedge`. The optional `userDataDir` parameter is the user data directory of the browser,
+   * when it is not the default one: `remote-debugging://chrome?userDataDir=/path/to/data`. A bare channel name such
+   * as `chrome` is the same as `remote-debugging://chrome`.
+   * - `extension://<channel>/<profile directory>` - the tabs of a browser profile, through the
+   * [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm),
+   * for example `extension://chrome/Profile 1`. Playwright opens the connect page of the extension in that profile,
+   * and the user selects the tabs to share. Without the profile directory, Playwright uses the `Default` profile.
+   * The optional parameters are `userDataDir`, the user data directory of the browser when it is not the default
+   * one, and `executablePath`, the path to the browser executable when it is not at the standard location:
+   * `extension://chromium?executablePath=/path/to/chrome&userDataDir=/path/to/data`. Pass the other options of this
+   * connection in
+   * [`headers`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-headers).
+   *
+   * The values of `userDataDir` and `executablePath` must be URL-encoded, for example with `encodeURIComponent` or
+   * `URLSearchParams`. The channel is a browser channel name such as `chrome`, `chrome-beta` or `msedge`. The default
+   * user data directory of the channel is where the browser keeps its data. On Linux, Playwright uses
+   * `CHROME_USER_DATA_DIR` when set. Otherwise, it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config`
+   * to locate that directory.
    * @param options
    */
   connectOverCDP(transport: ConnectOverCDPTransport, options?: ConnectOverCDPOptions): Promise<Browser>;
@@ -17604,9 +17643,26 @@ export interface BrowserType<Unused = {}> {
    * @param endpointURL A CDP websocket endpoint or http url to connect to. For example `http://localhost:9222/` or
    * `ws://127.0.0.1:9222/devtools/browser/387adf4c-243f-4051-a181-46798f4a46f4`.
    *
-   * Alternatively, a browser channel name such as `chrome` or `msedge` to connect to a browser with remote debugging
-   * enabled in its default user data directory. On Linux, Playwright uses `CHROME_USER_DATA_DIR` when set. Otherwise,
-   * it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config` to locate that directory.
+   * Alternatively, a URL that tells which running browser to connect to:
+   * - `remote-debugging://<channel>` - a browser with remote debugging enabled, for example
+   * `remote-debugging://msedge`. The optional `userDataDir` parameter is the user data directory of the browser,
+   * when it is not the default one: `remote-debugging://chrome?userDataDir=/path/to/data`. A bare channel name such
+   * as `chrome` is the same as `remote-debugging://chrome`.
+   * - `extension://<channel>/<profile directory>` - the tabs of a browser profile, through the
+   * [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm),
+   * for example `extension://chrome/Profile 1`. Playwright opens the connect page of the extension in that profile,
+   * and the user selects the tabs to share. Without the profile directory, Playwright uses the `Default` profile.
+   * The optional parameters are `userDataDir`, the user data directory of the browser when it is not the default
+   * one, and `executablePath`, the path to the browser executable when it is not at the standard location:
+   * `extension://chromium?executablePath=/path/to/chrome&userDataDir=/path/to/data`. Pass the other options of this
+   * connection in
+   * [`headers`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-headers).
+   *
+   * The values of `userDataDir` and `executablePath` must be URL-encoded, for example with `encodeURIComponent` or
+   * `URLSearchParams`. The channel is a browser channel name such as `chrome`, `chrome-beta` or `msedge`. The default
+   * user data directory of the channel is where the browser keeps its data. On Linux, Playwright uses
+   * `CHROME_USER_DATA_DIR` when set. Otherwise, it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config`
+   * to locate that directory.
    * @param options
    */
   connectOverCDP(options: ConnectOverCDPOptions & { wsEndpoint?: string }): Promise<Browser>;
@@ -18284,13 +18340,18 @@ export interface BrowserType<Unused = {}> {
 
     /**
      * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent
-     * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport).
+     * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
+     * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
+     * fullscreen mode or trigger the web Fullscreen API.
      *
-     * **NOTE** The `null` value opts out from the default presets, makes viewport depend on the host window size defined
-     * by the operating system. It makes the execution of the tests non-deterministic.
+     * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+     * fixed viewport if you need consistent page dimensions without a window manager.
+     *
+     * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
+     * window size defined by the operating system. It makes the execution of the tests non-deterministic.
      *
      */
-    viewport?: null|{
+    viewport?: null|"maximized"|{
       /**
        * page width in pixels.
        */
@@ -18409,8 +18470,14 @@ export interface BrowserType<Unused = {}> {
 
     /**
      * Host to use for the web socket. It is optional and defaults to `localhost`, accepting connections only from the
-     * loopback interface. Pass an explicit address (e.g. `0.0.0.0`) to accept connections from the network — be aware
-     * this exposes the browser RPC to anything that can reach the listening port.
+     * loopback interface. Pass an explicit address (e.g. `0.0.0.0`) to accept connections from the network.
+     *
+     * **NOTE** The Browser Server has no authentication. A client that can reach the listening port and knows the
+     * [`wsPath`](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server-option-ws-path) gets full
+     * control of the browser and can act as the OS user that started the server. When you pass an explicit host, restrict
+     * access to the port with your network configuration, for example a firewall, a private network or an authenticating
+     * proxy. Do not rely on the `wsPath` alone.
+     *
      */
     host?: string;
 
@@ -18474,6 +18541,10 @@ export interface BrowserType<Unused = {}> {
      *
      * **NOTE** Any process or web page (including those running in Playwright) with knowledge of the `wsPath` can take
      * control of the OS user. For this reason, you should use an unguessable token when using this option.
+     *
+     * The unguessable path protects a server on the loopback interface from web pages and from other local processes. It
+     * is not a replacement for network access control: the path is a part of the URL and is sent in plain text over
+     * `ws://`. See [`host`](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server-option-host).
      *
      */
     wsPath?: string;
@@ -22359,6 +22430,11 @@ export interface FrameLocator {
  * [keyboard.insertText(text)](https://playwright.dev/docs/api/class-keyboard#keyboard-insert-text) to manually fire
  * events as if they were generated from a real keyboard.
  *
+ * **NOTE** Caps Lock state emulation is not supported. Pressing `CapsLock` dispatches keyboard events, but does not
+ * make subsequent lowercase input uppercase. To type uppercase text, pass uppercase characters to
+ * [locator.pressSequentially(text[, options])](https://playwright.dev/docs/api/class-locator#locator-press-sequentially)
+ * or [keyboard.type(text[, options])](https://playwright.dev/docs/api/class-keyboard#keyboard-type).
+ *
  * An example of holding down `Shift` in order to select and delete some text:
  *
  * ```js
@@ -24828,7 +24904,7 @@ export interface Electron {
  *
  *     // Work with WebView's page as usual.
  *     const page = await webview.page();
- *     await page.waitForNavigation({ url: /.*microsoft\/playwright.*\/ });
+ *     await page.waitForURL(/.*microsoft\/playwright.*\/);
  *     console.log(await page.title());
  *   }
  *
@@ -25593,13 +25669,18 @@ export interface AndroidDevice {
 
     /**
      * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent
-     * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport).
+     * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
+     * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
+     * fullscreen mode or trigger the web Fullscreen API.
      *
-     * **NOTE** The `null` value opts out from the default presets, makes viewport depend on the host window size defined
-     * by the operating system. It makes the execution of the tests non-deterministic.
+     * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+     * fixed viewport if you need consistent page dimensions without a window manager.
+     *
+     * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
+     * window size defined by the operating system. It makes the execution of the tests non-deterministic.
      *
      */
-    viewport?: null|{
+    viewport?: null|"maximized"|{
       /**
        * page width in pixels.
        */
@@ -26240,6 +26321,22 @@ export interface ConnectOverCDPOptions {
 
   /**
    * Additional HTTP headers to be sent with connect request. Optional.
+   *
+   * When
+   * [`endpointURL`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-endpoint-url)
+   * is an extension URL such as `extension://chrome`, the headers are not sent. They are the options of the connection:
+   * - `x-playwright-extension-token` - the token of the extension. With the token, the user does not have to approve
+   *   the connection. Without the token, the user must approve the connection before
+   *   [`timeout`](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp-option-timeout)
+   *   expires, so set it to a value that gives the user enough time.
+   * - `x-playwright-extension-client-name` - the name of the client that the extension shows to the user.
+   * - `x-playwright-extension-tab-group` - pass `false` to keep the tabs out of a tab group.
+   * - `x-playwright-extension-tab-group-title` - the title of the tab group.
+   * - `x-playwright-extension-tab-group-color` - the color of the tab group: `green`, `blue`, `purple`, `orange`,
+   *   `pink`, `cyan`, `yellow` or `red`.
+   * - `x-playwright-extension-background` - pass `true` to keep the tabs from becoming active.
+   * - `x-playwright-extension-close-tabs-on-disconnect` - pass `true` to close the tabs of the connection when the
+   *   client disconnects. This includes the tabs that the user picked for the connection.
    */
   headers?: { [key: string]: string; };
 
@@ -26299,6 +26396,14 @@ export interface ConnectOptions {
    * Additional HTTP headers to be sent with web socket connect request. Optional.
    */
   headers?: { [key: string]: string; };
+
+  /**
+   * Options used to launch the browser, as passed to
+   * [browserType.launch([options])](https://playwright.dev/docs/api/class-browsertype#browser-type-launch). Only
+   * applies when the server launches a browser for each connection. The server ignores the options that it does not
+   * allow.
+   */
+  launchOptions?: LaunchOptions;
 
   /**
    * Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going
@@ -26927,13 +27032,18 @@ export interface BrowserContextOptions {
 
   /**
    * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent
-   * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport).
+   * viewport emulation. Learn more about [viewport emulation](https://playwright.dev/docs/emulation#viewport). Use `"maximized"` to disable
+   * viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter
+   * fullscreen mode or trigger the web Fullscreen API.
    *
-   * **NOTE** The `null` value opts out from the default presets, makes viewport depend on the host window size defined
-   * by the operating system. It makes the execution of the tests non-deterministic.
+   * On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a
+   * fixed viewport if you need consistent page dimensions without a window manager.
+   *
+   * **NOTE** The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host
+   * window size defined by the operating system. It makes the execution of the tests non-deterministic.
    *
    */
-  viewport?: null|ViewportSize;
+  viewport?: null|"maximized"|ViewportSize;
 }
 
 export interface ViewportSize {

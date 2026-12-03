@@ -313,7 +313,7 @@ export function toMatchSnapshot(
     return helper.handleMatching();
 
   const header = formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, matcherName: 'toMatchSnapshot', receiver: isString(received) ? 'string' : 'Buffer', expectation: 'expected' });
-  return helper.handleDifferent(received, expected, undefined, result.diff, header, result.errorMessage, undefined);
+  return helper.handleDifferent(received, expected, undefined, result.diff?.(), header, result.errorMessage, undefined);
 }
 
 export function toHaveScreenshotStepTitle(
@@ -434,7 +434,7 @@ export async function toHaveScreenshot(
     }
 
     if (helper.updateSnapshots === 'changed' || helper.updateSnapshots === 'all') {
-      if (actual)
+      if (actual && !(timedOut && previous))
         return writeFiles(actual);
       let header = formatMatcherMessage(this.utils, { promise: this.promise, isNot: this.isNot, matcherName: 'toHaveScreenshot', locator: locator?.toString(), expectation: 'expected', timeout, timedOut });
       header += '  Failed to re-generate expected.\n';
