@@ -38,7 +38,7 @@ export class EventEmitter implements EventEmitterType {
   private _eventsCount = 0;
   private _maxListeners: number | undefined = undefined;
   readonly _pendingHandlers = new Map<EventType, Set<Promise<void>>>();
-  private _rejectionHandler: ((error: Error) => void) | undefined;
+  private _ignoredHandlers = new WeakSet<Promise<void>>();
 
   constructor() {
     if (this._events === undefined || this._events === Object.getPrototypeOf(this)._events) {
@@ -100,9 +100,7 @@ export class EventEmitter implements EventEmitterType {
     }
     set.add(promise);
     promise.catch(e => {
-      if (this._rejectionHandler)
-        this._rejectionHandler(e);
-      else
+      if (!this._ignoredHandlers.has(promise))
         this._handleListenerError(type, e);
     }).finally(() => set.delete(promise));
   }
@@ -257,17 +255,13 @@ export class EventEmitter implements EventEmitterType {
     if (!options)
       return this;
 
-    if (options.behavior === 'wait') {
-      const errors: Error[] = [];
-      this._rejectionHandler = error => errors.push(error);
-      return this._waitFor(type).then(() => {
-        if (errors.length)
-          throw errors[0];
-      });
+    if (options.behavior === 'wait' || options.behavior === 'ignoreErrors') {
+      const promises = this._pendingHandlersFor(type);
+      for (const promise of promises)
+        this._ignoredHandlers.add(promise);
+      if (options.behavior === 'wait')
+        return Promise.all(promises).then(() => {});
     }
-
-    if (options.behavior === 'ignoreErrors')
-      this._rejectionHandler = () => {};
 
     return Promise.resolve();
   }
@@ -342,16 +336,16 @@ export class EventEmitter implements EventEmitterType {
     return this._eventsCount > 0 && this._events ? Reflect.ownKeys(this._events) : [];
   }
 
-  private async _waitFor(type?: EventType) {
+  private _pendingHandlersFor(type?: EventType) {
     let promises: Promise<void>[] = [];
-    if (type) {
+    if (type !== undefined) {
       promises = [...(this._pendingHandlers.get(type) || [])];
     } else {
       promises = [];
       for (const [, pending] of this._pendingHandlers)
         promises.push(...pending);
     }
-    await Promise.all(promises);
+    return promises;
   }
 
   private _listeners(target: EventEmitter, type: EventType, unwrap: boolean): Listener[] {
