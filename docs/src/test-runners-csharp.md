@@ -416,6 +416,55 @@ dotnet test --retry-failed-tests 2
 
 When you have enabled the [verbose API log](./debug.md#verbose-api-logs), via the `DEBUG` environment variable, you will see the messages in the standard error stream. Within Visual Studio, that will be the `Tests` pane of the `Output` window. It will also be displayed in the `Test Log` for each test.
 
+## Testing an ASP.NET Core app
+
+Playwright for .NET does not start your web app. To test an ASP.NET Core app, start it in the test process with [`WebApplicationFactory`](https://learn.microsoft.com/aspnet/core/test/integration-tests). By default, the factory uses an in-memory server that a browser cannot reach. Since ASP.NET Core 10, the `UseKestrel` method of the factory starts the app on a real port.
+
+In the test project, add the `Microsoft.AspNetCore.Mvc.Testing` package and a reference to the project of your app:
+
+```bash
+dotnet add package Microsoft.AspNetCore.Mvc.Testing
+dotnet add reference ../MyApp/MyApp.csproj
+```
+
+Add a class that starts the app one time for the test run, when the first test needs it:
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace PlaywrightTests;
+
+public static class TestApp
+{
+    private static readonly Lazy<WebApplicationFactory<Program>> _factory = new(() =>
+    {
+        var factory = new WebApplicationFactory<Program>();
+        // Port 0 selects a free port.
+        factory.UseKestrel(0);
+        factory.StartServer();
+        return factory;
+    });
+
+    public static string BaseURL => _factory.Value.ClientOptions.BaseAddress.ToString();
+}
+```
+
+Then use the address of the app as the `BaseURL` in the `ContextOptions` method of your test classes, see [above](#customizing-browsercontext-options):
+
+```csharp
+public override BrowserNewContextOptions ContextOptions()
+{
+    return new BrowserNewContextOptions()
+    {
+        BaseURL = TestApp.BaseURL,
+    };
+}
+```
+
+A test can now navigate with a relative URL, for example `await Page.GotoAsync("/login")`. The app runs in the test process and stops when the test run ends.
+
+To change the services or the configuration of the app for the tests, make a class that derives from `WebApplicationFactory<Program>` and override its `ConfigureWebHost` method.
+
 ## Using the .runsettings file
 
 When running tests from Visual Studio, you can take advantage of the `.runsettings` file. The following shows a reference of the supported values.
