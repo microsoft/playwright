@@ -778,6 +778,18 @@ test.describe('WebUI navigation', () => {
   });
 });
 
+test('CR-047 should open a page in the background', async ({ context, isHeadlessShell, toImpl }) => {
+  test.skip(isHeadlessShell, 'Headless shell does not have tabs');
+  const page1 = await context.newPage();
+  const page2 = await context.newPage({ background: true });
+  // Focus emulation shows each page as visible. Without it, a page shows the state of its tab.
+  // Only the session that turned focus emulation on can turn it off.
+  for (const page of [page1, page2])
+    await toImpl(page).delegate._mainFrameSession._client.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await expect.poll(() => page1.evaluate(() => document.visibilityState)).toBe('visible');
+  await expect.poll(() => page2.evaluate(() => document.visibilityState)).toBe('hidden');
+});
+
 test('CR-031 should fire dialogclosed event when dialog is closed out of band', async ({ page }) => {
   // Establish the CDP session up front: creating one while a dialog is blocking the page hangs.
   const client = await page.context().newCDPSession(page);

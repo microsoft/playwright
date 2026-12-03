@@ -295,6 +295,21 @@ test('SC-015 start dispose stops recording', async ({ browser }, testInfo) => {
   await context.close();
 });
 
+test('SC-040 start should record a page opened in the background', async ({ browser, browserName, isBidi }, testInfo) => {
+  test.fixme(browserName === 'firefox' && !isBidi, 'Firefox records the selected tab, see https://github.com/microsoft/playwright-browsers/issues/2779');
+  const size = { width: 800, height: 800 };
+  const context = await browser.newContext({ viewport: size });
+  await context.newPage();
+  const page = await context.newPage({ background: true });
+  const videoPath = testInfo.outputPath('background-video.webm');
+  await page.screencast.start({ path: videoPath, size });
+  await page.evaluate(() => document.body.style.backgroundColor = 'red');
+  await ensureSomeFrames(page);
+  await page.screencast.stop();
+  expectRedFrames(videoPath, size);
+  await context.close();
+});
+
 test('SC-039 start should record mp4 video in Chromium', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43999' },
 }, async ({ browser, browserType, browserName, isBidi }, testInfo) => {
