@@ -2847,6 +2847,10 @@ scheme.PageUpdateSubscriptionParams = tObject({
   enabled: tBoolean,
 });
 scheme.PageUpdateSubscriptionResult = tOptional(tObject({}));
+scheme.PageSetFocusEmulationEnabledParams = tObject({
+  enabled: tBoolean,
+});
+scheme.PageSetFocusEmulationEnabledResult = tOptional(tObject({}));
 scheme.PageSetDockTileParams = tObject({
   image: tBinary,
 });

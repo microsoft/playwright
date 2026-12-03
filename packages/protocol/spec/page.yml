@@ -661,6 +661,11 @@ Page:
           - requestFailed
         enabled: boolean
 
+    setFocusEmulationEnabled:
+      internal: true
+      parameters:
+        enabled: boolean
+
     setDockTile:
       internal: true
       parameters:

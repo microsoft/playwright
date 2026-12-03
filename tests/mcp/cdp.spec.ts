@@ -17,6 +17,8 @@
 import { spawnSync } from 'child_process';
 import { test, expect, mcpServerPath } from './fixtures';
 
+import type { Page } from 'playwright';
+
 test.describe.configure({
   retries: 1,
 });
@@ -30,6 +32,42 @@ test('cdp server', async ({ cdpServer, startClient, server }) => {
   })).toHaveResponse({
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
+});
+
+test('cdp server emulates focus only in the current tab', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
+}, async ({ cdpServer, startClient }) => {
+  const browserContext = await cdpServer.start();
+  const [page1] = browserContext.pages();
+  const page2 = await browserContext.newPage();
+  const page3 = await browserContext.newPage();
+  await page1.setContent('<title>one</title>');
+  await page2.setContent('<title>two</title>');
+  // The test drives the browser with Playwright, which enables focus emulation.
+  // A tab of a real user does not have it. Only the session that enabled it can disable it.
+  for (const page of [page1, page2]) {
+    const session = (page as any)._connection.toImpl(page).delegate._mainFrameSession._client;
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  }
+  const visibility = (page: Page) => page.evaluate(() => document.visibilityState);
+
+  const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
+  // The order of the existing tabs is not stable.
+  const selectTab = async (title: string) => {
+    const list = await client.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+    const index = +list.content[0].text.match(new RegExp(`- (\\d+): (?:\\(current\\) )?\\[${title}\\]`))[1];
+    await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index } });
+  };
+
+  await selectTab('one');
+  await page3.bringToFront();
+  await expect.poll(() => visibility(page1)).toBe('visible');
+  await expect.poll(() => visibility(page2)).toBe('hidden');
+
+  await selectTab('two');
+  await page3.bringToFront();
+  await expect.poll(() => visibility(page1)).toBe('hidden');
+  await expect.poll(() => visibility(page2)).toBe('visible');
 });
 
 test('cdp server reuse tab', async ({ cdpServer, startClient, server }) => {

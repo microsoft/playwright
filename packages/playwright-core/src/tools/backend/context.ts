@@ -409,6 +409,9 @@ export class Context {
   private _setCurrentTab(tab: Tab | undefined) {
     if (this._currentTab === tab)
       return;
+    // With noDefaults only the current tab emulates focus, the other tabs stay throttled in the background.
+    void setFocusEmulationEnabled(this._currentTab, false);
+    void setFocusEmulationEnabled(tab, true);
     this._currentTab = tab;
     this.maybeNotifyWebMCPToolsChanged();
   }
@@ -623,4 +626,9 @@ async function checkFile(options: ContextOptions, resolvedFilename: string, flag
   ]);
   if (!isPathInside(realOutput, realFilename) && !isPathInside(realWorkspace, realFilename))
     throw new Error(`File access denied: ${resolvedFilename} is outside allowed roots. Allowed roots: ${output}, ${workspace}`);
+}
+
+async function setFocusEmulationEnabled(tab: Tab | undefined, enabled: boolean) {
+  const page = tab?.page as unknown as { _setFocusEmulationEnabled(enabled: boolean): Promise<void> } | undefined;
+  await page?._setFocusEmulationEnabled(enabled).catch(() => {});
 }

@@ -976,33 +976,6 @@ test('CD-035 noDefaults should not affect new contexts', async ({ browserType, m
   }
 });
 
-test('CD-058 should click in a background page with noDefaults', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
-}, async ({ browserType }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
-  });
-  try {
-    const browser = await browserType.connectOverCDP({
-      endpointURL: `http://127.0.0.1:${port}/`,
-      noDefaults: true,
-    });
-    const defaultContext = browser.contexts()[0];
-    const page = await defaultContext.newPage();
-    await page.setContent(`<button onclick="this.textContent = 'Clicked'">Click me</button>`);
-    const otherPage = await defaultContext.newPage();
-    await otherPage.bringToFront();
-
-    await page.getByRole('button').click({ timeout: 5000 });
-    await expect(page.getByRole('button')).toHaveText('Clicked');
-
-    await browser.close();
-  } finally {
-    await browserServer.close();
-  }
-});
-
 test('CD-036 should connect over CDP using a ConnectionTransport', async ({ browserType, mode, server }, testInfo) => {
   test.skip(mode !== 'default', 'Passing a transport to connectOverCDP is only available in-process');
 

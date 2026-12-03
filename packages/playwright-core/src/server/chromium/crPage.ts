@@ -420,6 +420,12 @@ export class CRPage implements PageDelegate {
     return false;
   }
 
+  async setFocusEmulationEnabled(enabled: boolean): Promise<void> {
+    // Without noDefaults, focus emulation is always enabled.
+    if (this._browserContext._browser.options.noDefaults && this._browserContext === this._browserContext._browser._defaultContext)
+      await this._mainFrameSession._client.send('Emulation.setFocusEmulationEnabled', { enabled });
+  }
+
   async setDockTile(image: Buffer): Promise<void> {
     await this._mainFrameSession._client.send('Browser.setDockTile', { image: image.toString('base64') });
   }
@@ -596,7 +602,7 @@ class FrameSession {
           this._crPage._browserContext === this._crPage._browserContext._browser._defaultContext;
       if (this._crPage._browserContext.needsPlaywrightBinding())
         promises.push(this.exposePlaywrightBinding());
-      if (this._isMainFrame())
+      if (this._isMainFrame() && !skipDefaultOverrides)
         promises.push(this._client.send('Emulation.setFocusEmulationEnabled', { enabled: true }));
       if (contextOptions.bypassCSP)
         promises.push(this._client.send('Page.setBypassCSP', { enabled: true }));

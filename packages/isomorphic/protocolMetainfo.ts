@@ -306,6 +306,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['Page.screencastFrameAck', { internal: true, }],
   ['Page.screencastStop', { title: 'Stop screencast', group: 'configuration', }],
   ['Page.updateSubscription', { internal: true, }],
+  ['Page.setFocusEmulationEnabled', { internal: true, }],
   ['Page.setDockTile', { internal: true, }],
   ['Page.webStorageItems', { title: 'Get WebStorage items', group: 'getter', }],
   ['Page.webStorageGetItem', { title: 'Get WebStorage item', group: 'getter', }],

@@ -109,6 +109,8 @@ export interface PageDelegate {
   // WebKit hack.
   shouldToggleStyleSheetToSyncAnimations(): boolean;
   setDockTile(image: Buffer): Promise<void>;
+  // Only for a page where noDefaults left focus emulation off.
+  setFocusEmulationEnabled?(enabled: boolean): Promise<void>;
 }
 
 type EmulatedSize = { screen: types.Size, viewport: types.Size };
