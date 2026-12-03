@@ -475,6 +475,22 @@ it('NE-026 should report all cookies in one header', async ({ page, server, isEl
   expect(cookie).toBe('myCookie=myValue; myOtherCookie=myOtherValue');
 });
 
+it('NE-146 should report cookie header when a route that does not match is registered', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44170' },
+}, async ({ page, server, browserName }) => {
+  it.fail(browserName === 'webkit', 'WebKit reports the provisional headers, without cookies, when a route is registered');
+
+  await page.goto(server.EMPTY_PAGE);
+  await page.evaluate(() => document.cookie = 'myCookie=myValue');
+  await page.route('**/never-match', route => route.continue());
+  const [serverRequest, response] = await Promise.all([
+    server.waitForRequest('/empty.html'),
+    page.goto(server.EMPTY_PAGE),
+  ]);
+  expect(serverRequest.headers['cookie']).toBe('myCookie=myValue');
+  expect((await response.request().allHeaders())['cookie']).toBe('myCookie=myValue');
+});
+
 it('NE-027 should not allow to access frame on popup main request', async ({ page, server }) => {
   await page.setContent(`<a target=_blank href="${server.EMPTY_PAGE}">click me</a>`);
   const requestPromise = page.context().waitForEvent('request');
