@@ -20,6 +20,7 @@ import path from 'path';
 import { isRegExp } from '@isomorphic/rtti';
 
 import { requireOrImport, setSingleTSConfig, setTransformConfig } from '../transform/transform';
+import { packageRoot } from '../package';
 import { errorWithFile } from '../util';
 import { FullConfigInternal } from './config';
 import { addToCompilationCache } from '../transform/compilationCache';
@@ -336,8 +337,23 @@ function validateProject(file: string, project: Project, title: string) {
   }
 }
 
+// Windows paths are case-insensitive, but Node.js caches modules by the path text.
+// When the config path differs only in case from the folder that Playwright was
+// loaded from, the config and the tests load a second copy of @playwright/test.
+// Use the case of the Playwright folder for the part of the path they share.
+function matchCaseOfPlaywrightPath(file: string): string {
+  if (process.platform !== 'win32')
+    return file;
+  const fileSegments = file.split(path.sep);
+  const playwrightSegments = packageRoot.split(path.sep);
+  let common = 0;
+  while (common < fileSegments.length && common < playwrightSegments.length && fileSegments[common].toLowerCase() === playwrightSegments[common].toLowerCase())
+    ++common;
+  return [...playwrightSegments.slice(0, common), ...fileSegments.slice(common)].join(path.sep);
+}
+
 export function resolveConfigLocation(configFile: string | undefined): ConfigLocation {
-  const configFileOrDirectory = configFile ? path.resolve(process.cwd(), configFile) : process.cwd();
+  const configFileOrDirectory = matchCaseOfPlaywrightPath(configFile ? path.resolve(process.cwd(), configFile) : process.cwd());
   const resolvedConfigFile = resolveConfigFile(configFileOrDirectory);
   return {
     resolvedConfigFile,

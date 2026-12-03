@@ -51,6 +51,20 @@ test('npm: @playwright/test should install playwright-core bin', async ({ exec, 
   expect(result).toContain('Version 1.');
 });
 
+test('npm: @playwright/test should load config from a path that differs in case', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44533' },
+}, async ({ exec, writeFiles, tmpWorkspace }) => {
+  test.skip(process.platform !== 'win32', 'Paths are case-insensitive only on Windows');
+  await exec('npm i @playwright/test');
+  await writeFiles({
+    'case/playwright.config.js': `module.exports = {};`,
+    'case/a.spec.js': `const { test } = require('@playwright/test'); test('pass', () => {});`,
+  });
+  const configPath = path.join(tmpWorkspace, 'case', 'playwright.config.js').replace(/^[A-Z]:/, drive => drive.toLowerCase());
+  const result = await exec('npx playwright test --list --config', configPath);
+  expect(result).toContain('Total: 1 test in 1 file');
+});
+
 test('yarn: @playwright/test should work', async ({ exec, tmpWorkspace }) => {
   await exec('yarn add @playwright/test');
   await exec('yarn playwright install');
