@@ -42,21 +42,25 @@ dotnet test
 
 ### Run tests on different browsers: Browser env
 
-Specify which browser you would like to run your tests on via the `BROWSER` environment variable.
+Specify which browser you would like to run your tests on via the `PLAYWRIGHT_BROWSER` environment variable. The value is `chromium`, `firefox` or `webkit`.
 
 ```bash tab=bash-bash lang=csharp
-BROWSER=webkit dotnet test
+PLAYWRIGHT_BROWSER=webkit dotnet test
 ```
 
 ```batch tab=bash-batch lang=csharp
-set BROWSER=webkit
+set PLAYWRIGHT_BROWSER=webkit
 dotnet test
 ```
 
 ```powershell tab=bash-powershell lang=csharp
-$env:BROWSER="webkit"
+$env:PLAYWRIGHT_BROWSER="webkit"
 dotnet test
 ```
+
+:::note
+Older versions read the `BROWSER` environment variable. It still works when `PLAYWRIGHT_BROWSER` is not set and its value is one of the browser names. Prefer `PLAYWRIGHT_BROWSER`, because other tools set `BROWSER` for their own purposes.
+:::
 
 ### Run tests on different browsers: launch configuration
 
@@ -66,7 +70,7 @@ Specify which browser you would like to run your tests on by adjusting the launc
 dotnet test -- Playwright.BrowserName=webkit
 ```
 
-To run your test on multiple browsers or configurations, you need to invoke the `dotnet test` command multiple times. There you can then either specify the `BROWSER` environment variable or set the `Playwright.BrowserName` via the runsettings file:
+To run your test on multiple browsers or configurations, you need to invoke the `dotnet test` command multiple times. There you can then either specify the `PLAYWRIGHT_BROWSER` environment variable or set the `Playwright.BrowserName` via the runsettings file:
 
 ```bash
 dotnet test --settings:chromium.runsettings
