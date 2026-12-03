@@ -109,11 +109,35 @@ Additional HTTP headers to be sent with web socket connect request. Optional.
 
 ### option: BrowserType.connect.launchOptions
 * since: v1.66
-* langs: js
-- `launchOptions` <[LaunchOptions]>
+- `launchOptions` "ConnectLaunchOptions" <[Object]>
+  - `args` ?<[Array]<[string]>> Additional arguments to pass to the browser instance.
+  - `artifactsDir` ?<[path]> If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
+  - `channel` ?<[string]> Browser distribution channel.
+  - `chromiumSandbox` ?<[boolean]> Enable Chromium sandboxing. Defaults to `false`.
+  - `downloadsPath` ?<[path]> If specified, accepted downloads are downloaded into this directory.
+  - `executablePath` ?<[path]> Path to a browser executable to run instead of the bundled one.
+  - `firefoxUserPrefs` ?<[Object]<[string], [string]|[float]|[boolean]>> Firefox user preferences.
+    * langs: js, python
+  - `firefoxUserPrefs` ?<[Object]<[string], [any]>> Firefox user preferences.
+    * langs: csharp, java
+  - `headless` ?<[boolean]> Whether to run browser in headless mode. Defaults to `true`.
+  - `ignoreAllDefaultArgs` ?<[boolean]> If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. Defaults to `false`.
+    * langs: csharp, java
+  - `ignoreDefaultArgs` ?<[boolean]|[Array]<[string]>> If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. If an array is given, then filters out the given default arguments.
+    * langs: js, python
+  - `ignoreDefaultArgs` ?<[Array]<[string]>> Filters out the given default arguments.
+    * langs: csharp, java
+  - `proxy` "Proxy" ?<[Object]> Network proxy settings.
+    * alias-python: ProxySettings
+    - `server` <[string]> Proxy to be used for all requests. HTTP and SOCKS proxies are supported, for example `http://myproxy.com:3128` or `socks5://myproxy.com:3128`. Short form `myproxy.com:3128` is considered an HTTP proxy.
+    - `bypass` ?<[string]> Optional comma-separated domains to bypass proxy, for example `".com, chromium.org, .domain.com"`.
+    - `username` ?<[string]> Optional username to use if HTTP proxy requires authentication.
+    - `password` ?<[string]> Optional password to use if HTTP proxy requires authentication.
+  - `slowMo` ?<[float]> Slows down Playwright operations by the specified amount of milliseconds.
+  - `timeout` ?<[float]> Maximum time in milliseconds to wait for the browser instance to start. Defaults to `180000` (3 minutes).
 
-Options used to launch the browser, as passed to [`method: BrowserType.launch`]. Only applies when the server
-launches a browser for each connection. The server ignores the options that it does not allow.
+Options used to launch the browser. These options have the same meaning as the options of [`method: BrowserType.launch`].
+Only applies when the server launches a browser for each connection. The server ignores the options that it does not allow.
 
 ### option: BrowserType.connect.slowMo
 * since: v1.10

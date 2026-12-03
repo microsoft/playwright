@@ -26398,12 +26398,94 @@ export interface ConnectOptions {
   headers?: { [key: string]: string; };
 
   /**
-   * Options used to launch the browser, as passed to
+   * Options used to launch the browser. These options have the same meaning as the options of
    * [browserType.launch([options])](https://playwright.dev/docs/api/class-browsertype#browser-type-launch). Only
    * applies when the server launches a browser for each connection. The server ignores the options that it does not
    * allow.
    */
-  launchOptions?: LaunchOptions;
+  launchOptions?: {
+    /**
+     * Additional arguments to pass to the browser instance.
+     */
+    args?: Array<string>;
+
+    /**
+     * If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
+     */
+    artifactsDir?: string;
+
+    /**
+     * Browser distribution channel.
+     */
+    channel?: string;
+
+    /**
+     * Enable Chromium sandboxing. Defaults to `false`.
+     */
+    chromiumSandbox?: boolean;
+
+    /**
+     * If specified, accepted downloads are downloaded into this directory.
+     */
+    downloadsPath?: string;
+
+    /**
+     * Path to a browser executable to run instead of the bundled one.
+     */
+    executablePath?: string;
+
+    /**
+     * Firefox user preferences.
+     */
+    firefoxUserPrefs?: { [key: string]: string|number|boolean; };
+
+    /**
+     * Whether to run browser in headless mode. Defaults to `true`.
+     */
+    headless?: boolean;
+
+    /**
+     * If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. If an array is
+     * given, then filters out the given default arguments.
+     */
+    ignoreDefaultArgs?: boolean|Array<string>;
+
+    /**
+     * Network proxy settings.
+     */
+    proxy?: {
+      /**
+       * Proxy to be used for all requests. HTTP and SOCKS proxies are supported, for example `http://myproxy.com:3128` or
+       * `socks5://myproxy.com:3128`. Short form `myproxy.com:3128` is considered an HTTP proxy.
+       */
+      server: string;
+
+      /**
+       * Optional comma-separated domains to bypass proxy, for example `".com, chromium.org, .domain.com"`.
+       */
+      bypass?: string;
+
+      /**
+       * Optional username to use if HTTP proxy requires authentication.
+       */
+      username?: string;
+
+      /**
+       * Optional password to use if HTTP proxy requires authentication.
+       */
+      password?: string;
+    };
+
+    /**
+     * Slows down Playwright operations by the specified amount of milliseconds.
+     */
+    slowMo?: number;
+
+    /**
+     * Maximum time in milliseconds to wait for the browser instance to start. Defaults to `180000` (3 minutes).
+     */
+    timeout?: number;
+  };
 
   /**
    * Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going

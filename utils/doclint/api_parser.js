@@ -220,11 +220,21 @@ class ApiParser {
   }
 
   /**
+   * A property of an object can have its own `* langs:` line below it. Two properties
+   * of one object can then have the same name, when they are for different languages:
+   *
+   *     - `options` <[Object]>
+   *       - `prefs` <[Object]<[string], [string]>> Preferences.
+   *         * langs: js, python
+   *       - `prefs` <[Object]<[string], [any]>> Preferences.
+   *         * langs: csharp, java
+   *
    * @param {MarkdownLiNode} spec
    * @param {string} since
+   * @param {boolean=} isProperty true when the spec is a property of an object
    * @return {{ type: docs.Type, optional: boolean }}
    */
-  parseType(spec, since) {
+  parseType(spec, since, isProperty = false) {
     const arg = parseVariable(spec.text);
     if (!arg.alias && /\[\w+\]<"/.test(arg.type))
       throw new Error(`Write the enum name before the type, for example: \`sameSite\` "SameSiteAttribute" <"Strict"|"Lax"|"None">\nin: ${spec.text}`);
@@ -250,11 +260,19 @@ class ApiParser {
         langAliases[aliasMatch[1]] = aliasMatch[2].trim();
         continue;
       }
+      if (isLangsLine(child)) {
+        // The line is for the property that owns it. The caller reads it.
+        if (!isProperty)
+          throw new Error(`Write the "langs" line above the type, not below it\nin: ${spec.text}`);
+        continue;
+      }
       const { name, text } = parseVariable(childText);
       const comments = /** @type {MarkdownNode[]} */ ([{ type: 'text', text }]);
-      const childType = this.parseType(child, since);
-      properties.push(docs.Member.createProperty({ langs: {}, since, deprecated: undefined, discouraged: undefined }, name, childType.type, comments, !childType.optional));
+      const childType = this.parseType(child, since, true);
+      const langs = extractLangs(child);
+      properties.push(docs.Member.createProperty({ langs, since, deprecated: undefined, discouraged: undefined }, name, childType.type, comments, !childType.optional));
     }
+    checkPropertyLangs(properties, spec.text);
     const type = docs.Type.parse(expression, properties, langAliases);
     return { type, optional: arg.optional };
   }
@@ -422,12 +440,43 @@ function extractMetainfo(spec) {
 }
 
 /**
+ * @param {MarkdownNode} node
+ * @returns {node is MarkdownLiNode}
+ */
+function isLangsLine(node) {
+  return node.type === 'li' && node.liType === 'bullet' && node.text.startsWith('langs:');
+}
+
+/**
+ * Two properties of one object can have the same name only when no language gets both.
+ * @param {docs.Member[]} properties
+ * @param {string} where
+ */
+function checkPropertyLangs(properties, where) {
+  /** @type {Map<string, docs.Member[]>} */
+  const byName = new Map();
+  for (const property of properties) {
+    const sameName = byName.get(property.name) || [];
+    for (const other of sameName) {
+      const only = property.langs.only;
+      const otherOnly = other.langs.only;
+      if (!only || !otherOnly)
+        throw new Error(`Property "${property.name}" is defined two times, each definition must have a "langs" line\nin: ${where}`);
+      const shared = only.filter(lang => otherOnly.includes(lang));
+      if (shared.length)
+        throw new Error(`Property "${property.name}" is defined two times for "${shared.join(', ')}"\nin: ${where}`);
+    }
+    byName.set(property.name, [...sameName, property]);
+  }
+}
+
+/**
  * @param {MarkdownNode} spec
  * @returns {import('./documentation').Langs}
  */
 function extractLangs(spec) {
   for (const child of spec.children || []) {
-    if (child.type !== 'li' || child.liType !== 'bullet' || !child.text.startsWith('langs:'))
+    if (!isLangsLine(child))
       continue;
 
     const only = child.text.substring('langs:'.length).trim();
