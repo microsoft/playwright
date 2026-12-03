@@ -209,7 +209,7 @@ export class CRPage implements PageDelegate {
   }
 
   async updateGeolocation(): Promise<void> {
-    await this._forAllFrameSessions(frame => frame._updateGeolocation(false));
+    await this._mainFrameSession._updateGeolocation(false);
   }
 
   async updateOffline(): Promise<void> {
@@ -616,7 +616,9 @@ class FrameSession {
         promises.push(emulateTimezone(this._client, contextOptions.timezoneId));
       if (!browserOptions.headful && !skipDefaultOverrides)
         promises.push(this._setDefaultFontFamilies(this._client));
-      promises.push(this._updateGeolocation(true));
+      // The override is page-wide and must not be cleared when an OOPIF session detaches.
+      if (this._isMainFrame())
+        promises.push(this._updateGeolocation(true));
       if (!skipDefaultOverrides)
         promises.push(this._updateEmulateMedia());
       promises.push(this._updateFileChooserInterception(true));

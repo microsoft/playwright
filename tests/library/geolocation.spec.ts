@@ -109,19 +109,34 @@ it('GE-006 should throw with missing longitude in default options', async ({ bro
   expect(error.message).toContain('geolocation.longitude: expected float, got undefined');
 });
 
-it('GE-007 should use context options', async ({ browser, server }) => {
+it('GE-007 should use context options', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44509' },
+}, async ({ browser, server }) => {
   const options = { geolocation: { longitude: 10, latitude: 10 }, permissions: ['geolocation'] };
   const context = await browser.newContext(options);
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
 
-  const geolocation = await page.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => {
+  const getGeolocation = () => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(position => {
     resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  })));
-  expect(geolocation).toEqual({
+  }, error => reject(new Error(error.message)), { timeout: 5000 }));
+  expect(await page.evaluate(getGeolocation)).toEqual({
     latitude: 10,
     longitude: 10
   });
+
+  await page.evaluate(async url => {
+    const iframe = document.createElement('iframe');
+    iframe.allow = 'geolocation';
+    iframe.src = url;
+    document.body.appendChild(iframe);
+    await new Promise(resolve => iframe.onload = resolve);
+  }, server.CROSS_PROCESS_PREFIX + '/empty.html');
+  expect(await page.frames()[1].evaluate(getGeolocation)).toEqual({ latitude: 10, longitude: 10 });
+  await context.setGeolocation({ latitude: 20, longitude: 20 });
+  expect(await page.frames()[1].evaluate(getGeolocation)).toEqual({ latitude: 20, longitude: 20 });
+  await page.locator('iframe').evaluate(iframe => iframe.remove());
+  expect(await page.evaluate(getGeolocation)).toEqual({ latitude: 20, longitude: 20 });
   await context.close();
 });
 
