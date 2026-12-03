@@ -75,6 +75,39 @@ test('should detect changed files', async ({ runInlineTest, git, writeFiles }) =
   expect(result.output).toContain('b.spec.ts');
 });
 
+test('should detect changed files when cwd has a lowercase drive letter', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44528' },
+}, async ({ runInlineTest, git, writeFiles }) => {
+  test.skip(process.platform !== 'win32', 'Drive letters are Windows-only');
+
+  await writeFiles({
+    'a.spec.ts': `
+    import { test, expect } from '@playwright/test';
+    test('fails', () => { expect(1).toBe(2); });
+  `,
+    'b.spec.ts': `
+    import { test, expect } from '@playwright/test';
+    test('fails', () => { expect(1).toBe(2); });
+  `,
+  });
+
+  git(`add .`);
+  git(`commit -m init`);
+
+  const cwd = test.info().outputPath().replace(/^[A-Z]:/, drive => drive.toLowerCase());
+  const result = await runInlineTest({
+    'b.spec.ts': `
+        import { test, expect } from '@playwright/test';
+        test('fails', () => { expect(1).toBe(3); });
+      `,
+  }, { 'only-changed': true }, {}, { cwd });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(1);
+  expect(result.passed).toBe(0);
+  expect(result.output).toContain('b.spec.ts');
+});
+
 test('should diff based on base commit', async ({ runInlineTest, git, writeFiles }) => {
   await writeFiles({
     'a.spec.ts': `

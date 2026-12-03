@@ -51,7 +51,10 @@ export async function detectChangedTestFiles(baseCommit: string, configDir: stri
 
   const untrackedFiles = gitFileList(['ls-files', '--others', '--exclude-standard', '-z'], '\0').map(file => path.join(configDir, file));
 
-  const [gitRoot] = gitFileList(['rev-parse', '--show-toplevel']);
+  // Resolve the git root relative to configDir rather than using `--show-toplevel`,
+  // so that it has the same drive letter case as the test file paths on Windows.
+  const [cdup = ''] = gitFileList(['rev-parse', '--show-cdup']);
+  const gitRoot = path.resolve(configDir, cdup);
   const trackedFilesWithChanges = gitFileList(['diff', baseCommit, '--name-only', '-z'], '\0').map(file => path.join(gitRoot, file));
 
   return new Set(cc.affectedTestFiles([...untrackedFiles, ...trackedFilesWithChanges]));
