@@ -33,7 +33,6 @@ const backendDebug = debug('pw:mcp:backend');
 export type BrowserBackendOptions = {
   dispose?: () => Promise<void>;
   idleTimer?: IdleTimer;
-  // The pages of the browser context do not emulate focus, see noDefaults of connectOverCDP.
   noFocusEmulation?: boolean;
 };
 

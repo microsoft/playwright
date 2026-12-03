@@ -43,7 +43,6 @@ export type BrowserWithInfo = {
   browserInfo: BrowserInfo,
   endpoint: string,
   ownership: 'attached' | 'own',
-  // The browser was connected with noDefaults, so the pages of its default context do not emulate focus.
   noDefaults?: boolean,
   idleTimer?: IdleTimer,
 };
