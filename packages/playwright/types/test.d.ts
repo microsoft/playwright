@@ -1827,7 +1827,7 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    *   This minimizes the interference between retried tests and the rest of the suite, at the expense of the total
    *   run time.
    *
-   * Learn more about [test retries](https://playwright.dev/docs/test-retries#retries).
+   * Learn more about [test retries](https://playwright.dev/docs/test-retries#retry-strategy).
    *
    * **Usage**
    *
