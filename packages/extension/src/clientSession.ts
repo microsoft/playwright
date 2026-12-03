@@ -125,8 +125,13 @@ export class ClientSession {
         this._autoAttach = true;
         await Promise.all([...this._attachableTabIds].map(tabId => this._attach(tabId).catch(() => {})));
         return {};
+      case 'Target.getTargetInfo':
+        // Playwright sends this command after Target.setAutoAttach, when the client can have no attached tab.
+        if (sessionId)
+          break;
+        return {};
       case 'Target.createTarget':
-        return await this._createTarget(params?.url);
+        return await this._createTarget(params?.url, params?.background);
       case 'Target.closeTarget':
         return await this._closeTarget(params?.targetId);
       case 'Page.bringToFront':
@@ -140,8 +145,8 @@ export class ClientSession {
     return await target.tab.sendCommand(target.sessionId === sessionId ? undefined : sessionId, method, params);
   }
 
-  private async _createTarget(url: string | undefined): Promise<{ targetId: string }> {
-    const tab = await chrome.tabs.create({ url, active: !this.options.background });
+  private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
+    const tab = await chrome.tabs.create({ url, active: !this.options.background && !background });
     if (this._channel.closed)
       throw new Error('Client disconnected');
     // The response announces the tab to the client.
@@ -182,6 +187,9 @@ export class ClientSession {
       throw new Error(`Tab ${tabId} is not owned by this client`);
     await tab.attach('1.3');
     const { targetInfo } = await tab.sendCommand(undefined, 'Target.getTargetInfo') as { targetInfo: { targetId: string } };
+    // The client can lose the tab during the attach. It then gets no target, because no detach event follows.
+    if (this._registry.ownedTab(tabId) !== tab)
+      throw new Error(`Tab ${tabId} is not owned by this client`);
     const target: Target = { tab, sessionId: `pw-tab-${++this._lastSessionId}`, targetInfo, childSessionIds: new Set() };
     this._targets.set(tabId, target);
     this._channel.send({

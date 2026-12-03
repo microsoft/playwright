@@ -49,6 +49,9 @@ test('client gets its tabs as CDP targets and controls them with CDP commands', 
   expect(await client.send('Target.closeTarget', { targetId: blank.targetInfo.targetId })).toEqual({ result: { success: true } });
   await expect.poll(() => client.events.at(-1)).toEqual({ method: 'Target.detachedFromTarget', params: { sessionId: blank.sessionId, targetId: blank.targetInfo.targetId } });
   expect(await user.tabs()).toContain('Alpha');
+
+  // Playwright sends this command after Target.setAutoAttach. A client with no tabs gets an answer too.
+  expect(await client.send('Target.getTargetInfo')).toEqual({ result: {} });
 });
 
 // Protocol version 2, for the clients that were released before version 3. A layer in the extension changes it into CDP.

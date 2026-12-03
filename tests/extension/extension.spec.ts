@@ -307,6 +307,23 @@ test('--background does not show the tabs of the client to the user', {
   expect(await user.activeTabs()).toEqual(['Alpha']);
 });
 
+test('page that the client opens in the background does not become active', async ({ user, connect }) => {
+  const client = await connect('worker');
+  await client.navigate('Alpha');
+  expect(await user.activeTabs()).toEqual(['Alpha']);
+
+  await client.runCode(`async page => {
+    const background = await page.context().newPage({ background: true });
+    await background.goto('${user.urlOf('Beta')}');
+  }`);
+  expect(await user.tab('Beta')).toEqual({ group: 'Playwright · worker', badge: '✓' });
+  expect(await user.activeTabs()).toEqual(['Alpha']);
+
+  // A page with no option becomes active.
+  await client.openTab('Gamma');
+  expect(await user.activeTabs()).toEqual(['Gamma']);
+});
+
 // The manage page.
 
 test('extension icon opens the manage page with the clients and their tabs', async ({ user, connectWithToken }) => {

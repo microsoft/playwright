@@ -43,7 +43,7 @@ export class OwnedTab {
     await chrome.debugger.attach({ tabId: this.tabId }, requiredVersion);
     if (this._disposed) {
       await this._detachDebugger();
-      return;
+      throw new Error(`Tab ${this.tabId} is not owned by this client`);
     }
     this._setAttached(true);
   }

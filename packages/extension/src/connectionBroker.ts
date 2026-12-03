@@ -85,6 +85,11 @@ export class ConnectionBroker {
     try {
       this._groups.register(session);
       const tabs = await this._picker.apply(selection, session, connectTabId);
+      // The client can disconnect before it gets its tabs. The close handler then found no tabs to release.
+      if (channel.closed) {
+        await this._registry.releaseAll(session);
+        throw new Error('Client disconnected');
+      }
       session.didInitialize();
       // A connection that fails leaves the tabs that the user picked.
       session.closesTabs = options.closeTabsOnDisconnect;

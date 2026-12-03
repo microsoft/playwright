@@ -44,8 +44,9 @@ stateDiagram-v2
 
 The client gets these events only after it sent `Target.setAutoAttach` with no session, as with a browser.
 
-Two details:
+Three details:
 
+- **Tab lost during the attach.** The attach is two calls to Chrome: `chrome.debugger.attach` and `Target.getTargetInfo`. If the registry releases the tab before the two calls end, the session makes no target and sends no event.
 - **Second attach.** Chrome reports `target_closed` for a tab that stays open, for example when a frame goes to an unknown scheme. The client forgets the tab on each detach. Thus, 150 ms after such a detach, `OwnedTab` announces the tab to its session again, at most one time in 3 seconds for each tab, and the session attaches again.
 - **Closed tab in a group.** When a grouped tab closes, Chrome first reports that the tab left its group. This is a release, and the client gets the same event as for a closed tab.
 
@@ -108,7 +109,8 @@ The extension answers no command before the first tabs of the client are claimed
 | `Browser.getVersion` | A fixed product name, `Chrome/Extension-Bridge` |
 | `Browser.setDownloadBehavior` | Empty result. The downloads of the user do not change. |
 | `Target.setAutoAttach` with no session | Attaches the debugger to each tab of the client, now and later, and sends `Target.attachedToTarget` for each |
-| `Target.createTarget` | `chrome.tabs.create` with `url`. The new tab belongs to the session. Only `url` is used. |
+| `Target.getTargetInfo` with no session | Empty result. Playwright sends this command after `Target.setAutoAttach`, and a client can have no attached tab at that time. |
+| `Target.createTarget` | `chrome.tabs.create` with `url`. The new tab belongs to the session. With `background`, or for a client with `background`, the tab does not become active. The other parameters are not used. |
 | `Target.closeTarget` | `chrome.tabs.remove` for a tab of the session. `{ success: false }` for another target. |
 | `Page.bringToFront`, `Target.activateTarget` | Empty result for a client with `background`. If not, the command goes to Chrome. |
 
@@ -240,6 +242,8 @@ The pages send these messages to the service worker. They are internal to the ex
 7. The session attaches the debugger to each claimed tab and sends `Target.attachedToTarget` for each.
 
 A group or a tab that another client took in the meantime gives an error on the connect page, and the session closes.
+
+A client can disconnect while `TabPicker` applies the selection in step 4. The session is closed then, so the registry releases the tabs that the picker claimed for it. The tabs stay open and are free. The connect page shows an error, unless it became the blank tab.
 
 ### Drag a tab from the group of client A to the group of client B
 

@@ -64,7 +64,8 @@ type Fixtures = {
   connectRelay: (clientName: string) => Promise<RelayPeer>;
   // Connects to the extension the way a client does, to send CDP commands and read CDP events.
   connectCDP: (clientName: string) => Promise<CDPPeer>;
-  connectSocket: (clientName: string, protocolVersion: number) => Promise<WebSocket>;
+  // Opens the connect page for a client that is the test server. With a pick, the user makes it. With no pick, the client has the token.
+  connectSocket: (clientName: string, protocolVersion: number, pick?: Pick) => Promise<WebSocket>;
 };
 
 export const test = base.extend<Fixtures>({
@@ -122,16 +123,19 @@ export const test = base.extend<Fixtures>({
   },
 
   connectSocket: async ({ user, server }, use) => {
-    await use(async (clientName, protocolVersion) => {
+    await use(async (clientName, protocolVersion, pick) => {
       // The test server is the client.
       const socketPromise = new Promise<WebSocket>(resolve => server.onceWebSocketConnection(resolve));
       const url = new URL(`chrome-extension://${extensionId}/connect.html`);
       url.searchParams.set('mcpRelayUrl', `ws://127.0.0.1:${server.PORT}/ws`);
       url.searchParams.set('protocolVersion', String(protocolVersion));
       url.searchParams.set('client', JSON.stringify({ name: clientName }));
-      url.searchParams.set('token', await user.token());
+      if (!pick)
+        url.searchParams.set('token', await user.token());
       const connectPage = await user.browserContext.newPage();
       await connectPage.goto(url.toString()).catch(() => {});
+      if (pick)
+        await user.allow(connectPage, pick);
       return await socketPromise;
     });
   },
