@@ -34,7 +34,9 @@ it('EH-068 should return null for non-existing element', async ({ page, server }
   expect(second).toBe(null);
 });
 
-it('EH-069 should work for adopted elements', async ({ page, server }) => {
+it('EH-069 should work for adopted elements', async ({ page, server, browserName }) => {
+  it.fixme(browserName === 'chromium', 'https://issues.chromium.org/u/1/issues/513824372');
+
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
