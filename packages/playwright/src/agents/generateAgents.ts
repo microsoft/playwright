@@ -149,6 +149,48 @@ export class CodexGenerator {
   }
 }
 
+export class KiroGenerator {
+  static async init(fullConfig: FullConfigInternal, projectName: string, prompts: boolean) {
+    await initRepo(fullConfig, projectName, {
+      promptsFolder: prompts ? '.kiro/prompts' : undefined,
+    });
+
+    const agents = await loadAgentSpecs();
+    for (const agent of agents)
+      await writeFile(`.kiro/agents/${agent.name}.json`, KiroGenerator.agentSpec(agent), '🤖', 'agent definition');
+
+    initRepoDone();
+  }
+
+  static agentSpec(agent: AgentSpec): string {
+    const kiroToolMap = new Map<string, string>([
+      ['search', 'read'],
+      ['edit', 'write'],
+    ]);
+
+    function asKiroTool(tool: string): string {
+      if (tool.includes('/'))
+        return `@${tool}`;
+      return kiroToolMap.get(tool) || tool;
+    }
+
+    const mcpServer = process.platform === 'win32'
+      ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
+      : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] };
+    const examples = agent.examples.length ? ` Examples: ${agent.examples.map(example => `<example>${example}</example>`).join('')}` : '';
+    return JSON.stringify({
+      name: agent.name,
+      description: agent.description + examples,
+      prompt: agent.instructions,
+      tools: agent.tools.map(asKiroTool),
+      mcpServers: {
+        'playwright-test': mcpServer,
+      },
+      includeMcpJson: false,
+    }, null, 2);
+  }
+}
+
 export class OpencodeGenerator {
   static async init(fullConfig: FullConfigInternal, projectName: string, prompts: boolean) {
     await initRepo(fullConfig, projectName, {

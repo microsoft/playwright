@@ -43,9 +43,19 @@ npx playwright init-agents --loop=claude
 npx playwright init-agents --loop=codex
 ```
 
+```bash tab=bash-kiro
+npx playwright init-agents --loop=kiro
+```
+
 ```bash tab=bash-opencode
 npx playwright init-agents --loop=opencode
 ```
+
+For Kiro CLI and Kiro IDE, this creates JSON agent definitions in `.kiro/agents`, each with the
+Playwright Test MCP server configured. Select the agent in Kiro's agent picker, or start a CLI chat
+with `kiro-cli chat --agent playwright-test-planner`. Add `--prompts` to also write prompt templates
+to `.kiro/prompts`. Select the matching agent before using a template: Kiro does not select it from
+the template's `agent:` field.
 
 :::note
 VS Code v1.105 (released October 9, 2025) is needed for the agentic experience to function properly in VS Code.

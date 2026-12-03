@@ -122,6 +122,59 @@ test('codex generates agent toml files', async ({  }) => {
   expect(healerToml).toMatch(/enabled_tools = \[[^\]]*"test_debug"[^\]]*\]/);
 });
 
+test('kiro generates agent json files', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44507' } }, async ({  }) => {
+  const baseDir = await writeFiles({
+    'playwright.config.ts': `module.exports = {};`,
+  });
+
+  const result = await runInitAgents({ cwd: baseDir, args: ['--loop', 'kiro'] });
+  expect(result.code, result.stderr).toBe(0);
+
+  const agentsDir = path.join(baseDir, '.kiro', 'agents');
+  expect(fs.readdirSync(agentsDir).sort()).toEqual([
+    'playwright-test-generator.json',
+    'playwright-test-healer.json',
+    'playwright-test-planner.json',
+  ]);
+  for (const [role, tool] of [
+    ['planner', 'planner_setup_page'],
+    ['generator', 'generator_setup_page'],
+    ['healer', 'test_debug'],
+  ]) {
+    const agent = JSON.parse(fs.readFileSync(path.join(agentsDir, `playwright-test-${role}.json`), 'utf-8'));
+    expect(agent).toMatchObject({
+      name: `playwright-test-${role}`,
+      description: expect.any(String),
+      prompt: expect.stringContaining(tool),
+      tools: expect.arrayContaining(['read', `@playwright-test/${tool}`]),
+      includeMcpJson: false,
+      mcpServers: {
+        'playwright-test': process.platform === 'win32'
+          ? { command: 'cmd', args: ['/c', 'npx', 'playwright', 'run-test-mcp-server'] }
+          : { command: 'npx', args: ['playwright', 'run-test-mcp-server'] },
+      },
+    });
+    expect(agent.tools.filter((tool: string) => !tool.startsWith('@playwright-test/'))).toEqual(role === 'healer' ? ['read', 'write'] : ['read']);
+  }
+  expect(fs.existsSync(path.join(baseDir, 'seed.spec.ts'))).toBe(true);
+  expect(fs.readFileSync(path.join(baseDir, 'specs', 'README.md'), 'utf-8')).toContain('test plans');
+  expect(fs.existsSync(path.join(baseDir, '.kiro', 'prompts'))).toBe(false);
+
+  const withPrompts = await runInitAgents({ cwd: baseDir, args: ['--loop', 'kiro', '--prompts'] });
+  expect(withPrompts.code, withPrompts.stderr).toBe(0);
+  const promptsDir = path.join(baseDir, '.kiro', 'prompts');
+  expect(fs.readdirSync(promptsDir).sort()).toEqual([
+    'playwright-test-coverage.md',
+    'playwright-test-generate.md',
+    'playwright-test-heal.md',
+    'playwright-test-plan.md',
+  ]);
+  const planPrompt = fs.readFileSync(path.join(promptsDir, 'playwright-test-plan.md'), 'utf-8');
+  expect(planPrompt).toContain('playwright-test-planner');
+  expect(planPrompt).toContain('seed.spec.ts');
+  expect(planPrompt).not.toContain('${');
+});
+
 test('init-skills installs all skills', async ({  }) => {
   const baseDir = await writeFiles({});
 
