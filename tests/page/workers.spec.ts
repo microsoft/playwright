@@ -381,6 +381,7 @@ it('WO-022 should support offline', async ({ page, server, browserName }) => {
   expect(await worker.evaluate(() => fetch('/one-style.css').catch(e => 'error'))).toBe('error');
   await page.context().setOffline(false);
   await expect.poll(() =>  worker.evaluate(() => navigator.onLine)).toBe(true);
+  expect(await worker.evaluate(() => fetch('/one-style.css').then(response => response.status, e => 'error'))).toBe(200);
 });
 
 it('WO-023 should resolve worker script allHeaders in main frame', {

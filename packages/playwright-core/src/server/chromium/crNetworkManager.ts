@@ -138,9 +138,20 @@ export class CRNetworkManager {
   private async _setOfflineForSession(info: SessionInfo, initial?: boolean) {
     if (initial && !this._offline)
       return;
-    // Workers are affected by the owner frame's Network.emulateNetworkConditions.
-    if (info.workerFrame)
+    if (info.workerFrame) {
+      // Network.emulateNetworkConditions in the owner frame updates navigator.onLine.
+      // Network.emulateNetworkConditionsByRule in the worker applies to fetch(). It is quite new, so may fail.
+      await info.session._sendMayFail('Network.emulateNetworkConditionsByRule', {
+        matchedNetworkConditions: [{
+          urlPattern: '',
+          offline: this._offline,
+          latency: 0,
+          downloadThroughput: -1,
+          uploadThroughput: -1,
+        }],
+      });
       return;
+    }
     await info.session.send('Network.emulateNetworkConditions', {
       offline: this._offline,
       // values of 0 remove any active throttling. crbug.com/456324#c9
