@@ -37,7 +37,7 @@ test('should print tsconfig parsing error', async ({ runInlineTest }) => {
   expect(result.output).toContain(`JSON5: invalid character ':' at 2:12`);
 });
 
-test('should respect path resolver', async ({ runInlineTest }) => {
+test('should respect path resolver', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44473' } }, async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/11656' });
 
   const result = await runInlineTest({
@@ -53,7 +53,7 @@ test('should respect path resolver', async ({ runInlineTest }) => {
         "lib": ["esnext", "dom", "DOM.Iterable"],
         "baseUrl": ".",
         "paths": {
-          "util/*": ["./foo/bar/util/*"],
+          "util/*": ["./does-not-exist/*", "./foo/bar/util/*", "./other/util/*"],
           "util2/*": ["./foo/bar/util/*"],
           "util3": ["./does-not-exist", "./foo/bar/util/b"],
         },
@@ -82,6 +82,9 @@ test('should respect path resolver', async ({ runInlineTest }) => {
     `,
     'foo/bar/util/b.ts': `
       export const foo: string = 'foo';
+    `,
+    'other/util/b.ts': `
+      export const foo: string = 'other';
     `,
     'helper.ts': `
       export { foo } from 'util3';
