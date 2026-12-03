@@ -158,6 +158,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'extension': 'boolean',
   'tabGroup': 'boolean',
   'sessionName': 'string',
+  'resumeSession': 'boolean',
   'sessionColor': 'string',
   'background': 'boolean',
   'closeTabsOnDisconnect': 'boolean',

@@ -81,6 +81,7 @@ export type CLIOptions = {
   storageState?: string;
   tabGroup?: boolean;
   sessionName?: string;
+  resumeSession?: boolean;
   sessionColor?: string;
   background?: boolean;
   testIdAttribute?: string;
@@ -400,6 +401,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     extension: cliOptions.extension,
     tabGroup: cliOptions.tabGroup === false ? false : undefined,
     sessionName: cliOptions.sessionName,
+    resumeSession: cliOptions.resumeSession,
     sessionColor: cliOptions.sessionColor,
     background: cliOptions.background,
     closeTabsOnDisconnect: cliOptions.closeTabsOnDisconnect,
@@ -457,6 +459,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.allowUnrestrictedFileAccess = envToBoolean(e.PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS);
   options.background = envToBoolean(e.PLAYWRIGHT_MCP_BACKGROUND);
   options.sessionName = envToString(e.PLAYWRIGHT_MCP_SESSION_NAME);
+  options.resumeSession = envToBoolean(e.PLAYWRIGHT_MCP_RESUME_SESSION);
   options.sessionColor = envToString(e.PLAYWRIGHT_MCP_SESSION_COLOR);
   options.blockedOrigins = semicolonSeparatedList(e.PLAYWRIGHT_MCP_BLOCKED_ORIGINS);
   options.blockServiceWorkers = envToBoolean(e.PLAYWRIGHT_MCP_BLOCK_SERVICE_WORKERS);

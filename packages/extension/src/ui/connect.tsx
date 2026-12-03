@@ -105,14 +105,23 @@ const ConnectApp: React.FC = () => {
         setCandidates(await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' }));
         return;
       }
-      // With a token, this page becomes the blank tab of the client; keep the token out of its history.
+      // This page can become the blank tab of the client; keep the token out of its history.
       const url = new URL(window.location.href);
       url.searchParams.delete('token');
       window.history.replaceState(null, '', url);
-      if (token === getOrCreateAuthToken())
-        await connect({});
-      else
+      if (token !== getOrCreateAuthToken()) {
         setStatus({ type: 'error', message: 'Invalid token provided.' });
+        return;
+      }
+      let selection: Selection = {};
+      const title = options.tabGroup?.title;
+      if (params.get('resumeSession') === 'true' && title) {
+        const { groups }: Candidates = await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' });
+        const matches = groups.filter(group => group.color === 'grey' && group.title === title);
+        if (matches.length === 1)
+          selection = { groupId: matches[0].id };
+      }
+      await connect(selection);
     };
     void start();
     // The service worker holds the pending request and stops after 30s without messages.
