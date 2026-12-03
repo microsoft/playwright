@@ -155,7 +155,7 @@ The client gives the other values to the relay in the headers of `connectOverCDP
 | `x-playwright-extension-tab-group` | `false` for a client without grouping |
 | `x-playwright-extension-tab-group-title` | The title of the group |
 | `x-playwright-extension-tab-group-color` | The color of the group |
-| `x-playwright-extension-resume-session` | `true` to resume the only free gray group with the explicit group title, for a token connection with grouping |
+| `x-playwright-extension-resume-session` | `true` to resume a free gray group whose title is the given group title, if exactly one such group exists. Applies to a token connection with grouping. |
 | `x-playwright-extension-background` | `true` if the tabs of the client must not become active |
 | `x-playwright-extension-close-tabs-on-disconnect` | `true` if the tabs of the session must close when the session closes |
 
@@ -179,7 +179,7 @@ The pages send these messages to the service worker. They are internal to the ex
 ### Connect
 
 1. The relay starts the browser with the connect page URL. The page checks the relay host and the protocol version, then sends `connectionRequested`.
-2. With a correct token, the page sends `connect` with an empty selection by default. With `resumeSession`, grouping and an explicit group title, it selects the only free gray group with that exact title, if there is one. With no token, the page shows the free groups and the free tabs. The user picks one group, or checks some tabs, or picks nothing, and clicks **Allow**. A pick in one list clears the other.
+2. With a correct token, the page sends `connect` with an empty selection. There is one exception: when the client has grouping, gave a group title, and set `resumeSession`, the page looks for free gray groups with that exact title. If there is exactly one, the page selects it. If there is none or more than one, the selection stays empty. With no token, the page shows the free groups and the free tabs. The user picks one group, or checks some tabs, or picks nothing, and clicks **Allow**. A pick in one list clears the other.
 3. `ConnectionBroker` opens the `Channel` (5 second limit) and makes the `ClientSession`. `TabGroupManager` gives the session its color.
 4. `TabPicker` applies the selection:
    - **One group.** A client with grouping takes the group: it gets the color of the client, and the title only if the client gave one. The registry claims the tabs of the group. For a client without grouping, the group does not change.
