@@ -472,3 +472,16 @@ function wsUpgradeResult(url: string, headers?: Record<string, string>): Promise
     ws.on('error', reject);
   });
 }
+
+test('client records webm video by default', async ({ connect }) => {
+  const client = await connect('worker', {}, { args: ['--caps=devtools'] });
+  await client.navigate('Alpha');
+
+  // The extension cannot open the CDP session that the mp4 recorder needs.
+  expect(await client.mcp.callTool({ name: 'browser_start_video' })).toHaveResponse({
+    result: 'Video recording started.',
+  });
+  expect(await client.mcp.callTool({ name: 'browser_stop_video' })).toHaveResponse({
+    result: expect.stringMatching(/video-.*\.webm\)$/),
+  });
+});
