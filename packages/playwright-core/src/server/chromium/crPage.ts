@@ -596,7 +596,7 @@ class FrameSession {
           this._crPage._browserContext === this._crPage._browserContext._browser._defaultContext;
       if (this._crPage._browserContext.needsPlaywrightBinding())
         promises.push(this.exposePlaywrightBinding());
-      if (this._isMainFrame() && !skipDefaultOverrides)
+      if (this._isMainFrame())
         promises.push(this._client.send('Emulation.setFocusEmulationEnabled', { enabled: true }));
       if (contextOptions.bypassCSP)
         promises.push(this._client.send('Page.setBypassCSP', { enabled: true }));

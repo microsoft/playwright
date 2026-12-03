@@ -134,6 +134,23 @@ test('client does not reset the emulation of the tab that the user picks', {
   expect(await isPrint()).toBe(true);
 });
 
+test('client clicks in a tab that is not active', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
+}, async ({ user, connect }) => {
+  user.definePage('Alpha', `<button onclick="this.textContent = 'Clicked'">Click me</button>`);
+  const page = await user.openTab('Alpha');
+  // The test drives the browser of the user with Playwright, which enables focus emulation.
+  // A tab of a real user does not have it. Only the session that enabled it can disable it.
+  const session = (page as any)._connection.toImpl(page).delegate._mainFrameSession._client;
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+
+  const client = await connect('worker', { tabs: ['Alpha'] });
+  await (await user.openTab('Beta')).bringToFront();
+  await client.runCode(`page => page.getByRole('button', { name: 'Click me' }).click({ timeout: 5000 })`);
+  await expect(page.getByRole('button')).toHaveText('Clicked');
+  expect(await user.activeTabs()).toEqual(['Beta']);
+});
+
 test('client evaluates in the web worker of each tab', async ({ user, connect, server }) => {
   server.setContent('/worker-1.js', `self.workerName = 'worker-1';`, 'application/javascript');
   server.setContent('/worker-2.js', `self.workerName = 'worker-2';`, 'application/javascript');
