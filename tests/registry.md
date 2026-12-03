@@ -108,6 +108,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO` | Route | `page/{page-route, page-request-continue, page-request-fulfill, page-request-fallback, page-request-intercept, page-request-gc, interception}`<br>`library/{browsercontext-route, unroute-behavior}` |
 | `SC` | Screencast | `library/{screencast, screencast-actions, screencast-overlay}` |
 | `SE` | Selectors | `page/{selectors-css, selectors-text, selectors-role, selectors-get-by, selectors-frame, selectors-misc, selectors-register}`<br>`library/selectors-register` |
+| `SF` | Serialized filesystem | `library/unit/serialized-fs` |
 | `SI` | Signals | `library/signals` |
 | `SL` | Slow motion | `library/slowmo` |
 | `SM` | Strict mode | `page/page-strict`<br>`library/browsercontext-strict` |
@@ -4791,6 +4792,12 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SE-165` | `library/selectors-register.spec.ts` | should throw "already registered" error when registering |
 | `SE-166` | `library/selectors-register.spec.ts` | should not rely on engines working from the root |
 | `SE-167` | `library/selectors-register.spec.ts` | should throw a nice error if the selector returns a bad value |
+
+### SF — Serialized filesystem
+
+| ID | File | Title |
+|---|---|---|
+| `SF-001` | `library/unit/serialized-fs.spec.ts` | should skip only existing files |
 
 ### SI — Signals
 
