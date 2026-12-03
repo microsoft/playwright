@@ -35,14 +35,14 @@ JAMMY_TAGS=(
 NOBLE_TAGS=(
   "${VERSION_TAG}-noble"
 )
-if [[ "${RELEASE_CHANNEL}" == "stable" ]]; then
-  NOBLE_TAGS+=("${VERSION_TAG}")
-fi
 
 # Ubuntu 26.04
 RESOLUTE_TAGS=(
   "${VERSION_TAG}-resolute"
 )
+if [[ "${RELEASE_CHANNEL}" == "stable" ]]; then
+  RESOLUTE_TAGS+=("${VERSION_TAG}")
+fi
 
 tags_for_flavor() {
   local FLAVOR="$1"
