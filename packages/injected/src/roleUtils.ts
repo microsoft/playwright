@@ -376,6 +376,9 @@ export function isTextNodeNotRendered(text: Text): boolean {
   // are not acessible to JavaScript, so we manually check only the most common scenario.
   if (elementSafeTagName(parent) === 'DETAILS' && !(parent as HTMLDetailsElement).open)
     return true;
+  // Browsers render the non-empty "label" attribute of <option> instead of its text.
+  if (elementSafeTagName(parent) === 'OPTION' && trimFlatString(parent.getAttribute('label') || ''))
+    return true;
   return false;
 }
 
