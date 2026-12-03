@@ -17,8 +17,8 @@
 
 import { test as it, expect } from './pageTest';
 
-it('LO-115 isVisible and isHidden should work', async ({ page }) => {
-  await page.setContent(`<div>Hi</div><span></span>`);
+it('LO-115 isVisible and isHidden should work', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44498' } }, async ({ page }) => {
+  await page.setContent(`<div>Hi</div><span></span><form><input name="checkVisibility"></form>`);
 
   const div = page.locator('div');
   expect(await div.isVisible()).toBe(true);
@@ -34,6 +34,8 @@ it('LO-115 isVisible and isHidden should work', async ({ page }) => {
 
   expect(await page.isVisible('no-such-element')).toBe(false);
   expect(await page.isHidden('no-such-element')).toBe(true);
+
+  expect(await page.locator('form').isVisible()).toBe(true);
 });
 
 it('LO-116 isVisible should be true for opacity:0', async ({ page }) => {
