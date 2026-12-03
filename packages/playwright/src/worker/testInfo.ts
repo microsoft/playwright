@@ -628,19 +628,31 @@ export class TestInfoImpl implements TestInfo {
     const parsedRelativeTestFilePath = path.parse(relativeTestFilePath);
     const projectNamePathSegment = sanitizeForFilePath(this.project.name);
 
-    const snapshotPath = template
-        .replace(/\{(.)?testDir\}/g, '$1' + this.project.testDir)
-        .replace(/\{(.)?snapshotDir\}/g, '$1' + this.project.snapshotDir)
-        .replace(/\{(.)?snapshotSuffix\}/g, this.snapshotSuffix ? '$1' + this.snapshotSuffix : '')
-        .replace(/\{(.)?testFileDir\}/g, '$1' + parsedRelativeTestFilePath.dir)
-        .replace(/\{(.)?platform\}/g, '$1' + process.platform)
-        .replace(/\{(.)?projectName\}/g, projectNamePathSegment ? '$1' + projectNamePathSegment : '')
-        .replace(/\{(.)?testName\}/g, '$1' + this._fsSanitizedTestName())
-        .replace(/\{(.)?testFileBaseName\}/g, '$1' + parsedRelativeTestFilePath.name)
-        .replace(/\{(.)?testFileName\}/g, '$1' + parsedRelativeTestFilePath.base)
-        .replace(/\{(.)?testFilePath\}/g, '$1' + relativeTestFilePath)
-        .replace(/\{(.)?arg\}/g, '$1' + nameArgument)
-        .replace(/\{(.)?ext\}/g, ext ? '$1' + ext : '');
+    // Tokens that are omitted together with their prefix when the value is empty.
+    const optionalTokens = new Set(['snapshotSuffix', 'projectName', 'ext']);
+    const tokens: Record<string, string> = {
+      testDir: this.project.testDir,
+      snapshotDir: this.project.snapshotDir,
+      snapshotSuffix: this.snapshotSuffix,
+      testFileDir: parsedRelativeTestFilePath.dir,
+      platform: process.platform,
+      projectName: projectNamePathSegment,
+      testName: this._fsSanitizedTestName(),
+      testFileBaseName: parsedRelativeTestFilePath.name,
+      testFileName: parsedRelativeTestFilePath.base,
+      testFilePath: relativeTestFilePath,
+      arg: nameArgument,
+      ext,
+    };
+    // Replace all tokens in one pass with a replacer function, so that values
+    // are inserted as is: "$" patterns and tokens inside values are not expanded.
+    const tokenRegex = new RegExp(`\\{(.)?(${Object.keys(tokens).join('|')})\\}`, 'g');
+    const snapshotPath = template.replace(tokenRegex, (match, prefix: string | undefined, name: string) => {
+      const value = tokens[name];
+      if (!value && optionalTokens.has(name))
+        return '';
+      return (prefix ?? '') + value;
+    });
 
     return path.normalize(path.resolve(this._configInternal.configDir, snapshotPath));
   }

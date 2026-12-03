@@ -110,6 +110,27 @@ test('tokens should expand property', async ({ runInlineTest }, testInfo) => {
   expect.soft(snapshotPath['testName']).toBe('suite-test-should-work');
 });
 
+test('should not expand special patterns in path segments', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44531' },
+}, async ({ runInlineTest }) => {
+  const spec = `
+    import { test, expect } from '@playwright/test';
+    import path from 'path';
+    test('test', async ({}, testInfo) => {
+      const expected = path.join(path.dirname(testInfo.file), path.basename(testInfo.file) + '-snapshots', 'p$1q', 'x-' + process.platform + '.txt');
+      expect(testInfo.snapshotPath('p$1q', 'x.txt')).toBe(expected);
+    });
+  `;
+  const result = await runInlineTest({
+    'v$1x/a.spec.ts': spec,
+    'd$$y/a.spec.ts': spec,
+    'e$&z/a.spec.ts': spec,
+    '{platform}/a.spec.ts': spec,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(4);
+});
+
 test('args array should work', async ({ runInlineTest }, testInfo) => {
   const snapshotPath = await getSnapshotPaths(runInlineTest, testInfo, {
     projects: [{
