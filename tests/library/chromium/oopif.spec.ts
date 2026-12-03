@@ -500,6 +500,7 @@ it('OO-029 should report the whole frame tree when connecting over CDP to nested
 });
 
 it('OO-030 should detach an oopif that was removed right after it went cross-process', async ({ page, server }) => {
+  it.skip(process.env.PW_CLOCK === 'frozen', 'The page waits for timers and measures real time.');
   await page.goto(server.EMPTY_PAGE);
   await page.evaluate(async url => {
     for (let delay = 0; delay < 20; delay += 0.5) {

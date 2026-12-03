@@ -88,10 +88,11 @@ it('NA-007 should work with cross-process that fails before committing', async (
   expect(error instanceof Error).toBeTruthy();
 });
 
-it('NA-098 should work with redirect chain through visited sites', async ({ page, server, channel }) => {
+it('NA-098 should work with redirect chain through visited sites', async ({ page, server, channel, isAndroid }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43067' });
   it.skip(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');
   it.skip(channel === 'webkit-wsl', 'WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803');
+  it.skip(isAndroid, '[::1] is the Android device, not the machine of the test server');
 
   const thirdSite = `http://[::1]:${server.PORT}`;
   server.setRedirect('/redirect1', server.CROSS_PROCESS_PREFIX + '/redirect2');
@@ -149,10 +150,11 @@ it('NA-100 should report cross-process redirect chain back to the initial site',
 });
 
 for (const withRoute of [false, true]) {
-  it(`NA-101 should report cross-process redirect chain through visited sites${withRoute ? ' with route' : ''}`, async ({ page, server, channel }) => {
+  it(`NA-101 should report cross-process redirect chain through visited sites${withRoute ? ' with route' : ''}`, async ({ page, server, channel, isAndroid }) => {
     it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43067' });
     it.skip(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');
     it.skip(channel === 'webkit-wsl', 'WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803');
+    it.skip(isAndroid, '[::1] is the Android device, not the machine of the test server');
 
     const thirdSite = `http://[::1]:${server.PORT}`;
     server.setRedirect('/redirect1', server.CROSS_PROCESS_PREFIX + '/redirect2');
