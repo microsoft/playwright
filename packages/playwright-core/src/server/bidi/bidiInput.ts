@@ -100,6 +100,23 @@ export class RawMouseImpl implements input.RawMouse {
     await this._performActions(progress, [{ type: 'pointerUp', button: toBidiButton(button) }]);
   }
 
+  async click(progress: Progress, x: number, y: number, options: input.RawClickOptions, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>): Promise<void> {
+    const { fromX, fromY, steps, delay, clickCount } = options;
+    const button = toBidiButton(options.button);
+    const actions: bidi.Input.PointerSourceAction[] = [];
+    for (let i = 1; i <= steps; i++)
+      actions.push({ type: 'pointerMove', x: fromX + (x - fromX) * (i / steps), y: fromY + (y - fromY) * (i / steps) });
+    for (let cc = 1; cc <= clickCount; ++cc) {
+      actions.push({ type: 'pointerDown', button });
+      if (delay)
+        actions.push({ type: 'pause', duration: delay });
+      actions.push({ type: 'pointerUp', button });
+      if (delay && cc < clickCount)
+        actions.push({ type: 'pause', duration: delay });
+    }
+    await this._performActions(progress, actions);
+  }
+
   async wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void> {
     // Bidi throws when x/y are not integers.
     x = Math.floor(x);

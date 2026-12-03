@@ -192,7 +192,19 @@ export interface RawMouse {
   down(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void>;
   up(progress: Progress, x: number, y: number, button: types.MouseButton, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, clickCount: number): Promise<void>;
   wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void>;
+  // Optional. When present, the whole click (move, down, up) is sent as one unit.
+  // When absent, Mouse.click() sends separate move, down and up calls.
+  click?(progress: Progress, x: number, y: number, options: RawClickOptions, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>): Promise<void>;
 }
+
+export type RawClickOptions = {
+  fromX: number;
+  fromY: number;
+  steps: number;
+  delay: number;
+  button: types.MouseButton;
+  clickCount: number;
+};
 
 export class Mouse {
   private _keyboard: Keyboard;
@@ -262,6 +274,16 @@ export class Mouse {
 
   async click(progress: Progress, x: number, y: number, options: { delay?: number, button?: types.MouseButton, clickCount?: number, steps?: number } = {}) {
     const { delay = null, clickCount = 1, steps } = options;
+    if (this._raw.click) {
+      const fromX = this._x;
+      const fromY = this._y;
+      const button = options.button ?? 'left';
+      this._x = x;
+      this._y = y;
+      this._lastButton = 'none';
+      await this._raw.click(progress, x, y, { fromX, fromY, steps: steps ?? 1, delay: delay ?? 0, button, clickCount }, this._buttons, this._keyboard._modifiers());
+      return;
+    }
     if (delay) {
       await this.move(progress, x, y, { forClick: true, steps });
       for (let cc = 1; cc <= clickCount; ++cc) {
