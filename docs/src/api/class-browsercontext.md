@@ -1025,6 +1025,12 @@ named `page`, but it can be a `Page` or `Frame` type.
 
 Creates a new page in the browser context.
 
+### option: BrowserContext.newPage.background
+* since: v1.66
+- `background` <[boolean]>
+
+Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
+
 ## method: BrowserContext.pages
 * since: v1.8
 - returns: <[Array]<[Page]>>

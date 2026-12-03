@@ -244,8 +244,8 @@ export class WKBrowserContext extends BrowserContext {
     return this._wkPages().map(wkPage => wkPage._page);
   }
 
-  override async doCreateNewPage(): Promise<Page> {
-    const { pageProxyId } = await this._browser._browserSession.send('Playwright.createPage', { browserContextId: this._browserContextId });
+  override async doCreateNewPage(options: { background?: boolean }): Promise<Page> {
+    const { pageProxyId } = await this._browser._browserSession.send('Playwright.createPage', { browserContextId: this._browserContextId, background: options.background });
     return this._browser._wkPages.get(pageProxyId)!._page;
   }
 

@@ -485,6 +485,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC-086` | `library/browsercontext-basic.spec.ts` | should not allow isMobile with maximized viewport |
 | `BC-087` | `library/browsercontext-basic.spec.ts` | should not allow maximized viewport in headless mode |
 | `BC-088` | `library/browsercontext-reuse.spec.ts` | reuse {launch, connect} › should restore maximized viewport after reset *(2 copies)* |
+| `BC-089` | `library/browsercontext-pages.spec.ts` | should click in a page opened in the background |
 
 ### BP — Browsers path
 
@@ -1517,6 +1518,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CR-042` | `library/chromium/bfcache.spec.ts` | bindings should work after restoring from bfcache |
 | `CR-045` | `library/chromium/disable-web-security.spec.ts` | test utility world in popup w/ --disable-web-security |
 | `CR-046` | `library/chromium/disable-web-security.spec.ts` | test init script w/ --disable-web-security |
+| `CR-047` | `library/chromium/chromium.spec.ts` | should open a page in the background |
 
 ### CS — CSP
 
@@ -4625,6 +4627,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SC-037` | `library/screencast-overlay.spec.ts` | should show overlay above {dialog, popover} opened before it *(2 copies)* |
 | `SC-038` | `library/screencast-overlay.spec.ts` | should keep overlay above {dialog, popover} opened after it *(2 copies)* |
 | `SC-039` | `library/screencast.spec.ts` | start should record mp4 video in Chromium |
+| `SC-040` | `library/screencast.spec.ts` | start should record a page opened in the background |
 
 ### SE — Selectors
 
