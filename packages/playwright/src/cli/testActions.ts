@@ -113,17 +113,17 @@ function overridesFromOptions(options: { [key: string]: any }): ipc.ConfigCLIOve
     failOnFlakyTests: options.failOnFlakyTests ? true : undefined,
     forbidOnly: options.forbidOnly ? true : undefined,
     fullyParallel: options.fullyParallel ? true : undefined,
-    globalTimeout: options.globalTimeout ? parseInt(options.globalTimeout, 10) : undefined,
-    maxFailures: options.x ? 1 : (options.maxFailures ? parseInt(options.maxFailures, 10) : undefined),
+    globalTimeout: resolveNonNegativeNumberOption('--global-timeout', options.globalTimeout),
+    maxFailures: options.x ? 1 : resolveNonNegativeNumberOption('--max-failures', options.maxFailures),
     outputDir: options.output ? path.resolve(process.cwd(), options.output) : undefined,
     quiet: options.quiet ? options.quiet : undefined,
-    repeatEach: options.repeatEach ? parseInt(options.repeatEach, 10) : undefined,
-    retries: options.retries ? parseInt(options.retries, 10) : undefined,
+    repeatEach: resolveNonNegativeNumberOption('--repeat-each', options.repeatEach),
+    retries: resolveNonNegativeNumberOption('--retries', options.retries),
     reporter: resolveReporterOption(options.reporter),
     additionalReporters: resolveReporterOption(options.addReporter),
     shard: resolveShardOption(options.shard),
     shuffle: resolveShuffleOption(options.shuffle),
-    timeout: options.timeout ? parseInt(options.timeout, 10) : undefined,
+    timeout: resolveNonNegativeNumberOption('--timeout', options.timeout),
     tsconfig: options.tsconfig ? path.resolve(process.cwd(), options.tsconfig) : undefined,
     ignoreSnapshots: options.ignoreSnapshots ? !!options.ignoreSnapshots : undefined,
     updateSnapshots: options.updateSnapshots,
@@ -157,6 +157,15 @@ function overridesFromOptions(options: { [key: string]: any }): ipc.ConfigCLIOve
     throw new Error(`--tsconfig "${options.tsconfig}" does not exist`);
 
   return overrides;
+}
+
+function resolveNonNegativeNumberOption(option: string, value: string | undefined): number | undefined {
+  if (value === undefined)
+    return undefined;
+  const result = Number(value);
+  if (!value.trim() || !Number.isFinite(result) || result < 0)
+    throw new Error(`${option} must be a non-negative number`);
+  return result;
 }
 
 function resolveReporterOption(reporter?: string): ReporterDescription[] | undefined {
