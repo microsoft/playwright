@@ -205,6 +205,15 @@ test.describe('not.toHaveText', () => {
     expect(stripAnsi(error.message)).toContain('Received: "Text content');
   });
 
+  test('EX-329 should preserve received text when negated normalized matches fail', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44445' } }, async ({ page }) => {
+    await page.setContent('<div id=node>Text   content</div>');
+    const locator = page.locator('#node');
+    const whitespaceError = await expect(locator).not.toHaveText('Text content', { timeout: 1000 }).catch(e => e);
+    expect.soft(stripAnsi(whitespaceError.message)).toContain('Received: "Text   content"\n');
+    const caseError = await expect(locator).not.toContainText('text', { ignoreCase: true, timeout: 1000 }).catch(e => e);
+    expect.soft(stripAnsi(caseError.message)).toContain('Received string: "Text   content"\n');
+  });
+
   test('EX-290 should work when selector does not match', async ({ page }) => {
     await page.setContent('<div>hello</div>');
     const error = await expect(page.locator('span')).not.toHaveText('hello', { timeout: 1000 }).catch(e => e);
