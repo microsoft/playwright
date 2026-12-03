@@ -23,9 +23,26 @@ import { loadTrace, formatTimestamp, actionFullTitle, actionSubtitle, actionTitl
 import { kActionPhases } from './traceUtils';
 
 import type { ActionEntry } from '@isomorphic/trace/entries';
+import type { LoadedTrace } from './traceUtils';
 
-export async function traceActions(options: { grep?: string, errorsOnly?: boolean }) {
+export function collectTraceActions(trace: LoadedTrace, options: { grep?: string, errorsOnly?: boolean } = {}) {
+  return filterActions(trace.model.actions, options).map(action => ({
+    ordinal: trace.callIdToOrdinal.get(action.callId)!,
+    callId: action.callId,
+    startTime: action.startTime - trace.model.startTime,
+    duration: action.endTime ? action.endTime - action.startTime : null,
+    title: actionFullTitle(action),
+    status: action.error ? 'failed' : 'passed',
+    error: action.error?.message ?? null,
+  })).sort((a, b) => a.ordinal - b.ordinal);
+}
+
+export async function traceActions(options: { grep?: string, errorsOnly?: boolean, json?: boolean }) {
   const trace = await loadTrace();
+  if (options.json) {
+    console.log(JSON.stringify(collectTraceActions(trace, options), null, 2));
+    return;
+  }
   const actions = filterActions(trace.model.actions, options);
 
   // Tree view

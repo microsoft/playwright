@@ -30,6 +30,7 @@ type TraceCliWorkerFixtures = {
 
 type TraceCliFixtures = {
   runTraceCli: (args: string[]) => Promise<{ stdout: string, stderr: string, exitCode: number | null }>;
+  diagnosticTraceFile: string;
 };
 
 export const test = baseTest
@@ -142,6 +143,34 @@ export const test = baseTest
       }, { scope: 'worker' }],
     })
     .extend<TraceCliFixtures>({
+      diagnosticTraceFile: async ({}, use, testInfo) => {
+        const trace = testInfo.outputPath('diagnostic.trace');
+        await fs.promises.writeFile(trace, [
+          { type: 'context-options', version: 8, origin: 'library', browserName: 'chromium', title: 'checkout', options: { viewport: { width: 800, height: 600 } }, platform: 'linux', wallTime: 1000, monotonicTime: 0 },
+          { type: 'before', callId: 'call@1', startTime: 10, class: 'Frame', method: 'goto', params: { url: 'http://example.test/' } },
+          { type: 'after', callId: 'call@1', endTime: 50 },
+          { type: 'before', callId: 'call@2', startTime: 60, class: 'Frame', method: 'click', params: { selector: '#submit' }, stack: [{ file: 'checkout.spec.ts', line: 12, column: 3 }] },
+          { type: 'after', callId: 'call@2', endTime: 100, error: { name: 'TimeoutError', message: 'Submit timed out' } },
+          { type: 'console', time: 70, messageType: 'error', text: 'Console failure', location: { url: 'http://example.test/app.js', lineNumber: 5, columnNumber: 1 } },
+          { type: 'event', time: 80, class: 'BrowserContext', method: 'pageError', params: { error: { error: { name: 'Error', message: 'Page failure', stack: 'Error: Page failure\n    at http://example.test/app.js:7:2' } } } },
+          { type: 'stderr', timestamp: 90, base64: Buffer.from('Stderr failure\n').toString('base64') },
+        ].map(event => JSON.stringify(event)).join('\n'));
+        await fs.promises.writeFile(testInfo.outputPath('diagnostic.network'), [
+          { status: 204, failure: undefined },
+          { status: 200, failure: 'net::ERR_CONNECTION_RESET' },
+          { status: 503, failure: undefined },
+        ].map(({ status, failure }, index) => JSON.stringify({
+          type: 'resource-snapshot',
+          snapshot: {
+            _monotonicTime: 20 + index,
+            time: 10,
+            request: { method: 'GET', url: `http://example.test/${index}`, headers: [] },
+            response: { status, statusText: '', headers: [], content: { mimeType: 'text/plain' }, bodySize: 0, _failureText: failure },
+          },
+        })).join('\n'));
+        await use(trace);
+      },
+
       runTraceCli: async ({ childProcess, traceCwd }, use) => {
         await use(async (args: string[]) => {
           const cliPath = path.resolve(__dirname, '../../packages/playwright-core/cli.js');

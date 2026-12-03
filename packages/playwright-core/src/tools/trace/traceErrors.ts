@@ -16,10 +16,61 @@
 
 /* eslint-disable no-console */
 
-import { loadTrace, actionFullTitle } from './traceUtils';
+import { loadTrace, actionFullTitle, stdioText } from './traceUtils';
 
-export async function traceErrors() {
+import type { LoadedTrace } from './traceUtils';
+import type { StackFrame } from '@isomorphic/trace/trace';
+
+type TraceError = {
+  type: 'assertion' | 'stderr' | 'console' | 'pageError';
+  message: string;
+  location: string | null;
+  stack?: StackFrame[] | string;
+};
+
+export function collectTraceErrors(trace: LoadedTrace): TraceError[] {
+  const errors: TraceError[] = trace.model.errorDescriptors.map(error => {
+    const frame = error.stack?.[0];
+    return {
+      type: 'assertion',
+      message: error.message,
+      location: frame ? `${frame.file}:${frame.line}:${frame.column}` : null,
+      stack: error.stack,
+    };
+  });
+  for (const event of trace.model.events) {
+    if (event.type === 'console' && event.messageType === 'error') {
+      errors.push({
+        type: 'console',
+        message: event.text,
+        location: event.location.url ? `${event.location.url}:${event.location.lineNumber}` : null,
+      });
+    } else if (event.type === 'event' && event.method === 'pageError') {
+      const error = event.params.error;
+      errors.push({
+        type: 'pageError',
+        message: error?.error?.message || String(error?.value || ''),
+        location: null,
+        stack: error?.error?.stack,
+      });
+    }
+  }
+  for (const event of trace.model.stdio) {
+    if (event.type === 'stderr') {
+      const text = stdioText(event);
+      if (text)
+        errors.push({ type: 'stderr', message: text, location: null });
+    }
+  }
+  return errors;
+}
+
+export async function traceErrors(options: { json?: boolean } = {}) {
   const trace = await loadTrace();
+  if (options.json) {
+    console.log(JSON.stringify(collectTraceErrors(trace), null, 2));
+    return;
+  }
   const model = trace.model;
 
   if (!model.errorDescriptors.length) {
