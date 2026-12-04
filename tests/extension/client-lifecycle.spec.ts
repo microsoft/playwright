@@ -103,6 +103,30 @@ test('client with the token gets a blank tab, the group it left waits for the us
   ]);
 });
 
+test('client gets the connect page as its blank tab only when the page is blank', async ({ user, connectCDP }) => {
+  // Hold the navigation of the connect page to the blank page until the test releases it.
+  await user.chrome(async chrome => {
+    const g = globalThis as any;
+    const update = chrome.tabs.update.bind(chrome.tabs);
+    chrome.tabs.update = async (tabId: number, properties: any) => {
+      if (properties.url !== 'about:blank')
+        return await update(tabId, properties);
+      g.__navigateToBlankPage = () => update(tabId, properties);
+      return await chrome.tabs.get(tabId);
+    };
+  });
+  const client = await connectCDP('worker');
+  const autoAttach = client.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+  await expect.poll(() => user.chrome(async () => !!(globalThis as any).__navigateToBlankPage)).toBe(true);
+  // The client is connected, and it has no tab while the tab shows the connect page.
+  expect(await user.connectedClients()).toEqual(['worker']);
+  expect(client.targets()).toEqual([]);
+
+  await user.chrome(async () => (globalThis as any).__navigateToBlankPage());
+  await autoAttach;
+  expect(client.targets().map(target => target.targetInfo.url)).toEqual(['about:blank']);
+});
+
 test('token connection resumes only a unique free gray group with the session name', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44529' },
 }, async ({ user, connectWithToken }) => {

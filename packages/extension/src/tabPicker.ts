@@ -15,12 +15,15 @@
  */
 
 
+import { ChromeListeners } from './chromeListeners';
 import { isDebuggableUrl } from './ownedTab';
 
 import type { ClientSession } from './clientSession';
 import type { TabGroupManager } from './tabGroupManager';
 import type { TabRegistry } from './tabRegistry';
 import type { Candidates, Selection } from './types';
+
+const BLANK_URL = 'about:blank';
 
 export class TabPicker {
   private _registry: TabRegistry;
@@ -64,7 +67,30 @@ export class TabPicker {
     }
     if (selection.tabIds?.length)
       return await Promise.all(selection.tabIds.map(tabId => chrome.tabs.get(tabId)));
-    const blankTab = await chrome.tabs.update(connectTabId, { url: 'about:blank' });
-    return [blankTab!];
+    return [await navigateToBlankPage(connectTabId)];
+  }
+}
+
+// Gives the tab when the navigation is complete, so the client never gets a tab that shows the connect page.
+async function navigateToBlankPage(tabId: number): Promise<chrome.tabs.Tab> {
+  const listeners = new ChromeListeners();
+  const navigated = new Promise<chrome.tabs.Tab>((resolve, reject) => {
+    listeners.add(chrome.tabs.onUpdated, (updatedTabId, changeInfo, tab) => {
+      if (updatedTabId === tabId && tab.url === BLANK_URL && tab.status === 'complete')
+        resolve(tab);
+    });
+    listeners.add(chrome.tabs.onRemoved, removedTabId => {
+      if (removedTabId === tabId)
+        reject(new Error('User closed the connect page'));
+    });
+  });
+  // When the update fails, nothing waits for the navigation.
+  navigated.catch(() => {});
+  listeners.setEnabled(true);
+  try {
+    await chrome.tabs.update(tabId, { url: BLANK_URL });
+    return await navigated;
+  } finally {
+    listeners.setEnabled(false);
   }
 }

@@ -58,7 +58,7 @@ Each Chrome API has one class that calls it: `chrome.debugger` belongs to `Owned
 | --- | --- | --- | --- |
 | `Extension` | `background.ts` | 1 | Start point of the service worker. Makes the other objects. Answers the runtime messages of the two pages, after the start cleanup. |
 | `ConnectionBroker` | `connectionBroker.ts` | 1 | The handshake. Records the URL of the client for each connect page and reserves its tab. After approval, opens the `Channel`, makes the `ClientSession` and gives the selection to `TabPicker`. Holds the sessions. Keeps the service worker alive and the Chrome listeners on while it has work. |
-| `TabPicker` | `tabPicker.ts` | 1 | What a new client can take: free groups and free tabs. Applies a selection: one group, or some tabs, or the blank tab. |
+| `TabPicker` | `tabPicker.ts` | 1 | What a new client can take: free groups and free tabs. Applies a selection: one group, or some tabs, or the blank tab. For the blank tab, it has its own Chrome listeners while the connect page goes to `about:blank`. |
 | `TabRegistry` | `tabRegistry.ts` | 1 | The owner table: tab id to `OwnedTab`. The only place that changes an owner (`claim`, `release`, `transfer`, `releaseAll`). Holds the reserved tabs (`reserve`, `unreserve`). Sends the Chrome events of a tab to its `OwnedTab`. Gives a popup to the owner of its opener. |
 | `OwnedTab` | `ownedTab.ts` | 1 per owned tab | The debugger of one tab: attach, detach, CDP commands, the ✓ badge, the announcement to the session. |
 | `ClientSession` | `clientSession.ts` | 1 per client | The CDP protocol for one client. Makes a CDP target with a session id for each tab of the client. Answers the browser commands, checks each other command, then calls `OwnedTab` or `chrome.tabs`. Sends events only for its own tabs. |
@@ -236,7 +236,7 @@ The pages send these messages to the service worker. They are internal to the ex
 4. `TabPicker` applies the selection:
    - **One group.** A client with grouping takes the group: it gets the color of the client, and the title only if the client gave one. The registry claims the tabs of the group. For a client without grouping, the group does not change.
    - **Some tabs.** The registry claims each tab. For a client with grouping, the manager moves them into its group.
-   - **Nothing.** The connect page goes to `about:blank`, and the registry claims it.
+   - **Nothing.** The connect page goes to `about:blank`. When this navigation is complete, the registry claims the tab. Thus the client never gets a tab that shows the connect page, and the debugger is never attached to that page.
 5. The first tab becomes active, unless `background` is set. The connect page closes, unless it became the blank tab.
 6. The session starts to answer commands. Playwright uses the WebSocket as the transport of `connectOverCDP`, and sends `Target.setAutoAttach`.
 7. The session attaches the debugger to each claimed tab and sends `Target.attachedToTarget` for each.
