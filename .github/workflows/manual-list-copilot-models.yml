@@ -1,10 +1,7 @@
-name: List available Copilot models
+name: "Manual: list available Copilot models"
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/check_copilot_models.yml
 
 permissions: {}
 

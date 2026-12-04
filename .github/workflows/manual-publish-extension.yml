@@ -1,4 +1,4 @@
-name: Publish Extension to Chrome Web Store
+name: "Manual: publish extension to Chrome Web Store"
 on:
   workflow_dispatch:
 

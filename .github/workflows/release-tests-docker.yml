@@ -1,4 +1,4 @@
-name: tests docker (release)
+name: "Release: tests docker"
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   test_linux_docker:
-    uses: ./.github/workflows/tests_docker.yml
+    uses: ./.github/workflows/reusable-tests-docker.yml
     permissions:
       contents: read
     secrets: inherit

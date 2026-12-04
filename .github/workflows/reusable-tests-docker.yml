@@ -1,4 +1,4 @@
-name: tests docker
+name: "Reusable: tests docker"
 
 on:
   workflow_call:

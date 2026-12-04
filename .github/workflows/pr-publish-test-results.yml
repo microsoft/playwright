@@ -1,7 +1,8 @@
-name: Publish Test Results
+name: "PR: publish test results"
 on:
   workflow_run:
-    workflows: ["tests 1", "tests 2", "tests others", "tests chromium roll", "MCP"]
+    # The release branches up to release-1.65 use the names "tests 1", "tests 2" and "MCP".
+    workflows: ["PR: tests 1", "CQ1: tests 2", "PR: tests chromium roll", "PR: tests MCP", "tests 1", "tests 2", "MCP"]
     types:
       - completed
 

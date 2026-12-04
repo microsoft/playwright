@@ -1,4 +1,4 @@
-name: "publish release - npm, trace viewer"
+name: "Release: publish npm, trace viewer"
 
 on:
   workflow_dispatch:

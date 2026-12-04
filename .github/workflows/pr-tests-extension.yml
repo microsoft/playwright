@@ -1,4 +1,4 @@
-name: extension
+name: "PR: tests extension"
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
       - '!packages/playwright-core/src/tools/trace/**'
       - 'packages/extension/**'
       - 'tests/extension/**'
-      - '.github/workflows/tests_extension.yml'
+      - '.github/workflows/pr-tests-extension.yml'
   pull_request:
     branches:
       - main
@@ -22,7 +22,7 @@ on:
       - '!packages/playwright-core/src/tools/trace/**'
       - 'packages/extension/**'
       - 'tests/extension/**'
-      - '.github/workflows/tests_extension.yml'
+      - '.github/workflows/pr-tests-extension.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}

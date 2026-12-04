@@ -144,7 +144,7 @@ everything else is done by the fixture.
 
 ## CI
 
-[.github/workflows/tests_webview_simulator.yml](../../../.github/workflows/tests_webview_simulator.yml)
+[.github/workflows/pr-tests-webview-simulator.yml](../../../.github/workflows/pr-tests-webview-simulator.yml)
 runs the same suite on `macos-15` (booted iOS Simulator +
 `brew install ios-webkit-debug-proxy`). Triggers: `workflow_dispatch`, and
 `pull_request` only when paths under `tests/webview/**`, the `webview/` source
