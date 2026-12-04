@@ -103,6 +103,52 @@ test('client with the token gets a blank tab, the group it left waits for the us
   ]);
 });
 
+test('token connection resumes only a unique free gray group with the session name', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44529' },
+}, async ({ user, connectWithToken }) => {
+  const options = {
+    args: ['--session-name', 'worker'],
+    env: { PLAYWRIGHT_MCP_RESUME_SESSION: '1' },
+  };
+  const first = await connectWithToken('agent', options);
+  expect(await first.tabs()).toEqual(['']);
+  await first.navigate('Alpha');
+  await first.openTab('Beta');
+
+  // An active group with the same title is not a match.
+  const second = await connectWithToken('agent', options);
+  expect(await second.tabs()).toEqual(['']);
+  await second.navigate('Gamma');
+  await second.close();
+  await expect.poll(user.groups).toEqual([
+    { title: 'worker', color: 'green', tabs: ['Alpha', 'Beta'] },
+    { title: 'worker', color: 'grey', tabs: ['Gamma'] },
+  ]);
+
+  const resumed = await connectWithToken('agent', options);
+  expect(await resumed.tabs()).toEqual(['Gamma']);
+  await resumed.expectControls('Gamma');
+  expect(await first.tabs()).toEqual(['Alpha', 'Beta']);
+  await resumed.close();
+  await first.close();
+  await expect.poll(user.groupColors).toEqual(['grey', 'grey']);
+
+  // More than one match leaves both groups untouched.
+  const ambiguous = await connectWithToken('agent', options);
+  expect(await ambiguous.tabs()).toEqual(['']);
+  await ambiguous.navigate('Delta');
+  await user.closeTab('Delta');
+  await ambiguous.close();
+  await user.closeTab('Gamma');
+  await expect.poll(user.groups).toEqual([{ title: 'worker', color: 'grey', tabs: ['Alpha', 'Beta'] }]);
+
+  const last = await connectWithToken('another agent', { args: ['--session-name', 'worker', '--resume-session'] });
+  expect(await last.tabs()).toEqual(['Alpha', 'Beta']);
+  await last.expectControls('Alpha');
+  await last.expectControls('Beta');
+  await expect.poll(user.groups).toEqual([{ title: 'worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
+});
+
 test('user gives one of two free groups to each new client', async ({ user, connect, connectWithToken }) => {
   const one = await connectWithToken('one');
   await one.navigate('Alpha');

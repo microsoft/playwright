@@ -81,6 +81,7 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
     browser = await createExtensionBrowser(resolveExtensionURL(config, cliOptions), {
       clientName: clientInfo.clientName,
       tabGroup,
+      resumeSession: config.resumeSession,
       background: config.background,
       closeTabsOnDisconnect: config.closeTabsOnDisconnect,
       headers: config.browser.cdpHeaders,

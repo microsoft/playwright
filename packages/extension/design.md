@@ -133,6 +133,7 @@ The relay starts the browser with `connect.html` and these parameters:
 | `tabGroup` | `false` for a client without grouping |
 | `tabGroupTitle` | Optional title of the group. The default is `Playwright · <client name>`. |
 | `tabGroupColor` | Optional color: `green`, `blue`, `purple`, `orange`, `pink`, `cyan`, `yellow` or `red`. The default is the first of these, in this order, that no other client group has. `grey` is refused, because it marks a group that its client left. |
+| `resumeSession` | `true` to select the only free gray group with the explicit `tabGroupTitle`, for a token connection with grouping. With no match or more than one match, select nothing. |
 | `background` | `true` if the tabs of the client must not become active |
 | `closeTabsOnDisconnect` | `true` if the tabs of the session must close when the session closes |
 
@@ -154,10 +155,11 @@ The client gives the other values to the relay in the headers of `connectOverCDP
 | `x-playwright-extension-tab-group` | `false` for a client without grouping |
 | `x-playwright-extension-tab-group-title` | The title of the group |
 | `x-playwright-extension-tab-group-color` | The color of the group |
+| `x-playwright-extension-resume-session` | `true` to resume a free gray group whose title is the given group title, if exactly one such group exists. Applies to a token connection with grouping. |
 | `x-playwright-extension-background` | `true` if the tabs of the client must not become active |
 | `x-playwright-extension-close-tabs-on-disconnect` | `true` if the tabs of the session must close when the session closes |
 
-The MCP server has the options `--session-name`, `--session-color`, `--no-tab-group`, `--background` and `--close-tabs-on-disconnect`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `chrome.tabs.remove` before the client stops, so the session leaves no gray group.
+The MCP server has the options `--session-name`, `--resume-session`, `--session-color`, `--no-tab-group`, `--background` and `--close-tabs-on-disconnect`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `chrome.tabs.remove` before the client stops, so the session leaves no gray group.
 
 ### Runtime messages
 
@@ -177,7 +179,7 @@ The pages send these messages to the service worker. They are internal to the ex
 ### Connect
 
 1. The relay starts the browser with the connect page URL. The page checks the relay host and the protocol version, then sends `connectionRequested`.
-2. With a correct token, the page sends `connect` with an empty selection. With no token, the page shows the free groups and the free tabs. The user picks one group, or checks some tabs, or picks nothing, and clicks **Allow**. A pick in one list clears the other.
+2. With a correct token, the page sends `connect` with an empty selection. There is one exception: when the client has grouping, gave a group title, and set `resumeSession`, the page looks for free gray groups with that exact title. If there is exactly one, the page selects it. If there is none or more than one, the selection stays empty. With no token, the page shows the free groups and the free tabs. The user picks one group, or checks some tabs, or picks nothing, and clicks **Allow**. A pick in one list clears the other.
 3. `ConnectionBroker` opens the `Channel` (5 second limit) and makes the `ClientSession`. `TabGroupManager` gives the session its color.
 4. `TabPicker` applies the selection:
    - **One group.** A client with grouping takes the group: it gets the color of the client, and the title only if the client gave one. The registry claims the tabs of the group. For a client without grouping, the group does not change.
@@ -213,7 +215,7 @@ A tab that the user drags into a free group goes to the client that takes that g
 3. `TabGroupManager` makes the group gray. The title and the tabs do not change.
 4. Later, a client connects, and the user picks the gray group. The group gets the color of the new client, and the client gets `chrome.tabs.onCreated` for each of its tabs.
 
-Resume is a pick of the user. A free group has no link to the client that left it, and any client can take it. A client that connects with a token gets no pick, so it starts with a blank tab and a new group.
+Resume is a pick of the user by default. A free group has no link to the client that left it, and any client can take it. A client that connects with a token gets no pick, so it starts with a blank tab and a new group unless it opts into `resumeSession` (`--resume-session` or `PLAYWRIGHT_MCP_RESUME_SESSION=1` in the MCP server). This option selects only a unique free gray group with the explicit session name as its title. No match or multiple matches keep the default behavior. A user-created or renamed gray group can match too: the title is not a client identity.
 
 A session with no tabs stays open. The client opens a blank tab with `chrome.tabs.create` on its next tool call.
 

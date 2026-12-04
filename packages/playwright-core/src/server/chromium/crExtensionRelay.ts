@@ -91,6 +91,7 @@ export type ExtensionRelayOptions = {
   token?: string;
   // Undefined for a client without a tab group.
   tabGroup?: { title?: string, color?: string };
+  resumeSession?: boolean;
   background: boolean;
   closeTabsOnDisconnect: boolean;
 };
@@ -119,6 +120,7 @@ export async function startExtensionRelay(progress: Progress, extensionURL: Exte
       color: headers['x-playwright-extension-tab-group-color'],
     },
     background: headers['x-playwright-extension-background'] === 'true',
+    resumeSession: headers['x-playwright-extension-resume-session'] === 'true',
     closeTabsOnDisconnect: headers['x-playwright-extension-close-tabs-on-disconnect'] === 'true',
   });
   const started = relay.start();
@@ -209,7 +211,7 @@ export class CDPRelayServer {
   }
 
   private _openConnectPageInBrowser() {
-    const { clientName, tabGroup, background, closeTabsOnDisconnect, token } = this._options;
+    const { clientName, tabGroup, resumeSession, background, closeTabsOnDisconnect, token } = this._options;
     const mcpRelayEndpoint = `${this._wsHost}${this._extensionPath}`;
     const url = new URL(`chrome-extension://${playwrightExtensionId}/connect.html`);
     url.searchParams.set('mcpRelayUrl', mcpRelayEndpoint);
@@ -226,6 +228,8 @@ export class CDPRelayServer {
       url.searchParams.set('tabGroupTitle', tabGroup.title);
     if (tabGroup?.color)
       url.searchParams.set('tabGroupColor', tabGroup.color);
+    if (resumeSession)
+      url.searchParams.set('resumeSession', 'true');
     if (background)
       url.searchParams.set('background', 'true');
     if (closeTabsOnDisconnect)

@@ -54,6 +54,8 @@ playwright-cli attach --extension=msedge --session="my session" --session-color=
 
 When a client disconnects, its tab group stays and turns gray. Select that group on the connect page of the next client to continue with the same tabs.
 
+With the MCP server and a token, pass `--resume-session --session-name "my session"` alongside `--extension`, or set `PLAYWRIGHT_MCP_RESUME_SESSION=1` and `PLAYWRIGHT_MCP_SESSION_NAME`, to resume automatically. The extension selects a group only if exactly one free gray group has that exact title. With no match or more than one match, the client gets a new blank tab. Active groups are never selected. This option has no effect without a token, an explicit session name, or tab grouping. A title is not a client identity: a free gray group created or renamed by the user can also match. This option requires an extension version later than 0.6.0.
+
 With the MCP server, pass `--close-tabs-on-disconnect` alongside `--extension`, or set `PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT=1`, to close the tabs of the session when the client disconnects, so no group stays. This includes the tabs that you selected for the session, not only the tabs that the client opened. Other tabs stay open. The extension closes the tabs, so they also close when the MCP server stops without a cleanup. The tabs stay open when you click **Disconnect** on the page of the extension. This option requires an extension version later than 0.6.0.
 
 With the CLI, `detach --close-tabs` closes the tabs of the session before it disconnects, so no group stays:
