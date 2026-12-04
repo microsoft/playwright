@@ -1307,7 +1307,12 @@ class FrameSession {
     const position = await this._framePosition();
     if (!position)
       return null;
-    return result.quads.map(quad => [
+    // For an inline element, Chromium reports the boxes of all its children. A visually hidden
+    // child is usually an absolutely positioned 1x1 box, and it can be outside of the element.
+    // Other browsers do not report such a child, so we put the 1x1 quads last.
+    const isOnePixel = (quad: Protocol.DOM.Quad) => quadArea(quad) < 1.01;
+    const quads = [...result.quads.filter(quad => !isOnePixel(quad)), ...result.quads.filter(isOnePixel)];
+    return quads.map(quad => [
       { x: quad[0] + position.x, y: quad[1] + position.y },
       { x: quad[2] + position.x, y: quad[3] + position.y },
       { x: quad[4] + position.x, y: quad[5] + position.y },
@@ -1331,6 +1336,16 @@ class FrameSession {
       throw new Error(dom.kUnableToAdoptErrorMessage);
     return createHandle(to, result.object).asElement()!;
   }
+}
+
+function quadArea(quad: Protocol.DOM.Quad): number {
+  // Sum of the directed areas of the triangles, see https://en.wikipedia.org/wiki/Polygon#Simple_polygons
+  let area = 0;
+  for (let i = 0; i < 8; i += 2) {
+    const next = (i + 2) % 8;
+    area += (quad[i] * quad[next + 1] - quad[next] * quad[i + 1]) / 2;
+  }
+  return Math.abs(area);
 }
 
 async function emulateLocale(session: CRSession, locale: string) {

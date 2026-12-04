@@ -151,6 +151,26 @@ it('CL-015 should click when one of inline box children is outside of viewport',
   expect(await page.evaluate('CLICKED')).toBe(42);
 });
 
+it('CL-123 should click an inline element when its first child is visually hidden', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44435' } }, async ({ page }) => {
+  // The hidden child is 1x1, it is above the box of the span and it does not receive pointer events.
+  await page.setContent(`
+    <style>
+    i {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    </style>
+    <p style="line-height: 27px">
+      Before <span onclick='window.CLICKED = 42;'><i>woof</i><b>doggo</b></span> after
+    </p>
+  `);
+  await page.click('span');
+  expect(await page.evaluate('CLICKED')).toBe(42);
+});
+
 it('CL-016 should select the text by triple clicking', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/textarea.html');
   const text = 'This is the text that we are going to try to select. Let\'s see how it goes.';
