@@ -388,6 +388,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
                   onWheel={onScreenWheel}
                   onKeyDown={onScreenKeyDown}
                   onKeyUp={onScreenKeyUp}
+                  onBlur={() => model.releaseKeys()}
                   onContextMenu={e => e.preventDefault()}
                 >
                   <img
