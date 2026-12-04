@@ -54,6 +54,15 @@ test('client gets its tabs as CDP targets and controls them with CDP commands', 
   expect(await client.send('Target.getTargetInfo')).toEqual({ result: {} });
 });
 
+test('tab has one target when two attaches of the tab are in progress', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44399' },
+}, async ({ connectCDP }) => {
+  const client = await connectCDP('worker');
+  const autoAttach = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
+  await Promise.all([client.send('Target.setAutoAttach', autoAttach), client.send('Target.setAutoAttach', autoAttach)]);
+  expect(client.targets()).toHaveLength(1);
+});
+
 // Protocol version 2, for the clients that were released before version 3. A layer in the extension changes it into CDP.
 
 test('version 2 client gets its tabs as events and controls them with commands', async ({ user, connectRelay }) => {

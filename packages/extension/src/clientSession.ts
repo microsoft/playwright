@@ -190,6 +190,13 @@ export class ClientSession {
     // The client can lose the tab during the attach. It then gets no target, because no detach event follows.
     if (this._registry.ownedTab(tabId) !== tab)
       throw new Error(`Tab ${tabId} is not owned by this client`);
+    // Chrome can detach the debugger during the attach, and the response of Chrome can come after its detach event.
+    if (!tab.attached)
+      throw new Error(`Tab ${tabId} is detached`);
+    // Two attaches of a tab can be in progress, for example when the tab is announced again. The tab gets one target.
+    const sameTarget = this._targets.get(tabId);
+    if (sameTarget)
+      return sameTarget;
     const target: Target = { tab, sessionId: `pw-tab-${++this._lastSessionId}`, targetInfo, childSessionIds: new Set() };
     this._targets.set(tabId, target);
     this._channel.send({

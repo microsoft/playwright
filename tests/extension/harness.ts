@@ -227,6 +227,10 @@ export class User {
     await expect.poll(() => this.tabs()).toContain(toTitle);
   }
 
+  async reloadTab(title: string): Promise<void> {
+    await this.chrome(async (chrome, tabOf, title: string) => chrome.tabs.reload((await tabOf(title)).id), title);
+  }
+
   async closeTab(title: string): Promise<void> {
     await this.chrome(async (chrome, tabOf, title: string) => chrome.tabs.remove((await tabOf(title)).id), title);
   }
@@ -541,5 +545,9 @@ export class CDPPeer {
       this._socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
     return error === undefined ? { result } : { error: error.message };
+  }
+
+  close(): void {
+    this._socket.close();
   }
 }

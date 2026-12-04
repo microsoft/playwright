@@ -38,16 +38,22 @@ stateDiagram-v2
 | --- | --- | --- |
 | claim | Pick on the connect page. Drag into the group of the client. `Target.createTarget` from the client. Popup from an owned tab. Transfer from another client. | None. The extension attaches the debugger immediately. A tab with a URL that cannot be debugged (`chrome:`, `edge:`, `devtools:`) waits until it navigates. |
 | attach | The extension attached the debugger to a tab of the client | `Target.attachedToTarget` with a new session id. For `Target.createTarget`, the event comes before the response. |
-| detach | Chrome detached the debugger: the user closed the debug bar, or a frame loaded that extensions cannot debug | `Target.detachedFromTarget` |
+| detach | Chrome detached the debugger: the user closed the debug bar, or a frame loaded that extensions cannot debug. Or Chrome refuses the commands of the tab. | `Target.detachedFromTarget` |
 | release | Drag out of the group. Transfer to another client. The session closed. | `Target.detachedFromTarget` |
 | tab closed | The user or the client closed the tab | `Target.detachedFromTarget` |
 
 The client gets these events only after it sent `Target.setAutoAttach` with no session, as with a browser.
 
-Three details:
+The extension sends each of these events when its cause occurs, with no delay. For the client, a tab that it lost, a tab that closed and a tab that Chrome detached are the same: the page is closed. A tab that comes back is a new page.
+
+Details:
 
 - **Tab lost during the attach.** The attach is two calls to Chrome: `chrome.debugger.attach` and `Target.getTargetInfo`. If the registry releases the tab before the two calls end, the session makes no target and sends no event.
-- **Second attach.** Chrome reports `target_closed` for a tab that stays open, for example when a frame goes to an unknown scheme. The client forgets the tab on each detach. Thus, 150 ms after such a detach, `OwnedTab` announces the tab to its session again, at most one time in 3 seconds for each tab, and the session attaches again.
+- **Tab that Chrome detaches.** Chrome reports `target_closed` for a tab that stays open, for example when a frame goes to an unknown scheme. `OwnedTab` gives the detach to its session, and then announces the tab to the session again immediately. The session attaches again, and the client gets `Target.detachedFromTarget`, then `Target.attachedToTarget` with a new session id. There is no timer and no limit: each detach of Chrome causes one attach.
+- **Tab that Chrome refuses.** For a tab with a frame that extensions cannot debug, for example a frame of another extension, Chrome can keep the debugger attached, refuse all its commands and send no event. Thus, after a command fails, `OwnedTab` sends `Target.getTargetInfo` to the tab. If this fails too, the session gets the detach. Chrome also refuses to detach such a debugger while the frame is there, so that debugger stays attached and no client has it. `OwnedTab` detaches it at the next attach. If the client loses the tab or disconnects before that, `StaleDebuggers` records the tab and tries the detach again at each change of the tab, also when no client is connected. Chrome sends no event when the frame goes away with no other change of the tab. In that case the debugger stays until the next change of the tab.
+- **Attach that fails.** The attach fails for a tab with a frame that extensions cannot debug. The tab stays owned, and the client has no target for it. The next navigation of the tab announces it to the session again. This is the same for a tab that Chrome refuses. A navigation is a change of the URL or of the load status of the tab, so a reload is a navigation too. If a navigation comes while the attach is in progress, the tab is announced again when that attach fails.
+- **Order of Chrome messages.** Chrome does not keep the order between its events and its responses. The detach event can come before the response to the attach that it follows, and a response can come after the detach event. `OwnedTab` counts the detach events, so it knows that an attach is not valid any more. The session makes a target only for a tab that is attached at that time.
+- **One at a time.** `OwnedTab` runs the attach and the detach of its debugger one at a time, in the order of their causes. More than one attach of a tab can be in progress, for example when a tab is announced again during its attach. The session makes one target for the tab.
 - **Closed tab in a group.** When a grouped tab closes, Chrome first reports that the tab left its group. This is a release, and the client gets the same event as for a closed tab.
 
 ## Classes
@@ -61,13 +67,14 @@ Each Chrome API has one class that calls it: `chrome.debugger` belongs to `Owned
 | `TabPicker` | `tabPicker.ts` | 1 | What a new client can take: free groups and free tabs. Applies a selection: one group, or some tabs, or the blank tab. |
 | `TabRegistry` | `tabRegistry.ts` | 1 | The owner table: tab id to `OwnedTab`. The only place that changes an owner (`claim`, `release`, `transfer`, `releaseAll`). Holds the reserved tabs (`reserve`, `unreserve`). Sends the Chrome events of a tab to its `OwnedTab`. Gives a popup to the owner of its opener. |
 | `OwnedTab` | `ownedTab.ts` | 1 per owned tab | The debugger of one tab: attach, detach, CDP commands, the ✓ badge, the announcement to the session. |
+| `StaleDebuggers` | `staleDebuggers.ts` | 1 | The tabs with no owner on which Chrome refused to detach the debugger. Tries the detach again when such a tab changes. Its Chrome listeners are on only while it has such a tab, also when no client is connected. |
 | `ClientSession` | `clientSession.ts` | 1 per client | The CDP protocol for one client. Makes a CDP target with a session id for each tab of the client. Answers the browser commands, checks each other command, then calls `OwnedTab` or `chrome.tabs`. Sends events only for its own tabs. |
 | `ProtocolV2Channel` | `protocolV2.ts` | 1 per client of version 2 | Changes the `chrome.*` protocol of a version 2 client into CDP and back, see [Protocol version 2](#protocol-version-2). Calls no Chrome API. |
 | `checkCdpMethod` | `cdpPolicy.ts` | | The list of CDP methods that a client cannot use |
 | `Channel` | `channel.ts` | 1 per client | The WebSocket: JSON messages. Closes on a message that is not JSON. `ClientChannel` is its interface, which the session uses. |
 | `TabGroupManager` | `tabGroupManager.ts` | 1 | Keeps group membership and ownership the same. Makes a group gray when its session closes. Finds free groups. |
 | `ClientTabGroup` | `tabGroupManager.ts` | 1 per client with grouping | One Chrome group: its id, title and color. Makes the Chrome group when the first tab comes. |
-| `ChromeListeners` | `chromeListeners.ts` | 1 | The listeners of all Chrome tab, tab group and debugger events. Adds and removes them together. |
+| `ChromeListeners` | `chromeListeners.ts` | 2 | A set of listeners of Chrome events. Adds and removes them together. One set has the listeners of all tab, tab group and debugger events for the clients. The other set belongs to `StaleDebuggers`. |
 
 The extension has two pages. The connect page (`ui/connect.tsx`) is for one client that asks to connect: it checks the request and shows the pick list. The manage page (`ui/manage.tsx`) is the landing page of the extension, and the extension icon in the toolbar opens it. It shows the connected clients and their tabs, and it lets the user disconnect a client or rotate the token.
 
@@ -164,6 +171,8 @@ version 2 client ── chrome.* ── Channel ── ProtocolV2Channel ──�
 | The response to `Target.setAutoAttach`, which the layer sends at the start | `extension.initialized` |
 
 `chrome.debugger.detach` was in version 2, but no released client sent it. It is not supported.
+
+A version 2 client attaches to a tab with its own two commands after `chrome.tabs.onCreated`, and it does not run the attaches of one tab one at a time. When Chrome detaches the debugger again before these commands end, such a client can make two sessions for one tab. This defect stays in version 2. A version 3 client has no attach of its own, so it does not have the defect.
 
 The versions change in this order:
 

@@ -16,6 +16,7 @@
 
 
 import { OwnedTab, detachDebuggersOfPreviousServiceWorker } from './ownedTab';
+import { StaleDebuggers } from './staleDebuggers';
 
 import type { ChromeListeners } from './chromeListeners';
 import type { ClientSession } from './clientSession';
@@ -24,6 +25,7 @@ export class TabRegistry {
   readonly ready = detachDebuggersOfPreviousServiceWorker();
   private _tabs = new Map<number, OwnedTab>();
   private _reservedTabIds = new Set<number>();
+  private _staleDebuggers = new StaleDebuggers();
 
   onTabClaimed?: (tab: chrome.tabs.Tab, session: ClientSession) => void;
 
@@ -31,7 +33,8 @@ export class TabRegistry {
     listeners.add(chrome.tabs.onCreated, tab => this._onTabCreated(tab));
     listeners.add(chrome.tabs.onRemoved, tabId => this._onTabRemoved(tabId));
     listeners.add(chrome.tabs.onUpdated, (tabId, changeInfo, tab) => {
-      if (changeInfo.url !== undefined)
+      // A reload changes the load status of the tab, and not its URL.
+      if (changeInfo.url !== undefined || changeInfo.status === 'loading' || changeInfo.status === 'complete')
         this._tabs.get(tabId)?.didNavigate(tab);
     });
     listeners.add(chrome.debugger.onEvent, (source, method, params) => {
@@ -81,6 +84,8 @@ export class TabRegistry {
       throw new Error('This tab is already connected to another client');
     if (this._reservedTabIds.has(tabId))
       throw new Error('This tab is a connect page');
+    // The new owner detaches a debugger that is there, when it attaches.
+    this._staleDebuggers.delete(tabId);
     const ownedTab = new OwnedTab(tab, session, options.announce);
     this._tabs.set(tabId, ownedTab);
     ownedTab.announce(tab);
@@ -93,7 +98,9 @@ export class TabRegistry {
       return;
     this._tabs.delete(tabId);
     tab.session.tabDetached(tabId);
-    await tab.dispose();
+    const detached = await tab.dispose();
+    if (!detached && !this._tabs.has(tabId))
+      void this._staleDebuggers.add(tabId);
   }
 
   async transfer(tab: chrome.tabs.Tab, to: ClientSession): Promise<void> {
