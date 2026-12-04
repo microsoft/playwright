@@ -219,6 +219,26 @@ test('should release held keys when another tab is selected', async ({ boundBrow
   await expect(page1.locator('input')).toHaveValue('a');
 });
 
+test('should type characters produced with AltGraph', async ({ boundBrowser, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.setContent('<input autofocus>');
+
+  const { screen } = await startInteractiveDashboard(startDashboardServer);
+  // On Windows, AltGr reaches the browser as a Control keydown followed by an
+  // AltGraph keydown, and the character carries the AltGraph modifier state.
+  await screen.evaluate(element => {
+    const dispatch = (type: string, init: KeyboardEventInit) => element.dispatchEvent(new KeyboardEvent(type, { bubbles: true, ...init }));
+    dispatch('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true });
+    dispatch('keydown', { key: 'AltGraph', code: 'AltRight', modifierAltGraph: true });
+    dispatch('keydown', { key: '@', code: 'KeyQ', modifierAltGraph: true });
+    dispatch('keyup', { key: '@', code: 'KeyQ', modifierAltGraph: true });
+    dispatch('keyup', { key: 'Control', code: 'ControlLeft' });
+    dispatch('keyup', { key: 'AltGraph', code: 'AltRight' });
+  });
+  await expect(page.locator('input')).toHaveValue('@');
+});
+
 test('save recording streams WebM bytes to the chosen file', async ({ cli, server, startDashboardServer }) => {
   await cli('open', server.EMPTY_PAGE);
 

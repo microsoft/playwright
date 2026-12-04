@@ -675,11 +675,12 @@ class AttachedPage {
   // The page keeps a key pressed until it receives its keyup, and drops the text
   // of later keys while a modifier other than Shift is pressed. Called whenever
   // the dashboard may miss the keyup of a key it forwarded.
-  async releaseKeys() {
-    const keys = [...this._pressedKeys];
-    this._pressedKeys.clear();
-    for (const key of keys)
+  async releaseKeys(params: { keys?: string[] } = {}) {
+    const keys = [...this._pressedKeys].filter(key => !params.keys || params.keys.includes(key));
+    for (const key of keys) {
+      this._pressedKeys.delete(key);
       await wrapInternal(this._page, () => this._page.keyboard.up(key)).catch(() => {});
+    }
   }
 
   async startRecording() {

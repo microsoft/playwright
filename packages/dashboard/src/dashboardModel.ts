@@ -189,8 +189,8 @@ export class DashboardModel {
     void this._client.keyup({ key });
   }
 
-  releaseKeys() {
-    void this._client.releaseKeys();
+  releaseKeys(keys?: string[]) {
+    void this._client.releaseKeys({ keys });
   }
 
   // Dashboard / page actions.
