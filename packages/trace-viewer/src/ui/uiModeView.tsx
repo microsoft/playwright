@@ -75,7 +75,8 @@ function escapeRegex(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function renderStatusLine(progress: TeleSuiteUpdaterProgress, total: number, isRunning: boolean) {
+function renderStatusLine(progress: TeleSuiteUpdaterProgress, isRunning: boolean) {
+  const { total } = progress;
   const finished = progress.passed + progress.failed + progress.skipped;
   const pct = total ? (finished / total) * 100 | 0 : 0;
   const counts: React.ReactNode[] = [];
@@ -107,7 +108,7 @@ export const UIModeView: React.FC<{}> = ({
   ]));
   const [projectFilters, setProjectFilters] = React.useState<Map<string, boolean>>(new Map());
   const [testModel, setTestModel] = React.useState<TeleSuiteUpdaterTestModel>();
-  const [progress, setProgress] = React.useState<TeleSuiteUpdaterProgress & { total: number } | undefined>();
+  const [progress, setProgress] = React.useState<TeleSuiteUpdaterProgress | undefined>();
   const [selectedItem, setSelectedItem] = React.useState<{ treeItem?: TreeItem, testFile?: SourceLocation, testCase?: reporterTypes.TestCase }>({});
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [runningState, setRunningState] = React.useState<{ testIds: Set<string>, itemSelectedByUser?: boolean, completed?: boolean } | undefined>();
@@ -314,7 +315,7 @@ export const UIModeView: React.FC<{}> = ({
 
       const time = '  [' + new Date().toLocaleTimeString() + ']';
       xtermDataSource.write('\x1B[2m—'.repeat(Math.max(0, xtermSize.cols - time.length)) + time + '\x1B[22m');
-      setProgress({ total: 0, passed: 0, failed: 0, skipped: 0 });
+      setProgress({ total: testIds.size, passed: 0, failed: 0, skipped: 0 });
       setRunningState({ testIds });
 
       await testServerConnection.runTests({
@@ -514,7 +515,7 @@ export const UIModeView: React.FC<{}> = ({
           runTests={runVisibleTests} />
         <Toolbar className='section-toolbar' noMinHeight={true}>
           {!isRunningTest && !progress && <div className='section-title'>Tests</div>}
-          {progress && renderStatusLine(progress, isRunningTest ? runningState.testIds.size : progress.total, !!isRunningTest)}
+          {progress && renderStatusLine(progress, !!isRunningTest)}
           <ToolbarButton icon='play' title='Run all — F5' onClick={runVisibleTests} disabled={isRunningTest || isLoading}></ToolbarButton>
           <ToolbarButton icon='debug-stop' title={'Stop — ' + (isMac ? '⇧F5' : 'Shift + F5')} onClick={() => testServerConnection?.stopTests({})} disabled={!isRunningTest || isLoading} testId={'stop-button'}></ToolbarButton>
           <ToolbarButton icon='eye' title='Watch all' toggled={watchAll} onClick={() => {

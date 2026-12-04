@@ -627,7 +627,8 @@ test('should remove output folder before test run', async ({ runUITest }) => {
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
 });
 
-test('should show proper total when using deps', async ({ runUITest }) => {
+test('should show proper total when using deps', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44543' } }, async ({ runUITest, createLatch }) => {
+  const latch = createLatch();
   const { page } = await runUITest({
     'playwright.config.ts': `
       import { defineConfig } from "@playwright/test";
@@ -645,6 +646,7 @@ test('should show proper total when using deps', async ({ runUITest }) => {
       });
       test("run @chromium", async ({ page }) => {
         console.log("Test chromium executed");
+        ${latch.blockingCode}
       });
     `,
   });
@@ -679,6 +681,8 @@ test('should show proper total when using deps', async ({ runUITest }) => {
   await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
 
   await page.getByTitle('run @chromium').dblclick();
+  await expect(page.getByTestId('status-line')).toHaveText('Running 1/2 (50%) — 1 passed');
+  latch.open();
   await expect.poll(dumpTestTree(page)).toBe(`
     ▼ ✅ a.test.ts
         ✅ run @setup
