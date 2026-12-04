@@ -4598,9 +4598,9 @@ export interface Page {
    * instead. Read more about [locators](https://playwright.dev/docs/locators).
    *
    * This method waits for an element matching
-   * [`selector`](https://playwright.dev/docs/api/class-page#page-select-option-option-selector), waits for
-   * [actionability](https://playwright.dev/docs/actionability) checks, waits until all specified options are present in the `<select>`
-   * element and selects these options.
+   * [`selector`](https://playwright.dev/docs/api/class-page#page-select-option-option-selector) and for
+   * [actionability](https://playwright.dev/docs/actionability) checks. For a `<select multiple>`, it waits for all requested options and
+   * selects them. For a single-select, it waits for any requested option and selects the first match in document order.
    *
    * If the target element is not a `<select>` element, this method throws an error. However, if the element is inside
    * the `<label>` element that has an associated
@@ -4609,7 +4609,7 @@ export interface Page {
    *
    * Returns the array of option values that have been successfully selected.
    *
-   * Triggers a `change` and `input` event once all the provided options have been selected.
+   * Triggers an `input` event followed by a `change` event after the selection is updated.
    *
    * **Usage**
    *
@@ -8402,9 +8402,9 @@ export interface Frame {
    * instead. Read more about [locators](https://playwright.dev/docs/locators).
    *
    * This method waits for an element matching
-   * [`selector`](https://playwright.dev/docs/api/class-frame#frame-select-option-option-selector), waits for
-   * [actionability](https://playwright.dev/docs/actionability) checks, waits until all specified options are present in the `<select>`
-   * element and selects these options.
+   * [`selector`](https://playwright.dev/docs/api/class-frame#frame-select-option-option-selector) and for
+   * [actionability](https://playwright.dev/docs/actionability) checks. For a `<select multiple>`, it waits for all requested options and
+   * selects them. For a single-select, it waits for any requested option and selects the first match in document order.
    *
    * If the target element is not a `<select>` element, this method throws an error. However, if the element is inside
    * the `<label>` element that has an associated
@@ -8413,7 +8413,7 @@ export interface Frame {
    *
    * Returns the array of option values that have been successfully selected.
    *
-   * Triggers a `change` and `input` event once all the provided options have been selected.
+   * Triggers an `input` event followed by a `change` event after the selection is updated.
    *
    * **Usage**
    *
@@ -13841,8 +13841,9 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
    * [locator.selectOption(values[, options])](https://playwright.dev/docs/api/class-locator#locator-select-option)
    * instead. Read more about [locators](https://playwright.dev/docs/locators).
    *
-   * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, waits until all specified options are present in
-   * the `<select>` element and selects these options.
+   * This method waits for [actionability](https://playwright.dev/docs/actionability) checks. For a `<select multiple>`, it waits for all
+   * requested options and selects them. For a single-select, it waits for any requested option and selects the first
+   * match in document order.
    *
    * If the target element is not a `<select>` element, this method throws an error. However, if the element is inside
    * the `<label>` element that has an associated
@@ -13851,7 +13852,7 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
    *
    * Returns the array of option values that have been successfully selected.
    *
-   * Triggers a `change` and `input` event once all the provided options have been selected.
+   * Triggers an `input` event followed by a `change` event after the selection is updated.
    *
    * **Usage**
    *
@@ -16830,8 +16831,9 @@ export interface Locator {
    *
    * **Details**
    *
-   * This method waits for [actionability](https://playwright.dev/docs/actionability) checks, waits until all specified options are present in
-   * the `<select>` element and selects these options.
+   * This method waits for [actionability](https://playwright.dev/docs/actionability) checks. For a `<select multiple>`, it waits for all
+   * requested options and selects them. For a single-select, it waits for any requested option and selects the first
+   * match in document order.
    *
    * If the target element is not a `<select>` element, this method throws an error. However, if the element is inside
    * the `<label>` element that has an associated
@@ -16840,7 +16842,7 @@ export interface Locator {
    *
    * Returns the array of option values that have been successfully selected.
    *
-   * Triggers a `change` and `input` event once all the provided options have been selected.
+   * Triggers an `input` event followed by a `change` event after the selection is updated.
    *
    * **Usage**
    *

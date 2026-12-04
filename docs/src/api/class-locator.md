@@ -2485,13 +2485,13 @@ Selects option or options in `<select>`.
 
 **Details**
 
-This method waits for [actionability](../actionability.md) checks, waits until all specified options are present in the `<select>` element and selects these options.
+This method waits for [actionability](../actionability.md) checks. For a `<select multiple>`, it waits for all requested options and selects them. For a single-select, it waits for any requested option and selects the first match in document order.
 
 If the target element is not a `<select>` element, this method throws an error. However, if the element is inside the `<label>` element that has an associated [control](https://developer.mozilla.org/en-US/docs/Web/API/HTMLLabelElement/control), the control will be used instead.
 
 Returns the array of option values that have been successfully selected.
 
-Triggers a `change` and `input` event once all the provided options have been selected.
+Triggers an `input` event followed by a `change` event after the selection is updated.
 
 **Usage**
 
@@ -2527,7 +2527,7 @@ element.selectOption(new String[] {"red", "green", "blue"});
 # single selection matching the value or label
 await element.select_option("blue")
 # single selection matching the label
-await element.select_option(label="blue")
+await element.select_option(label="Blue")
 # multiple selection for blue, red and second option
 await element.select_option(value=["red", "green", "blue"])
 ```
@@ -2536,7 +2536,7 @@ await element.select_option(value=["red", "green", "blue"])
 # single selection matching the value or label
 element.select_option("blue")
 # single selection matching the label
-element.select_option(label="blue")
+element.select_option(label="Blue")
 # multiple selection for blue, red and second option
 element.select_option(value=["red", "green", "blue"])
 ```
@@ -2545,7 +2545,7 @@ element.select_option(value=["red", "green", "blue"])
 // single selection matching the value or label
 await element.SelectOptionAsync(new[] { "blue" });
 // single selection matching the label
-await element.SelectOptionAsync(new[] { new SelectOptionValue() { Label = "blue" } });
+await element.SelectOptionAsync(new[] { new SelectOptionValue() { Label = "Blue" } });
 // multiple selection for blue, red and second option
 await element.SelectOptionAsync(new[] { "red", "green", "blue" });
 ```
