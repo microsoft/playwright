@@ -241,6 +241,35 @@ test('client that lost all its tabs stays connected and opens a new tab', async 
   await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Beta'] }]);
 });
 
+test('client that takes a group with only a chrome:// tab connects with no tabs and opens a new tab', async ({ user, connect }) => {
+  await user.openUrl('chrome://version/', 'About Version');
+  await user.dragIntoNewGroup('About Version', 'Tools');
+
+  // The client cannot control the tab of the group, so it connects with no tabs.
+  const client = await connect('worker', { group: 'Tools' });
+  await client.navigate('Alpha');
+  expect(await client.tabs()).toEqual(['Alpha']);
+  await expect.poll(user.groups).toEqual([{ title: 'Tools', color: 'green', tabs: ['About Version', 'Alpha'] }]);
+});
+
+for (const protocolVersion of [2, 3]) {
+  test(`version ${protocolVersion} client that disconnects while it connects leaves the group that the user picked free`, async ({ user, server, connect, connectSocket }) => {
+    await user.openTab('Alpha');
+    await user.dragIntoNewGroup('Alpha', 'Work');
+
+    // The test server is the client. It drops the connection before the extension gives it the tabs of the group.
+    server.onceWebSocketConnection(socket => socket.terminate());
+    await connectSocket('gone', protocolVersion, { group: 'Work' });
+    await expect.poll(user.connectedClients).toEqual([]);
+    expect(await user.tab('Alpha')).toEqual({ group: 'Work', badge: '' });
+
+    // The group has no owner, so the next client is offered it.
+    const next = await connect('next', { group: 'Work' });
+    await next.expectControls('Alpha');
+    expect(await user.groups()).toEqual([{ title: 'Work', color: 'green', tabs: ['Alpha'] }]);
+  });
+}
+
 test('clients that connect and leave at the same time each leave a free group', async ({ user, connect, connectWithToken }) => {
   const names = ['Alpha', 'Beta', 'Gamma'];
   const clients = await Promise.all(names.map(async name => {

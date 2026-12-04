@@ -307,6 +307,23 @@ test('--background does not show the tabs of the client to the user', {
   expect(await user.activeTabs()).toEqual(['Alpha']);
 });
 
+test('page that the client opens in the background does not become active', async ({ user, connect }) => {
+  const client = await connect('worker');
+  await client.navigate('Alpha');
+  expect(await user.activeTabs()).toEqual(['Alpha']);
+
+  await client.runCode(`async page => {
+    const background = await page.context().newPage({ background: true });
+    await background.goto('${user.urlOf('Beta')}');
+  }`);
+  expect(await user.tab('Beta')).toEqual({ group: 'Playwright · worker', badge: '✓' });
+  expect(await user.activeTabs()).toEqual(['Alpha']);
+
+  // A page with no option becomes active.
+  await client.openTab('Gamma');
+  expect(await user.activeTabs()).toEqual(['Gamma']);
+});
+
 // The manage page.
 
 test('extension icon opens the manage page with the clients and their tabs', async ({ user, connectWithToken }) => {
@@ -347,9 +364,9 @@ test('user rotates the token on the manage page', async ({ user, connectWithToke
 
 // Protocol versions.
 
-test('connect page asks for protocol version 2', async ({ openConnectPage }) => {
+test('connect page asks for protocol version 3', async ({ openConnectPage }) => {
   const { connectPage } = await openConnectPage('worker');
-  expect(new URL(connectPage.url()).searchParams.get('protocolVersion')).toBe('2');
+  expect(new URL(connectPage.url()).searchParams.get('protocolVersion')).toBe('3');
 });
 
 testWithOldExtension('client works with an old version of the extension', async ({ connect }) => {
