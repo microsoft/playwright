@@ -294,6 +294,19 @@ CLI. See the following example:
 dotnet test -- Playwright.BrowserName=chromium Playwright.LaunchOptions.Headless=false Playwright.LaunchOptions.Channel=msedge
 ```
 
+A test class can have launch options of its own: override the `LaunchOptionsAsync` method of the base class. Each worker keeps one browser by default, and uses it again for the tests that have the same options. When a test needs a browser with other options, the worker first closes its browser, and then it launches a new one.
+
+If your tests use many different launch options and your computer has enough memory and CPU, set `MaxBrowsersPerWorker` to a larger value. Each worker then keeps that many browsers, and closes the one that it did not use for the longest time. The tests launch fewer browsers overall, and the run is faster:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <Playwright>
+    <MaxBrowsersPerWorker>4</MaxBrowsersPerWorker>
+  </Playwright>
+</RunSettings>
+```
+
 ## Retrying failed tests
 
 Playwright for .NET does not retry failed tests itself, use the retries of your test runner. NUnit and MSTest have an attribute that retries a single test, and [Microsoft.Testing.Platform](#retrying-with-microsofttestingplatform) can retry all failed tests of a run. Every attempt gets a new [BrowserContext] and [Page].
@@ -501,6 +514,7 @@ For example, to specify the number of workers you can use `NUnit.NumberOfTestWor
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
@@ -534,6 +548,7 @@ For example, to specify the number of workers, you can use `MSTest.Parallelize.W
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
@@ -565,6 +580,7 @@ For example, to specify the number of workers, you can use `xUnit.MaxParallelThr
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
@@ -595,6 +611,7 @@ For example, to specify the number of workers, you can use `xUnit.MaxParallelThr
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
