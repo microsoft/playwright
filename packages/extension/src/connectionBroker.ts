@@ -43,9 +43,18 @@ export class ConnectionBroker {
     this._picker = picker;
     this._listeners = listeners;
     listeners.add(chrome.tabs.onRemoved, tabId => {
+      const relayUrl = this._relayUrls.get(tabId);
       this._relayUrls.delete(tabId);
       this._didChangeActivity();
+      if (relayUrl)
+        void this._reject(relayUrl, 'User closed the connect page');
     });
+  }
+
+  // The relay waits for the extension, and a connection that closes at once tells it to stop.
+  private async _reject(relayUrl: string, reason: string): Promise<void> {
+    const channel = await Channel.open(relayUrl).catch(() => undefined);
+    channel?.close(reason);
   }
 
   async request(connectTabId: number, relayUrl: string): Promise<void> {

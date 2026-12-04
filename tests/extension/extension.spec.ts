@@ -253,13 +253,15 @@ test('client retries when the user closes the connect page without approving', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1877' },
 }, async ({ user, start }) => {
   const client = await start('worker', {
-    env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: '', PWTEST_EXTENSION_CONNECT_TIMEOUT: '1000' },
+    env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: '' },
   });
   const connectPage = user.waitForConnectPage();
   const response = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  // The extension knows the pending connection when the page shows the button.
+  await expect((await connectPage).getByRole('button', { name: 'Allow' })).toBeVisible();
   await (await connectPage).close();
   expect(await response).toHaveResponse({
-    error: expect.stringContaining('Playwright extension did not connect within 1s after opening the connect page. Make sure the extension is installed in the Chrome profile "Default", and allow the connection on the connect page.'),
+    error: expect.stringContaining('User closed the connect page'),
     isError: true,
   });
 
