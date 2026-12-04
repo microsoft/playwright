@@ -579,6 +579,7 @@ class AttachedPage {
   private _screencastRunning = false;
   private _recordingPath: string | null = null;
   private _disposed = false;
+  private _pressedKeys = new Set<string>();
 
   constructor(owner: DashboardConnection, page: api.Page) {
     this._owner = owner;
@@ -608,6 +609,7 @@ class AttachedPage {
     this._disposed = true;
     this._listeners.forEach(d => d.dispose());
     this._listeners = [];
+    this.releaseKeys().catch(() => {});
     if (this._screencastRunning)
       wrapInternal(this._page, () => this._page.screencast.stop()).catch(() => {});
     this._screencastRunning = false;
@@ -661,11 +663,24 @@ class AttachedPage {
   }
 
   async keydown(params: { key: string }) {
+    this._pressedKeys.add(params.key);
     await wrapInternal(this._page, () => this._page.keyboard.down(params.key));
   }
 
   async keyup(params: { key: string }) {
+    this._pressedKeys.delete(params.key);
     await wrapInternal(this._page, () => this._page.keyboard.up(params.key));
+  }
+
+  // The page keeps a key pressed until it receives its keyup, and drops the text
+  // of later keys while a modifier other than Shift is pressed. Called whenever
+  // the dashboard may miss the keyup of a key it forwarded.
+  async releaseKeys(params: { keys?: string[] } = {}) {
+    const keys = [...this._pressedKeys].filter(key => !params.keys || params.keys.includes(key));
+    for (const key of keys) {
+      this._pressedKeys.delete(key);
+      await wrapInternal(this._page, () => this._page.keyboard.up(key)).catch(() => {});
+    }
   }
 
   async startRecording() {

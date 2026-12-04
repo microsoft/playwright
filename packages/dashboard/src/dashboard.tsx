@@ -212,6 +212,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
     if (!interactive)
       return;
     e.preventDefault();
+    // A character that carries the AltGraph state was produced by the keyboard
+    // layout. The Control and Alt keydowns that Windows reports for AltGr would
+    // make the page drop its text, so they are released first.
+    if (e.key.length === 1 && e.getModifierState('AltGraph'))
+      model.releaseKeys(['Control', 'Alt']);
     model.keydown(e.key);
   }
 
@@ -388,6 +393,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ model }) => {
                   onWheel={onScreenWheel}
                   onKeyDown={onScreenKeyDown}
                   onKeyUp={onScreenKeyUp}
+                  onBlur={() => model.releaseKeys()}
                   onContextMenu={e => e.preventDefault()}
                 >
                   <img

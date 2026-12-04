@@ -189,6 +189,10 @@ export class DashboardModel {
     void this._client.keyup({ key });
   }
 
+  releaseKeys(keys?: string[]) {
+    void this._client.releaseKeys({ keys });
+  }
+
   // Dashboard / page actions.
 
   toggleInteractive() {
@@ -459,6 +463,9 @@ export class DashboardModel {
   }
 
   private _emit(partial: Partial<DashboardState>) {
+    // Keys released after leaving interactive mode are not forwarded.
+    if (this.state.mode === 'interactive' && partial.mode && partial.mode !== 'interactive')
+      this.releaseKeys();
     this.state = { ...this.state, ...partial };
     for (const listener of this._listeners)
       listener();
