@@ -1841,6 +1841,7 @@ export type BrowserTypeLaunchParams = {
   artifactsDir?: string,
   chromiumSandbox?: boolean,
   firefoxUserPrefs?: any,
+  webkitSettings?: any,
   cdpPort?: number,
   slowMo?: number,
 };
@@ -1866,6 +1867,7 @@ export type BrowserTypeLaunchOptions = {
   artifactsDir?: string,
   chromiumSandbox?: boolean,
   firefoxUserPrefs?: any,
+  webkitSettings?: any,
   cdpPort?: number,
   slowMo?: number,
 };
@@ -1894,6 +1896,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
   artifactsDir?: string,
   chromiumSandbox?: boolean,
   firefoxUserPrefs?: any,
+  webkitSettings?: any,
   cdpPort?: number,
   viewport?: {
     width: number,
@@ -1984,6 +1987,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
   artifactsDir?: string,
   chromiumSandbox?: boolean,
   firefoxUserPrefs?: any,
+  webkitSettings?: any,
   cdpPort?: number,
   viewport?: {
     width: number,
