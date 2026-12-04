@@ -69,6 +69,7 @@ it.describe('Drag and drop', () => {
   });
 
   it('DD-004 should work inside iframe', async ({ page, server, browserName, isElectron, isWindows }) => {
+    it.fixme(isElectron, 'Electron reports dragstart at 120;88, in headed mode too');
     await page.goto(server.EMPTY_PAGE);
     const frame = await attachFrame(page, 'myframe', server.PREFIX + '/drag-n-drop.html');
     await page.$eval('iframe', iframe => {
