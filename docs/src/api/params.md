@@ -1112,8 +1112,8 @@ Options to select by index. Optional.
 * langs: python
 - `value` ?<[string]|[Array]<[string]>>
 
-Options to select by value. If the `<select>` has the `multiple` attribute, all given options are selected, otherwise
-only the first option matching one of the passed options is selected. Optional.
+Options to select by value or label. If the `<select>` has the `multiple` attribute, all given options are selected.
+Otherwise, the first matching option in document order is selected. Optional.
 
 ## python-select-options-label
 * langs: python
