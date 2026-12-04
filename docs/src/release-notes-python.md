@@ -6,6 +6,128 @@ toc_max_heading_level: 2
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔌 Connect to a running browser
+
+[`method: BrowserType.connectOverCDP`] now takes a URL that tells which running browser to connect to, so you do not have to find its debugging port:
+
+```python
+from urllib.parse import quote
+
+# A browser with remote debugging enabled, found by its channel.
+browser = chromium.connect_over_cdp("remote-debugging://chrome")
+
+# The same, with a user data directory that is not the default one.
+edge = chromium.connect_over_cdp("remote-debugging://msedge?userDataDir=" + quote(user_data_dir, safe=""))
+
+# The tabs that the user shares through the Playwright Extension in a browser profile.
+shared = chromium.connect_over_cdp("extension://chrome/Profile 1")
+```
+
+With an `extension://` URL, Playwright opens the connect page of the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) in that profile, and the user selects the tabs to share. Pass the options of this connection, such as the token of the extension, in [`option: BrowserType.connectOverCDP.headers`].
+
+[Playwright MCP](https://playwright.dev/mcp/introduction) and [`playwright-cli`](https://playwright.dev/agent-cli/introduction) take the same URLs, and `playwright-cli list --all` prints the URL of each browser and profile:
+
+```bash
+playwright-cli list --all
+playwright-cli attach --cdp "extension://chrome/Profile 1"
+```
+
+### 🧩 More of the Playwright API in Python
+
+These APIs of Playwright for Node.js are now available in Python:
+
+- New [`method: BrowserContext.setHTTPCredentials`] changes the credentials for HTTP authentication of a context that already exists. It takes one set of credentials, or a list with different credentials for different origins:
+
+  ```python
+  context.set_http_credentials({"username": "user", "password": "pass"})
+  ```
+
+- New [`method: Locator.ariaSnapshotJSON`] and [`method: Page.ariaSnapshotJSON`] return the aria snapshot as a JSON value instead of YAML markup:
+
+  ```python
+  nodes = page.get_by_role("list").aria_snapshot_json()
+  ```
+
+- New [`event: CDPSession.event`] is emitted for every CDP event of the session, so you can listen to all events without their names:
+
+  ```python
+  session.on("event", lambda event: print(event["method"], event.get("params")))
+  ```
+
+- New option [`option: Tracing.startHar.resourcesDir`] in [`method: Tracing.startHar`] sets the directory for response bodies of a HAR with the `"attach"` content.
+
+### New APIs
+
+#### Browser and Context
+
+- The [`option: Browser.newContext.viewport`] option takes the `"maximized"` value. It maximizes the browser window in the headed mode and turns off the viewport emulation, without the fullscreen mode:
+
+  ```python
+  context = browser.new_context(viewport="maximized")
+  ```
+
+- New option [`option: BrowserContext.newPage.background`] opens the page in the background, without selecting its tab and bringing it to front:
+
+  ```python
+  page = context.new_page(background=True)
+  ```
+
+- New option [`option: BrowserType.connect.launchOptions`] sends launch options to a server that launches a browser for each connection, for example `npx playwright run-server`:
+
+  ```python
+  browser = chromium.connect(ws_endpoint, launch_options={"headless": False, "channel": "chrome"})
+  ```
+
+- [`method: Screencast.start`] records AV1 video in an MP4 file when [`option: Screencast.start.path`] ends with `.mp4`. Chromium encodes the video itself, so this needs no ffmpeg. Other browsers support only `.webm`:
+
+  ```python
+  page.screencast.start(path="video.mp4")
+  ```
+
+#### Locators and aria snapshots
+
+- Aria snapshots now have the `[required]` state for elements with the `required` attribute or `aria-required="true"`: `- textbox "Email" [required]`. A template without this state continues to match. Use `[required=false]` to assert that an element is not required.
+- [`method: Page.getByLabel`] and accessible names now use the `<label>` elements of form-associated custom elements.
+
+#### Fixes in Playwright for Python
+
+- Event listeners, route handlers and predicates can be built-in callables, such as `set.add`, and methods of immutable objects, such as frozen dataclasses and classes with `__slots__`.
+- `pytest.fail()`, `pytest.skip()` and other pytest outcomes raised inside an event listener no longer close the connection to the browser. The next Playwright calls continue to work.
+- A cancelled async predicate of an `expect_*` method, such as [`method: Page.waitForRequest`], now cancels the wait and removes its listener.
+- [`method: Page.evaluate`] raises a Playwright `Error` that explains the problem when the result has a JavaScript `Date` outside of the years that Python supports (1-9999), instead of a raw `ValueError`.
+
+### Breaking Changes ⚠️
+
+- [`method: Locator.waitForFunction`] now waits for the promise that the expression returns, and checks the resolved value. Before, an `async` function passed immediately, because a promise is truthy, and a rejection was lost.
+
+- [`method: BrowserType.connect`] no longer asks the server for the path of its endpoint over HTTP. Pass the full endpoint, including the path that you set with `--path` of `npx playwright run-server`.
+
+- [`method: BrowserContext.addCookies`] with a `url` now computes the default cookie path as RFC 6265 does, without the last slash. A cookie for `https://example.com/foo/bar` gets the `/foo` path instead of `/foo/`, so it also applies to `/foo`.
+
+- The accessible name of `<option>` and `<optgroup>` elements now comes from their `label` attribute. This can change the results of [`method: Page.getByRole`] with a name, [`method: Locator.ariaSnapshot`] and [`method: LocatorAssertions.toMatchAriaSnapshot`].
+
+- [`method: Locator.ariaSnapshot`] and [`method: Page.ariaSnapshot`] now print `[required]` for required elements. Update the code that compares this text with a stored value.
+
+- [`option: BrowserType.connectOverCDP.noDefaults`] no longer turns off the focus emulation. Without it, a page in the background rendered no frames and clicks timed out.
+
+### Announcements
+
+- 🐧 `playwright install chrome` now installs stable Google Chrome on Linux arm64.
+- 🔐 The Playwright server of `npx playwright run-server` has no authentication. The docs now tell how to [restrict access](./docker.md#remote-connection) to its port.
+
+### Browser Versions
+
+- Chromium 160.0.8195.7
+- Mozilla Firefox 160.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in Python

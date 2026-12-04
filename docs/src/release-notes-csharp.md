@@ -6,6 +6,212 @@ toc_max_heading_level: 2
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔁 Retry a block of code with ToPassAsync
+
+New [`method: PlaywrightAssertions.expectFunction`] takes a callback, and [`method: FunctionAssertions.toPass`] retries it until it completes without an exception. Use it for checks that the auto-retrying assertions cannot express, such as a call to your API:
+
+```csharp
+await Expect(async () =>
+{
+    var response = await Page.APIRequest.GetAsync("https://api.example.com");
+    Assert.AreEqual(200, response.Status);
+}).ToPassAsync(new()
+{
+    // Probe, wait 1s, probe, wait 2s, probe, wait 10s, probe, wait 10s, probe
+    Intervals = [1_000, 2_000, 10_000],
+    Timeout = 60_000,
+});
+```
+
+`ToPassAsync` retries for 30 seconds by default. Change the default with `SetDefaultExpectToPassTimeout`. When the time is over, it throws a [PlaywrightAssertionException] with the last exception of the callback. Read more in the [assertions guide](./test-assertions.md#expecttopassasync).
+
+### 🔌 Connect to a running browser
+
+[`method: BrowserType.connectOverCDP`] now takes a URL that tells which running browser to connect to, so you do not have to find its debugging port:
+
+```csharp
+// A browser with remote debugging enabled, found by its channel.
+var browser = await chromium.ConnectOverCDPAsync("remote-debugging://chrome");
+
+// The same, with a user data directory that is not the default one.
+var edge = await chromium.ConnectOverCDPAsync("remote-debugging://msedge?userDataDir=" + Uri.EscapeDataString(userDataDir));
+
+// The tabs that the user shares through the Playwright Extension in a browser profile.
+var shared = await chromium.ConnectOverCDPAsync("extension://chrome/Profile 1");
+```
+
+With an `extension://` URL, Playwright opens the connect page of the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) in that profile, and the user selects the tabs to share. Pass the options of this connection, such as the token of the extension, in [`option: BrowserType.connectOverCDP.headers`].
+
+[Playwright MCP](https://playwright.dev/mcp/introduction) and [`playwright-cli`](https://playwright.dev/agent-cli/introduction) take the same URLs, and `playwright-cli list --all` prints the URL of each browser and profile:
+
+```bash
+playwright-cli list --all
+playwright-cli attach --cdp "extension://chrome/Profile 1"
+```
+
+### 🧩 More of the Playwright API in .NET
+
+These APIs of Playwright for Node.js are now available in .NET:
+
+- New [`method: BrowserContext.setHTTPCredentials`] changes the credentials for HTTP authentication of a context that already exists. It takes one set of credentials, or a list with different credentials for different origins:
+
+  ```csharp
+  await context.SetHTTPCredentialsAsync(new HttpCredentials { Username = "user", Password = "pass" });
+  ```
+
+- New [`method: Locator.ariaSnapshotJSON`] and [`method: Page.ariaSnapshotJSON`] return the aria snapshot as a JSON string instead of YAML markup:
+
+  ```csharp
+  var json = await page.GetByRole(AriaRole.List).AriaSnapshotJSONAsync();
+  ```
+
+- New [`event: CDPSession.event`] is emitted for every CDP event of the session, so you can listen to all events without their names:
+
+  ```csharp
+  session.AnyEvent += (_, e) => Console.WriteLine($"CDP event: {e.Method} {e.Params}");
+  ```
+
+- New [`method: WebSocket.waitForFrameReceived`] and [`method: WebSocket.waitForFrameSent`] run an action and wait for a frame of the WebSocket:
+
+  ```csharp
+  var frame = await webSocket.RunAndWaitForFrameReceivedAsync(async () =>
+  {
+      await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+  });
+  ```
+
+- New option [`option: Tracing.startHar.resourcesDir`] in [`method: Tracing.startHar`] sets the directory for response bodies of a HAR with the `HarContentPolicy.Attach` content.
+- New option [`option: Page.pageErrors.filter`] in [`method: Page.pageErrors`] returns only the errors since the last navigation.
+- `IElementHandle.EvalOnSelectorAllAsync`, `IJSHandle.JsonValueAsync`, `ILocator.EvaluateAllAsync`, `IWorker.EvaluateAsync` and `IWebMCP.CallToolAsync` now have an overload without a type argument that returns `JsonElement?`.
+
+### 🧵 One thread for events and library code
+
+Playwright now handles the messages of the browser and runs its own code on one dispatcher thread per connection, one item at a time. This removes a class of races between a call and the events around it:
+
+- The events that the browser sent before the reply of a call have been handled when the call returns. For example, `Page.Load` has fired when `WaitForLoadStateAsync` returns.
+- `+=` and `-=` on an event take effect at once, and the lists from `Pages`, `Frames` and `Workers` are snapshots that do not change while you enumerate them.
+- The code after `await` of a Playwright call continues on the thread pool, or on your `SynchronizationContext`, as before.
+
+Event handlers, route handlers and exposed functions start on the dispatcher thread. See the breaking changes below for what this means for your handlers.
+
+### New APIs
+
+#### Browser and Context
+
+- The [`option: Browser.newContext.viewport`] option takes the `ViewportSize.Maximized` value. It maximizes the browser window in the headed mode and turns off the viewport emulation, without the fullscreen mode:
+
+  ```csharp
+  var context = await browser.NewContextAsync(new() { ViewportSize = ViewportSize.Maximized });
+  ```
+
+- New option [`option: BrowserContext.newPage.background`] opens the page in the background, without selecting its tab and bringing it to front:
+
+  ```csharp
+  var page = await context.NewPageAsync(new() { Background = true });
+  ```
+
+- New option [`option: BrowserType.connect.launchOptions`] sends launch options to a server that launches a browser for each connection, for example `npx playwright run-server`:
+
+  ```csharp
+  var browser = await chromium.ConnectAsync(wsEndpoint, new()
+  {
+      LaunchOptions = new() { Headless = false, Channel = "chrome" },
+  });
+  ```
+
+- [`method: Screencast.start`] records AV1 video in an MP4 file when [`option: Screencast.start.path`] ends with `.mp4`. Chromium encodes the video itself, so this needs no ffmpeg. Other browsers support only `.webm`:
+
+  ```csharp
+  await page.Screencast.StartAsync(new() { Path = "video.mp4" });
+  ```
+
+#### Locators and aria snapshots
+
+- Aria snapshots now have the `[required]` state for elements with the `required` attribute or `aria-required="true"`: `- textbox "Email" [required]`. A template without this state continues to match. Use `[required=false]` to assert that an element is not required.
+- [`method: Page.getByLabel`] and accessible names now use the `<label>` elements of form-associated custom elements.
+
+#### Test runners
+
+- New `PLAYWRIGHT_BROWSER` environment variable selects the browser for the NUnit, MSTest, xUnit and xUnit v3 base classes. It replaces `BROWSER`, which other tools set for their own purposes:
+
+  ```bash
+  PLAYWRIGHT_BROWSER=webkit dotnet test
+  ```
+
+- A test class with its own launch or connect options now gets a browser with these options. Before, the first test class of a worker selected the browser for all later classes. New `MaxBrowsersPerWorker` run setting lets a worker keep more than one browser, so that tests with different options launch fewer browsers. Set it in the [`.runsettings` file](./test-runners.md#using-the-runsettings-file):
+
+  ```xml
+  <RunSettings>
+    <Playwright>
+      <MaxBrowsersPerWorker>4</MaxBrowsersPerWorker>
+    </Playwright>
+  </RunSettings>
+  ```
+
+- `Microsoft.Playwright.MSTest.v4` now depends on the stable MSTest 4.0.0 instead of a preview version.
+- New guide tells how to [test an ASP.NET Core app](./test-runners.md#testing-an-aspnet-core-app) that runs in the test process.
+
+#### Error messages
+
+- An error now starts with the name of the call: `Page.GotoAsync: Timeout 1ms exceeded.`
+- A failed assertion prints the same details as Playwright Test: the .NET call, such as `Expect(locator).Not.ToHaveTextAsync(expected) failed`, then the `Locator:`, `Expected:`, `Received:` and `Timeout:` lines and the call log.
+
+#### Fixes in Playwright for .NET
+
+- `ToHaveTextAsync` and `ToContainTextAsync` now keep the `RegexOptions.IgnoreCase` flag of a `Regex` when the `IgnoreCase` option is not set.
+- `Locator.ScreenshotAsync`, `ScrollIntoViewIfNeededAsync`, `SelectTextAsync` and similar calls no longer wait almost two times the timeout.
+- The `OnFrame` callback of [`method: Screencast.start`] continues to receive frames after the first ones.
+- A function from `ExposeFunctionAsync` or `ExposeBindingAsync` accepts a call with fewer arguments than its parameters. A missing argument gets the default value of its type.
+- `IWebSocketFrame.Text` is `null` for a binary frame, so a WebSocket route handler can tell a binary message from a text one.
+- `UnrouteAllAsync` with the `Wait` or `IgnoreErrors` behavior now removes the routes after the handlers stop.
+- The build copies only the Node.js binary of your runtime identifier into the output, for example for `win-arm64` and `linux-musl-x64`.
+
+### Breaking Changes ⚠️
+
+- [`method: Locator.waitForFunction`] now waits for the promise that the expression returns, and checks the resolved value. Before, an `async` function passed immediately, because a promise is truthy, and a rejection was lost.
+
+- [`method: BrowserType.connect`] no longer asks the server for the path of its endpoint over HTTP. Pass the full endpoint, including the path that you set with `--path` of `npx playwright run-server`.
+
+- [`method: BrowserContext.addCookies`] with a `Url` now computes the default cookie path as RFC 6265 does, without the last slash. A cookie for `https://example.com/foo/bar` gets the `/foo` path instead of `/foo/`, so it also applies to `/foo`.
+
+- The accessible name of `<option>` and `<optgroup>` elements now comes from their `label` attribute. This can change the results of [`method: Page.getByRole`] with a name, [`method: Locator.ariaSnapshot`] and [`method: LocatorAssertions.toMatchAriaSnapshot`].
+
+- [`method: Locator.ariaSnapshot`] and [`method: Page.ariaSnapshot`] now print `[required]` for required elements. Update the code that compares this text with a stored value.
+
+- [`option: BrowserType.connectOverCDP.noDefaults`] no longer turns off the focus emulation. Without it, a page in the background rendered no frames and clicks timed out.
+
+These changes are specific to Playwright for .NET:
+
+- The synchronous part of an event handler, a route handler or an exposed function runs on the dispatcher thread. Do not wait there for a Playwright call with `.Result`, `.Wait()` or `GetAwaiter().GetResult()`: this blocks the connection until the call times out. Use `await` instead.
+
+- A handler does not see the `AsyncLocal` values, the `Activity.Current` or the NUnit `TestContext` of the code that subscribed it. Put what the handler needs into a variable before you subscribe.
+
+- The `BROWSER` environment variable is used only when `PLAYWRIGHT_BROWSER` is not set and its value is `chromium`, `firefox` or `webkit`. Other values are ignored. A `PLAYWRIGHT_BROWSER` value that is not a browser name throws.
+
+- Error messages start with the name of the call, and assertion messages have a new layout. Update the code that compares the full text of a message.
+
+- These values now throw an error: a `null` value in `ExtraHTTPHeaders`, a `null` item in the values of `SelectOptionAsync`, and a body that is not JSON in `Request.PostDataJSON()`. In `Route.ContinueAsync` and `Route.FallbackAsync`, a header with the `null` value is removed from the request.
+
+- Three types that were public by mistake are removed: `Core.ResponseData`, `Helpers.URLMatch` and `Transport.Protocol.InputFilesList`. The `IPlaywrightAssertions` interface is removed too, use the static `Assertions` class.
+
+### Announcements
+
+* 🐧 The `install chrome` command now installs stable Google Chrome on Linux arm64.
+* 🔐 The Playwright server of `npx playwright run-server` has no authentication. The docs now tell how to [restrict access](./docker.md#remote-connection) to its port.
+
+### Browser Versions
+
+- Chromium 160.0.8195.7
+- Mozilla Firefox 160.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in C#

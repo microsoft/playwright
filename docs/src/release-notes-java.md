@@ -6,6 +6,153 @@ toc_max_heading_level: 2
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔌 Connect to a running browser
+
+[`method: BrowserType.connectOverCDP`] now takes a URL that tells which running browser to connect to, so you do not have to find its debugging port:
+
+```java
+// A browser with remote debugging enabled, found by its channel.
+Browser browser = chromium.connectOverCDP("remote-debugging://chrome");
+
+// The same, with a user data directory that is not the default one.
+Browser edge = chromium.connectOverCDP("remote-debugging://msedge?userDataDir="
+    + URLEncoder.encode(userDataDir, StandardCharsets.UTF_8));
+
+// The tabs that the user shares through the Playwright Extension in a browser profile.
+Browser shared = chromium.connectOverCDP("extension://chrome/Profile 1");
+```
+
+With an `extension://` URL, Playwright opens the connect page of the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) in that profile, and the user selects the tabs to share. Pass the options of this connection, such as the token of the extension, in [`option: BrowserType.connectOverCDP.headers`].
+
+[Playwright MCP](https://playwright.dev/mcp/introduction) and [`playwright-cli`](https://playwright.dev/agent-cli/introduction) take the same URLs, and `playwright-cli list --all` prints the URL of each browser and profile:
+
+```bash
+playwright-cli list --all
+playwright-cli attach --cdp "extension://chrome/Profile 1"
+```
+
+### 🧩 More of the Playwright API in Java
+
+These APIs of Playwright for Node.js are now available in Java:
+
+- New [`method: BrowserContext.setHTTPCredentials`] changes the credentials for HTTP authentication of a context that already exists. It takes one set of credentials, or a list with different credentials for different origins:
+
+  ```java
+  context.setHTTPCredentials(new HttpCredentials("user", "pass"));
+  ```
+
+- New [`method: Locator.ariaSnapshotJSON`] and [`method: Page.ariaSnapshotJSON`] return the aria snapshot as a JSON string instead of YAML markup:
+
+  ```java
+  String json = page.getByRole(AriaRole.LIST).ariaSnapshotJSON();
+  ```
+
+- New [`event: CDPSession.event`] is emitted for every CDP event of the session, so you can listen to all events without their names:
+
+  ```java
+  session.onEvent(event -> System.out.println("CDP event: " + event.method + " " + event.params));
+  ```
+
+- New option [`option: Tracing.startHar.resourcesDir`] in [`method: Tracing.startHar`] sets the directory for response bodies of a HAR with the `ATTACH` content.
+- New option [`option: Page.pageErrors.filter`] in [`method: Page.pageErrors`] returns only the errors since the last navigation.
+
+### 🧪 Assertion messages and locator code
+
+A failed assertion now prints the same details as Playwright Test: the Java call, the locator, the expected and received values, the timeout and the call log:
+
+```txt
+assertThat(locator).hasText(expected) failed
+
+Locator:  locator("#node")
+Expected: "Text"
+Received: "Text content"
+Timeout:  1000ms
+```
+
+`Locator.toString()` now returns the Java code of every locator, not only of a locator from [`method: Locator.normalize`]. Assertion messages show this code too.
+
+### New APIs
+
+#### Browser and Context
+
+- The [`option: Browser.newContext.viewport`] option takes the `ViewportSize.MAXIMIZED` value. It maximizes the browser window in the headed mode and turns off the viewport emulation, without the fullscreen mode:
+
+  ```java
+  BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+      .setViewportSize(ViewportSize.MAXIMIZED));
+  ```
+
+- New option [`option: BrowserContext.newPage.background`] opens the page in the background, without selecting its tab and bringing it to front:
+
+  ```java
+  Page page = context.newPage(new BrowserContext.NewPageOptions().setBackground(true));
+  ```
+
+- New option [`option: BrowserType.connect.launchOptions`] sends launch options to a server that launches a browser for each connection, for example `npx playwright run-server`.
+- [`method: Screencast.start`] records AV1 video in an MP4 file when [`option: Screencast.start.path`] ends with `.mp4`. Chromium encodes the video itself, so this needs no ffmpeg. Other browsers support only `.webm`:
+
+  ```java
+  page.screencast().start(new Screencast.StartOptions().setPath(Paths.get("video.mp4")));
+  ```
+
+#### Locators and aria snapshots
+
+- Aria snapshots now have the `[required]` state for elements with the `required` attribute or `aria-required="true"`: `- textbox "Email" [required]`. A template without this state continues to match. Use `[required=false]` to assert that an element is not required.
+- [`method: Page.getByLabel`] and accessible names now use the `<label>` elements of form-associated custom elements.
+
+#### Playwright for Java
+
+- `Playwright.create()` reads `PLAYWRIGHT_DRIVER_DIR` from the environment that you pass in `Playwright.CreateOptions.setEnv()`. That instance uses the driver that is installed in the directory. The `playwright.cli.dir` system property has priority.
+- `Long`, `Float`, `Throwable` and arrays of primitive values are now valid arguments of [`method: Page.evaluate`]. A `byte[]` argument becomes an `Int8Array` in the page, and a typed array in the result becomes a Java array.
+- [`method: LocatorAssertions.toHaveCSS`] now applies its `pseudo` option, and [`event: Worker.console`] now fires for the messages of a worker.
+- The Java client is now a line-by-line translation of the Node.js client. Many small differences from Playwright for Node.js are gone, see the breaking changes below.
+
+### Breaking Changes ⚠️
+
+- [`method: Locator.waitForFunction`] now waits for the promise that the expression returns, and checks the resolved value. Before, an `async` function passed immediately, because a promise is truthy, and a rejection was lost.
+
+- [`method: BrowserType.connect`] no longer asks the server for the path of its endpoint over HTTP. Pass the full endpoint, including the path that you set with `--path` of `npx playwright run-server`.
+
+- [`method: BrowserContext.addCookies`] with a `url` now computes the default cookie path as RFC 6265 does, without the last slash. A cookie for `https://example.com/foo/bar` gets the `/foo` path instead of `/foo/`, so it also applies to `/foo`.
+
+- The accessible name of `<option>` and `<optgroup>` elements now comes from their `label` attribute. This can change the results of [`method: Page.getByRole`] with a name, [`method: Locator.ariaSnapshot`] and [`method: LocatorAssertions.toMatchAriaSnapshot`].
+
+- [`method: Locator.ariaSnapshot`] and [`method: Page.ariaSnapshot`] now print `[required]` for required elements. Update the code that compares this text with a stored value.
+
+- [`option: BrowserType.connectOverCDP.noDefaults`] no longer turns off the focus emulation. Without it, a page in the background rendered no frames and clicks timed out.
+
+The Java client now behaves as the Node.js client does in these cases:
+
+- [`method: BrowserType.connectOverCDP`] waits 30 seconds for the connection by default, instead of 180 seconds. Set [`option: BrowserType.connectOverCDP.timeout`] to wait longer.
+
+- [`method: APIRequestContext.get`], [`method: APIRequestContext.post`] and the other methods that are named after an HTTP method always send that method, also when you call `RequestOptions.setMethod()`. Use [`method: APIRequestContext.fetch`] to select the method in the options.
+
+- [`method: APIResponse.ok`] returns `true` only for the status codes 200-299.
+
+- [`method: Page.video`] returns `null` when the context does not record video.
+
+- A header with the `null` value now throws an error in the options that set headers, for example [`option: Browser.newContext.extraHTTPHeaders`]. In [`method: Route.continue`] and [`method: Route.fallback`], such a header is removed from the request.
+
+- The text of assertion failures and of some errors is different, for example for [`method: Download.path`] and [`method: Video.path`] of a remote browser. Update the code that reads these messages.
+
+### Announcements
+
+* 🐧 The `install chrome` command now installs stable Google Chrome on Linux arm64.
+* 🔐 The Playwright server of `npx playwright run-server` has no authentication. The docs now tell how to [restrict access](./docker.md#remote-connection) to its port.
+
+### Browser Versions
+
+- Chromium 160.0.8195.7
+- Mozilla Firefox 160.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in Java
