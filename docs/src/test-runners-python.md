@@ -222,15 +222,22 @@ Or via the CLI `--device="iPhone 11 Pro"`
 
 ### Connect to remote browsers
 
+Override `connect_options` to connect to a remote browser using [`method: BrowserType.connect`].
+The dictionary is passed as keyword arguments to this method and must include `endpoint`, a Playwright-protocol WebSocket URL.
+
 ```py title="conftest.py"
 import pytest
 
 @pytest.fixture(scope="session")
 def connect_options():
     return {
-        "wsEndpoint": "ws://localhost:8080/ws"
+        "endpoint": "ws://localhost:8080/ws"
     }
 ```
+
+This fixture does not accept Chrome DevTools Protocol (CDP) endpoints. For a Chromium CDP endpoint,
+override the session-scoped `browser` fixture to use [`method: BrowserType.connectOverCDP`] instead.
+The plugin's `context` and `page` fixtures can still be used with this browser.
 
 ### Using with `unittest.TestCase`
 
