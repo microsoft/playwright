@@ -141,7 +141,7 @@ export class Chromium extends BrowserType {
       }
       const browserProcess: BrowserProcess = { close: doClose, kill: doClose };
       const persistent: types.BrowserContextOptions = {
-        viewportMode: 'none',
+        noDefaultViewport: true,
         ...(options.noDefaults ? { acceptDownloads: 'internal-browser-default' as const } : {}),
         selectorEngines: options.selectorEngines,
         testIdAttributeName: options.testIdAttributeName,

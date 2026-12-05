@@ -57,7 +57,7 @@ export async function launchApp(browserType: BrowserType, options: {
       ignoreDefaultArgs: ['--enable-automation'],
       ...options?.persistentContextOptions,
       channel,
-      viewportMode: options.persistentContextOptions?.viewportMode || 'none',
+      noDefaultViewport: options.persistentContextOptions?.noDefaultViewport ?? true,
       acceptDownloads: options?.persistentContextOptions?.acceptDownloads ?? (isUnderTest() ? 'accept' : 'internal-browser-default'),
       colorScheme: options?.persistentContextOptions?.colorScheme ?? 'no-override',
       args,
