@@ -6,6 +6,191 @@ toc_max_heading_level: 2
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 👁️ Locate only visible elements
+
+New [`property: TestOptions.locateOnlyVisible`] option makes every locator find only [visible](./actionability.md#visible) elements, as if [`method: Locator.visible`] was called at the end of the locator chain. Hidden copies of an element, for example a collapsed mobile menu, no longer match:
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  use: {
+    locateOnlyVisible: true,
+  },
+});
+```
+
+```js
+// <div hidden>One</div> <div>Two</div> <div>Three</div>
+await expect(page.locator('div')).toHaveCount(2);
+await expect(page.locator('div').first()).toHaveText('Two');
+await expect(page.locator('div').last()).toHaveText('Three');
+```
+
+[`method: Locator.first`], [`method: Locator.last`] and [`method: Locator.nth`] select among visible elements. An explicit visibility filter, such as `filter({ visible: false })`, has priority. With the library, pass [`option: Browser.newContext.locateOnlyVisible`] to [`method: Browser.newContext`].
+
+### 🖥️ Web servers for projects
+
+New [`property: TestProject.webServer`] option starts a [web server](./test-webserver.md) only when its project runs. Servers that all projects share stay in the top-level [`property: TestConfig.webServer`]:
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  projects: [
+    {
+      name: 'local',
+      webServer: {
+        command: 'npm run start',
+        url: 'http://localhost:3000',
+        reuseExistingServer: !process.env.CI,
+      },
+      use: { baseURL: 'http://localhost:3000' },
+    },
+    {
+      name: 'production',
+      use: { baseURL: 'https://production.example' },
+    },
+  ],
+});
+```
+
+```bash
+npx playwright test --project=production   # does not start the local server
+```
+
+Project servers start after `globalSetup` and stop before `globalTeardown`. New [`property: FullProject.webServer`] gives these settings to global setup and reporters.
+
+### 🔁 Retries that depend on the error
+
+The [`property: TestConfig.retries`] option now takes a list of entries, each with a `count` and an optional `condition`. After each failed attempt, Playwright uses the largest `count` among the entries that match an error message of that attempt. Read more about [conditional retries](./test-retries.md#conditional-retries):
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  retries: [
+    // Retry any failure once.
+    { count: 1 },
+    // Retry up to three times when the browser or the worker crashed.
+    { count: 3, condition: /Target crashed|worker process exited unexpectedly/ },
+  ],
+});
+```
+
+New `'deferred'` mode of [`property: TestConfig.retryStrategy`] puts a retry after the tests that did not run yet, so every test gets its first attempt early. Unlike `'isolated'` retries, deferred retries run in parallel with other tests. Read more about the [retry strategy](./test-retries.md#retry-strategy):
+
+```js title="playwright.config.ts"
+export default defineConfig({
+  retries: 2,
+  retryStrategy: 'deferred',
+});
+```
+
+### 🔌 Connect to a running browser
+
+[`method: BrowserType.connectOverCDP`] now takes a URL that tells which running browser to connect to, so you do not have to find its debugging port:
+
+```js
+// A browser with remote debugging enabled, found by its channel.
+const browser = await chromium.connectOverCDP('remote-debugging://chrome');
+
+// The same, with a user data directory that is not the default one.
+const dir = encodeURIComponent(userDataDir);
+const edge = await chromium.connectOverCDP('remote-debugging://msedge?userDataDir=' + dir);
+
+// The tabs that the user shares through the Playwright Extension in a browser profile.
+const shared = await chromium.connectOverCDP('extension://chrome/Profile 1');
+```
+
+With an `extension://` URL, Playwright opens the connect page of the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) in that profile, and the user selects the tabs to share. Pass the options of this connection, such as the token of the extension, in [`option: BrowserType.connectOverCDP.headers`].
+
+[Playwright MCP](https://playwright.dev/mcp/introduction) and [`playwright-cli`](https://playwright.dev/agent-cli/introduction) take the same URLs, and `playwright-cli list --all` prints the URL of each browser and profile:
+
+```bash
+playwright-cli list --all
+playwright-cli attach --cdp "extension://chrome/Profile 1"
+```
+
+### New APIs
+
+#### Browser and Context
+
+- The [`option: Browser.newContext.viewport`] option takes the `'maximized'` value. It maximizes the browser window in the headed mode and turns off the viewport emulation, without the fullscreen mode:
+
+  ```js
+  const context = await browser.newContext({ viewport: 'maximized' });
+  ```
+
+- New option [`option: BrowserContext.newPage.background`] opens the page in the background, without selecting its tab and bringing it to front.
+- New option [`option: BrowserType.connect.launchOptions`] sends launch options to a server that launches a browser for each connection, for example `npx playwright run-server`:
+
+  ```js
+  const browser = await chromium.connect(wsEndpoint, {
+    launchOptions: { headless: false, channel: 'chrome' },
+  });
+  ```
+
+- [`method: Screencast.start`] records AV1 video in an MP4 file when [`option: Screencast.start.path`] ends with `.mp4`. Chromium encodes the video itself, so this needs no ffmpeg. Other browsers support only `.webm`:
+
+  ```js
+  await page.screencast.start({ path: 'video.mp4' });
+  ```
+
+#### Locators and aria snapshots
+
+- Aria snapshots now have the `[required]` state for elements with the `required` attribute or `aria-required="true"`: `- textbox "Email" [required]`. A template without this state continues to match. Use `[required=false]` to assert that an element is not required.
+- [`method: Page.getByLabel`] and accessible names now use the `<label>` elements of form-associated custom elements.
+
+#### Test runner
+
+- New [`property: FullProject.workers`] gives the worker limit of a project from [`property: TestProject.workers`] to reporters.
+- New `addFileAttribute` and `fileRoot` options of the [JUnit reporter](./test-reporters.md#junit-reporter) add a `file` attribute to each test case, with the path of the test file relative to `fileRoot`.
+- The HTML report has the new **Blink** mode for image mismatches. It shows the actual and the expected image in turn.
+- The trace viewer shows the time of the current snapshot in the snapshot toolbar, with the wall-clock time in the tooltip.
+
+#### Command line & MCP
+
+- New `npx playwright trace summary` command prints the metadata of a trace and the counts of actions, errors and failed requests. New `--json` option of the trace inspection commands prints their output as JSON.
+- `playwright-cli list --all` shows the profiles of each installed browser, and `playwright-cli attach --extension` takes the new `--profile-dir-name` option.
+- [Playwright MCP](https://playwright.dev/mcp/introduction) records AV1 video in an MP4 file by default in Chromium.
+
+### Breaking Changes ⚠️
+
+- [`method: Locator.waitForFunction`] now waits for the promise that the function returns, and checks the resolved value. Before, an `async` function passed immediately, because a promise is truthy, and a rejection was lost.
+
+- [`method: BrowserType.connect`] no longer asks the server for the path of its endpoint over HTTP. Pass the full endpoint, including the path that you set with `--path` of `npx playwright run-server` or with [`option: BrowserType.launchServer.wsPath`].
+
+- UI mode with `--ui-host` or `--ui-port` now gives the trace viewer its own server on a second, random port. The browser must reach this port too, for example when you open UI mode from a Docker container.
+
+- [`method: BrowserContext.addCookies`] with a `url` now computes the default cookie path as RFC 6265 does, without the last slash. A cookie for `https://example.com/foo/bar` gets the `/foo` path instead of `/foo/`, so it also applies to `/foo`.
+
+- The accessible name of `<option>` and `<optgroup>` elements now comes from their `label` attribute. This can change the results of [`method: Page.getByRole`] with a name, [`method: Locator.ariaSnapshot`] and [`method: LocatorAssertions.toMatchAriaSnapshot`].
+
+- [`method: Locator.ariaSnapshot`] and [`method: Page.ariaSnapshot`] now print `[required]` for required elements. Update the code that compares this text with a stored value.
+
+- The `--retries`, `--timeout`, `--repeat-each`, `--max-failures` and `--global-timeout` command line options now reject values that are empty, negative or not a number, such as `--retries=2x`.
+
+- [`option: BrowserType.connectOverCDP.noDefaults`] no longer turns off the focus emulation. Without it, a page in the background rendered no frames and clicks timed out.
+
+### Announcements
+
+* 🐧 `npx playwright install chrome` now installs stable Google Chrome on Linux arm64.
+* 🔐 The server of [`method: BrowserType.launchServer`] and `npx playwright run-server` has no authentication. The docs now tell how to [restrict access](./docker.md#remote-connection) to its port.
+
+### Browser Versions
+
+- Chromium 160.0.8195.7
+- Mozilla Firefox 160.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🥟 Run tests with Bun
