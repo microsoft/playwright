@@ -119,6 +119,9 @@ export class Context {
   private _browserContexts = new Map<string | undefined, Promise<playwrightTypes.BrowserContext>>();
   private _tabs: Tab[] = [];
   private _currentTab: Tab | undefined;
+  // URLs of the current tabs that closed, when the client did not close them. The next response reports them one time.
+  private _closedCurrentTabUrls: string[] = [];
+  private _tabsClosedByClient = new WeakSet<Tab>();
   private _routes: RouteEntry[] = [];
   private _video: {
     params: VideoParams;
@@ -199,6 +202,12 @@ export class Context {
     return this._currentTab;
   }
 
+  takeClosedCurrentTabUrls(): string[] {
+    const urls = this._closedCurrentTabUrls;
+    this._closedCurrentTabUrls = [];
+    return urls;
+  }
+
   currentTabOrDie(): Tab {
     if (!this._currentTab)
       throw new Error('No open pages available.');
@@ -226,6 +235,7 @@ export class Context {
     await this.ensureBrowserContext();
     const crashed = this._currentTab?.crashed;
     if (crashed) {
+      this._tabsClosedByClient.add(this._currentTab!);
       await this._currentTab!.page.close().catch(() => {});
       this._setCurrentTab(undefined);
     }
@@ -242,6 +252,7 @@ export class Context {
     if (!tab)
       throw new Error(`Tab ${index} not found`);
     const url = tab.page.url();
+    this._tabsClosedByClient.add(tab);
     await tab.page.close();
     return url;
   }
@@ -394,8 +405,12 @@ export class Context {
       return;
     this._tabs.splice(index, 1);
 
-    if (this._currentTab === tab)
-      this._setCurrentTab(this._tabs[Math.min(index, this._tabs.length - 1)]);
+    if (this._currentTab !== tab)
+      return;
+    // The page or the user closed the tab, or the browser detached it. The client must know that it now reads another tab.
+    if (!this._tabsClosedByClient.has(tab))
+      this._closedCurrentTabUrls.push(tab.page.url());
+    this._setCurrentTab(this._tabs[Math.min(index, this._tabs.length - 1)]);
   }
 
   currentWebMCPTools(): WebMCPToolDefinition[] {

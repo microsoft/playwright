@@ -113,3 +113,46 @@ testWithFrameInjector('client reports an error when the frame of another extensi
   await client.navigate('Alpha');
   expect(await client.snapshot()).toContain('Page Alpha');
 });
+
+testWithFrameInjector('client is told that its current tab is gone after the frame of another extension detaches the debugger', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44399' },
+}, async ({ user, connectWithToken }) => {
+  // The client has its blank tab and one more tab.
+  const client = await connectWithToken('worker');
+  await client.openTab('Alpha');
+  const detaches = await recordDebuggerDetach(user);
+
+  // The user goes to a page where another extension adds its frame. No tool call is in progress.
+  await user.navigateTab('Alpha', 'Framed');
+  await expect.poll(detaches).toContainEqual(expect.objectContaining({ reason: 'target_closed' }));
+
+  // One response says that the tab is gone, and gives the possible cause.
+  let text = '';
+  await expect.poll(async () => {
+    const response: any = await client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+    return text = response.content[0].text;
+  }).toContain(`- Current tab was closed: ${user.urlOf('Framed')}`);
+  expect(text).toContain('frame that extensions are not allowed to debug');
+
+  // The blank tab is the current tab now, and the note does not come again.
+  expect(await client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } })).toHaveResponse({
+    result: '- 0: (current) [](about:blank)',
+    events: undefined,
+  });
+});
+
+testWithFrameInjector('client is told that its current tab is gone when the frame of another extension detaches the debugger during a tool call', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44399' },
+}, async ({ user, connectWithToken }) => {
+  // The client has its blank tab and one more tab.
+  const client = await connectWithToken('worker');
+  await client.openTab('Alpha');
+
+  // The response has the blank tab, because it is the current tab now. It also says that the tab of the call is gone.
+  const response = await client.mcp.callTool({ name: 'browser_navigate', arguments: { url: user.urlOf('Framed') } });
+  expect(response).toHaveResponse({
+    page: expect.stringContaining('about:blank'),
+    events: expect.stringContaining(`Current tab was closed: ${user.urlOf('Framed')}`),
+  });
+  expect(response).toHaveResponse({ events: expect.stringContaining('frame that extensions are not allowed to debug') });
+});
