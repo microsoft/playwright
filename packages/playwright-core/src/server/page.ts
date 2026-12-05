@@ -1132,7 +1132,13 @@ export class InitScript extends DisposableObject {
   }
 }
 
-export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: { mode?: 'ai' | 'default', doNotRenderActive?: boolean, depth?: number, boxes?: boolean, strict?: boolean } = {}): Promise<AriaSnapshotJSON> {
+type AriaSnapshotOptions = { mode?: 'ai' | 'default', doNotRenderActive?: boolean, depth?: number, boxes?: boolean, strict?: boolean };
+
+export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions = {}): Promise<AriaSnapshotJSON> {
+  return (await ariaSnapshotWithBaseURIForFrame(progress, frame, selector, options)).json;
+}
+
+async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
   const documentRootSelector = 'body,frameset,:root:not(html)';
   const snapshot = await frame.retryWithProgressAndTimeouts(progress, [1000, 2000, 4000, 8000], async (progress, continuePolling) => {
     try {
@@ -1169,9 +1175,9 @@ export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames
     // Non-strict, because child frameset documents have multiple "frameset" elements.
     const frameRootSelector = `aria-ref=${ref} >> internal:control=enter-frame >> ${documentRootSelector}`;
     try {
-      return await ariaSnapshotJSONForFrame(progress, snapshot.resolvedFrame, frameRootSelector, { ...options, depth: childDepth, strict: false });
+      return await ariaSnapshotWithBaseURIForFrame(progress, snapshot.resolvedFrame, frameRootSelector, { ...options, depth: childDepth, strict: false });
     } catch {
-      return [];
+      return undefined;
     }
   });
   const childSnapshots = await Promise.all(childSnapshotPromises);
@@ -1182,16 +1188,18 @@ export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames
       return;
     if (node.role === 'iframe' && typeof node.ref === 'string') {
       const childSnapshot = childSnapshots[renderedIframeRefs.indexOf(node.ref)];
-      if (childSnapshot?.length) {
+      if (childSnapshot && options.mode === 'ai')
+        node.baseURI = childSnapshot.baseURI;
+      if (childSnapshot?.json.length) {
         delete node.text;
-        node.children = childSnapshot;
+        node.children = childSnapshot.json;
       }
       return;
     }
     (node.children || []).forEach(mergeIframeChildren);
   };
   snapshot.json.forEach(mergeIframeChildren);
-  return snapshot.json;
+  return { json: snapshot.json, baseURI: snapshot.baseURI };
 }
 
 function ensureArrayLimit<T>(array: T[], limit: number): T[] {

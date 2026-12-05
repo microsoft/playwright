@@ -93,6 +93,8 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
     const props: [string, string][] = [];
     if (node.url !== undefined)
       props.push(['url', node.url]);
+    if (node.baseURI !== undefined)
+      props.push(['baseURI', node.baseURI]);
     if (node.placeholder !== undefined)
       props.push(['placeholder', node.placeholder]);
 
