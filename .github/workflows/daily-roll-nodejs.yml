@@ -1,4 +1,4 @@
-name: "PR: bump driver/Docker Node.js"
+name: "Daily: bump driver/Docker Node.js PR"
 on:
   workflow_dispatch:
   schedule:

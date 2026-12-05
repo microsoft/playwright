@@ -1,4 +1,4 @@
-name: MCP
+name: "PR: tests MCP"
 
 on:
   push:

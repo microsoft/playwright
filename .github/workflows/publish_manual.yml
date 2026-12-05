@@ -1,4 +1,4 @@
-name: "publish patch release - npm"
+name: "Manual: publish patch release - npm"
 
 # A patch release has two steps:
 # 1. Run this workflow with a release branch. It sets the next patch version on the branch, creates

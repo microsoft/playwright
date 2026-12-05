@@ -1,6 +1,6 @@
 # Rolls Chromium to Chrome Canary in a PR that never merges: the PR is there to run
 # the tests against tip-of-tree Chromium and to find upstream regressions early.
-name: "PR: roll Chromium tip-of-tree (do not merge)"
+name: "Daily: roll Chromium tip-of-tree PR (do not merge)"
 on:
   workflow_dispatch:
   schedule:

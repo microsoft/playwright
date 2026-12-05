@@ -1,4 +1,4 @@
-name: "tests 1"
+name: "PR: tests 1"
 
 on:
   push:

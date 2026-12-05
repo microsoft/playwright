@@ -1,4 +1,4 @@
-name: "infra"
+name: "PR: infra"
 
 on:
   push:

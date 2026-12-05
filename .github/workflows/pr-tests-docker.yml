@@ -1,4 +1,4 @@
-name: tests docker (changes)
+name: "PR: tests docker"
 
 on:
   push:
@@ -6,18 +6,18 @@ on:
       - main
     paths:
       - 'utils/docker/**'
-      - '.github/workflows/tests_docker*.yml'
+      - '.github/workflows/*-tests-docker.yml'
   pull_request:
     branches:
       - main
       - release-*
     paths:
       - 'utils/docker/**'
-      - '.github/workflows/tests_docker*.yml'
+      - '.github/workflows/*-tests-docker.yml'
 
 jobs:
   test_linux_docker:
-    uses: ./.github/workflows/tests_docker.yml
+    uses: ./.github/workflows/reusable-tests-docker.yml
     permissions:
       contents: read
     secrets: inherit

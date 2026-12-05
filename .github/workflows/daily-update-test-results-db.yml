@@ -1,4 +1,4 @@
-name: "Update test results DB"
+name: "Daily: update test results DB"
 on:
   workflow_dispatch:
   schedule:

@@ -48,7 +48,7 @@ For every language:
 - A relative link must point to a page that exists in the language: `*-js.md` pages are Node.js only. `npm run doc` reports broken links for each language.
 - Do not add changes that only a language port made. The language repo adds those to its notes.
 
-Rewrite code samples in each language's style. The `infra` workflow checks the syntax of `python`, `java` and `csharp` snippets.
+Rewrite code samples in each language's style. The `PR: infra` workflow checks the syntax of `python`, `java` and `csharp` snippets.
 
 ### Python
 

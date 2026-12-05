@@ -1,4 +1,4 @@
-name: "PR: bump npm dependencies with advisories"
+name: "Daily: bump npm dependencies with advisories PR"
 on:
   workflow_dispatch:
   schedule:

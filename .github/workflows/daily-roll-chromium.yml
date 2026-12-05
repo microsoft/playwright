@@ -1,4 +1,4 @@
-name: "PR: roll Chromium"
+name: "Daily: roll Chromium PR"
 on:
   workflow_dispatch:
   schedule:

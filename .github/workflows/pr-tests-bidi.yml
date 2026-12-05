@@ -1,4 +1,4 @@
-name: tests BiDi
+name: "PR: tests BiDi"
 
 on:
   workflow_dispatch:
@@ -11,12 +11,9 @@ on:
     branches:
       - main
     paths:
-      - .github/workflows/tests_bidi.yml
+      - .github/workflows/pr-tests-bidi.yml
       - packages/playwright-core/src/server/bidi/**
       - tests/bidi/**
-  schedule:
-    # Run every day at midnight
-    - cron: '0 0 * * *'
 
 env:
   FORCE_COLOR: 1

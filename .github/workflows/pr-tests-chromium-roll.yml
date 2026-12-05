@@ -1,4 +1,4 @@
-name: "tests chromium roll"
+name: "PR: tests chromium roll"
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ on:
       - main
     paths:
       - 'packages/playwright-core/browsers.json'
-      - '.github/workflows/tests_chromium_roll.yml'
+      - '.github/workflows/pr-tests-chromium-roll.yml'
 
 concurrency:
   # For pull requests, cancel all currently-running jobs for this workflow
@@ -60,7 +60,7 @@ jobs:
             ROLL=false
           fi
           # A pull request that changes this workflow tries it out.
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] && ! git diff --quiet "$BEFORE" HEAD -- .github/workflows/tests_chromium_roll.yml; then
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] && ! git diff --quiet "$BEFORE" HEAD -- .github/workflows/pr-tests-chromium-roll.yml; then
             ROLL=true
           fi
         fi
