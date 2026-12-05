@@ -295,7 +295,7 @@ export class Electron extends SdkObject {
       };
       const contextOptions: types.BrowserContextOptions = {
         ...options,
-        viewportMode: 'none',
+        noDefaultViewport: true,
       };
       const browserOptions: BrowserOptions = {
         name: 'electron',

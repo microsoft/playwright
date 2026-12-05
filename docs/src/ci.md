@@ -1035,8 +1035,6 @@ By default, Playwright launches browsers in headless mode. See in our [Running t
 
 On Linux agents, headed execution requires [Xvfb](https://en.wikipedia.org/wiki/Xvfb) to be installed. Our [Docker image](./docker.md) and GitHub Action have Xvfb pre-installed. To run browsers in headed mode with Xvfb, add `xvfb-run` before the actual command.
 
-Xvfb does not provide a window manager.  Run a window manager on the same display for native window maximization, or use a fixed [`option: Browser.newContext.viewport`] for consistent page dimensions.
-
 ```bash js
 xvfb-run npx playwright test
 ```
