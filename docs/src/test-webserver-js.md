@@ -8,8 +8,10 @@ title: "Web server"
 Playwright comes with a `webServer` option in the config file which gives you the ability to launch a local dev server before running your tests. This is ideal for when writing your tests during development and when you don't have a staging or production url to test against.
 
 To start a server only when a particular project runs, configure
-[`property: TestProject.webServer`] inside that project. Top-level servers start regardless of the
-selected projects. Put servers shared by multiple projects at the top level.
+[`property: TestProject.webServer`] inside that project. A project server starts before the tests of
+the project and stops when the project and all projects that depend on it have finished.
+Top-level servers start regardless of the selected projects and stay up for the whole run.
+Put servers shared by multiple projects at the top level.
 
 ## Configuring a web server
 

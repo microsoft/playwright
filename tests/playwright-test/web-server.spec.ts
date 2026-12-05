@@ -719,8 +719,135 @@ test('should start servers only for projects in the run', {
 
   const emptyShard = await runInlineTest({}, { project: 'functional', shard: '2/2' });
   expect(emptyShard.exitCode).toBe(0);
-  expect(emptyShard.output).toContain('[Local] listening');
-  expect(emptyShard.output).toContain('[Mock] listening');
+  expect(emptyShard.output).toContain('[Shared] listening');
+  expect(emptyShard.output).not.toContain('[Local]');
+  expect(emptyShard.output).not.toContain('[Mock]');
+});
+
+test('should start project servers before setup script and stop them after teardown script', async ({ runInlineTest }, { workerIndex }) => {
+  const port = workerIndex * 3 + 11500;
+  const probe = (title: string) => `
+    export default async () => {
+      const isUp = await fetch('http://localhost:${port}/hello').then(r => r.ok, () => false);
+      console.log('\\n%%${title}: ' + (isUp ? 'up' : 'down'));
+    };
+  `;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        globalSetup: './global-setup.ts',
+        globalTeardown: './global-teardown.ts',
+        projects: [{
+          name: 'local',
+          webServer: {
+            command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+            url: 'http://localhost:${port}/hello',
+          },
+          setupScript: './setup.ts',
+          teardownScript: './teardown.ts',
+        }],
+      };
+    `,
+    'global-setup.ts': probe('global setup'),
+    'setup.ts': probe('setup'),
+    'teardown.ts': probe('teardown'),
+    'global-teardown.ts': probe('global teardown'),
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('connect', async ({ request }) => {
+        expect((await request.get('http://localhost:${port}/hello')).ok()).toBe(true);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(1);
+  expect(result.outputLines).toEqual([
+    'global setup: down',
+    'setup: up',
+    'teardown: up',
+    'global teardown: down',
+  ]);
+});
+
+test('should keep project servers until dependent projects finish', async ({ runInlineTest }, { workerIndex }) => {
+  const port = workerIndex * 3 + 11500;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          {
+            name: 'backend',
+            testMatch: 'no-tests-here',
+            webServer: {
+              command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+              url: 'http://localhost:${port}/hello',
+            },
+          },
+          { name: 'e2e', dependencies: ['backend'], teardown: 'cleanup' },
+          { name: 'cleanup' },
+          { name: 'first' },
+          { name: 'second', dependencies: ['first'] },
+          { name: 'third', dependencies: ['second'] },
+          { name: 'fourth', dependencies: ['third'] },
+        ],
+      };
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('probe', async ({}, testInfo) => {
+        const isUp = await fetch('http://localhost:${port}/hello').then(r => r.ok, () => false);
+        console.log('\\n%%' + testInfo.project.name + ': ' + (isUp ? 'up' : 'down'));
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(6);
+  // The server starts together with the first projects. It stops when the "cleanup" project is done.
+  // The "third" project runs at the same time as "cleanup", and the "fourth" project runs after it.
+  expect(result.outputLines).toEqual([
+    'first: up',
+    'e2e: up',
+    'second: up',
+    'cleanup: up',
+    'third: up',
+    'fourth: down',
+  ]);
+});
+
+test('should not run the project and its dependents when project server does not start', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          {
+            name: 'broken',
+            webServer: { command: 'node -e "process.exit(1)"', url: 'http://localhost:1/unused' },
+            setupScript: './setup.ts',
+            teardownScript: './teardown.ts',
+          },
+          { name: 'dependent', dependencies: ['broken'] },
+          { name: 'other' },
+        ],
+      };
+    `,
+    'setup.ts': `
+      export default async () => console.log('\\n%%setup');
+    `,
+    'teardown.ts': `
+      export default async () => console.log('\\n%%teardown');
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({}, testInfo) => {
+        console.log('\\n%%test: ' + testInfo.project.name);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.passed).toBe(1);
+  expect(result.didNotRun).toBe(2);
+  expect(result.output).toContain('Process from projects[broken].webServer was not able to start. Exit code: 1');
+  expect(result.outputLines).toEqual(['test: other']);
 });
 
 test.describe('baseURL with plugins', () => {

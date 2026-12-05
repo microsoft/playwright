@@ -72,6 +72,11 @@ type UseOptions<TestArgs, WorkerArgs> = Partial<WorkerArgs> & Partial<TestArgs>;
  * The exception is
  * [testProject.webServer](https://playwright.dev/docs/api/class-testproject#test-project-web-server): top-level
  * servers are started separately, for the whole run.
+ * [testProject.setupScript](https://playwright.dev/docs/api/class-testproject#test-project-setup-script) and
+ * [testProject.teardownScript](https://playwright.dev/docs/api/class-testproject#test-project-teardown-script) are
+ * available in a project only, the whole run has
+ * [testConfig.globalSetup](https://playwright.dev/docs/api/class-testconfig#test-config-global-setup) and
+ * [testConfig.globalTeardown](https://playwright.dev/docs/api/class-testconfig#test-config-global-teardown) instead.
  *
  * Here is an example configuration that runs every test in Chromium, Firefox and WebKit, both Desktop and Mobile
  * versions.
@@ -145,12 +150,20 @@ interface TestProject<TestArgs = {}, WorkerArgs = {}> {
    * Launch a development web server (or multiple) for this project. Accepts the same options as
    * [testConfig.webServer](https://playwright.dev/docs/api/class-testconfig#test-config-web-server).
    *
-   * Project servers are added to the top-level servers, not inherited from them or used to replace them. They start
-   * after `globalSetup` and stop before its returned teardown function and `globalTeardown`. In the command line,
-   * project selection controls which servers start, including servers for dependencies and teardown projects. Test
-   * filters and sharding do not affect server startup. Listing tests does not start project servers. In UI mode and VS
-   * Code, all project servers start with global setup and stay alive across test runs until global teardown or
-   * configuration reload.
+   * Project servers are added to the top-level servers, not inherited from them or used to replace them.
+   *
+   * Project servers start right before the tests of the project, after the projects from
+   * [testProject.dependencies](https://playwright.dev/docs/api/class-testproject#test-project-dependencies) have
+   * finished and before
+   * [testProject.setupScript](https://playwright.dev/docs/api/class-testproject#test-project-setup-script) runs. They
+   * stop when this project and all projects that depend on it have finished, including the
+   * [testProject.teardown](https://playwright.dev/docs/api/class-testproject#test-project-teardown) project, and after
+   * [testProject.teardownScript](https://playwright.dev/docs/api/class-testproject#test-project-teardown-script) has
+   * run. Tests in the dependent projects can use the servers of their dependencies.
+   *
+   * Servers start only for the projects that take part in the test run: the projects that have tests to run, their
+   * dependencies and their teardown projects. Listing tests does not start project servers. In UI mode and VS Code,
+   * project servers start and stop with each test run.
    *
    * [fullProject.webServer](https://playwright.dev/docs/api/class-fullproject#full-project-web-server) exposes these
    * settings as an array, including in `globalSetup`. Project servers are not available during `globalSetup` or
@@ -560,6 +573,81 @@ interface TestProject<TestArgs = {}, WorkerArgs = {}> {
   }>;
 
   /**
+   * Path to the project setup file. This file will be required and run before the tests of this project. It must export
+   * a single function that takes a [FullConfig](https://playwright.dev/docs/api/class-fullconfig) argument and a
+   * [FullProject](https://playwright.dev/docs/api/class-fullproject) argument. Pass an array of paths to specify
+   * multiple project setup files.
+   *
+   * The function can return another function. Playwright Test calls the returned function when it tears down the
+   * project, before the files from
+   * [testProject.teardownScript](https://playwright.dev/docs/api/class-testproject#test-project-teardown-script).
+   *
+   * **Details**
+   *
+   * Project setup and teardown run around the tests of the project and of all projects that depend on it, in this
+   * order:
+   * 1. Projects from
+   *    [testProject.dependencies](https://playwright.dev/docs/api/class-testproject#test-project-dependencies)
+   *    finish.
+   * 1. Servers from
+   *    [testProject.webServer](https://playwright.dev/docs/api/class-testproject#test-project-web-server) start.
+   * 1. Files from
+   *    [testProject.setupScript](https://playwright.dev/docs/api/class-testproject#test-project-setup-script) run.
+   * 1. Tests of this project run. Then tests of the projects that depend on this project run. Then tests of the
+   *    [testProject.teardown](https://playwright.dev/docs/api/class-testproject#test-project-teardown) project run.
+   * 1. Functions returned from the setup files run. Then files from
+   *    [testProject.teardownScript](https://playwright.dev/docs/api/class-testproject#test-project-teardown-script)
+   *    run.
+   * 1. Servers from
+   *    [testProject.webServer](https://playwright.dev/docs/api/class-testproject#test-project-web-server) stop.
+   *
+   * Setup files run in the test runner process, same as
+   * [testConfig.globalSetup](https://playwright.dev/docs/api/class-testconfig#test-config-global-setup). Environment
+   * variables that a setup file sets in `process.env` are available in the tests that start after it.
+   *
+   * Setup files run only for the projects that take part in the test run: the projects that have tests to run, their
+   * dependencies and their teardown projects. Listing tests does not run them.
+   *
+   * When a server does not start or a setup file throws, the test run fails. Tests of this project and of the projects
+   * that depend on it do not run.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   projects: [
+   *     {
+   *       name: 'database',
+   *       testMatch: /database\/.*\.spec\.ts/,
+   *       setupScript: './database.setup.ts',
+   *       teardownScript: './database.teardown.ts',
+   *     },
+   *     {
+   *       name: 'smoke',
+   *       testMatch: /smoke\/.*\.spec\.ts/,
+   *     },
+   *   ],
+   * });
+   * ```
+   *
+   * ```js
+   * // database.setup.ts
+   * import type { FullConfig, FullProject } from '@playwright/test';
+   *
+   * export default async function setup(config: FullConfig, project: FullProject) {
+   *   console.log(`creating a database for the "${project.name}" project...`);
+   *   process.env.DATABASE_URL = 'postgres://localhost:5432/test';
+   * }
+   * ```
+   *
+   * Running `npx playwright test --project=smoke` does not create the database.
+   */
+  setupScript?: string|Array<string>;
+
+  /**
    * The base directory, relative to the config file, for snapshot files created with `toMatchSnapshot`. Defaults to
    * [testProject.testDir](https://playwright.dev/docs/api/class-testproject#test-project-test-dir).
    *
@@ -737,6 +825,50 @@ interface TestProject<TestArgs = {}, WorkerArgs = {}> {
    *
    */
   teardown?: string;
+
+  /**
+   * Path to the project teardown file. This file will be required and run after this project and all projects that
+   * depend on it have finished, including the
+   * [testProject.teardown](https://playwright.dev/docs/api/class-testproject#test-project-teardown) project. It must
+   * export a single function that takes a [FullConfig](https://playwright.dev/docs/api/class-fullconfig) argument and a
+   * [FullProject](https://playwright.dev/docs/api/class-fullproject) argument. Pass an array of paths to specify
+   * multiple project teardown files.
+   *
+   * Teardown files run before the servers from
+   * [testProject.webServer](https://playwright.dev/docs/api/class-testproject#test-project-web-server) stop. They run
+   * when the servers of the project did start, even when a file from
+   * [testProject.setupScript](https://playwright.dev/docs/api/class-testproject#test-project-setup-script) or a test
+   * failed. See [testProject.setupScript](https://playwright.dev/docs/api/class-testproject#test-project-setup-script)
+   * for the full order.
+   *
+   * **Usage**
+   *
+   * ```js
+   * // playwright.config.ts
+   * import { defineConfig } from '@playwright/test';
+   *
+   * export default defineConfig({
+   *   projects: [
+   *     {
+   *       name: 'database',
+   *       setupScript: './database.setup.ts',
+   *       teardownScript: './database.teardown.ts',
+   *     },
+   *   ],
+   * });
+   * ```
+   *
+   * ```js
+   * // database.teardown.ts
+   * import type { FullConfig, FullProject } from '@playwright/test';
+   *
+   * export default async function teardown(config: FullConfig, project: FullProject) {
+   *   console.log(`deleting the database of the "${project.name}" project...`);
+   * }
+   * ```
+   *
+   */
+  teardownScript?: string|Array<string>;
 
   /**
    * Directory that will be recursively scanned for test files. Defaults to the directory of the configuration file.
