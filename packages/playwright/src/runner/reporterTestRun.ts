@@ -23,6 +23,7 @@ type ReporterTestRunTarget = ReporterSuite | ReporterTestCase;
 export class ReporterTestRunImpl implements ReporterTestRun {
   private _active = true;
   private _skipSharding = false;
+  private _startPositions: Map<testNs.TestCase, number> | undefined;
 
   constructor(private _rootSuite: testNs.Suite, private _readonlyProjectSuites: Set<testNs.Suite>) {}
 
@@ -32,6 +33,10 @@ export class ReporterTestRunImpl implements ReporterTestRun {
 
   shouldSkipSharding() {
     return this._skipSharding;
+  }
+
+  startPositions() {
+    return this._startPositions;
   }
 
   mode(suite: ReporterSuite): 'serial' | 'parallel' | 'default' {
@@ -50,6 +55,21 @@ export class ReporterTestRunImpl implements ReporterTestRun {
     if (this._skipSharding)
       throw new Error(`Multiple reporters called 'skipSharding'. Only one reporter may handle sharding.`);
     this._skipSharding = true;
+  }
+
+  startOrder(tests: ReadonlyArray<ReporterTestCase>) {
+    if (!this._active)
+      throw new Error(`TestRun.startOrder() can only be called from Reporter.preprocess().`);
+    if (this._startPositions)
+      throw new Error(`TestRun.startOrder() was already called. Only one reporter may set the start order.`);
+    const startPositions = new Map<testNs.TestCase, number>();
+    for (const test of tests) {
+      if (!(test instanceof testNs.TestCase))
+        throw new Error(`TestRun.startOrder() accepts only tests.`);
+      if (!startPositions.has(test))
+        startPositions.set(test, startPositions.size);
+    }
+    this._startPositions = startPositions;
   }
 
   skip = transform.wrapFunctionWithLocation((location: Location, target: ReporterTestRunTarget, reason?: string) => this._modifier('skip', location, target, reason));

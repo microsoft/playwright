@@ -30,7 +30,7 @@ import { applySuggestedRebaselines, clearSuggestedRebaselines } from './rebase';
 import { TaskRunner } from './taskRunner';
 import { detectChangedTestFiles } from './vcs';
 import { cc, config as commonConfig, FullConfigInternal, suiteUtils, test as testNs } from '../common';
-import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
+import { createTestGroups, shuffleTestGroups, sortTestGroups } from '../runner/testGroups';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
 import { webServerPluginsForProject } from '../plugins/webServerPlugin';
 
@@ -90,6 +90,7 @@ export class TestRun {
   projectFiles: Map<commonConfig.FullProjectInternal, string[]> = new Map();
   projectSuites: Map<commonConfig.FullProjectInternal, testNs.Suite[]> = new Map();
   topLevelProjects: commonConfig.FullProjectInternal[] = [];
+  startPositions: Map<testNs.TestCase, number> | undefined;
   hasWorkerErrors = false;
   failedTestCount = 0;
   testCountBeforeSharding = 0;
@@ -477,6 +478,8 @@ function createRunTestsTask(): Task<TestRun> {
 
         if (testRun.config.configCLIOverrides.shuffle)
           shuffleTestGroups(phaseTestGroups, testRun.config.configCLIOverrides.shuffle);
+        else if (testRun.startPositions)
+          sortTestGroups(phaseTestGroups, testRun.startPositions);
 
         if (phaseTestGroups.length) {
           await dispatcher!.run(phaseTestGroups, extraEnvByProjectId);

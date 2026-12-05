@@ -232,6 +232,7 @@ export async function createRootSuite(testRun: TestRun, errors: TestError[], sho
 
   testRun.rootSuite = rootSuite;
   testRun.topLevelProjects = topLevelProjects;
+  testRun.startPositions = reporterTestRun.startPositions();
 }
 
 function createProjectSuite(project: commonConfig.FullProjectInternal, fileSuites: testNs.Suite[]): testNs.Suite {
