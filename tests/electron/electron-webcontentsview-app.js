@@ -3,7 +3,7 @@ const { app, BaseWindow, WebContentsView } = require('electron');
 app.on('window-all-closed', e => e.preventDefault());
 
 app.whenReady().then(async () => {
-  const win = new BaseWindow({ width: 800, height: 600 });
+  const win = new BaseWindow({ width: 800, height: 600, show: !process.env.PWTEST_ELECTRON_HEADLESS });
   const viewHeight = 200;
   for (let i = 0; i < 3; i++) {
     const view = new WebContentsView();

@@ -23,6 +23,8 @@ import * as path from 'path';
 
 process.env.PWPAGE_IMPL = 'electron';
 
+const headed = process.argv.includes('--headed');
+
 const outputDir = path.join(__dirname, '..', '..', 'test-results');
 const testDir = path.join(__dirname, '..');
 const config: Config<PlaywrightWorkerOptions & PlaywrightTestOptions> = {
@@ -49,7 +51,7 @@ const config: Config<PlaywrightWorkerOptions & PlaywrightTestOptions> = {
 
 const metadata = {
   platform: process.platform,
-  headless: 'headed',
+  headless: headed ? 'headed' : 'headless',
   browserName: 'electron',
   channel: undefined,
   mode: 'default',
@@ -60,7 +62,7 @@ config.projects.push({
   name: 'electron-api',
   use: {
     browserName: 'chromium',
-    headless: false,
+    headless: !headed,
   },
   testDir: path.join(testDir, 'electron'),
   metadata,
@@ -72,7 +74,7 @@ config.projects.push({
   snapshotPathTemplate: '{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}-chromium{ext}',
   use: {
     browserName: 'chromium',
-    headless: false,
+    headless: !headed,
   },
   testDir: path.join(testDir, 'page'),
   metadata,
