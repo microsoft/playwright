@@ -122,7 +122,7 @@ export class OwnedTab {
   }
 
   // For a tab with a frame that extensions cannot debug, Chrome can keep the debugger attached and refuse all its commands.
-  // Chrome sends no event for that, so the session gets the detach here.
+  // Chrome sends no event for that, so the session gets the detach here. This is a Chrome bug: https://crbug.com/593522830.
   private async _reportIfRefused(): Promise<void> {
     if (!this._attached)
       return;
@@ -155,7 +155,8 @@ export class OwnedTab {
     try {
       await chrome.debugger.attach({ tabId: this.tabId }, requiredVersion);
     } catch (error) {
-      // The attach fails when a debugger that Chrome refused to detach is there. No client has it, so it goes first.
+      // The attach fails when a debugger that Chrome refused to detach is there (https://crbug.com/593522830).
+      // No client has it, so it goes first.
       if (await detachDebugger(this.tabId) !== 'detached')
         throw error;
       await chrome.debugger.attach({ tabId: this.tabId }, requiredVersion);
@@ -171,6 +172,7 @@ export class OwnedTab {
 }
 
 // Chrome refuses the detach for a tab with a frame that extensions cannot debug. The debugger then stays attached to the tab.
+// This is a Chrome bug: https://crbug.com/593522830.
 export async function detachDebugger(tabId: number): Promise<'detached' | 'notAttached' | 'refused'> {
   try {
     await chrome.debugger.detach({ tabId });

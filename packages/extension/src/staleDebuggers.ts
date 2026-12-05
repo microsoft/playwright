@@ -19,6 +19,7 @@ import { detachDebugger } from './ownedTab';
 
 // Chrome refuses to detach the debugger from a tab with a frame that extensions cannot debug.
 // The debugger then stays attached to a tab that no client owns. This class detaches it when the tab changes.
+// This is a Chrome bug: https://crbug.com/593522830. This class can go when Chrome has the fix.
 export class StaleDebuggers {
   private _tabIds = new Set<number>();
   // These listeners are on also when no client is connected.
