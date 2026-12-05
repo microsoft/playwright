@@ -14671,7 +14671,11 @@ export interface Locator {
    * 1. Includes element references `[ref=e2]`. 2. Does not wait for an element matching the locator, and throws when
    *    no elements match. 3. Includes snapshots of `<iframe>`s inside the target. 4. Can omit names that repeat
    *    printed descendants, such as a heading containing a link. Names that identify dialogs, landmarks, groups,
-   *    tables and table headers are retained.
+   *    tables and table headers are retained. 5. Shortens link URLs relative to `document.baseURI` when possible,
+   *    otherwise uses a path starting with `/` for links on the same origin, or a full URL. Query strings and
+   *    fragments are preserved, so resolving the printed URL against `document.baseURI` gives the original target.
+   *    6. Includes `/baseURI` on iframe nodes for resolving links inside each iframe. For the top-level document,
+   *    the base URI is normally the page URL.
    * @param options
    */
   ariaSnapshot(options?: {
@@ -14736,6 +14740,7 @@ export interface Locator {
    * - Boolean and value properties for element state flags: `checked`, `disabled`, `expanded`, `active`, `invalid`,
    *   `level`, `pressed`, `required` and `selected`.
    * - Additional element properties, for example `url` for links and `placeholder` for text boxes.
+   * - `baseURI` Base URI of an iframe document in AI-optimized snapshots, used to resolve links in its children.
    * - `ref` Element reference for AI-optimized snapshots.
    * - `cursor` Set to `"pointer"` for clickable elements in AI-optimized snapshots.
    * - `box` Bounding box of the element when
