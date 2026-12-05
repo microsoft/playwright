@@ -294,6 +294,8 @@ export class Response {
     const logRelativeTo = this._context.config.filePaths === 'absolute' ? undefined : this._clientWorkspace;
     const tabSnapshot = this._context.currentTab() ? await this._context.currentTabOrDie().captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP) : undefined;
     const tabHeaders = await Promise.all(this._context.tabs().map(tab => tab.headerSnapshot()));
+    const extensionDetachHint = `Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`;
+    let needsExtensionDetachHint = !!this._context.config.extension;
     if (this._includeSnapshot !== 'none' || tabHeaders.some(header => header.changed)) {
       if (tabHeaders.length !== 1)
         addSection('Open tabs', renderTabsMarkdown(tabHeaders));
@@ -302,8 +304,9 @@ export class Response {
         addSection('Page', renderTabMarkdown(currentTab));
       } else if (this._includeSnapshot !== 'none' && !this._errors.length) {
         const error = ['No open tabs. The page was closed before a snapshot could be captured.'];
-        if (this._context.config.extension)
-          error.push(`Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`);
+        if (needsExtensionDetachHint)
+          error.push(extensionDetachHint);
+        needsExtensionDetachHint = false;
         addSection('Error', error);
       }
     }
@@ -336,6 +339,12 @@ export class Response {
 
     // Handle tab log
     const text: string[] = [];
+    // Without this note, the client does not know that the tab in this response is not the tab that it had before.
+    const closedCurrentTabUrls = this._context.takeClosedCurrentTabUrls();
+    for (const url of closedCurrentTabUrls)
+      text.push(`- Current tab was closed: ${url}`);
+    if (closedCurrentTabUrls.length && needsExtensionDetachHint)
+      text.push(`- ${extensionDetachHint}`);
     if (tabSnapshot?.consoleLink)
       text.push(`- New console entries: ${tabSnapshot.consoleLink}`);
     if (tabSnapshot?.events.filter(event => event.type !== 'request').length) {
