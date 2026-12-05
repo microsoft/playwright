@@ -364,11 +364,13 @@ test('SC-039 start should record mp4 video in Chromium', {
   const context2 = await browser2.newContext();
   const page1 = await context2.newPage();
   const page2 = await context2.newPage();
-  await page1.screencast.start({ path: testInfo.outputPath('video3.mp4') });
-  await page2.screencast.start({ path: testInfo.outputPath('video4.mp4') });
+  // Read artifactsDir only when no recording runs. The file of a running recording
+  // is open for writing, and it gets the video data before the recording stops.
   const savedVideos = () => fs.readdirSync(artifactsDir).filter(f => fs.readFileSync(path.join(artifactsDir, f)).includes('av01'));
+  await page1.screencast.start({ path: testInfo.outputPath('video3.mp4') });
   await page1.close();
   expect(savedVideos()).toHaveLength(1);
+  await page2.screencast.start({ path: testInfo.outputPath('video4.mp4') });
   await context2.close();
   expect(savedVideos()).toHaveLength(2);
   await browser2.close();
