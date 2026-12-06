@@ -287,3 +287,40 @@ test('should retry tests with the exclusive lock in isolation', { annotation: { 
   const conflicts: [string, string][] = [['test1-0', 'test2'], ['test1-0', 'test3'], ['test1-1', 'test2'], ['test1-1', 'test3']];
   expect(conflictingOverlaps(result.outputLines, conflicts)).toEqual([]);
 });
+
+test('should expose declared and inherited locks on testInfo.locks', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44570' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test as base, expect } from '@playwright/test';
+
+      const test = base.extend<{ seenLocks: string[] }>({
+        seenLocks: async ({}, use, testInfo) => {
+          await use(testInfo.locks);
+        },
+      });
+
+      test('no locks', async ({ seenLocks }, testInfo) => {
+        expect(testInfo.locks).toEqual([]);
+        expect(seenLocks).toEqual([]);
+      });
+
+      test('single lock', { lock: '-exclusive-' }, async ({ seenLocks }, testInfo) => {
+        expect(testInfo.locks).toEqual(['-exclusive-']);
+        expect(seenLocks).toEqual(['-exclusive-']);
+      });
+
+      test('multiple locks', { lock: ['lock-a', 'lock-b'] }, async ({}, testInfo) => {
+        expect(testInfo.locks).toEqual(['lock-a', 'lock-b']);
+      });
+
+      test.describe('suite lock', { lock: 'suite-lock' }, () => {
+        test.describe.configure({ lock: ['cfg-1', 'suite-lock'] });
+        test('inherited and deduplicated', { lock: ['test-lock', 'cfg-1'] }, async ({}, testInfo) => {
+          expect(testInfo.locks.slice().sort()).toEqual(['cfg-1', 'suite-lock', 'test-lock']);
+        });
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(4);
+});

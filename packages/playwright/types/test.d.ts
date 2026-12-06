@@ -2748,6 +2748,12 @@ export interface TestInfo {
   line: number;
 
   /**
+   * Locks that apply to the test, including locks declared on the test and inherited from enclosing scopes. Learn more
+   * about [test locks](https://playwright.dev/docs/test-parallel#test-locks).
+   */
+  locks: Array<string>;
+
+  /**
    * Absolute path to the output directory for this specific test run. Each test run gets its own directory so they
    * cannot conflict.
    */
