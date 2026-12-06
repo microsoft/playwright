@@ -32,6 +32,7 @@ const pdf = defineTabTool({
     description: 'Save page as PDF',
     inputSchema: pdfSchema,
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (tab, params, response) => {

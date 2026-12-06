@@ -29,6 +29,7 @@ const storageState = defineTool({
       filename: z.string().optional().describe('File name to save the storage state to. Relative file names are resolved against the workspace root. If not specified, the storage state is saved into the output directory as `storage-state-{timestamp}.json`.'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (context, params, response) => {

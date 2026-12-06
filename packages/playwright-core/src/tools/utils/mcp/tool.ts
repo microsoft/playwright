@@ -24,10 +24,11 @@ export type ToolSchema<Input extends z.Schema> = {
   description: string;
   inputSchema: Input;
   type: 'input' | 'assertion' | 'action' | 'readOnly';
+  readOnlyHint?: boolean;
 };
 
 export function toMcpTool(tool: ToolSchema<any>): mcpServer.Tool {
-  const readOnly = tool.type === 'readOnly' || tool.type === 'assertion';
+  const readOnly = tool.readOnlyHint ?? (tool.type === 'readOnly' || tool.type === 'assertion');
   return {
     name: tool.name,
     description: tool.description,

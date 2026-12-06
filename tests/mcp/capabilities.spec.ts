@@ -90,3 +90,29 @@ test('legacy --vision option combined with --caps', async ({ startClient }) => {
   expect(toolNames).toContain('browser_mouse_move_xy');
   expect(toolNames).toContain('browser_pdf_save');
 });
+
+test('tools that accept filename do not advertise readOnlyHint', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44573' } }, async ({ startClient }) => {
+  const { client } = await startClient({
+    args: ['--caps=pdf,storage,devtools'],
+  });
+  const { tools } = await client.listTools();
+  const byName = new Map(tools.map(t => [t.name, t]));
+  const fileWritingTools = [
+    'browser_console_messages',
+    'browser_network_requests',
+    'browser_network_request',
+    'browser_take_screenshot',
+    'browser_snapshot',
+    'browser_find',
+    'browser_pdf_save',
+    'browser_storage_state',
+    'browser_start_video',
+  ];
+  for (const name of fileWritingTools) {
+    const tool = byName.get(name);
+    expect(tool, `${name} should be listed`).toBeDefined();
+    expect(tool!.annotations?.readOnlyHint, `${name} readOnlyHint`).toBe(false);
+    expect(tool!.annotations?.destructiveHint, `${name} destructiveHint`).toBe(true);
+  }
+  expect(byName.get('browser_cookie_list')?.annotations?.readOnlyHint).toBe(true);
+});

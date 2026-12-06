@@ -41,6 +41,7 @@ const requests = defineTabTool({
       filename: z.string().optional().describe('File name to save the network requests to. Relative file names are resolved against the workspace root. If not provided, requests are returned as text.'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (tab, params, response) => {
@@ -84,6 +85,7 @@ const request = defineTabTool({
       filename: z.string().optional().describe('File name to save the result to. Relative file names are resolved against the workspace root. If not provided, output is returned as text.'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (tab, params, response) => {

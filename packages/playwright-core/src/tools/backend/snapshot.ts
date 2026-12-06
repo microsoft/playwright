@@ -45,6 +45,7 @@ const snapshot = defineTabTool({
       boxes: z.boolean().optional().describe('Include each element\'s bounding box as [box=x,y,width,height] in the snapshot. Coordinates are viewport-relative, in CSS pixels (Element.getBoundingClientRect)'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (tab, params, response) => {

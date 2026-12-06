@@ -34,6 +34,7 @@ const videoStart = defineTool({
       cursor: z.boolean().optional().describe('Render an animated mouse cursor that travels to each action point. Paces actions by 800ms so that the cursor has time to travel.'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (context, params, response) => {

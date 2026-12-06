@@ -34,6 +34,7 @@ const find = defineTabTool({
       filename: z.string().optional().describe('Save results to a file instead of returning them in the response. Relative file names are resolved against the workspace root.'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (tab, params, response) => {

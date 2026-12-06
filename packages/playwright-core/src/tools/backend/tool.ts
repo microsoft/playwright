@@ -28,6 +28,7 @@ type ToolSchema<Input extends z.Schema> = {
   description: string;
   inputSchema: Input;
   type: 'input' | 'assertion' | 'action' | 'readOnly';
+  readOnlyHint?: boolean;
 };
 
 export type ToolCapability = 'config' | 'core' | 'core-navigation' | 'core-tabs' | 'core-input' | 'core-install' | 'network' | 'pdf' | 'storage' | 'testing' | 'vision' | 'devtools';

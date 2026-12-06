@@ -29,6 +29,7 @@ const console = defineTabTool({
       filename: z.string().optional().describe('File name to save the console messages to. Relative file names are resolved against the workspace root. If not provided, messages are returned as text.'),
     }),
     type: 'readOnly',
+    readOnlyHint: false,
   },
   handle: async (tab, params, response) => {
     const count = await tab.consoleMessageCount(params.all);

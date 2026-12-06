@@ -53,6 +53,7 @@ const screenshot = defineTabTool({
     description: 'Take a screenshot of the current page. Use browser_snapshot for actions by default. With the vision capability enabled, use screenshot coordinates with the coordinate-based mouse tools for elements not exposed in the accessibility snapshot.',
     inputSchema: screenshotSchema,
     type: 'readOnly',
+    readOnlyHint: false,
   },
 
   handle: async (tab, params, response) => {
