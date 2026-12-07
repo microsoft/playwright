@@ -48,8 +48,6 @@ export type WSServerDelegate = {
   onUpgrade: (request: http.IncomingMessage, socket: stream.Duplex) => { error: string } | undefined;
   onConnection: (request: http.IncomingMessage, url: URL, ws: WebSocket, id: string) => WSConnection | undefined;
   isAllowedPathname: (pathname: string) => boolean;
-  // Reject upgrades with a non-loopback Host header. Not for servers that may sit behind
-  // a reverse proxy, which forwards the public host; the Origin check applies either way.
   validateHostOnUpgrade?: boolean;
 };
 
