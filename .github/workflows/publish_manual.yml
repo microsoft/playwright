@@ -1,30 +1,64 @@
-name: "Manual: publish patch release - npm"
+name: "Manual: publish release - npm, trace viewer"
 
-# A patch release has two steps:
-# 1. Run this workflow with a release branch. It sets the next patch version on the branch, creates
-#    a draft GitHub release and publishes the packages to npm under "latest-pending".
-# 2. Wait until `utils/check_npm_packages.sh <version>` passes. Then edit the notes of the draft
-#    release and publish it. That starts this workflow again, to move "latest" to the new version.
+# A release has two steps:
+# 1. Run this workflow from a release branch: in "Run workflow", select the branch, for example
+#    release-1.65, under "Use workflow from", and select the release type.
+#    - "minor" publishes the version that the branch has, which must be 1.65.0.
+#    - "patch" sets the next patch version on the branch, for example 1.65.1, and creates a draft
+#      GitHub release.
+#    Both types publish the packages to npm under "latest-pending" and the trace viewer to
+#    trace.playwright.dev.
+# 2. Wait until `utils/check_npm_packages.sh <version>` passes. Then publish the GitHub release.
+#    For "patch", edit the notes of the draft release and publish it. For "minor", create the
+#    release with the tag v1.65.0 on the release branch. That starts this workflow again, to move
+#    "latest" to the new version.
 #
-# Step 2 runs the workflow file of the released commit, so the release branch must have this file.
+# Both steps run the workflow file of the release branch, so the release branch must have this file.
 # The packages on npm must list publish_manual.yml as a trusted publisher that can run
 # "npm publish" and "npm dist-tag".
 
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: "Release branch, for example release-1.65"
+      type:
+        description: "This workflow must be run from the release-1.XYZ branch. Patch release will bump the version automatically to 1.XYZ.(N+1). Minor release assumes the version is exactly 1.XYZ.0."
+        type: choice
         required: true
-        type: string
+        options:
+        - minor
+        - patch
   release:
     types: [published]
 
 jobs:
-  prepare-release:
+  check-minor-release:
+    name: "check version"
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'workflow_dispatch' && inputs.type == 'minor' && github.repository == 'microsoft/playwright'
+    permissions:
+      contents: read  # This is required for actions/checkout to succeed
+    env:
+      BRANCH: ${{ github.ref_name }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Check that the branch has the release version
+      run: |
+        if [[ "$GITHUB_REF_TYPE" != "branch" || ! "$BRANCH" =~ ^release-([0-9]+\.[0-9]+)$ ]]; then
+          echo "ERROR: the workflow runs from the $GITHUB_REF_TYPE '$BRANCH', which is not a release branch."
+          echo "Select a branch like release-1.65 under 'Use workflow from'."
+          exit 1
+        fi
+        EXPECTED="${BASH_REMATCH[1]}.0"
+        VERSION=$(node -p 'require("./package.json").version')
+        if [[ "$VERSION" != "$EXPECTED" ]]; then
+          echo "ERROR: the version of $BRANCH is $VERSION, expected $EXPECTED"
+          exit 1
+        fi
+
+  prepare-patch-release:
     name: "set version, draft release"
     runs-on: ubuntu-24.04
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'microsoft/playwright'
+    if: github.event_name == 'workflow_dispatch' && inputs.type == 'patch' && github.repository == 'microsoft/playwright'
     permissions:
       contents: write      # This is required to push the version commit and to create the draft release
       issues: read         # This is required to list the fixed issues in the release notes
@@ -32,17 +66,19 @@ jobs:
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
     env:
-      BRANCH: ${{ inputs.branch }}
+      BRANCH: ${{ github.ref_name }}
     steps:
     - name: Check the branch name
       run: |
-        if [[ ! "$BRANCH" =~ ^release-[0-9]+\.[0-9]+$ ]]; then
-          echo "ERROR: '$BRANCH' is not a release branch, expected a name like release-1.65"
+        if [[ "$GITHUB_REF_TYPE" != "branch" || ! "$BRANCH" =~ ^release-[0-9]+\.[0-9]+$ ]]; then
+          echo "ERROR: the workflow runs from the $GITHUB_REF_TYPE '$BRANCH', which is not a release branch."
+          echo "Select a branch like release-1.65 under 'Use workflow from'."
           exit 1
         fi
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        ref: ${{ inputs.branch }}
+        # Checks out the head of the branch, also when the job is re-run after a new commit.
+        ref: ${{ github.ref }}
         # The release notes need the commits since the previous release tag.
         fetch-depth: 0
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -77,8 +113,6 @@ jobs:
         GH_TOKEN: ${{ github.token }}
     # The draft comes before the commit, so that it exists even when the commit fails. It targets the
     # branch: GitHub creates the tag from the head of the branch when the release is published.
-    # The workflow token makes github-actions[bot] the author of the release. The promote-npm job
-    # below and the publish-npm job of publish_release.yml use the author to recognize this release.
     - name: Create the draft release
       run: |
         if gh release view "v$VERSION" > /dev/null 2>&1; then
@@ -107,7 +141,9 @@ jobs:
   # utils/publish_all_packages.sh. The promote-npm job moves "latest" when the release is published.
   publish-npm:
     name: "publish NPM"
-    needs: prepare-release
+    needs: [check-minor-release, prepare-patch-release]
+    # Only one of the two needed jobs runs. Without "!cancelled()", the job that did not run stops this job.
+    if: ${{ !cancelled() && (needs.check-minor-release.result == 'success' || needs.prepare-patch-release.result == 'success') }}
     runs-on: ubuntu-24.04
     permissions:
       id-token: write  # This is required for OIDC login (NPM publish) to succeed
@@ -115,7 +151,8 @@ jobs:
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        ref: ${{ needs.prepare-release.outputs.sha }}
+        # The version commit of a patch release, or the commit that the workflow runs from.
+        ref: ${{ needs.prepare-patch-release.outputs.sha || github.sha }}
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: lts/*
@@ -124,10 +161,35 @@ jobs:
     - run: npm run build
     - run: utils/publish_all_packages.sh --release
 
-  # Runs when a person publishes the draft release that prepare-release created. To retry, re-run the job.
+  publish-trace-viewer:
+    name: "publish Trace Viewer to trace.playwright.dev"
+    needs: [check-minor-release, prepare-patch-release]
+    if: ${{ !cancelled() && (needs.check-minor-release.result == 'success' || needs.prepare-patch-release.result == 'success') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read  # This is required for actions/checkout to succeed
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ needs.prepare-patch-release.outputs.sha || github.sha }}
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: lts/*
+    - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      id: app-token
+      with:
+        client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}
+        private-key: ${{ secrets.PLAYWRIGHT_PRIVATE_KEY }}
+        repositories: trace.playwright.dev
+    - name: Deploy Stable
+      run: bash utils/build/deploy-trace-viewer.sh --stable
+      env:
+        GH_SERVICE_ACCOUNT_TOKEN: ${{ steps.app-token.outputs.token }}
+
+  # Runs when a person publishes the GitHub release. To retry, re-run the job.
   promote-npm:
     name: "move the npm dist-tag"
-    if: github.event_name == 'release' && github.event.release.author.login == 'github-actions[bot]' && github.repository == 'microsoft/playwright'
+    if: github.event_name == 'release' && github.repository == 'microsoft/playwright'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     permissions:

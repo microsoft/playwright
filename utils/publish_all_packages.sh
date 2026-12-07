@@ -76,9 +76,10 @@ fi
 # A successful `npm publish` only means the registry accepted the package: it goes live after npm
 # processes it, usually within 3 minutes, but playwright-core@1.65.0 took 110 minutes, during which
 # playwright@latest depended on a missing package. So the packages are published under
-# "<tag>-pending" and <tag> stays where it is: the promote-npm job of publish_release.yml moves it once
-# all of them are live, reading the list of published packages from npm-publish.json. For a patch
-# release, the promote-npm job of publish_manual.yml moves it when the GitHub release is published.
+# "<tag>-pending" and <tag> stays where it is. For next and beta, the promote-npm job of
+# publish_release.yml moves it once all of them are live, reading the list of published packages from
+# npm-publish.json. For latest, the promote-npm job of publish_manual.yml moves it when the GitHub
+# release is published.
 echo "==================== Publishing version ${VERSION} ================"
 node ./utils/workspace.js --ensure-consistent
 PACKAGE_PATHS=$(node ./utils/workspace.js --list-public-package-paths)
