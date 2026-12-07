@@ -105,6 +105,13 @@ export type Config = {
      * Relative paths are resolved against the config file's directory.
      */
     initScript?: string[];
+
+    /**
+     * Bind the browser, so that the Playwright dashboard and other Playwright clients,
+     * for example `playwright-cli attach`, can connect to it. Pass a string to bind the browser
+     * under that name, `true` uses the name of the MCP client. Defaults to false.
+     */
+    bind?: boolean | string;
   },
 
   /**

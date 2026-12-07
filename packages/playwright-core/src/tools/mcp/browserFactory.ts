@@ -24,7 +24,7 @@ import { testDebug } from './log';
 import { outputDir } from '../backend/context';
 import { IdleTimer, defaultIdleTimeout } from '../backend/idleTimer';
 import { createExtensionBrowser } from './extensionContextFactory';
-import { connectToBrowserAcrossVersions, descriptorEndpoint } from '../utils/connect';
+import { connectToBrowserAcrossVersions } from '../utils/connect';
 import { serverRegistry } from '../../serverRegistry';
 import { isExtensionURL, resolveExtensionURL } from './config';
 import { throwIfExecutableMissing } from '../utils/browserErrors';
@@ -41,7 +41,6 @@ import type { BrowserInfo } from '../../serverRegistry';
 export type BrowserWithInfo = {
   browser: playwrightTypes.Browser,
   browserInfo: BrowserInfo,
-  endpoint: string,
   ownership: 'attached' | 'own',
   idleTimer?: IdleTimer,
 };
@@ -51,7 +50,14 @@ export type BindOptions = {
   workspaceDir?: string,
 };
 
-export async function createBrowserWithInfo(config: FullConfig, clientInfo: ClientInfo, cliOptions: CLIOptions, bindOptions: BindOptions): Promise<BrowserWithInfo> {
+export function bindOptionsFromConfig(config: FullConfig, clientInfo: ClientInfo): BindOptions | undefined {
+  const bind = config.browser.bind;
+  if (!bind)
+    return undefined;
+  return { title: typeof bind === 'string' ? bind : clientInfo.clientName, workspaceDir: clientInfo.cwd };
+}
+
+export async function createBrowserWithInfo(config: FullConfig, clientInfo: ClientInfo, cliOptions: CLIOptions, bindOptions?: BindOptions): Promise<BrowserWithInfo> {
   const info = await createBrowser(config, clientInfo, cliOptions, bindOptions);
   info.idleTimer = createIdleTimer(config, info.ownership, () => info.browser.close().catch(() => {}));
   info.browser.once('disconnected', () => info.idleTimer?.dispose());
@@ -63,7 +69,7 @@ export function createIdleTimer(config: FullConfig, ownership: BrowserWithInfo['
   return idleTimeout ? new IdleTimer(idleTimeout, onIdle) : undefined;
 }
 
-async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOptions: CLIOptions, bindOptions: BindOptions): Promise<BrowserWithInfo> {
+async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOptions: CLIOptions, bindOptions: BindOptions | undefined): Promise<BrowserWithInfo> {
   if (config.browser.remoteEndpoint)
     return await createRemoteBrowser(config);
 
@@ -93,18 +99,15 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
     ownership = 'own';
   }
 
-  try {
-    const { endpoint } = await browser.bind(bindOptions.title, { workspaceDir: bindOptions.workspaceDir });
-    return { browser, browserInfo: browserInfo(browser, config), endpoint, ownership };
-  } catch (error) {
-    await browser.close().catch(() => {});
-    throw error;
+  if (bindOptions) {
+    try {
+      await browser.bind(bindOptions.title, { workspaceDir: bindOptions.workspaceDir });
+    } catch (error) {
+      await browser.close().catch(() => {});
+      throw error;
+    }
   }
-}
-
-export async function connectToBrowserEndpoint(config: FullConfig, browser: playwrightTypes.Browser, endpoint: string): Promise<playwrightTypes.Browser> {
-  const options = config.browser.remoteEndpoint ? remoteConnectOptions(config).options : {};
-  return await browser.browserType().connect(endpoint, options);
+  return { browser, browserInfo: browserInfo(browser, config), ownership };
 }
 
 export interface BrowserContextFactory {
@@ -173,6 +176,10 @@ async function createRemoteBrowser(config: FullConfig): Promise<BrowserWithInfo>
   const descriptor = await serverRegistry.find(endpoint);
   if (descriptor) {
     const browser = await connectToBrowserAcrossVersions(descriptor);
+    if (!config.browser.isolated && !browser.contexts().length) {
+      await browser.close().catch(() => {});
+      throw new Error('unable to connect to a browser that does not have any contexts');
+    }
     return {
       browser,
       browserInfo: {
@@ -181,7 +188,6 @@ async function createRemoteBrowser(config: FullConfig): Promise<BrowserWithInfo>
         launchOptions: descriptor.browser.launchOptions,
         userDataDir: descriptor.browser.userDataDir
       },
-      endpoint: descriptorEndpoint(descriptor),
       ownership: 'attached'
     };
   }
@@ -194,7 +200,7 @@ async function createRemoteBrowser(config: FullConfig): Promise<BrowserWithInfo>
   // created, so create one when attaching to such a server.
   if (!browser.contexts().length)
     await browser.newContext(config.browser.contextOptions);
-  return { browser, browserInfo: { ...browserInfo(browser, config), browserName: browser._browserName }, endpoint, ownership: 'attached' };
+  return { browser, browserInfo: { ...browserInfo(browser, config), browserName: browser._browserName }, ownership: 'attached' };
 }
 
 async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInfo): Promise<playwrightTypes.Browser> {

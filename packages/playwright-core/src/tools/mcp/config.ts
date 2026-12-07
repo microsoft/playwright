@@ -37,6 +37,7 @@ export type CLIOptions = {
   allowedHosts?: string[];
   allowedOrigins?: string[];
   allowUnrestrictedFileAccess?: boolean;
+  bind?: boolean | string;
   blockedOrigins?: string[];
   blockServiceWorkers?: boolean;
   browser?: string;
@@ -397,6 +398,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
       initPage: cliOptions.initPage,
       initScript: cliOptions.initScript,
       remoteEndpoint: cliOptions.endpoint,
+      bind: cliOptions.bind,
     },
     extension: cliOptions.extension,
     tabGroup: cliOptions.tabGroup === false ? false : undefined,
@@ -458,6 +460,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.allowedOrigins = semicolonSeparatedList(e.PLAYWRIGHT_MCP_ALLOWED_ORIGINS);
   options.allowUnrestrictedFileAccess = envToBoolean(e.PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS);
   options.background = envToBoolean(e.PLAYWRIGHT_MCP_BACKGROUND);
+  options.bind = envToBoolean(e.PLAYWRIGHT_MCP_BIND) ?? envToString(e.PLAYWRIGHT_MCP_BIND);
   options.sessionName = envToString(e.PLAYWRIGHT_MCP_SESSION_NAME);
   options.resumeSession = envToBoolean(e.PLAYWRIGHT_MCP_RESUME_SESSION);
   options.sessionColor = envToString(e.PLAYWRIGHT_MCP_SESSION_COLOR);
