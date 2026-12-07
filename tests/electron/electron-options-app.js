@@ -16,6 +16,6 @@ if (process.env.PWTEST_OPTION_IGNORE_HTTPS_ERRORS)
 app.on('window-all-closed', e => e.preventDefault());
 
 app.whenReady().then(() => {
-  const win = new BrowserWindow({ width: 800, height: 600, show: !process.env.PWTEST_ELECTRON_HEADLESS });
+  const win = new BrowserWindow({ width: 800, height: 600, show: !process.env.PWTEST_ELECTRON_HEADLESS, webPreferences: { backgroundThrottling: !process.env.PWTEST_ELECTRON_HEADLESS } });
   win.loadURL('about:blank');
 });

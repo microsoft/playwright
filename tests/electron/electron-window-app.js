@@ -5,7 +5,7 @@ app.whenReady().then(() => {
     width: 800,
     height: 600,
     show: !process.env.PWTEST_ELECTRON_HEADLESS,
-    webPreferences: { sandbox: true },
+    webPreferences: { sandbox: true, backgroundThrottling: !process.env.PWTEST_ELECTRON_HEADLESS },
   });
   win.loadURL('about:blank');
 })

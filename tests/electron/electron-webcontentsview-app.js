@@ -6,7 +6,7 @@ app.whenReady().then(async () => {
   const win = new BaseWindow({ width: 800, height: 600, show: !process.env.PWTEST_ELECTRON_HEADLESS });
   const viewHeight = 200;
   for (let i = 0; i < 3; i++) {
-    const view = new WebContentsView();
+    const view = new WebContentsView({ webPreferences: { backgroundThrottling: !process.env.PWTEST_ELECTRON_HEADLESS } });
     win.contentView.addChildView(view);
     view.setBounds({ x: 0, y: i * viewHeight, width: 800, height: viewHeight });
     const colors = ['#e74c3c', '#2ecc71', '#3498db'];

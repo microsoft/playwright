@@ -48,7 +48,10 @@ async function hidePopupWindows(app: ElectronApplication) {
     const handler = () => ({ action: 'allow' as const, overrideBrowserWindowOptions: { show: false } });
     for (const contents of webContents.getAllWebContents())
       contents.setWindowOpenHandler(handler);
-    app.on('web-contents-created', (event, contents) => contents.setWindowOpenHandler(handler));
+    app.on('web-contents-created', (event, contents) => {
+      contents.setWindowOpenHandler(handler);
+      contents.setBackgroundThrottling(false);
+    });
   });
 }
 
@@ -103,7 +106,7 @@ export const electronTest = baseTest
                 height: 600,
                 // Electron has no headless mode. A window that is not shown is the nearest equivalent.
                 show: !headless,
-                webPreferences: { sandbox: true },
+                webPreferences: { sandbox: true, backgroundThrottling: !headless },
               });
               void window.loadURL('about:blank');
             }, headless),
@@ -132,7 +135,8 @@ export const electronTest = baseTest
               ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
               ...options?.env,
               PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
-              // The app reads this when it creates its own windows. A fixture runs too late to hide them.
+              // The app reads this when it creates its own windows, to hide them and to turn off
+              // the background throttling. A fixture runs too late to do this.
               PWTEST_ELECTRON_HEADLESS: headless ? '1' : undefined,
             }),
           });
@@ -174,7 +178,8 @@ export const electronTest = baseTest
               // Prevents 'Electron Security Policy' console message.
               ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
               PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
-              // The app reads this when it creates its own windows. A fixture runs too late to hide them.
+              // The app reads this when it creates its own windows, to hide them and to turn off
+              // the background throttling. A fixture runs too late to do this.
               PWTEST_ELECTRON_HEADLESS: headless ? '1' : undefined,
             }),
           });

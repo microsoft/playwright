@@ -227,7 +227,7 @@ test('should expose function', async ({ launchElectronApp, newWindow }) => {
 test('should wait for first window', async ({ launchElectronApp, headless }) => {
   const electronApp = await launchElectronApp('electron-app-args.js');
   await electronApp.evaluate(({ BrowserWindow }, headless) => {
-    const window = new BrowserWindow({ width: 800, height: 600, show: !headless });
+    const window = new BrowserWindow({ width: 800, height: 600, show: !headless, webPreferences: { backgroundThrottling: !headless } });
     void window.loadURL('data:text/html,<title>Hello World!</title>');
   }, headless);
   const window = await electronApp.firstWindow();
