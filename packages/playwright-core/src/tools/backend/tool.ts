@@ -81,8 +81,10 @@ export function defineTabTool<Input extends z.Schema>(tool: TabTool<Input>): Too
         response.addError(context.config.skillMode
           ? modalStates.map(state => `${response.commandName ?? 'This command'} is blocked by an open ${state.description}; run ${state.clearedBy.skill} first.`).join('\n')
           : `Error: Tool "${tool.schema.name}" does not handle the modal state.`);
+      } else if (tool.clearsModalState) {
+        await tool.handle(tab, params, response, signal);
       } else {
-        return tool.handle(tab, params, response, signal);
+        await tab.raceAgainstModalStates(() => tool.handle(tab, params, response, signal));
       }
     },
   };

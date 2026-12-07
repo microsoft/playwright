@@ -58,6 +58,45 @@ test('alert dialog', async ({ client, server }) => {
   });
 });
 
+test('alert dialog opened by select option', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `<select onchange="alert('Selection')"><option>One</option><option>Two</option></select>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_select_option',
+    arguments: { target: 'select', values: ['Two'] },
+  })).toHaveResponse({
+    code: `await page.locator('select').selectOption('Two');`,
+    modalState: `- ["alert" dialog with message "Selection"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  })).toHaveResponse({
+    modalState: undefined,
+  });
+});
+
+test('alert dialog opened by hover', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `<button onmouseenter="alert('Hovered')">Button</button>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_hover',
+    arguments: { target: 'button' },
+  })).toHaveResponse({
+    code: `await page.locator('button').hover();`,
+    modalState: `- ["alert" dialog with message "Hovered"]: can be handled by browser_handle_dialog`,
+  });
+});
+
 test('two alert dialogs', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>
