@@ -167,7 +167,6 @@ jobs:
         bot-name: "chromium-roll-${{ matrix.distribution }}-${{ matrix.mode }}${{ matrix.channel && format('-{0}', matrix.channel) || '' }}"
       env:
         PWTEST_CHANNEL: ${{ matrix.channel }}
-        PWTEST_NO_WINDOW_MANAGER: ${{ matrix.mode == 'headed' && '1' || '' }}
 
   test_mac:
     name: ${{ matrix.runs-on }} ${{ matrix.mode }}

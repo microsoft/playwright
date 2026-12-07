@@ -427,19 +427,5 @@ for (const scenario of ['launch', 'connect'] as const) {
       expect(await page.evaluate(() => matchMedia('(prefers-color-scheme: light)').matches)).toBe(true);
       await verifyViewport(page, 600, 800);
     });
-
-    test('BC-088 should restore maximized viewport after reset', async ({ reusedContext, headless, isBidi }) => {
-      test.skip(headless || isBidi, 'maximized viewport requires a headed native browser');
-      test.skip(process.env.PWTEST_NO_WINDOW_MANAGER === '1', 'native maximization requires a window manager');
-      let context = await reusedContext({ viewport: 'maximized' });
-      let page = await context.newPage();
-      const viewportSize = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, screenWidth: screen.width, screenHeight: screen.height, deviceScaleFactor: devicePixelRatio }));
-      await page.setViewportSize({ width: 567, height: 345 });
-
-      context = await reusedContext({ viewport: 'maximized' });
-      page = context.pages()[0];
-      expect(page.viewportSize()).toBeNull();
-      expect(await page.evaluate(() => ({ width: innerWidth, height: innerHeight, screenWidth: screen.width, screenHeight: screen.height, deviceScaleFactor: devicePixelRatio }))).toEqual(viewportSize);
-    });
   });
 }

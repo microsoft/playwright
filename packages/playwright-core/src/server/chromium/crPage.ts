@@ -49,7 +49,7 @@ import type * as types from '../types';
 import type * as channels from '../channels';
 
 
-export type WindowBounds = { top?: number, left?: number, width?: number, height?: number, windowState?: Protocol.Browser.WindowState };
+export type WindowBounds = { top?: number, left?: number, width?: number, height?: number };
 
 // Browsers disallow these WebUI hosts in off-the-record profiles and redirect them to the original
 // profile, which crashes when the profile was created over CDP. Edge allows most of them in InPrivate.
@@ -118,7 +118,7 @@ export class CRPage implements PageDelegate {
     void this.updateRequestInterception();
     this._mainFrameSession = new FrameSession(this, client, targetId, null, undefined);
     this._sessions.set(targetId, this._mainFrameSession);
-    if (opener && browserContext._options.viewportMode !== 'none') {
+    if (opener && !browserContext._options.noDefaultViewport) {
       const features = opener._nextWindowOpenPopupFeatures.shift() || [];
       const viewportSize = helper.getViewportSizeFromWindowFeatures(features);
       if (viewportSize)
@@ -438,7 +438,6 @@ class FrameSession {
   private _firstNonInitialNavigationCommittedFulfill = () => {};
   private _firstNonInitialNavigationCommittedReject = (e: Error) => {};
   private _windowId: number | undefined;
-  private _windowState: Protocol.Browser.WindowState | undefined;
   // Marks the oopif session that remote -> local transition has happened in the parent.
   // See Target.detachedFromTarget handler for details.
   private _swappedIn = false;
@@ -518,10 +517,9 @@ class FrameSession {
 
   async _initialize(hasUIWindow: boolean) {
     const browserOptions = this._crPage._browserContext._browser.options;
-    const contextOptions = this._crPage._browserContext._options;
     if (!this._page.isStorageStatePage && hasUIWindow &&
       !this._crPage._browserContext._browser.isClank() &&
-      contextOptions.viewportMode !== 'none') {
+      !this._crPage._browserContext._options.noDefaultViewport) {
       try {
         const { windowId } = await this._client.send('Browser.getWindowForTarget');
         this._windowId = windowId;
@@ -598,22 +596,23 @@ class FrameSession {
         promises.push(this.exposePlaywrightBinding());
       if (this._isMainFrame())
         promises.push(this._client.send('Emulation.setFocusEmulationEnabled', { enabled: true }));
-      if (contextOptions.bypassCSP)
+      const options = this._crPage._browserContext._options;
+      if (options.bypassCSP)
         promises.push(this._client.send('Page.setBypassCSP', { enabled: true }));
-      if (contextOptions.ignoreHTTPSErrors || contextOptions.internalIgnoreHTTPSErrors)
+      if (options.ignoreHTTPSErrors || options.internalIgnoreHTTPSErrors)
         promises.push(this._client.send('Security.setIgnoreCertificateErrors', { ignore: true }));
       if (this._isMainFrame())
         promises.push(this._updateViewport());
-      if (contextOptions.hasTouch)
+      if (options.hasTouch)
         promises.push(this._client.send('Emulation.setTouchEmulationEnabled', { enabled: true }));
-      if (contextOptions.javaScriptEnabled === false)
+      if (options.javaScriptEnabled === false)
         promises.push(this._client.send('Emulation.setScriptExecutionDisabled', { value: true }));
-      if (contextOptions.userAgent || contextOptions.locale)
+      if (options.userAgent || options.locale)
         promises.push(this._updateUserAgent());
-      if (contextOptions.locale)
-        promises.push(emulateLocale(this._client, contextOptions.locale));
-      if (contextOptions.timezoneId)
-        promises.push(emulateTimezone(this._client, contextOptions.timezoneId));
+      if (options.locale)
+        promises.push(emulateLocale(this._client, options.locale));
+      if (options.timezoneId)
+        promises.push(emulateTimezone(this._client, options.timezoneId));
       if (!browserOptions.headful && !skipDefaultOverrides)
         promises.push(this._setDefaultFontFamilies(this._client));
       // The override is page-wide and must not be cleared when an OOPIF session detaches.
@@ -1086,16 +1085,8 @@ class FrameSession {
     assert(this._isMainFrame());
     const options = this._crPage._browserContext._options;
     const emulatedSize = this._page.emulatedSize();
-    if (!emulatedSize) {
-      if (options.viewportMode === 'maximized') {
-        if (this._metricsOverride)
-          await this._client.send('Emulation.clearDeviceMetricsOverride');
-        this._metricsOverride = undefined;
-        if (!preserveWindowBoundaries && this._windowId && this._windowState !== 'maximized')
-          await this.setWindowBounds({ windowState: 'maximized' });
-      }
+    if (!emulatedSize)
       return;
-    }
     const viewportSize = emulatedSize.viewport;
     const screenSize = emulatedSize.screen;
     const isLandscape = screenSize.width > screenSize.height;
@@ -1115,8 +1106,6 @@ class FrameSession {
       return;
     const promises = [];
     if (!preserveWindowBoundaries && this._windowId) {
-      if (this._windowState === 'maximized')
-        await this.setWindowBounds({ windowState: 'normal' });
       let insets = { width: 0, height: 0 };
       const browser = this._crPage._browserContext._browser;
       const platform = browser._platform();
@@ -1159,13 +1148,10 @@ class FrameSession {
   }
 
   async setWindowBounds(bounds: WindowBounds) {
-    const result = await this._client.send('Browser.setWindowBounds', {
+    return await this._client.send('Browser.setWindowBounds', {
       windowId: this._windowId!,
       bounds
     });
-    if (bounds.windowState)
-      this._windowState = bounds.windowState;
-    return result;
   }
 
   async _updateEmulateMedia(): Promise<void> {
