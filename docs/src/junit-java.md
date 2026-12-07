@@ -1,6 +1,6 @@
 ---
 id: junit
-title: "JUnit (experimental)"
+title: "JUnit"
 ---
 
 ## Introduction

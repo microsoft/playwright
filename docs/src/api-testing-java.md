@@ -375,7 +375,7 @@ public class TestGitHubAPI {
 }
 ```
 
-See experimental [JUnit integration](./junit.md) to automatically initialize Playwright objects and more.
+See [JUnit integration](./junit.md) to automatically initialize Playwright objects and more.
 
 ## Prepare server state via API calls
 
