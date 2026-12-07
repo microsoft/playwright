@@ -24533,7 +24533,7 @@ export interface WebStorage {
  * ```
  *
  * **Supported Electron versions are:**
- * - v21+
+ * - v32+
  *
  * **Known issues:**
  *
