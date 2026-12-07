@@ -48,7 +48,7 @@ export type WSServerDelegate = {
   onUpgrade: (request: http.IncomingMessage, socket: stream.Duplex) => { error: string } | undefined;
   onConnection: (request: http.IncomingMessage, url: URL, ws: WebSocket, id: string) => WSConnection | undefined;
   isAllowedPathname: (pathname: string) => boolean;
-  validateHostOnUpgrade?: boolean;
+  skipHostCheckOnUpgrade?: boolean;
 };
 
 export class WSServer {
@@ -108,7 +108,7 @@ export class WSServer {
         socket.destroy();
         return;
       }
-      const hostAllowed = !this._delegate.validateHostOnUpgrade || isAllowedHost(request, this._allowedHosts);
+      const hostAllowed = !!this._delegate.skipHostCheckOnUpgrade || isAllowedHost(request, this._allowedHosts);
       if (!hostAllowed || !this._isAllowedOrigin(request.headers.origin)) {
         socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
         socket.destroy();

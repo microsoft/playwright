@@ -42,7 +42,6 @@ export class PlaywrightWebSocketServer {
       onUpgrade: () => undefined,
       onHeaders: () => {},
       isAllowedPathname: pathname => pathname === this._path,
-      validateHostOnUpgrade: true,
       onConnection: (request, url, ws, id) => {
         debugLogger.log('server', `[${id}] ws client connected`);
         return new PlaywrightConnection(

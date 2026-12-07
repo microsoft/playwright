@@ -79,6 +79,8 @@ export class PlaywrightServer {
 
       isAllowedPathname: pathname => pathname === this._options.path,
 
+      skipHostCheckOnUpgrade: true,
+
       onHeaders: headers => {
         if (process.env.PWTEST_SERVER_WS_HEADERS)
           headers.push(process.env.PWTEST_SERVER_WS_HEADERS!);
