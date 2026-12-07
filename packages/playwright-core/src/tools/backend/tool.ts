@@ -64,7 +64,7 @@ export type TabTool<Input extends z.Schema = z.Schema> = {
   skillOnly?: boolean;
   schema: ToolSchema<Input>;
   clearsModalState?: ModalState['type'];
-  handle: (tab: Tab, params: z.output<Input>, response: Response, signal?: AbortSignal) => Promise<void>;
+  handle: (tab: Tab, params: z.output<Input>, response: Response, signal: AbortSignal) => Promise<void>;
 };
 
 export function defineTabTool<Input extends z.Schema>(tool: TabTool<Input>): Tool<Input> {
@@ -73,19 +73,27 @@ export function defineTabTool<Input extends z.Schema>(tool: TabTool<Input>): Too
     handle: async (context, params, response, signal) => {
       const tab = await context.ensureTab();
       const modalStates = tab.modalStates();
-      if (tool.clearsModalState && !modalStates.some(state => state.type === tool.clearsModalState)) {
-        response.addError(context.config.skillMode
-          ? `${response.commandName ?? 'This command'} requires an open ${tool.clearsModalState === 'dialog' ? 'dialog' : 'file chooser'}.`
-          : `Error: The tool "${tool.schema.name}" can only be used when there is related modal state present.`);
-      } else if (!tool.clearsModalState && modalStates.length) {
+      const controller = new AbortController();
+      const handlerSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+      if (tool.clearsModalState) {
+        if (modalStates.some(state => state.type === tool.clearsModalState)) {
+          await tool.handle(tab, params, response, handlerSignal);
+        } else {
+          response.addError(context.config.skillMode
+            ? `${response.commandName ?? 'This command'} requires an open ${tool.clearsModalState === 'dialog' ? 'dialog' : 'file chooser'}.`
+            : `Error: The tool "${tool.schema.name}" can only be used when there is related modal state present.`);
+        }
+        return;
+      }
+      if (modalStates.length) {
         response.addError(context.config.skillMode
           ? modalStates.map(state => `${response.commandName ?? 'This command'} is blocked by an open ${state.description}; run ${state.clearedBy.skill} first.`).join('\n')
           : `Error: Tool "${tool.schema.name}" does not handle the modal state.`);
-      } else if (tool.clearsModalState) {
-        await tool.handle(tab, params, response, signal);
-      } else {
-        await tab.raceAgainstModalStates(() => tool.handle(tab, params, response, signal));
+        return;
       }
+      await tab.raceAgainstModalStates(() => tool.handle(tab, params, response, handlerSignal));
+      if (tab.modalStates().length)
+        controller.abort();
     },
   };
 }

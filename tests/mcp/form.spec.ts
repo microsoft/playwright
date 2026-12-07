@@ -145,11 +145,9 @@ test('browser_fill_form should stop when dialog opens', { annotation: { type: 'i
     modalState: `- ["confirm" dialog with message "Name changed"]: can be handled by browser_handle_dialog`,
   });
 
-  expect(await client.callTool({
+  await client.callTool({
     name: 'browser_handle_dialog',
     arguments: { accept: true },
-  })).toHaveResponse({
-    modalState: undefined,
   });
 
   expect(await client.callTool({

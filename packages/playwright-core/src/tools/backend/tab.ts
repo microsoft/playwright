@@ -569,7 +569,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return this._modalStates.some(state => state.type === 'dialog');
   }
 
-  async raceAgainstModalStates(action: () => Promise<unknown>): Promise<ModalState[]> {
+  async raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
     if (this.modalStates().length)
       return this.modalStates();
 

@@ -61,12 +61,11 @@ const pressSequentially = defineTabTool({
     type: 'input',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, params, response, signal) => {
     response.addCode(`// Press ${params.text}`);
     response.addCode(`await page.keyboard.type(${escapeWithQuotes(params.text)});`);
-    const modalStates = await tab.raceAgainstModalStates(() => tab.page.keyboard.type(params.text));
-    if (modalStates.length)
-      return;
+    await tab.page.keyboard.type(params.text);
+    signal.throwIfAborted();
     if (params.submit) {
       response.addCode(`await page.keyboard.press('Enter');`);
       response.setIncludeSnapshot();
@@ -93,23 +92,20 @@ const type = defineTabTool({
     type: 'input',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, params, response, signal) => {
     const { locator, resolved, selector } = await tab.targetLocator(params);
     const secret = tab.context.lookupSecret(params.text);
 
     const action = async () => {
-      const modalStates = await tab.raceAgainstModalStates(async () => {
-        if (params.slowly) {
-          response.setIncludeSnapshot();
-          response.addCode(`await page.${resolved}.pressSequentially(${secret.code});`);
-          await locator.pressSequentially(secret.value, tab.actionTimeoutOptions);
-        } else {
-          response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${params.text}` : params.text });
-          await locator.fill(secret.value, tab.actionTimeoutOptions);
-        }
-      });
-      if (modalStates.length)
-        return;
+      if (params.slowly) {
+        response.setIncludeSnapshot();
+        response.addCode(`await page.${resolved}.pressSequentially(${secret.code});`);
+        await locator.pressSequentially(secret.value, tab.actionTimeoutOptions);
+      } else {
+        response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${params.text}` : params.text });
+        await locator.fill(secret.value, tab.actionTimeoutOptions);
+      }
+      signal.throwIfAborted();
 
       if (params.submit) {
         response.setIncludeSnapshot();

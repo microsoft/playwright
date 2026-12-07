@@ -36,24 +36,21 @@ const fillForm = defineTabTool({
     type: 'input',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, params, response, signal) => {
     for (const field of params.fields) {
+      signal.throwIfAborted();
       const { locator, selector } = await tab.targetLocator({ element: field.name, target: field.target });
-      const modalStates = await tab.raceAgainstModalStates(async () => {
-        if (field.type === 'textbox' || field.type === 'slider') {
-          const secret = tab.context.lookupSecret(field.value);
-          response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
-          await locator.fill(secret.value, tab.actionTimeoutOptions);
-        } else if (field.type === 'checkbox' || field.type === 'radio') {
-          response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
-          await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
-        } else if (field.type === 'combobox') {
-          response.addAction({ name: 'select', selector, options: [field.value] });
-          await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
-        }
-      });
-      if (modalStates.length)
-        return;
+      if (field.type === 'textbox' || field.type === 'slider') {
+        const secret = tab.context.lookupSecret(field.value);
+        response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
+        await locator.fill(secret.value, tab.actionTimeoutOptions);
+      } else if (field.type === 'checkbox' || field.type === 'radio') {
+        response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
+        await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
+      } else if (field.type === 'combobox') {
+        response.addAction({ name: 'select', selector, options: [field.value] });
+        await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
+      }
     }
   },
 });
