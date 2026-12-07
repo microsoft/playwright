@@ -1,7 +1,7 @@
 ---
 name: playwright-test-results
 description: Query Playwright CI test results from the aggregated DuckDB database. Answers questions about flaky tests, failure rates, slow tests, and per-run/SHA/PR results without hunting through GitHub artifacts.
-user_invocable: true
+user-invocable: true
 ---
 
 # Playwright Test Results (DuckDB)
