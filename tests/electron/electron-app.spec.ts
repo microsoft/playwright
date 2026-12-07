@@ -224,12 +224,12 @@ test('should expose function', async ({ launchElectronApp, newWindow }) => {
   expect(await page.evaluate(() => window['result'])).toBe(42);
 });
 
-test('should wait for first window', async ({ launchElectronApp, headless }) => {
+test('should wait for first window', async ({ launchElectronApp }) => {
   const electronApp = await launchElectronApp('electron-app-args.js');
-  await electronApp.evaluate(({ BrowserWindow }, headless) => {
-    const window = new BrowserWindow({ width: 800, height: 600, show: !headless, webPreferences: { backgroundThrottling: !headless } });
+  await electronApp.evaluate(({ BrowserWindow }) => {
+    const window = new BrowserWindow({ width: 800, height: 600 });
     void window.loadURL('data:text/html,<title>Hello World!</title>');
-  }, headless);
+  });
   const window = await electronApp.firstWindow();
   expect(await window.title()).toBe('Hello World!');
 });

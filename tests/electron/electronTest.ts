@@ -42,19 +42,6 @@ type LocalWorkerFixtures = PageWorkerFixtures & {
   packagedElectron: { executablePath: string, appDir: string };
 };
 
-// Electron creates the windows for popups by itself. Do not show them in the headless mode.
-async function hidePopupWindows(app: ElectronApplication) {
-  await app.evaluate(({ app, webContents }) => {
-    const handler = () => ({ action: 'allow' as const, overrideBrowserWindowOptions: { show: false } });
-    for (const contents of webContents.getAllWebContents())
-      contents.setWindowOpenHandler(handler);
-    app.on('web-contents-created', (event, contents) => {
-      contents.setWindowOpenHandler(handler);
-      contents.setBackgroundThrottling(false);
-    });
-  });
-}
-
 export const electronTest = baseTest
     .extend<TraceViewerFixtures>(traceViewerFixtures)
     .extend<LocalFixtures, LocalWorkerFixtures>({
@@ -79,7 +66,7 @@ export const electronTest = baseTest
         await removeFolders(dirs);
       },
 
-      sharedApp: [async ({ headless }, use) => {
+      sharedApp: [async ({}, use) => {
         const userDataDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-'));
         const app = await electron.launch({
           args: [path.join(__dirname, 'electron-app.js')],
@@ -89,27 +76,23 @@ export const electronTest = baseTest
             PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
           }),
         });
-        if (headless)
-          await hidePopupWindows(app);
         await use(app);
         await app.close();
         await removeFolders([userDataDir]);
       }, { scope: 'worker' }],
 
-      newWindow: async ({ headless }, use) => {
+      newWindow: async ({}, use) => {
         await use(async (app: ElectronApplication) => {
           const [page] = await Promise.all([
             app.waitForEvent('window'),
-            app.evaluate(({ BrowserWindow }, headless) => {
+            app.evaluate(({ BrowserWindow }) => {
               const window = new BrowserWindow({
                 width: 800,
                 height: 600,
-                // Electron has no headless mode. A window that is not shown is the nearest equivalent.
-                show: !headless,
-                webPreferences: { sandbox: true, backgroundThrottling: !headless },
+                webPreferences: { sandbox: true },
               });
               void window.loadURL('about:blank');
-            }, headless),
+            }),
           ]);
           return page;
         });
@@ -123,7 +106,7 @@ export const electronTest = baseTest
         await sharedApp.context().clearCookies();
       },
 
-      launchElectronApp: async ({ createUserDataDir, headless }, use) => {
+      launchElectronApp: async ({ createUserDataDir }, use) => {
         const apps: ElectronApplication[] = [];
         const userDataDir = await createUserDataDir();
         await use(async (appFile: string, args: string[] = [], options?: Parameters<Electron['launch']>[0]) => {
@@ -135,14 +118,9 @@ export const electronTest = baseTest
               ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
               ...options?.env,
               PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
-              // The app reads this when it creates its own windows, to hide them and to turn off
-              // the background throttling. A fixture runs too late to do this.
-              PWTEST_ELECTRON_HEADLESS: headless ? '1' : undefined,
             }),
           });
           apps.push(app);
-          if (headless)
-            await hidePopupWindows(app);
           return app;
         });
         for (const app of apps)
@@ -166,7 +144,7 @@ export const electronTest = baseTest
         await removeFolders([tmpDir]);
       }, { scope: 'worker' }],
 
-      launchPackagedElectronApp: async ({ packagedElectron, createUserDataDir, headless }, use) => {
+      launchPackagedElectronApp: async ({ packagedElectron, createUserDataDir }, use) => {
         const apps: ElectronApplication[] = [];
         const userDataDir = await createUserDataDir();
         await use(async (appFolder: string) => {
@@ -178,14 +156,9 @@ export const electronTest = baseTest
               // Prevents 'Electron Security Policy' console message.
               ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
               PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
-              // The app reads this when it creates its own windows, to hide them and to turn off
-              // the background throttling. A fixture runs too late to do this.
-              PWTEST_ELECTRON_HEADLESS: headless ? '1' : undefined,
             }),
           });
           apps.push(app);
-          if (headless)
-            await hidePopupWindows(app);
           return app;
         });
         for (const app of apps)
