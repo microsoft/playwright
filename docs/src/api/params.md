@@ -1328,6 +1328,18 @@ Firefox user preferences. Learn more about the Firefox user preferences at
 
 You can also provide a path to a custom [`policies.json` file](https://mozilla.github.io/policy-templates/) via `PLAYWRIGHT_FIREFOX_POLICIES_JSON` environment variable.
 
+## js-python-browser-option-webkit-settings
+* langs: js, python
+- `webkitSettings` <[Object]<[string], [string]|[float]|[boolean]>>
+
+Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference names with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all contexts in the browser.  The available preferences and their effects depend on the platform and WebKit version.  WebKit or Playwright can override them during page initialization.
+
+## csharp-java-browser-option-webkit-settings
+* langs: csharp, java
+- `webkitSettings` <[Object]<[string], [any]>>
+
+Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference names with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all contexts in the browser.  The available preferences and their effects depend on the platform and WebKit version.  WebKit or Playwright can override them during page initialization.
+
 ## browser-option-logger
 * langs: js
 * deprecated: The logs received by the logger are incomplete. Please use tracing instead.

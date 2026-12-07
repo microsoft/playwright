@@ -1056,6 +1056,7 @@ scheme.BrowserTypeLaunchParams = tObject({}, {
   artifactsDir: tString,
   chromiumSandbox: tBoolean,
   firefoxUserPrefs: tAny,
+  webkitSettings: tAny,
   cdpPort: tInt,
   slowMo: tFloat,
 });
@@ -1087,6 +1088,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
   artifactsDir: tString,
   chromiumSandbox: tBoolean,
   firefoxUserPrefs: tAny,
+  webkitSettings: tAny,
   cdpPort: tInt,
   viewport: tObject({
     width: tInt,
