@@ -97,6 +97,25 @@ test('alert dialog opened by hover', { annotation: { type: 'issue', description:
   });
 });
 
+test('alert dialog opened by drag', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <div id="source" style="width: 100px; height: 100px; background: red" onmousedown="alert('Dragging')">Source</div>
+    <div id="target" style="width: 100px; height: 100px; background: blue">Target</div>
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_drag',
+    arguments: { startTarget: '#source', endTarget: '#target' },
+  })).toHaveResponse({
+    code: `await page.locator('#source').dragTo(page.locator('#target'));`,
+    modalState: `- ["alert" dialog with message "Dragging"]: can be handled by browser_handle_dialog`,
+  });
+});
+
 test('two alert dialogs', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>

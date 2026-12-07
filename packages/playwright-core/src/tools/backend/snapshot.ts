@@ -120,11 +120,11 @@ const drag = defineTabTool({
       { target: params.endTarget, element: params.endElement },
     ]);
 
+    response.addCode(`await page.${start.resolved}.dragTo(page.${end.resolved});`);
+
     await tab.waitForCompletion(async () => {
       await start.locator.dragTo(end.locator, tab.actionTimeoutOptions);
     });
-
-    response.addCode(`await page.${start.resolved}.dragTo(page.${end.resolved});`);
   },
 });
 
