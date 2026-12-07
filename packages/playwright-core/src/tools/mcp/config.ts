@@ -37,6 +37,7 @@ export type CLIOptions = {
   allowedHosts?: string[];
   allowedOrigins?: string[];
   allowUnrestrictedFileAccess?: boolean;
+  bind?: boolean;
   blockedOrigins?: string[];
   blockServiceWorkers?: boolean;
   browser?: string;
@@ -173,6 +174,7 @@ export async function resolveCLIConfigForCLI(daemonProfilesDir: string, sessionN
   }
 
   const daemonOverrides = configFromCLIOptions({
+    bind: true,
     endpoint: options.endpoint,
     cdpEndpoint: options.cdp,
     config: options.config,
@@ -387,6 +389,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
   const config: Config = {
     browser: {
       browserName,
+      bind: cliOptions.bind,
       isolated: cliOptions.isolated,
       userDataDir: cliOptions.userDataDir,
       launchOptions,
@@ -458,6 +461,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.allowedOrigins = semicolonSeparatedList(e.PLAYWRIGHT_MCP_ALLOWED_ORIGINS);
   options.allowUnrestrictedFileAccess = envToBoolean(e.PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS);
   options.background = envToBoolean(e.PLAYWRIGHT_MCP_BACKGROUND);
+  options.bind = envToBoolean(e.PLAYWRIGHT_MCP_BIND);
   options.sessionName = envToString(e.PLAYWRIGHT_MCP_SESSION_NAME);
   options.resumeSession = envToBoolean(e.PLAYWRIGHT_MCP_RESUME_SESSION);
   options.sessionColor = envToString(e.PLAYWRIGHT_MCP_SESSION_COLOR);

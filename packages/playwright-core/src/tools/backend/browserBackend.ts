@@ -45,6 +45,13 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
   private _browserContext: playwright.BrowserContext;
   private _disposeCallback: (() => Promise<void>) | undefined;
   private _idleTimer: IdleTimer | undefined;
+  private _markDisconnected = () => {
+    if (this._disconnected)
+      return;
+    backendDebug('browser disconnected');
+    this._disconnected = true;
+    this.emit('disconnected');
+  };
 
   constructor(config: ContextConfig, browserContext: playwright.BrowserContext, tools: Tool[], options: BrowserBackendOptions = {}) {
     super();
@@ -53,15 +60,8 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     this._browserContext = browserContext;
     this._disposeCallback = options.dispose;
     this._idleTimer = options.idleTimer;
-    const markDisconnected = () => {
-      if (this._disconnected)
-        return;
-      backendDebug('browser disconnected');
-      this._disconnected = true;
-      this.emit('disconnected');
-    };
-    this._browserContext.once('close', markDisconnected);
-    this._browserContext.browser()?.once('disconnected', markDisconnected);
+    this._browserContext.once('close', this._markDisconnected);
+    this._browserContext.browser()?.once('disconnected', this._markDisconnected);
   }
 
   async initialize(clientInfo: ClientInfo): Promise<void> {
@@ -84,6 +84,8 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     this._disposed = true;
     await this._context?.dispose().catch(e => debug('pw:tools:error')(e));
     await this._disposeCallback?.().catch(e => debug('pw:tools:error')(e));
+    this._browserContext.off('close', this._markDisconnected);
+    this._browserContext.browser()?.off('disconnected', this._markDisconnected);
   }
 
   async callTool(name: string, rawArguments: mcpServer.CallToolRequest['params']['arguments'] & { _meta?: Record<string, any> } = {}, signal?: AbortSignal): Promise<mcpServer.CallToolResult> {

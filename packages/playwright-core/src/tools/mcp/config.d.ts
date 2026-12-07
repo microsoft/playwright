@@ -41,6 +41,12 @@ export type Config = {
     browserName?: 'chromium' | 'firefox' | 'webkit';
 
     /**
+     * Bind the browser to a local endpoint for dashboard access and connections from other clients.
+     * Defaults to false.
+     */
+    bind?: boolean;
+
+    /**
      * Keep the browser profile in memory, do not save it to disk.
      */
     isolated?: boolean;

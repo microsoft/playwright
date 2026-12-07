@@ -41,7 +41,7 @@ import type { BrowserInfo } from '../../serverRegistry';
 export type BrowserWithInfo = {
   browser: playwrightTypes.Browser,
   browserInfo: BrowserInfo,
-  endpoint: string,
+  endpoint?: string,
   ownership: 'attached' | 'own',
   idleTimer?: IdleTimer,
 };
@@ -94,7 +94,7 @@ async function createBrowser(config: FullConfig, clientInfo: ClientInfo, cliOpti
   }
 
   try {
-    const { endpoint } = await browser.bind(bindOptions.title, { workspaceDir: bindOptions.workspaceDir });
+    const endpoint = config.browser.bind ? (await browser.bind(bindOptions.title, { workspaceDir: bindOptions.workspaceDir })).endpoint : undefined;
     return { browser, browserInfo: browserInfo(browser, config), endpoint, ownership };
   } catch (error) {
     await browser.close().catch(() => {});

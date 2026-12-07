@@ -36,6 +36,7 @@ export function decorateMCPCommand(command: Command) {
       .option('--allowed-hosts <hosts...>', 'comma-separated list of hosts this server is allowed to serve from. Defaults to localhost, loopback IPs and the host passed via --host; other hosts must be listed explicitly. Pass \'*\' to disable the host check.', commaSeparatedList)
       .option('--allowed-origins <origins>', 'semicolon-separated list of TRUSTED origins to allow the browser to request. Default is to allow all.\nImportant: *does not* serve as a security boundary and *does not* affect redirects. ', semicolonSeparatedList)
       .option('--allow-unrestricted-file-access', 'allow access to files outside of the workspace roots. Also allows unrestricted access to file:// URLs. By default access to file system is restricted to workspace root directories (or cwd if no roots are configured) only, and navigation to file:// URLs is blocked.')
+      .option('--bind', 'bind the browser to a local endpoint for dashboard access and connections from other clients. Disabled by default.')
       .option('--blocked-origins <origins>', 'semicolon-separated list of origins to block the browser from requesting. Blocklist is evaluated before allowlist. If used without the allowlist, requests not matching the blocklist are still allowed.\nImportant: *does not* serve as a security boundary and *does not* affect redirects.', semicolonSeparatedList)
       .option('--block-service-workers', 'block service workers')
       .option('--browser <browser>', 'browser or chrome channel to use, possible values: chrome, firefox, webkit, msedge.')
@@ -144,7 +145,7 @@ export function decorateMCPCommand(command: Command) {
               if (shared) {
                 testDebug('connect to shared browser');
                 info = shared;
-                browser = await connectToBrowserEndpoint(config, shared.browser, shared.endpoint);
+                browser = shared.endpoint ? await connectToBrowserEndpoint(config, shared.browser, shared.endpoint) : shared.browser;
               } else {
                 const count = (clientNameCounters.get(clientInfo.clientName) ?? 0) + 1;
                 clientNameCounters.set(clientInfo.clientName, count);
@@ -164,7 +165,8 @@ export function decorateMCPCommand(command: Command) {
               browserContext = config.browser.isolated ? await browser.newContext(config.browser.contextOptions) : browser.contexts()[0] ?? await browser.newContext(config.browser.contextOptions);
             } catch (error) {
               clientCount--;
-              await browser.close().catch(() => { });
+              if (browser !== shared?.browser)
+                await browser.close().catch(() => { });
               throw error;
             }
 
@@ -188,7 +190,8 @@ export function decorateMCPCommand(command: Command) {
                   } else {
                     testDebug('disconnect from shared browser');
                   }
-                  await browser.close().catch(() => { });
+                  if (browser !== shared?.browser)
+                    await browser.close().catch(() => { });
                   return;
                 }
 

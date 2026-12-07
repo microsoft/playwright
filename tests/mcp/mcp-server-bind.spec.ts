@@ -16,16 +16,34 @@
 
 import { test, expect } from './cli-fixtures';
 
-test('browser started by MCP is bound to server registry', async ({ startClient, cli, cliEnv, server }) => {
-  const { client } = await startClient({
-    clientName: 'My Agent',
-    env: cliEnv,
-  });
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  });
+test('browser started by MCP is only bound when opted in', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1884' },
+}, async ({ startClient, cli, cliEnv, server }) => {
+  for (const [index, options] of [
+    {},
+    { args: ['--isolated'] },
+    { args: ['--bind'] },
+    { config: { browser: { bind: true } } },
+    { env: { PLAYWRIGHT_MCP_BIND: '1' } },
+  ].entries()) {
+    const clientName = `My Agent ${index}`;
+    const { client } = await startClient({
+      ...options,
+      clientName,
+      env: { ...cliEnv, ...options.env },
+    });
+    expect(await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })).toHaveResponse({
+      snapshot: expect.stringContaining('Hello, world!'),
+    });
 
-  const { output } = await cli('list', '--all');
-  expect(output).toContain('My Agent');
+    const { output } = await cli('list', '--all');
+    if (index < 2)
+      expect(output).not.toContain(clientName);
+    else
+      expect(output).toContain(clientName);
+    await client.close();
+  }
 });

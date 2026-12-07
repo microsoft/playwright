@@ -103,6 +103,7 @@ type LonghandType = 'string' | 'number' | 'boolean' | 'string[]' | 'size';
 const longhandTypes: Record<string, LonghandType> = {
   // browser direct
   'browser.browserName': 'string',
+  'browser.bind': 'boolean',
   'browser.isolated': 'boolean',
   'browser.userDataDir': 'string',
   'browser.cdpEndpoint': 'string',
