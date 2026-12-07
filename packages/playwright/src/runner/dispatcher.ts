@@ -625,6 +625,7 @@ class JobDispatcher {
       entries: this.job.tests.map(test => {
         return { testId: test.id, retry: test.results.length, planAnnotations: test._planAnnotations };
       }),
+      locks: this.job.locks,
     };
     worker.runTestGroup(runPayload);
 

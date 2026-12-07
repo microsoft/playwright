@@ -2748,6 +2748,18 @@ export interface TestInfo {
   line: number;
 
   /**
+   * Locks that are held while the test runs. Learn more about [test locks](https://playwright.dev/docs/test-parallel#test-locks).
+   *
+   * The list includes the locks declared for the test, on the test itself and on enclosing scopes. It can also include
+   * locks that the test does not declare:
+   * - locks declared for other tests that run in the same worker job, for example other tests in the same file when
+   *   [testConfig.fullyParallel](https://playwright.dev/docs/api/class-testconfig#test-config-fully-parallel) is off;
+   * - the built-in `-exclusive-` lock, when the test is retried with the `'isolated'`
+   *   [testConfig.retryStrategy](https://playwright.dev/docs/api/class-testconfig#test-config-retry-strategy).
+   */
+  locks: Array<string>;
+
+  /**
    * Absolute path to the output directory for this specific test run. Each test run gets its own directory so they
    * cannot conflict.
    */

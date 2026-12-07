@@ -147,6 +147,7 @@ export type TestEntry = {
 export type RunPayload = {
   file: string;
   entries: TestEntry[];
+  locks: string[];
 };
 
 export type DonePayload = {

@@ -287,3 +287,98 @@ test('should retry tests with the exclusive lock in isolation', { annotation: { 
   const conflicts: [string, string][] = [['test1-0', 'test2'], ['test1-0', 'test3'], ['test1-1', 'test2'], ['test1-1', 'test3']];
   expect(conflictingOverlaps(result.outputLines, conflicts)).toEqual([]);
 });
+
+const issue44570 = { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44570' } };
+
+test('should have empty testInfo.locks when no locks are held', issue44570, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test1', async ({}, testInfo) => {
+        expect(testInfo.locks).toEqual([]);
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(1);
+});
+
+test('should expose declared locks on testInfo.locks', issue44570, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default { fullyParallel: true };
+    `,
+    'a.test.ts': `
+      import { test as base, expect } from '@playwright/test';
+      const test = base.extend<{ fixtureLocks: string[] }>({
+        fixtureLocks: async ({}, use, testInfo) => {
+          await use(testInfo.locks);
+        },
+      });
+      test('test1', { lock: '-exclusive-' }, async ({ fixtureLocks }, testInfo) => {
+        expect(testInfo.locks).toEqual(['-exclusive-']);
+        expect(fixtureLocks).toEqual(['-exclusive-']);
+      });
+      test.describe('suite', { lock: 'suite-lock' }, () => {
+        test.describe.configure({ lock: ['configured-lock', 'suite-lock'] });
+        test('test2', { lock: ['test-lock', 'configured-lock'] }, async ({}, testInfo) => {
+          expect([...testInfo.locks].sort()).toEqual(['configured-lock', 'suite-lock', 'test-lock']);
+        });
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(2);
+});
+
+test('should expose locks of other tests in the same job on testInfo.locks', issue44570, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test1', async ({}, testInfo) => {
+        expect(testInfo.locks).toEqual(['shared']);
+      });
+      test('test2', { lock: 'shared' }, async ({}, testInfo) => {
+        expect(testInfo.locks).toEqual(['shared']);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(2);
+});
+
+test('should expose the exclusive lock of an isolated retry on testInfo.locks', issue44570, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default { retries: 1, retryStrategy: 'isolated' };
+    `,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test1', async ({}, testInfo) => {
+        console.log('\\n%%retry' + testInfo.retry + ':' + JSON.stringify(testInfo.locks));
+        expect(testInfo.retry).toBe(1);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.flaky).toBe(1);
+  expect(result.outputLines).toEqual(['retry0:[]', 'retry1:["-exclusive-"]']);
+});
+
+test('should expose testInfo.locks in beforeAll and afterAll hooks', issue44570, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test.beforeAll(async ({}, testInfo) => {
+        console.log('\\n%%beforeAll:' + JSON.stringify(testInfo.locks));
+      });
+      test.afterAll(async ({}, testInfo) => {
+        console.log('\\n%%afterAll:' + JSON.stringify(testInfo.locks));
+      });
+      test('test1', { lock: 'shared' }, async () => {});
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(1);
+  expect(result.outputLines).toEqual(['beforeAll:["shared"]', 'afterAll:["shared"]']);
+});

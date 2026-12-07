@@ -114,7 +114,7 @@ export class WorkerMain extends ProcessRunner {
         return;
       }
       // Ignore top-level errors, they are already inside TestInfo.errors.
-      const fakeTestInfo = new TestInfoImpl(this._config, this._project, this._params, undefined, 0, emtpyTestInfoCallbacks);
+      const fakeTestInfo = new TestInfoImpl(this._config, this._project, this._params, undefined, 0, [], emtpyTestInfoCallbacks);
       const runnable = { type: 'teardown' } as const;
       // We have to load the project to get the right deadline below.
       await fakeTestInfo._runWithTimeout(runnable, () => this._loadIfNeeded()).catch(() => {});
@@ -246,7 +246,7 @@ export class WorkerMain extends ProcessRunner {
         const entry = entries.get(tests[i].id)!;
         entries.delete(tests[i].id);
         debugTest(`test started "${tests[i].title}"`);
-        await this._runTest(tests[i], entry.retry, tests[i + 1]);
+        await this._runTest(tests[i], entry.retry, runPayload.locks, tests[i + 1]);
         debugTest(`test finished "${tests[i].title}"`);
       }
     } catch (e) {
@@ -284,8 +284,8 @@ export class WorkerMain extends ProcessRunner {
     }
   }
 
-  private async _runTest(test: testNs.TestCase, retry: number, nextTest: testNs.TestCase | undefined) {
-    const testInfo = new TestInfoImpl(this._config, this._project, this._params, test, retry, {
+  private async _runTest(test: testNs.TestCase, retry: number, locks: string[], nextTest: testNs.TestCase | undefined) {
+    const testInfo = new TestInfoImpl(this._config, this._project, this._params, test, retry, locks, {
       onStepBegin: payload => this.dispatchEvent('stepBegin', payload),
       onStepEnd: payload => this.dispatchEvent('stepEnd', payload),
       onAttach: payload => this.dispatchEvent('attach', payload),

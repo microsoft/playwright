@@ -221,6 +221,16 @@ Tags that apply to the test. Learn more about [tags](../test-annotations.md#tag-
 Any changes made to this list while the test is running will not be visible to test reporters.
 :::
 
+## property: TestInfo.locks
+* since: v1.66
+- type: <[Array]<[string]>>
+
+Locks that are held while the test runs. Learn more about [test locks](../test-parallel.md#test-locks).
+
+The list includes the locks declared for the test, on the test itself and on enclosing scopes. It can also include locks that the test does not declare:
+* locks declared for other tests that run in the same worker job, for example other tests in the same file when [`property: TestConfig.fullyParallel`] is off;
+* the built-in `-exclusive-` lock, when the test is retried with the `'isolated'` [`property: TestConfig.retryStrategy`].
+
 ## property: TestInfo.testId
 * since: v1.32
 - type: <[string]>

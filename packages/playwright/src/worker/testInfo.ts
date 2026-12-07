@@ -129,6 +129,7 @@ export class TestInfoImpl implements TestInfo {
   readonly file: string;
   readonly line: number;
   readonly tags: string[];
+  readonly locks: string[];
   readonly column: number;
   readonly fn: Function;
   expectedStatus: TestStatus;
@@ -172,6 +173,7 @@ export class TestInfoImpl implements TestInfo {
     workerParams: ipc.WorkerInitParams,
     test: testNs.TestCase | undefined,
     retry: number,
+    locks: string[],
     callbacks: TestInfoCallbacks
   ) {
     this.testId = test?.id ?? '';
@@ -196,6 +198,7 @@ export class TestInfoImpl implements TestInfo {
     this.line = test?.location.line ?? 0;
     this.column = test?.location.column ?? 0;
     this.tags = test?.tags ?? [];
+    this.locks = [...locks];
     this.fn = test?.fn ?? (() => {});
     this.expectedStatus = test?.expectedStatus ?? 'skipped';
 
