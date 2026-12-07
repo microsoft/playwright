@@ -10,12 +10,14 @@ jobs:
     runs-on: ubuntu-24.04
     if: github.repository == 'microsoft/playwright'
     permissions:
-      contents: write
+      contents: read
     env:
       BRANCH_NAME: roll-deps
       TITLE: "chore(deps): bump dependencies with advisories"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: lts/*
@@ -42,21 +44,26 @@ jobs:
           echo "HAS_CHANGES=1" >> $GITHUB_OUTPUT
       - run: npm run check-dependency-age
         if: ${{ steps.changes.outputs.HAS_CHANGES == '1' }}
-      - name: Push branch
-        if: ${{ steps.changes.outputs.HAS_CHANGES == '1' }}
-        run: |
-          git config --global user.name microsoft-playwright-automation[bot]
-          git config --global user.email 203992400+microsoft-playwright-automation[bot]@users.noreply.github.com
-          git checkout -b "$BRANCH_NAME"
-          git add package.json package-lock.json
-          git commit -m "$TITLE" -m "$(cat "$RUNNER_TEMP/deps-report.md")"
-          git push --force origin "$BRANCH_NAME"
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         if: ${{ steps.changes.outputs.HAS_CHANGES == '1' }}
         id: app-token
         with:
           client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}
           private-key: ${{ secrets.PLAYWRIGHT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      # GitHub does not start PR checks for a push made with GITHUB_TOKEN, so push as the app.
+      - name: Push branch
+        if: ${{ steps.changes.outputs.HAS_CHANGES == '1' }}
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          git config --global user.name microsoft-playwright-automation[bot]
+          git config --global user.email 203992400+microsoft-playwright-automation[bot]@users.noreply.github.com
+          git checkout -b "$BRANCH_NAME"
+          git add package.json package-lock.json
+          git commit -m "$TITLE" -m "$(cat "$RUNNER_TEMP/deps-report.md")"
+          git push --force "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH_NAME"
       - name: Create or update Pull Request
         if: ${{ steps.changes.outputs.HAS_CHANGES == '1' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
