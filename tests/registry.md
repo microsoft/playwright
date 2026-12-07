@@ -541,7 +541,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-026` | `library/browsertype-launch-server.spec.ts` | launch server › should work with wsPath |
 | `BT-027` | `library/browsertype-launch-server.spec.ts` | launch server › should work when wsPath is missing leading slash |
 | `BT-028` | `library/browsertype-launch-server.spec.ts` | launch server › should default to random wsPath |
-| `BT-029` | `library/browsertype-launch-server.spec.ts` | launch server › should explain rejected WebSocket connections |
+| `BT-029` | `library/browsertype-launch-server.spec.ts` | launch server › should provide an error when ws endpoint is incorrect |
 | `BT-030` | `library/browsertype-launch-server.spec.ts` | launch server › should fire "close" event during kill |
 | `BT-031` | `library/browsertype-launch-server.spec.ts` | launch server › should return child\_process instance |
 | `BT-032` | `library/browsertype-launch-server.spec.ts` | launch server › should fire close event |
@@ -617,6 +617,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-104` | `library/browsertype-launch-server.spec.ts` | launch server › should handle timeout |
 | `BT-105` | `library/browsertype-connect.spec.ts` | run-server should exit when stdin closes |
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
+| `BT-107` | `library/browsertype-connect.spec.ts` | {launchServer, run-server} › should accept a forwarded Host header on upgrade *(2 copies)* |
 
 ### BU — Before unload
 

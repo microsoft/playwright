@@ -48,6 +48,9 @@ export type WSServerDelegate = {
   onUpgrade: (request: http.IncomingMessage, socket: stream.Duplex) => { error: string } | undefined;
   onConnection: (request: http.IncomingMessage, url: URL, ws: WebSocket, id: string) => WSConnection | undefined;
   isAllowedPathname: (pathname: string) => boolean;
+  // Reject upgrades with a non-loopback Host header. Not for servers that may sit behind
+  // a reverse proxy, which forwards the public host; the Origin check applies either way.
+  validateHostOnUpgrade?: boolean;
 };
 
 export class WSServer {
@@ -107,12 +110,8 @@ export class WSServer {
         socket.destroy();
         return;
       }
-      if (!isAllowedHost(request, this._allowedHosts)) {
-        const message = 'Host header is not allowed. When connecting through a proxy, configure it to forward a Host header of localhost, 127.0.0.1, or [::1].';
-        socket.end(`HTTP/${request.httpVersion} 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(message)}\r\nConnection: close\r\n\r\n${message}`, () => socket.destroy());
-        return;
-      }
-      if (!this._isAllowedOrigin(request.headers.origin)) {
+      const hostAllowed = !this._delegate.validateHostOnUpgrade || isAllowedHost(request, this._allowedHosts);
+      if (!hostAllowed || !this._isAllowedOrigin(request.headers.origin)) {
         socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
         socket.destroy();
         return;

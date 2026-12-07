@@ -128,6 +128,7 @@ class ExtensionServer {
       onHeaders: () => {},
       onUpgrade: () => undefined,
       isAllowedPathname: pathname => pathname === this._path,
+      validateHostOnUpgrade: true,
       onConnection: (request, url, ws) => {
         if (this.transport.isDone())
           ws.close(1000, 'Another extension connection already established');
