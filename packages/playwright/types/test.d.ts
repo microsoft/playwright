@@ -2748,8 +2748,9 @@ export interface TestInfo {
   line: number;
 
   /**
-   * Locks that apply to the test, including locks declared on the test and inherited from enclosing scopes. Learn more
-   * about [test locks](https://playwright.dev/docs/test-parallel#test-locks).
+   * List of locks declared for the test, including locks declared directly on the test and those inherited from
+   * enclosing scopes. This property only reflects declared locks and does not indicate whether a lock is currently
+   * held. Learn more about [test locks](https://playwright.dev/docs/test-parallel#test-locks).
    */
   locks: Array<string>;
 

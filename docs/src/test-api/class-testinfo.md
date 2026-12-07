@@ -225,7 +225,7 @@ Any changes made to this list while the test is running will not be visible to t
 * since: v1.66
 - type: <[Array]<[string]>>
 
-Locks that apply to the test, including locks declared on the test and inherited from enclosing scopes. Learn more about [test locks](../test-parallel.md#test-locks).
+List of locks declared for the test, including locks declared directly on the test and those inherited from enclosing scopes. This property only reflects declared locks and does not indicate whether a lock is currently held. Learn more about [test locks](../test-parallel.md#test-locks).
 
 ## property: TestInfo.testId
 * since: v1.32
