@@ -16,7 +16,9 @@
 
 import { test, expect } from './fixtures';
 
-test('browser_type', async ({ client, server }) => {
+test('browser_type', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' },
+}, async ({ client, server }) => {
   server.setContent('/', `
     <!DOCTYPE html>
     <html>
@@ -52,6 +54,30 @@ await page.getByRole('textbox').press('Enter');`,
     name: 'browser_console_messages',
   })).toHaveResponse({
     result: expect.stringContaining(`[LOG] Key pressed: Enter , Text: Hi!`),
+  });
+
+  await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => document.querySelector('input').oninput = () => prompt('New value')` },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_type',
+    arguments: { target: 'e2', text: 'Interrupted', submit: true },
+  })).toHaveResponse({
+    code: `await page.getByRole('textbox').fill('Interrupted');`,
+    modalState: `- ["prompt" dialog with message "New value"]: can be handled by browser_handle_dialog`,
+  });
+
+  await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_console_messages',
+  })).toHaveResponse({
+    result: expect.not.stringContaining('Text: Interrupted'),
   });
 });
 

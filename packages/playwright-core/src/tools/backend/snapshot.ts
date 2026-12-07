@@ -144,7 +144,7 @@ const hover = defineTabTool({
     const { locator, selector } = await tab.targetLocator(params);
     response.addAction({ name: 'hover', selector });
 
-    await locator.hover(tab.actionTimeoutOptions);
+    await tab.raceAgainstModalStates(() => locator.hover(tab.actionTimeoutOptions));
   },
 });
 
@@ -168,7 +168,7 @@ const selectOption = defineTabTool({
     const { locator, selector } = await tab.targetLocator(params);
     response.addAction({ name: 'select', selector, options: params.values });
 
-    await locator.selectOption(params.values, tab.actionTimeoutOptions);
+    await tab.raceAgainstModalStates(() => locator.selectOption(params.values, tab.actionTimeoutOptions));
   },
 });
 
@@ -203,7 +203,7 @@ const check = defineTabTool({
   handle: async (tab, params, response) => {
     const { locator, selector } = await tab.targetLocator(params);
     response.addAction({ name: 'check', selector });
-    await locator.check(tab.actionTimeoutOptions);
+    await tab.raceAgainstModalStates(() => locator.check(tab.actionTimeoutOptions));
   },
 });
 
@@ -221,7 +221,7 @@ const uncheck = defineTabTool({
   handle: async (tab, params, response) => {
     const { locator, selector } = await tab.targetLocator(params);
     response.addAction({ name: 'uncheck', selector });
-    await locator.uncheck(tab.actionTimeoutOptions);
+    await tab.raceAgainstModalStates(() => locator.uncheck(tab.actionTimeoutOptions));
   },
 });
 

@@ -16,7 +16,9 @@
 
 import { test, expect } from './fixtures';
 
-test('browser_fill_form (textbox)', async ({ client, server }) => {
+test('browser_fill_form (textbox)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' },
+}, async ({ client, server }) => {
   server.setContent('/', `
     <!DOCTYPE html>
     <html>
@@ -119,5 +121,36 @@ await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
   });
   expect.soft(response).toHaveResponse({
     inlineSnapshot: expect.stringContaining('checkbox \"Subscribe to newsletter\" [checked]'),
+  });
+
+  await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => document.querySelector('#name').oninput = () => confirm('Name changed')` },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_fill_form',
+    arguments: {
+      fields: [
+        { name: 'Name', type: 'textbox', target: '#name', value: 'Jane Doe' },
+        { name: 'Email', type: 'textbox', target: '#email', value: 'jane.doe@example.com' },
+      ],
+    },
+  })).toHaveResponse({
+    code: `await page.locator('#name').fill('Jane Doe');`,
+    modalState: `- ["confirm" dialog with message "Name changed"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  })).toHaveResponse({
+    modalState: undefined,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+  })).toHaveResponse({
+    inlineSnapshot: expect.stringMatching(/textbox "Email".*john.doe@example.com/),
   });
 });

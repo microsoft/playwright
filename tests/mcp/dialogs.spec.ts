@@ -16,8 +16,14 @@
 
 import { test, expect } from './fixtures';
 
-test('alert dialog', async ({ client, server }) => {
-  server.setContent('/', `<title>Title</title><button onclick="alert('Alert')">Button</button>`, 'text/html');
+test('alert dialog', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Title</title>
+    <button onclick="alert('Alert')">Button</button>
+    <select onchange="alert('Selection')"><option>One</option><option>Two</option></select>
+  `, 'text/html');
   expect(await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
@@ -55,6 +61,21 @@ test('alert dialog', async ({ client, server }) => {
   })).toHaveResponse({
     modalState: undefined,
     page: expect.stringContaining(`- Page Title: Title`),
+  });
+
+  expect(await client.callTool({
+    name: 'browser_select_option',
+    arguments: { target: 'select', values: ['Two'] },
+  })).toHaveResponse({
+    code: `await page.locator('select').selectOption('Two');`,
+    modalState: `- ["alert" dialog with message "Selection"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  })).toHaveResponse({
+    modalState: undefined,
   });
 });
 

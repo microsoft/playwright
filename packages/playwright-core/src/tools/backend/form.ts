@@ -39,17 +39,21 @@ const fillForm = defineTabTool({
   handle: async (tab, params, response) => {
     for (const field of params.fields) {
       const { locator, selector } = await tab.targetLocator({ element: field.name, target: field.target });
-      if (field.type === 'textbox' || field.type === 'slider') {
-        const secret = tab.context.lookupSecret(field.value);
-        await locator.fill(secret.value, tab.actionTimeoutOptions);
-        response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
-      } else if (field.type === 'checkbox' || field.type === 'radio') {
-        await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
-        response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
-      } else if (field.type === 'combobox') {
-        await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
-        response.addAction({ name: 'select', selector, options: [field.value] });
-      }
+      const modalStates = await tab.raceAgainstModalStates(async () => {
+        if (field.type === 'textbox' || field.type === 'slider') {
+          const secret = tab.context.lookupSecret(field.value);
+          response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
+          await locator.fill(secret.value, tab.actionTimeoutOptions);
+        } else if (field.type === 'checkbox' || field.type === 'radio') {
+          response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
+          await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
+        } else if (field.type === 'combobox') {
+          response.addAction({ name: 'select', selector, options: [field.value] });
+          await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
+        }
+      });
+      if (modalStates.length)
+        return;
     }
   },
 });
