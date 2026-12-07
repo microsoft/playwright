@@ -86,11 +86,15 @@ it.describe('launch server', () => {
     await browserServer.close();
   });
 
-  it('BT-029 should provide an error when ws endpoint is incorrect', async ({ browserType }) => {
+  it('BT-029 should explain rejected WebSocket connections', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ browserType }) => {
     const browserServer = await browserType.launchServer();
     const error = await browserType.connect(browserServer.wsEndpoint() + '-foo').catch(e => e);
+    const hostError = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000' } }).catch(e => e);
     await browserServer.close();
     expect(error.message).toContain('400 Bad Request');
+    expect(hostError.message).toContain('403 Forbidden');
+    expect(hostError.message).toContain('Host header is not allowed');
+    expect(hostError.message).toContain('localhost, 127.0.0.1, or [::1]');
   });
 
   it('BT-030 should fire "close" event during kill', async ({ browserType }) => {

@@ -107,7 +107,12 @@ export class WSServer {
         socket.destroy();
         return;
       }
-      if (!isAllowedHost(request, this._allowedHosts) || !this._isAllowedOrigin(request.headers.origin)) {
+      if (!isAllowedHost(request, this._allowedHosts)) {
+        const message = 'Host header is not allowed. When connecting through a proxy, configure it to forward a Host header of localhost, 127.0.0.1, or [::1].';
+        socket.end(`HTTP/${request.httpVersion} 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(message)}\r\nConnection: close\r\n\r\n${message}`, () => socket.destroy());
+        return;
+      }
+      if (!this._isAllowedOrigin(request.headers.origin)) {
         socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
         socket.destroy();
         return;
