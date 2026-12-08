@@ -121,6 +121,59 @@ test('browser_file_upload', { annotation: { type: 'issue', description: 'https:/
   }
 });
 
+test('browser_file_upload is blocked by an open dialog', async ({ client, server }, testInfo) => {
+  server.setContent('/', `<input type="file" onclick="setTimeout(() => alert('Alert'), 100)">`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'input' },
+  })).toHaveResponse({
+    modalState: expect.stringContaining(`- [File chooser]: can be handled by browser_file_upload`),
+  });
+
+  await expect.poll(() => client.callTool({
+    name: 'browser_snapshot',
+  })).toHaveResponse({
+    modalState: expect.stringContaining(`- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`),
+  });
+
+  const filePath = testInfo.outputPath('test.txt');
+  await fs.writeFile(filePath, 'Hello, world!');
+
+  expect(await client.callTool({
+    name: 'browser_file_upload',
+    arguments: { paths: [filePath] },
+  })).toHaveResponse({
+    isError: true,
+    error: `Error: Tool "browser_file_upload" does not handle the modal state.`,
+    modalState: expect.stringContaining(`- [File chooser]: can be handled by browser_file_upload`),
+  });
+
+  await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_file_upload',
+    arguments: { paths: [filePath] },
+  })).toHaveResponse({
+    code: expect.stringContaining(`await fileChooser.setFiles(`),
+    modalState: undefined,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => document.querySelector('input').files.length` },
+  })).toHaveResponse({
+    result: `1`,
+  });
+});
+
 test('browser_file_upload keeps chooser when setFiles fails', async ({ client, server }, testInfo) => {
   server.setContent('/', `<input type="file" />`, 'text/html');
 
