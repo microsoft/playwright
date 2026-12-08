@@ -58,6 +58,41 @@ test('alert dialog', async ({ client, server }) => {
   });
 });
 
+test('alert dialog opened by select option', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `<select onchange="alert('Selection')"><option>One</option><option>Two</option></select>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_select_option',
+    arguments: { target: 'select', values: ['Two'] },
+  })).toHaveResponse({
+    code: `await page.locator('select').selectOption('Two');`,
+    modalState: `- ["alert" dialog with message "Selection"]: can be handled by browser_handle_dialog`,
+  });
+});
+
+test('alert dialog opened by drag', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <div id="source" style="width: 100px; height: 100px; background: red" onmousedown="alert('Dragging')">Source</div>
+    <div id="target" style="width: 100px; height: 100px; background: blue">Target</div>
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_drag',
+    arguments: { startTarget: '#source', endTarget: '#target' },
+  })).toHaveResponse({
+    code: `await page.locator('#source').dragTo(page.locator('#target'));`,
+    modalState: `- ["alert" dialog with message "Dragging"]: can be handled by browser_handle_dialog`,
+  });
+});
+
 test('two alert dialogs', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>

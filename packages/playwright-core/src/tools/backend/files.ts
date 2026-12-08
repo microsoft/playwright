@@ -89,11 +89,11 @@ export const drop = defineTabTool({
     if (params.data)
       payload.data = params.data;
 
+    response.addCode(`await page.${resolved}.drop(${formatObject(payload)});`);
+
     await tab.waitForCompletion(async () => {
       await locator.drop(payload, tab.actionTimeoutOptions);
     });
-
-    response.addCode(`await page.${resolved}.drop(${formatObject(payload)});`);
   },
 });
 

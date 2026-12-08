@@ -332,7 +332,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     let title: string | undefined;
     let consoleCounts = { total: 0, errors: 0, warnings: 0 };
     if (!this.crashed) {
-      await this._raceAgainstModalStates(async () => {
+      await this.raceAgainstModalStates(async () => {
         title = await this.page.title();
       });
       consoleCounts = await this.consoleMessageCount();
@@ -385,7 +385,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
     let modalStates: ModalState[];
     try {
-      modalStates = await this._raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstModalStates(async () => {
         await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
       });
       abortDownloadEvent();
@@ -411,21 +411,21 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async reload() {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(async () => {
+    await this.raceAgainstModalStates(async () => {
       await this.page.reload(this.navigationTimeoutOptions);
     });
   }
 
   async goBack() {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(async () => {
+    await this.raceAgainstModalStates(async () => {
       await this.page.goBack({ waitUntil: 'commit', ...this.navigationTimeoutOptions });
     });
   }
 
   async goForward() {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(async () => {
+    await this.raceAgainstModalStates(async () => {
       await this.page.goForward({ waitUntil: 'commit', ...this.navigationTimeoutOptions });
     });
   }
@@ -499,7 +499,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     let tabSnapshot: TabSnapshot | undefined;
     let modalStates: ModalState[] = [];
     if (ariaFormat !== 'none') {
-      modalStates = await this._raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstModalStates(async () => {
         if (ariaFormat === 'json') {
           const ariaSnapshotJSON = root
             ? await root.ariaSnapshotJSON({ mode: 'ai', depth, boxes })
@@ -543,7 +543,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       events: [],
     };
     if (webmcpPromise)
-      await this._raceAgainstModalStates(() => webmcpPromise);
+      await this.raceAgainstModalStates(() => webmcpPromise);
     return result;
   }
 
@@ -569,7 +569,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return this._modalStates.some(state => state.type === 'dialog');
   }
 
-  private async _raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
+  async raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
     if (this.modalStates().length)
       return this.modalStates();
 
@@ -586,7 +586,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async waitForCompletion(callback: () => Promise<void>) {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(() => waitForCompletion(this, callback));
+    await this.raceAgainstModalStates(() => waitForCompletion(this, callback));
   }
 
   async targetLocator(params: { element?: string, target: string }): Promise<{ locator: playwright.Locator, resolved: string, selector: string }> {

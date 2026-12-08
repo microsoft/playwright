@@ -136,3 +136,32 @@ test('browser_type (no submit)', async ({ client, server }) => {
     });
   }
 });
+
+test('browser_type should not submit when dialog opens', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <input oninput="prompt('New value')" onkeypress="console.log('Key pressed:', event.key)">
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_type',
+    arguments: { target: 'input', text: 'Interrupted', submit: true },
+  })).toHaveResponse({
+    code: `await page.locator('input').fill('Interrupted');`,
+    modalState: `- ["prompt" dialog with message "New value"]: can be handled by browser_handle_dialog`,
+  });
+
+  await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_console_messages',
+  })).toHaveResponse({
+    result: expect.not.stringContaining('Key pressed: Enter'),
+  });
+});
