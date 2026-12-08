@@ -18,6 +18,7 @@ import fs from 'fs/promises';
 import path from 'path';
 
 import { test, expect } from './cli-fixtures';
+import { PNG } from '../../packages/playwright-core/lib/utilsBundle';
 
 test('downloads with the same suggested filename', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/514' },
@@ -68,6 +69,18 @@ test('screenshot --hires', async ({ cli, server, mcpBrowser }) => {
   const { attachments } = await cli('screenshot', '--hires');
   expect(attachments[0].name).toEqual('Screenshot of viewport');
   expect(attachments[0].data).toEqual(expect.any(Buffer));
+});
+
+test('screenshot --omit-background', async ({ cli, server, mcpBrowser }) => {
+  test.skip(mcpBrowser === 'firefox', 'Transparent screenshots are not supported in Firefox');
+
+  server.setContent('/', `<div style="width: 100px; height: 100px; background: red"></div>`, 'text/html');
+  await cli('open', server.PREFIX);
+  const { attachments } = await cli('screenshot', '--omit-background');
+  const png = PNG.sync.read(attachments[0].data as Buffer);
+  const pixel = (x: number, y: number) => [...png.data.subarray((y * png.width + x) * 4, (y * png.width + x) * 4 + 4)];
+  expect(pixel(50, 50)).toEqual([255, 0, 0, 255]);
+  expect(pixel(png.width - 1, png.height - 1)).toEqual([0, 0, 0, 0]);
 });
 
 test('screenshot --filename', async ({ cli, server, mcpBrowser }) => {

@@ -105,6 +105,7 @@ playwright-cli screenshot
 playwright-cli screenshot e5
 playwright-cli screenshot --filename=page.png
 playwright-cli screenshot --hires
+playwright-cli screenshot --omit-background
 playwright-cli pdf --filename=page.pdf
 ```
 
