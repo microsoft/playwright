@@ -20,6 +20,7 @@ import path from 'path';
 
 import debug from 'debug';
 import { escapeRegExp, escapeWithQuotes } from '@isomorphic/stringUtils';
+import { urlMatches } from '@isomorphic/urlMatch';
 import { disposeAll } from '@isomorphic/disposable';
 import { eventsHelper } from '@utils/eventsHelper';
 import { isPathInside, isSystemDirectory, isWritableDirectory, resolveSymlinks, sanitizeForFilePath } from '@utils/fileUtils';
@@ -86,11 +87,18 @@ type ContextOptions = {
 
 export type RouteEntry = {
   pattern: string;
+  resourceType?: string;
+  abort?: string;
   status?: number;
   body?: string;
+  bodyFile?: string;
   contentType?: string;
   addHeaders?: Record<string, string>;
   removeHeaders?: string[];
+  allowOrigin?: string;
+  upstream?: string;
+  hits: number;
+  lastError?: string;
   handler: (route: playwrightTypes.Route) => Promise<void>;
 };
 
@@ -536,6 +544,13 @@ export class Context {
       return;
     if (new URL(url).protocol === 'file:')
       throw new Error(`Access to "file:" protocol is blocked. Attempted URL: "${url}"`);
+  }
+
+  isOriginAllowed(url: string): boolean {
+    const matches = (origins: string[] | undefined) => !!origins?.some(origin => urlMatches(undefined, url, originOrHostGlob(origin)));
+    if (matches(this.config.network?.blockedOrigins))
+      return false;
+    return !this.config.network?.allowedOrigins?.length || matches(this.config.network.allowedOrigins);
   }
 
   lookupSecret(secretName: string): { value: string, code: string, isSecret: boolean } {

@@ -858,26 +858,36 @@ const sessionStorageClear = declareCommand({
 
 const routeMock = declareCommand({
   name: 'route',
-  description: 'Mock network requests matching a URL pattern',
+  description: 'Mock, abort or modify network requests matching a URL pattern',
   category: 'network',
   args: z.object({
     pattern: z.string().describe('URL pattern to match (e.g., "**/api/users")'),
   }),
   options: z.object({
+    ['resource-type']: z.string().optional().describe('Only handle requests of this resource type (e.g. fetch, xhr, image, script)'),
+    abort: z.union([z.boolean(), z.string()]).optional().describe('Abort matching requests, optionally with an error code (e.g. --abort=timedout)'),
     status: numberArg.optional().describe('HTTP status code (default: 200)'),
     body: z.string().optional().describe('Response body (text or JSON string)'),
+    ['body-file']: z.string().optional().describe('Path to a file with the response body, Content-Type follows the file extension'),
     ['content-type']: z.string().optional().describe('Content-Type header'),
     header: stringArrayArg.optional().describe('Header to add in "Name: Value" format (repeatable)'),
     ['remove-header']: z.string().optional().describe('Comma-separated header names to remove'),
+    ['allow-origin']: z.string().optional().describe('Access-Control-Allow-Origin header to set on the response (e.g. "*")'),
+    upstream: z.string().optional().describe('URL to fetch the response from, in place of the requested URL'),
   }),
   toolName: 'browser_route',
-  toolParams: ({ pattern, status, body, ['content-type']: contentType, header: headers, ['remove-header']: removeHeaders }) => ({
+  toolParams: ({ pattern, ['resource-type']: resourceType, abort, status, body, ['body-file']: bodyFile, ['content-type']: contentType, header: headers, ['remove-header']: removeHeaders, ['allow-origin']: allowOrigin, upstream }) => ({
     pattern,
+    resourceType,
+    abort: abort === true ? 'failed' : abort || undefined,
     status,
     body,
+    bodyFile,
     contentType,
     headers,
     removeHeaders,
+    allowOrigin,
+    upstream,
   }),
 });
 

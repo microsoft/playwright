@@ -14,16 +14,38 @@ playwright-cli route "**/api/users" --body='[{"id":1,"name":"Alice"}]' --content
 # Mock with custom headers
 playwright-cli route "**/api/data" --body='{"ok":true}' --header="X-Custom: value"
 
+# Mock with a body from a file, the content type follows the file extension
+playwright-cli route "**/api/users" --body-file=users.json
+
 # Remove headers from requests
 playwright-cli route "**/*" --remove-header=cookie,authorization
 
-# List active routes
+# Abort requests, optionally with an error code
+playwright-cli route "**/analytics/**" --abort
+playwright-cli route "**/api/slow" --abort=timedout
+
+# Handle only one resource type, other requests continue as usual
+playwright-cli route "**/api/**" --resource-type=fetch --status=500
+
+# Add the Access-Control-Allow-Origin header to a mocked or a real response
+playwright-cli route "https://api.example.com/**" --allow-origin="*"
+
+# Take the response from a different URL
+playwright-cli route "https://cdn.example.com/app.js" --upstream=http://localhost:3000/app.js
+
+# List active routes with their hit counts and last errors
 playwright-cli route-list
 
 # Remove a route or all routes
 playwright-cli unroute "**/*.jpg"
 playwright-cli unroute
 ```
+
+Abort error codes: `failed` (default), `aborted`, `accessdenied`, `addressunreachable`, `blockedbyclient`, `blockedbyresponse`, `connectionaborted`, `connectionclosed`, `connectionfailed`, `connectionrefused`, `connectionreset`, `internetdisconnected`, `namenotresolved`, `timedout`.
+
+Resource types: `document`, `stylesheet`, `image`, `media`, `font`, `script`, `texttrack`, `xhr`, `fetch`, `eventsource`, `manifest`, `beacon`, `ping`, `cspreport`, `other`.
+
+`--abort`, `--body`, `--body-file` and `--upstream` are mutually exclusive.
 
 ## URL Patterns
 
@@ -64,15 +86,6 @@ playwright-cli run-code "async page => {
     await route.fulfill({ response, json });
   });
 }"
-```
-
-### Simulate Network Failures
-
-```bash
-playwright-cli run-code "async page => {
-  await page.route('**/api/offline', route => route.abort('internetdisconnected'));
-}"
-# Options: connectionrefused, timedout, connectionreset, internetdisconnected
 ```
 
 ### Delayed Response
