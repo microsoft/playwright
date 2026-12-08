@@ -25,6 +25,7 @@ import { eventsHelper } from '@utils/eventsHelper';
 import { isPathInside, isSystemDirectory, isWritableDirectory, resolveSymlinks, sanitizeForFilePath } from '@utils/fileUtils';
 import { playwright } from '../../inprocess';
 
+import { installAudioTap } from './audio';
 import { dedent, languageGeneratorId, secretCode } from './codegen';
 import { Tab } from './tab';
 import { throwIfExecutableMissing } from '../utils/browserErrors';
@@ -503,6 +504,9 @@ export class Context {
         debug('pw:tools:error')(error);
     }));
     await this._setupRequestInterception(browserContext, disposables);
+
+    if (this.config.capabilities?.includes('audio'))
+      disposables.push(await browserContext.addInitScript(installAudioTap));
 
     for (const initScript of this.config.browser?.initScript || [])
       disposables.push(await browserContext.addInitScript({ path: path.resolve(this.options.cwd, initScript) }));

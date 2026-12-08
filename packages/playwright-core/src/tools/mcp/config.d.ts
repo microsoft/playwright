@@ -28,7 +28,8 @@ export type ToolCapability =
   'storage' |
   'testing' |
   'vision' |
-  'devtools';
+  'devtools' |
+  'audio';
 
 export type Config = {
   /**
@@ -173,6 +174,7 @@ export type Config = {
    *   - 'pdf': PDF generation and manipulation.
    *   - 'vision': Coordinate-based interactions.
    *   - 'devtools': Developer tools features.
+   *   - 'audio': Recording the audio that the page plays.
    */
   capabilities?: ToolCapability[];
 

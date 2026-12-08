@@ -15,6 +15,7 @@
  */
 
 import * as z from 'zod';
+import audio from './audio';
 import common from './common';
 import config from './config';
 import console from './console';
@@ -49,6 +50,7 @@ import type { Tool } from './tool';
 import type { ContextConfig } from './context';
 
 export const browserTools: Tool<any>[] = [
+  ...audio,
   ...common,
   ...config,
   ...console,
