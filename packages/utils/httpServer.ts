@@ -177,7 +177,7 @@ export class HttpServer {
     assert(!this._started, 'server already started');
     this._started = true;
 
-    const host = options.host;
+    const host = options.host ?? 'localhost';
     if (options.preferredPort) {
       try {
         await startHttpServer(this._server, { port: options.preferredPort, host });
@@ -198,8 +198,8 @@ export class HttpServer {
     } else {
       this._port = address.port;
       this._rootUrlPrecise = `http://${urlHostFromAddress(address)}:${address.port}`;
-      this._rootUrlHumanReadable = `http://${host ?? 'localhost'}:${address.port}`;
-      this._allowedHosts = computeAllowedHosts(host, address.address);
+      this._rootUrlHumanReadable = `http://${host}:${address.port}`;
+      this._allowedHosts = defaultAllowedHosts(host);
     }
   }
 
@@ -336,12 +336,8 @@ export class HttpServer {
   }
 }
 
-export function computeAllowedHosts(requested: string | undefined, bound: string): Set<string> | null {
-  const loopback = new Set(['127.0.0.1', '::1', 'localhost']);
-  const isLoopback = (h: string | undefined) => h !== undefined && loopback.has(h.toLowerCase());
-  if (!isLoopback(requested) && requested !== undefined)
-    return null;
-  if (!isLoopback(bound) && requested === undefined)
+export function defaultAllowedHosts(host: string): Set<string> | null {
+  if (!['127.0.0.1', '::1', 'localhost'].includes(host.toLowerCase()))
     return null;
   return new Set(['localhost', '127.0.0.1', '[::1]']);
 }
