@@ -33,7 +33,7 @@ const requests = defineTabTool({
   schema: {
     name: 'browser_network_requests',
     title: 'List network requests',
-    description: 'Returns a numbered list of network requests since loading the page. Use browser_network_request with the number to get full details.',
+    description: 'Returns a numbered list of network requests of the page and of its service workers since loading the page. Use browser_network_request with the number to get full details.',
     inputSchema: z.object({
       static: z.boolean().default(false).describe('Whether to include successful static resources like images, fonts, scripts, etc. Defaults to false.'),
       filter: z.string().optional().refine(v => !v || isRegexString(v), { message: 'Invalid regular expression' }).describe('Only return requests whose URL matches this regexp (e.g. "/api/.*user").'),
@@ -134,6 +134,8 @@ export function renderRequestLine(request: playwright.Request): string {
     line += ` => [${response.status()}] ${response.statusText()}`;
   else if (request.failure())
     line += ` => [FAILED] ${request.failure()?.errorText ?? 'Unknown error'}`;
+  if (request.serviceWorker())
+    line += ' (service worker)';
   return line;
 }
 

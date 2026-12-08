@@ -494,3 +494,55 @@ test('console log is updated without taking snapshots', async ({ startClient, se
   expect(logContent).toContain('Evaluated message 2');
   expect(logContent).toContain('Evaluated message 3');
 });
+
+test('browser_console_messages includes service worker messages', async ({ client, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker console messages are reported in Chromium only');
+
+  const prefix = server.PREFIX + '/serviceworkers/logging';
+  await client.callTool({ name: 'browser_navigate', arguments: { url: prefix + '/sw.html' } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => fetchData()' } });
+
+  expect(await client.callTool({
+    name: 'browser_console_messages',
+  })).toHaveResponse({
+    result: `Total messages: 3 (Errors: 0, Warnings: 0)
+
+[LOG] page loaded @ ${prefix}/sw.html:2
+[LOG] service worker installed @ ${prefix}/sw.js:2
+[LOG] service worker fetch data.json @ ${prefix}/sw.js:13`,
+  });
+});
+
+test('browser_console_messages all option for service worker messages', async ({ client, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker console messages are reported in Chromium only');
+
+  const prefix = server.PREFIX + '/serviceworkers/logging';
+  await client.callTool({ name: 'browser_navigate', arguments: { url: prefix + '/sw.html' } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => fetchData()' } });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: prefix + '/sw.html' } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => fetchData()' } });
+
+  expect(await client.callTool({
+    name: 'browser_console_messages',
+  })).toHaveResponse({
+    result: `Total messages: 3 (Errors: 0, Warnings: 0)
+
+[LOG] service worker navigate @ ${prefix}/sw.js:10
+[LOG] page loaded @ ${prefix}/sw.html:2
+[LOG] service worker fetch data.json @ ${prefix}/sw.js:13`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_console_messages',
+    arguments: { all: true },
+  })).toHaveResponse({
+    result: `Total messages: 6 (Errors: 0, Warnings: 0)
+
+[LOG] page loaded @ ${prefix}/sw.html:2
+[LOG] service worker installed @ ${prefix}/sw.js:2
+[LOG] service worker fetch data.json @ ${prefix}/sw.js:13
+[LOG] service worker navigate @ ${prefix}/sw.js:10
+[LOG] page loaded @ ${prefix}/sw.html:2
+[LOG] service worker fetch data.json @ ${prefix}/sw.js:13`,
+  });
+});
