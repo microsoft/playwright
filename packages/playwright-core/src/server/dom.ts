@@ -264,7 +264,8 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       return 'error:notvisible';
 
     // Allow 1x1 elements. Compensate for rounding errors by comparing with 0.99 instead.
-    const filtered = quads.map(quad => clipQuadToViewport(quad, metrics.width, metrics.height)).filter((quad): quad is types.Point[] => !!quad && computeQuadArea(quad) > 0.99);
+    const clipped = quads.map(quad => clipQuadToViewport(quad, metrics.width, metrics.height));
+    const filtered = clipped.filter((quad): quad is types.Point[] => !!quad && computeQuadArea(quad) > 0.99);
     if (!filtered.length)
       return 'error:notinviewport';
     const quad = filtered[0];
@@ -1009,30 +1010,37 @@ function computeQuadArea(quad: types.Point[]): number {
  * distorts rotated quads and can move the click point outside the element; clipping
  * keeps the intersection of the two convex shapes.
  */
-function clipQuadToViewport(quad: types.Quad, width: number, height: number): types.Point[] | null {
+function clipQuadToViewport(
+  quad: types.Quad,
+  width: number,
+  height: number,
+): types.Point[] | null {
   let polygon: types.Point[] = quad;
-  const clip = (inside: (p: types.Point) => boolean, intersect: (a: types.Point, b: types.Point) => types.Point): types.Point[] => {
+  const clip = (
+    inside: (p: types.Point) => boolean,
+    intersect: (a: types.Point, b: types.Point) => types.Point,
+  ): types.Point[] => {
     const output: types.Point[] = [];
     for (let i = 0; i < polygon.length; ++i) {
       const current = polygon[i];
       const next = polygon[(i + 1) % polygon.length];
       const currentInside = inside(current);
       const nextInside = inside(next);
-      if (currentInside && nextInside)
+      if (currentInside && nextInside) {
         output.push(next);
-      else if (currentInside && !nextInside)
+      } else if (currentInside && !nextInside) {
         output.push(intersect(current, next));
-      else if (!currentInside && nextInside) {
+      } else if (!currentInside && nextInside) {
         output.push(intersect(current, next));
         output.push(next);
       }
     }
     return output;
   };
-  polygon = clip(p => p.x >= 0, (a, b) => ({ x: 0, y: a.y + (b.y - a.y) * (0 - a.x) / (b.x - a.x) }));
-  polygon = clip(p => p.x <= width, (a, b) => ({ x: width, y: a.y + (b.y - a.y) * (width - a.x) / (b.x - a.x) }));
-  polygon = clip(p => p.y >= 0, (a, b) => ({ x: a.x + (b.x - a.x) * (0 - a.y) / (b.y - a.y), y: 0 }));
-  polygon = clip(p => p.y <= height, (a, b) => ({ x: a.x + (b.x - a.x) * (height - a.y) / (b.y - a.y), y: height }));
+  polygon = clip(p => (p.x >= 0), (a, b) => ({ x: 0, y: a.y + (b.y - a.y) * (0 - a.x) / (b.x - a.x) }));
+  polygon = clip(p => (p.x <= width), (a, b) => ({ x: width, y: a.y + (b.y - a.y) * (width - a.x) / (b.x - a.x) }));
+  polygon = clip(p => (p.y >= 0), (a, b) => ({ x: a.x + (b.x - a.x) * (0 - a.y) / (b.y - a.y), y: 0 }));
+  polygon = clip(p => (p.y <= height), (a, b) => ({ x: a.x + (b.x - a.x) * (height - a.y) / (b.y - a.y), y: height }));
   return polygon.length >= 3 ? polygon : null;
 }
 
@@ -1065,8 +1073,9 @@ function triangleArea(p1: types.Point, p2: types.Point, p3: types.Point): number
 
 function isPointInsideQuad(point: types.Point, quad: types.Point[]): boolean {
   let area1 = 0;
-  for (let i = 0; i < quad.length; ++i)
+  for (let i = 0; i < quad.length; ++i) {
     area1 += triangleArea(point, quad[i], quad[(i + 1) % quad.length]);
+  }
   // Check that point is inside the quad.
   if (Math.abs(area1 - computeQuadArea(quad)) > 0.1)
     return false;

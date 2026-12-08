@@ -63,14 +63,65 @@ it('LO-056 should click if the target element is removed in pointerdown event', 
 
 it('LO-057 should click a rotated element partially outside the viewport', async ({ page }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44598' });
+  const { width, height } = page.viewportSize()!;
   await page.setContent(`<style>
     button {
       position: fixed;
-      left: 460px;
-      top: 672px;
+      left: ${width - 820}px;
+      top: ${height - 48}px;
       width: 360px;
       height: 80px;
       transform: rotate(45deg);
+    }
+  </style><button id=clickme onclick="window['result'] = 'Clicked'">Clickable</button>`);
+  await page.locator('#clickme').click();
+  expect(await page.evaluate(() => window['result'])).toBe('Clicked');
+});
+
+it('LO-058 should click a fully visible rotated element', async ({ page }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44598' });
+  const { width, height } = page.viewportSize()!;
+  await page.setContent(`<style>
+    button {
+      position: fixed;
+      left: ${width / 2 - 100}px;
+      top: ${height / 2 - 50}px;
+      width: 200px;
+      height: 100px;
+      transform: rotate(45deg);
+    }
+  </style><button id=clickme onclick="window['result'] = 'Clicked'">Clickable</button>`);
+  await page.locator('#clickme').click();
+  expect(await page.evaluate(() => window['result'])).toBe('Clicked');
+});
+
+it('LO-059 should click an unrotated element partially outside the viewport', async ({ page }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44598' });
+  const { width, height } = page.viewportSize()!;
+  await page.setContent(`<style>
+    button {
+      position: fixed;
+      left: ${width / 2 - 100}px;
+      top: ${height - 20}px;
+      width: 200px;
+      height: 100px;
+    }
+  </style><button id=clickme onclick="window['result'] = 'Clicked'">Clickable</button>`);
+  await page.locator('#clickme').click();
+  expect(await page.evaluate(() => window['result'])).toBe('Clicked');
+});
+
+it('LO-060 should click a rotated element crossing a viewport corner', async ({ page }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44598' });
+  const { width, height } = page.viewportSize()!;
+  await page.setContent(`<style>
+    button {
+      position: fixed;
+      left: ${width - 292}px;
+      top: ${height - 156}px;
+      width: 483px;
+      height: 104px;
+      transform: rotate(330deg);
     }
   </style><button id=clickme onclick="window['result'] = 'Clicked'">Clickable</button>`);
   await page.locator('#clickme').click();
