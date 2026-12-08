@@ -102,6 +102,12 @@ export abstract class Browser extends SdkObject {
   abstract version(): string;
   abstract userAgent(): string;
 
+  // With client certificates, the browser must accept the certificate of the client certificates proxy.
+  // Returns true when the browser accepts it for the origins with a client certificate only.
+  canIgnoreHTTPSErrorsPerOrigin(): boolean {
+    return false;
+  }
+
   sdkLanguage() {
     return this.options.sdkLanguage || this.attribution.playwright.options.sdkLanguage;
   }
@@ -112,7 +118,7 @@ export abstract class Browser extends SdkObject {
     let context: BrowserContext | undefined;
     try {
       if (options.clientCertificates?.length) {
-        clientCertificatesProxy = await ClientCertificatesProxy.create(progress, { ...options, proxy: options.proxy || this.options.proxy });
+        clientCertificatesProxy = await ClientCertificatesProxy.create(progress, { ...options, proxy: options.proxy || this.options.proxy }, this.canIgnoreHTTPSErrorsPerOrigin());
         options = { ...options, proxyOverride: clientCertificatesProxy.proxySettings(), internalIgnoreHTTPSErrors: true };
       }
       context = await progress.race(this.doCreateNewContext(options));

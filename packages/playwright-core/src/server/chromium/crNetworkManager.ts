@@ -45,6 +45,8 @@ export class CRNetworkManager {
   private _page: Page | null;
   private _serviceWorker: CRServiceWorker | null;
   private _requestIdToRequest = new Map<string, InterceptableRequest>();
+  // The last navigation request that failed with a canceled certificate error.
+  private _canceledCertificateErrorNavigation: { documentId: string, errorText: string } | undefined;
   private _requestIdToRequestWillBeSentEvent = new Map<string, { sessionInfo: SessionInfo, event: Protocol.Network.requestWillBeSentPayload }>();
   private _credentials: HttpCredentials[] | undefined;
   private _proxyCredentials: HttpCredentials | undefined;
@@ -514,6 +516,21 @@ export class CRNetworkManager {
     (this._page?.frameManager || this._serviceWorker)!.reportRequestFinished(request.request, response);
   }
 
+  // Chromium reports net::ERR_ABORTED when the certificate error of a request is canceled over the protocol.
+  // Remembers the certificate error, to report it as the failure of the request instead.
+  certificateErrorCanceled(url: string, errorText: string) {
+    // The url of a request has no fragment.
+    url = url.split('#')[0];
+    for (const request of this._requestIdToRequest.values()) {
+      if (request.request.url() === url)
+        request._canceledCertificateError = errorText;
+    }
+  }
+
+  canceledCertificateErrorForNavigation(documentId: string): string | undefined {
+    return this._canceledCertificateErrorNavigation?.documentId === documentId ? this._canceledCertificateErrorNavigation.errorText : undefined;
+  }
+
   _onLoadingFailed(sessionInfo: SessionInfo, event: Protocol.Network.loadingFailedPayload) {
     this._responseExtraInfoTracker.loadingFailed(event);
 
@@ -552,8 +569,11 @@ export class CRNetworkManager {
       (this._page?.frameManager || this._serviceWorker)!.reportRequestFinished(request.request, response);
       return;
     }
-    request.request._setFailureText(event.errorText || event.blockedReason || '');
-    (this._page?.frameManager || this._serviceWorker)!.requestFailed(request.request, !!event.canceled);
+    const certificateError = request._canceledCertificateError;
+    if (certificateError && request._documentId)
+      this._canceledCertificateErrorNavigation = { documentId: request._documentId, errorText: certificateError };
+    request.request._setFailureText(certificateError || event.errorText || event.blockedReason || '');
+    (this._page?.frameManager || this._serviceWorker)!.requestFailed(request.request, !!event.canceled && !certificateError);
   }
 
   _onWebSocketWillSendHandshakeRequest(event: Protocol.Network.webSocketWillSendHandshakeRequestPayload) {
@@ -607,6 +627,7 @@ class InterceptableRequest {
   // Only first request in the chain can be intercepted, so this will
   // store the first and only Route in the chain (if any).
   readonly _originalRequestRoute: RouteImpl | undefined;
+  _canceledCertificateError: string | undefined;
   session: CRSession;
 
   private static from(request: network.Request): InterceptableRequest | undefined {

@@ -22,8 +22,9 @@ import type http2 from 'http2';
 import type http from 'http';
 import { expect, playwrightTest as base } from '../config/browserTest';
 import type net from 'net';
-import type { BrowserContextOptions } from '../../packages/playwright-test';
+import type { BrowserContextOptions, Page } from '../../packages/playwright-test';
 import { setupSocksForwardingServer } from '../config/proxy';
+import { isBidiChannel } from '../config/utils';
 import { utils } from '../../packages/playwright-core/lib/coreBundle';
 const { createHttpsServer, createHttp2Server } = utils;
 
@@ -76,6 +77,18 @@ const test = base.extend<TestOptions>({
       await new Promise<void>(resolve => server.close(() => resolve()));
   },
 });
+
+async function expectSelfSignedCertificateRejected(page: Page, url: string, browserName: string, channel: string | undefined) {
+  if (browserName === 'chromium' && !isBidiChannel(channel)) {
+    // Chromium validates the certificate itself.
+    await expect(page.goto(url)).rejects.toThrow(/net::ERR_CERT_AUTHORITY_INVALID/);
+  } else {
+    // Other browsers accept all certificates, so the client certificates proxy validates the certificate.
+    const response = await page.goto(url);
+    expect(response.status()).toBe(503);
+    await expect(page.getByText('Playwright client-certificate error: self-signed certificate')).toBeVisible();
+  }
+}
 
 const kDummyFileName = __filename;
 const kValidationSubTests: [BrowserContextOptions, string][] = [
@@ -332,6 +345,7 @@ test.describe('browser', () => {
       res.end('<html><body><div data-testid="message">hello</div></body></html>');
     });
     const page = await browser.newPage({
+      ignoreHTTPSErrors: true,
       clientCertificates: [{
         origin: 'https://not-matching.com',
         certPath: asset('client-certificates/client/trusted/cert.pem'),
@@ -349,6 +363,7 @@ test.describe('browser', () => {
     // If the proxy intercepted this origin, the browser would see its self-signed cert (CN=localhost)
     // instead of the real server cert (CN=playwright-test).
     const page = await browser.newPage({
+      ignoreHTTPSErrors: true,
       clientCertificates: [{
         origin: 'https://not-matching.com',
         certPath: asset('client-certificates/client/trusted/cert.pem'),
@@ -360,6 +375,43 @@ test.describe('browser', () => {
     const securityDetails = await response.securityDetails();
     expect(securityDetails.subjectName).toContain('playwright-test');
     await page.close();
+  });
+
+  test('CC-042 should reject untrusted certificate of origin without a client certificate', async ({ browser, asset, httpsServer, browserName, channel, isMac }) => {
+    let requestCount = 0;
+    httpsServer.setRoute('/empty.html', (req, res) => {
+      ++requestCount;
+      res.end();
+    });
+    const page = await browser.newPage({
+      clientCertificates: [{
+        origin: 'https://not-matching.com',
+        certPath: asset('client-certificates/client/trusted/cert.pem'),
+        keyPath: asset('client-certificates/client/trusted/key.pem'),
+      }],
+    });
+    // WebKit on macOS does not proxy localhost.
+    const url = browserName === 'webkit' && isMac ? httpsServer.EMPTY_PAGE.replace('localhost', 'local.playwright') : httpsServer.EMPTY_PAGE;
+    await expectSelfSignedCertificateRejected(page, url, browserName, channel);
+    expect(requestCount).toBe(0);
+    await page.close();
+  });
+
+  test('CC-043 should let the browser validate origin without a client certificate', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40787' },
+  }, async ({ browserType, asset, httpsServer, browserName, channel }) => {
+    test.skip(browserName !== 'chromium' || isBidiChannel(channel), '--ignore-certificate-errors is a Chromium switch');
+    const browser = await browserType.launch({ args: ['--ignore-certificate-errors'] });
+    const page = await browser.newPage({
+      clientCertificates: [{
+        origin: 'https://not-matching.com',
+        certPath: asset('client-certificates/client/trusted/cert.pem'),
+        keyPath: asset('client-certificates/client/trusted/key.pem'),
+      }],
+    });
+    const response = await page.goto(httpsServer.EMPTY_PAGE);
+    expect(response.status()).toBe(200);
+    await browser.close();
   });
 
   test('CC-017 should fail with no client certificates', async ({ browser, startCCServer, asset, browserName, isMac }) => {
@@ -972,6 +1024,25 @@ test.describe('browser', () => {
       });
       await page.goto(serverURL);
       await expect(page.getByTestId('message')).toHaveText('Hello Alice, your certificate was issued by localhost!');
+    });
+
+    test('CC-044 should reject untrusted certificate of origin without a client certificate', async ({ launchPersistent, asset, httpsServer, browserName, channel, isMac }) => {
+      let requestCount = 0;
+      httpsServer.setRoute('/empty.html', (req, res) => {
+        ++requestCount;
+        res.end();
+      });
+      const { page } = await launchPersistent({
+        clientCertificates: [{
+          origin: 'https://not-matching.com',
+          certPath: asset('client-certificates/client/trusted/cert.pem'),
+          keyPath: asset('client-certificates/client/trusted/key.pem'),
+        }],
+      });
+      // WebKit on macOS does not proxy localhost.
+      const url = browserName === 'webkit' && isMac ? httpsServer.EMPTY_PAGE.replace('localhost', 'local.playwright') : httpsServer.EMPTY_PAGE;
+      await expectSelfSignedCertificateRejected(page, url, browserName, channel);
+      expect(requestCount).toBe(0);
     });
   });
 });

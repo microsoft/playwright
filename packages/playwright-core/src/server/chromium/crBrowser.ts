@@ -146,6 +146,10 @@ export class CRBrowser extends Browser {
     return Array.from(this._contexts.values());
   }
 
+  override canIgnoreHTTPSErrorsPerOrigin(): boolean {
+    return true;
+  }
+
   version(): string {
     return this._version;
   }

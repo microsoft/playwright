@@ -160,10 +160,12 @@ class SocksProxyConnection {
     // the protocol on the first package and attach appropriate listeners.
     if (!this._firstPackageReceived) {
       this._firstPackageReceived = true;
-      // 0x16 is the TLS "handshake" content type. Only intercept it when the origin has a client
-      // certificate; otherwise pass the connection through so the browser talks TLS to the server directly.
-      const secureContext = data[0] === 0x16 ? this.socksProxy.secureContextMap.get(normalizeOrigin(`https://${this.host}:${this.port}`)) : undefined;
-      if (secureContext)
+      // 0x16 is the TLS "handshake" content type. Intercept it when the origin has a client certificate.
+      // Also intercept it when the browser does not validate the server certificate, to validate it here.
+      // Otherwise pass the connection through, so that the browser talks TLS to the server directly.
+      const isTLS = data[0] === 0x16;
+      const secureContext = isTLS ? this.socksProxy.secureContextMap.get(originForHost(this.host, this.port)) : undefined;
+      if (isTLS && (secureContext || this.socksProxy._validateAllOrigins))
         this._establishTlsTunnel(this._browserEncrypted, data, secureContext);
       else
         this._establishPlaintextTunnel(this._browserEncrypted);
@@ -178,7 +180,7 @@ class SocksProxyConnection {
     this._serverEncrypted.pipe(browserEncrypted);
   }
 
-  private _establishTlsTunnel(browserEncrypted: stream.Duplex, clientHello: Buffer, secureContext: tls.SecureContext) {
+  private _establishTlsTunnel(browserEncrypted: stream.Duplex, clientHello: Buffer, secureContext: tls.SecureContext | undefined) {
     const browserALPNProtocols = parseALPNFromClientHello(clientHello) || ['http/1.1'];
     debugLogger.log('client-certificates', `Browser->Proxy ${this.host}:${this.port} offers ALPN ${browserALPNProtocols}`);
 
@@ -281,14 +283,19 @@ export class ClientCertificatesProxy {
   _socksProxy: SocksProxy;
   private _connections: Map<string, SocksProxyConnection> = new Map();
   ignoreHTTPSErrors: boolean | undefined;
+  // The browser accepts the certificate of this proxy for the origins with a client certificate. A browser that
+  // cannot do it per origin accepts all certificates, so this proxy validates the server certificate of all origins.
+  _validateAllOrigins: boolean;
   secureContextMap: Map<string, tls.SecureContext> = new Map();
   private _proxy: types.ProxySettings | undefined;
 
   private constructor(
-    contextOptions: Pick<types.BrowserContextOptions, 'clientCertificates' | 'ignoreHTTPSErrors' | 'proxy'>
+    contextOptions: Pick<types.BrowserContextOptions, 'clientCertificates' | 'ignoreHTTPSErrors' | 'proxy'>,
+    browserValidatesOtherOrigins: boolean
   ) {
     verifyClientCertificates(contextOptions.clientCertificates);
     this.ignoreHTTPSErrors = contextOptions.ignoreHTTPSErrors;
+    this._validateAllOrigins = !browserValidatesOtherOrigins && !contextOptions.ignoreHTTPSErrors;
     this._proxy = contextOptions.proxy;
     this._initSecureContexts(contextOptions.clientCertificates);
     this._socksProxy = new SocksProxy();
@@ -343,8 +350,8 @@ export class ClientCertificatesProxy {
     }
   }
 
-  public static async create(progress: Progress, contextOptions: Pick<types.BrowserContextOptions, 'clientCertificates' | 'ignoreHTTPSErrors' | 'proxy'>) {
-    const proxy = new ClientCertificatesProxy(contextOptions);
+  public static async create(progress: Progress, contextOptions: Pick<types.BrowserContextOptions, 'clientCertificates' | 'ignoreHTTPSErrors' | 'proxy'>, browserValidatesOtherOrigins: boolean) {
+    const proxy = new ClientCertificatesProxy(contextOptions, browserValidatesOtherOrigins);
     try {
       await progress.race(proxy._socksProxy.listen(0, '127.0.0.1'));
       return proxy;
@@ -369,6 +376,24 @@ function normalizeOrigin(origin: string): string {
   } catch (error) {
     return origin;
   }
+}
+
+function originForHost(host: string, port: number): string {
+  return normalizeOrigin(`https://${net.isIPv6(host) ? `[${host}]` : host}:${port}`);
+}
+
+// Tells whether the client certificates proxy presents its own certificate for the given url.
+export function hasClientCertificatesForURL(clientCertificates: types.BrowserContextOptions['clientCertificates'], url: string): boolean {
+  let origin: string;
+  try {
+    const { protocol, host } = new URL(url);
+    if (protocol !== 'https:' && protocol !== 'wss:')
+      return false;
+    origin = new URL(`https://${host}`).origin;
+  } catch (error) {
+    return false;
+  }
+  return !!clientCertificates?.some(c => normalizeOrigin(c.origin) === origin);
 }
 
 function convertClientCertificatesToTLSOptions(

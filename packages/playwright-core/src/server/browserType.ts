@@ -76,7 +76,7 @@ export abstract class BrowserType extends SdkObject {
     // Note: Any initial TLS requests will fail since we rely on the Page/Frames initialize which sets ignoreHTTPSErrors.
     let clientCertificatesProxy: ClientCertificatesProxy | undefined;
     if (options.clientCertificates?.length) {
-      clientCertificatesProxy = await ClientCertificatesProxy.create(progress, options);
+      clientCertificatesProxy = await ClientCertificatesProxy.create(progress, options, this.canIgnoreHTTPSErrorsPerOrigin());
       launchOptions.proxyOverride = clientCertificatesProxy.proxySettings();
       options = { ...options };
       options.internalIgnoreHTTPSErrors = true;
@@ -355,6 +355,11 @@ export abstract class BrowserType extends SdkObject {
   abstract amendEnvironment(env: NodeJS.ProcessEnv, userDataDir: string, isPersistent: boolean, options: types.LaunchOptions): NodeJS.ProcessEnv;
   abstract doRewriteStartupLog(logs: string): string;
   abstract attemptToGracefullyCloseBrowser(transport: ConnectionTransport): void;
+
+  // See Browser.canIgnoreHTTPSErrorsPerOrigin.
+  canIgnoreHTTPSErrorsPerOrigin(): boolean {
+    return false;
+  }
 }
 
 function copyTestHooks(from: object, to: object) {

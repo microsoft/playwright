@@ -135,6 +135,8 @@ export type LaunchOptions = Omit<channels.BrowserTypeLaunchParams, 'timeout'> & 
 
 export type BrowserContextOptions = channels.BrowserNewContextOptions & {
   proxyOverride?: ProxySettings;
+  // The context uses the client certificates proxy, which presents its own certificate for the origins with a
+  // client certificate. The browser accepts it for these origins, or for all origins when it cannot do it per origin.
   internalIgnoreHTTPSErrors?: boolean;
 };
 

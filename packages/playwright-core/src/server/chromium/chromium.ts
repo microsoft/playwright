@@ -191,6 +191,10 @@ export class Chromium extends BrowserType {
     }
   }
 
+  override canIgnoreHTTPSErrorsPerOrigin(): boolean {
+    return true;
+  }
+
   override doRewriteStartupLog(logs: string): string {
     if (logs.includes('Missing X server'))
       logs = '\n' + wrapInASCIIBox(kNoXServerRunningError, 1);

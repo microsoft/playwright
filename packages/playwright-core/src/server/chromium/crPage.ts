@@ -39,6 +39,7 @@ import { TargetClosedError } from '../errors';
 import { isSessionClosedError } from '../protocolError';
 import { startAutomaticVideoRecording } from '../videoRecorder';
 import { nullProgress } from '../progress';
+import { hasClientCertificatesForURL } from '../socksClientCertificatesInterceptor';
 
 import type { CRSession } from './crConnection';
 import type { Protocol } from './protocol';
@@ -505,6 +506,23 @@ class FrameSession {
     ]);
   }
 
+  private async _ignoreCertificateErrorsForClientCertificates() {
+    // The client certificates proxy presents its own certificate for the origins with a client certificate,
+    // and validates the server certificate for them. The browser validates the certificates of all other origins.
+    const clientCertificates = this._crPage._browserContext._options.clientCertificates;
+    this._eventListeners.push(eventsHelper.addEventListener(this._client, 'Security.certificateError', event => {
+      const accept = hasClientCertificatesForURL(clientCertificates, event.requestURL);
+      if (!accept)
+        this._crPage._networkManager.certificateErrorCanceled(event.requestURL, `net::${event.errorType}`);
+      void this._client._sendMayFail('Security.handleCertificateError', { eventId: event.eventId, action: accept ? 'continue' : 'cancel' });
+    }));
+    // Send both commands at once, so that they take effect before the page starts to load.
+    await Promise.all([
+      this._client.send('Security.enable'),
+      this._client.send('Security.setOverrideCertificateErrors', { override: true }),
+    ]);
+  }
+
   private _addBrowserListeners() {
     this._eventListeners.push(...[
       eventsHelper.addEventListener(this._client, 'Target.attachedToTarget', event => this._onAttachedToTarget(this._client, event)),
@@ -599,8 +617,10 @@ class FrameSession {
       const options = this._crPage._browserContext._options;
       if (options.bypassCSP)
         promises.push(this._client.send('Page.setBypassCSP', { enabled: true }));
-      if (options.ignoreHTTPSErrors || options.internalIgnoreHTTPSErrors)
+      if (options.ignoreHTTPSErrors)
         promises.push(this._client.send('Security.setIgnoreCertificateErrors', { ignore: true }));
+      else if (options.internalIgnoreHTTPSErrors)
+        promises.push(this._ignoreCertificateErrorsForClientCertificates());
       if (this._isMainFrame())
         promises.push(this._updateViewport());
       if (options.hasTouch)
@@ -666,8 +686,10 @@ class FrameSession {
     const response = await this._client.send('Page.navigate', { url, referrer, frameId: frame._id, referrerPolicy: 'unsafeUrl' });
     if (response.isDownload)
       throw new frames.NavigationAbortedError(response.loaderId, 'Download is starting');
-    if (response.errorText)
-      throw new frames.NavigationAbortedError(response.loaderId, `${response.errorText} at ${url}`);
+    if (response.errorText) {
+      const errorText = (response.loaderId && this._crPage._networkManager.canceledCertificateErrorForNavigation(response.loaderId)) || response.errorText;
+      throw new frames.NavigationAbortedError(response.loaderId, `${errorText} at ${url}`);
+    }
     return { newDocumentId: response.loaderId };
   }
 

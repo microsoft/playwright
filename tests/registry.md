@@ -712,6 +712,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-039` | `library/client-certificates.spec.ts` | browser › should handle rejected certificate in handshake with HTTP/2 |
 | `CC-040` | `library/client-certificates.spec.ts` | browser › persistentContext › validate input |
 | `CC-041` | `library/client-certificates.spec.ts` | browser › persistentContext › should pass with matching certificates |
+| `CC-042` | `library/client-certificates.spec.ts` | browser › should reject untrusted certificate of origin without a client certificate |
+| `CC-043` | `library/client-certificates.spec.ts` | browser › should let the browser validate origin without a client certificate |
+| `CC-044` | `library/client-certificates.spec.ts` | browser › persistentContext › should reject untrusted certificate of origin without a client certificate |
 
 ### CD — CDP
 
