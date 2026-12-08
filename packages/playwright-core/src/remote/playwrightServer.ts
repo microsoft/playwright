@@ -308,8 +308,8 @@ export class PlaywrightServer {
     });
   }
 
-  async listen(port: number = 0, hostname?: string): Promise<string> {
-    return this._wsServer.listen(port, hostname, this._options.path);
+  async listen(port: number = 0, hostname?: string, allowedHosts?: string[]): Promise<string> {
+    return this._wsServer.listen(port, hostname, this._options.path, allowedHosts);
   }
 
   async close() {

@@ -178,6 +178,7 @@ export function decorateProgram(program: Command) {
       .command('run-server', { hidden: true })
       .option('--port <port>', 'Server port')
       .option('--host <host>', 'Server host')
+      .option('--allowed-hosts <hosts>', 'Comma-separated list of Host header values that the server accepts. Replaces the default list. Pass \'*\' to accept any value.')
       .option('--path <path>', 'Endpoint Path', '/')
       .option('--max-clients <maxClients>', 'Maximum clients')
       .option('--mode <mode>', 'Server mode, either "default" or "extension"')
@@ -187,6 +188,7 @@ export function decorateProgram(program: Command) {
         runServer({
           port: options.port ? +options.port : undefined,
           host: options.host,
+          allowedHosts: options.allowedHosts?.split(',').map((host: string) => host.trim()).filter(Boolean),
           path: options.path,
           maxConnections: options.maxClients ? +options.maxClients : Infinity,
           extension: options.mode === 'extension' || !!process.env.PW_EXTENSION_MODE,
