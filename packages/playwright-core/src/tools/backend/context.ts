@@ -131,6 +131,7 @@ export class Context {
   private _closedCurrentTabUrls: string[] = [];
   private _tabsClosedByClient = new WeakSet<Tab>();
   private _routes: RouteEntry[] = [];
+  private _lastSnapshotRevision = 0;
   private _video: {
     params: VideoParams;
     fileNames: string[];
@@ -445,6 +446,10 @@ export class Context {
 
   routes(): RouteEntry[] {
     return this._routes;
+  }
+
+  nextSnapshotRevision(): number {
+    return ++this._lastSnapshotRevision;
   }
 
   async addRoute(entry: RouteEntry): Promise<void> {

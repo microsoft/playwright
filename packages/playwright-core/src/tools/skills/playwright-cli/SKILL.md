@@ -344,9 +344,28 @@ After each command, playwright-cli provides a snapshot of the current browser st
 ### Page
 - Page URL: https://example.com/
 - Page Title: Example Domain
-### Snapshot
-[Snapshot](.playwright-cli/page-2026-02-14T19-22-42-679Z.yml)
+### Snapshot r1
+- [Snapshot](.playwright-cli/page-2026-02-14T19-22-42-679Z.yml)
 ```
+
+Each snapshot of the whole page has a revision name such as `r1`. When a command changes the page only a little, the reply lists the changes since the previous revision, so you do not need to read the new snapshot file:
+
+````bash
+> playwright-cli click e7
+### Snapshot r2
+- [Snapshot](.playwright-cli/page-2026-02-14T19-22-51-103Z.yml)
+### Snapshot changes since r1
+```diff
+  - main [ref=e2]:
+    - list [ref=e9]:
+-     - listitem [ref=e10]: Draft
++     - listitem [ref=e10]: Published
+      ...
++     - listitem [ref=e18]: New item
+```
+````
+
+Lines with `-` are gone, lines with `+` are new, the other lines are unchanged ancestors, and `...` stands for unchanged siblings that are not shown. `- None` means that the page did not change. When the reply has a new revision and no changes section, the change is large: read the snapshot file.
 
 You can also take a snapshot on demand using `playwright-cli snapshot` command. All the options below can be combined as needed.
 

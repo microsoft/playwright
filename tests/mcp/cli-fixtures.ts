@@ -198,9 +198,9 @@ function loadAttachments(output: string) {
 
 async function loadSnapshot(output: string): Promise<{ snapshot?: string, inlineSnapshot?: string }> {
   const lines = output.split('\n');
-  if (!lines.includes('### Snapshot'))
+  const snapshotIndex = lines.findIndex(line => /^### Snapshot( r\d+)?$/.test(line)) + 1;
+  if (!snapshotIndex)
     throw new Error('Snapshot file not found');
-  const snapshotIndex = lines.indexOf('### Snapshot') + 1;
   const fileLine = lines[snapshotIndex];
   if (fileLine.startsWith('```yaml'))
     return { inlineSnapshot: lines.slice(snapshotIndex + 1, lines.indexOf('```', snapshotIndex)).join('\n') };
