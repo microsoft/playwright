@@ -221,6 +221,12 @@ Tags that apply to the test. Learn more about [tags](../test-annotations.md#tag-
 Any changes made to this list while the test is running will not be visible to test reporters.
 :::
 
+## property: TestInfo.locks
+* since: v1.66
+- type: <[Array]<[string]>>
+
+List of locks declared for the test, including locks declared directly on the test and those inherited from enclosing scopes. This property only reflects declared locks and does not indicate whether a lock is currently held. Learn more about [test locks](../test-parallel.md#test-locks).
+
 ## property: TestInfo.testId
 * since: v1.32
 - type: <[string]>
