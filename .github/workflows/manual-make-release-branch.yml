@@ -82,6 +82,6 @@ jobs:
         GH_TOKEN: ${{ steps.app-token.outputs.token }}
         VERSION: ${{ inputs.version }}
       run: |
-        TASK="Use the playwright-release-notes skill to write the release notes for v$VERSION. Start your work from the release-$VERSION branch, not from main. Create a pull request with the release notes against the release-$VERSION branch: its base branch must be release-$VERSION, not main. Do not cherry-pick anything."
+        TASK="Use the playwright-release-notes skill to write the release notes for v$VERSION. Create a pull request with the release notes against the release-$VERSION branch: its base branch must be release-$VERSION, not main. Do not cherry-pick anything."
         gh workflow run task.yml --repo microsoft/devops.playwright.dev --ref main \
-          -f repo="$GITHUB_REPOSITORY" -f task="$TASK"
+          -f repo="$GITHUB_REPOSITORY" -f branch="release-$VERSION" -f task="$TASK"
