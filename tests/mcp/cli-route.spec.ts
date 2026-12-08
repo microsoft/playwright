@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import fs from 'fs';
 import { test, expect } from './cli-fixtures';
 
 test('route-list shows no routes when empty', async ({ cli, server }) => {
@@ -96,4 +97,80 @@ test('unroute removes all routes', async ({ cli, server }) => {
   // Verify
   const { output: listOutput } = await cli('route-list');
   expect(listOutput).toContain('No active routes');
+});
+
+test('route with abort', async ({ cli, server }) => {
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/api/users', '--abort');
+
+  const { output } = await cli('eval', `() => fetch('/api/users').then(() => 'loaded', () => 'rejected')`);
+  expect(output).toContain('"rejected"');
+});
+
+test('route with abort error code', async ({ cli, server }) => {
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/api/users', '--abort=timedout');
+
+  const { output } = await cli('route-list');
+  expect(output).toContain('abort=timedout');
+});
+
+test('route with body-file', async ({ cli, server }, testInfo) => {
+  await fs.promises.writeFile(testInfo.outputPath('users.json'), JSON.stringify({ name: 'Alice' }));
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/api/users', '--body-file=users.json');
+
+  const { output } = await cli('eval', `async () => {
+    const response = await fetch('/api/users');
+    return response.headers.get('content-type') + ' ' + (await response.json()).name;
+  }`);
+  expect(output).toContain('"application/json Alice"');
+});
+
+test('route with resource-type', async ({ cli, server }) => {
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/pptr.png', '--resource-type=fetch', '--body=mocked');
+
+  const { output } = await cli('eval', `async () => {
+    const image = new Image();
+    image.src = '/pptr.png';
+    await image.decode();
+    const response = await fetch('/pptr.png');
+    return 'image width: ' + image.naturalWidth + ', fetch: ' + await response.text();
+  }`);
+  expect(output).toContain('"image width: 69, fetch: mocked"');
+});
+
+test('route-list shows hit counts', async ({ cli, server }) => {
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/api/users', '--body=[]');
+  await cli('eval', `async () => { await fetch('/api/users'); await fetch('/api/users'); }`);
+
+  const { output } = await cli('route-list');
+  expect(output).toContain('hits=2');
+});
+
+test('route with allow-origin', async ({ cli, server }) => {
+  server.setContent('/api/users', 'from server', 'text/plain');
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/api/users', '--allow-origin=*');
+
+  const { output } = await cli('eval', `() => fetch('${server.CROSS_PROCESS_PREFIX}/api/users').then(response => response.text(), () => 'rejected')`);
+  expect(output).toContain('"from server"');
+});
+
+test('route with upstream', async ({ cli, server }) => {
+  server.setContent('/upstream', 'from upstream', 'text/plain');
+  await cli('open', server.EMPTY_PAGE);
+
+  await cli('route', '**/api/users', `--upstream=${server.CROSS_PROCESS_PREFIX}/upstream`);
+
+  const { output } = await cli('eval', `() => fetch('/api/users').then(response => response.text())`);
+  expect(output).toContain('"from upstream"');
 });

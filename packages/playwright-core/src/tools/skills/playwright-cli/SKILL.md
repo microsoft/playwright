@@ -171,6 +171,11 @@ playwright-cli clear-media
 ```bash
 playwright-cli route "**/*.jpg" --status=404
 playwright-cli route "https://api.example.com/**" --body='{"mock": true}'
+playwright-cli route "**/api/users" --body-file=users.json
+playwright-cli route "**/analytics/**" --abort
+playwright-cli route "**/api/**" --resource-type=fetch --status=500
+playwright-cli route "https://api.example.com/**" --allow-origin="*"
+playwright-cli route "https://cdn.example.com/app.js" --upstream=http://localhost:3000/app.js
 playwright-cli route-list
 playwright-cli unroute "**/*.jpg"
 playwright-cli unroute
