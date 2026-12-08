@@ -618,6 +618,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-105` | `library/browsertype-connect.spec.ts` | run-server should exit when stdin closes |
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
 | `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept only the Host headers from allowedHosts |
+| `BT-108` | `library/browsertype-connect.spec.ts` | run-server should accept only the Host headers from --allowed-hosts |
 
 ### BU — Before unload
 

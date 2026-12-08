@@ -61,6 +61,7 @@ export function runDriver() {
 export type RunServerOptions = {
   port?: number,
   host?: string,
+  allowedHosts?: string[],
   path?: string,
   extension?: boolean,
   maxConnections?: number,
@@ -74,6 +75,7 @@ export async function runServer(options: RunServerOptions) {
   const {
     port,
     host,
+    allowedHosts,
     path = '/',
     maxConnections = Infinity,
     extension,
@@ -81,7 +83,7 @@ export async function runServer(options: RunServerOptions) {
     unsafe,
   } = options;
   const server = new PlaywrightServer({ mode: extension ? 'extension' : 'default', path, maxConnections, artifactsDir, unsafe });
-  const wsEndpoint = await server.listen(port, host);
+  const wsEndpoint = await server.listen(port, host, allowedHosts);
   process.on('exit', () => server.close().catch(console.error));
   console.log('Listening on ' + wsEndpoint);
   process.stdin.on('close', () => gracefullyProcessExitDoNotHang(0));
