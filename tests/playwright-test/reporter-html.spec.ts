@@ -1407,14 +1407,16 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await expect(page.getByLabel('outer').getByLabel('contains attachment')).not.toHaveAttribute('href', /.+/);
     });
 
-    test('step.attach have links', async ({ runInlineTest, page, showReport }) => {
+    test('step.attach have links', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44612' } }, async ({ runInlineTest, page, showReport }) => {
       const result = await runInlineTest({
         'a.test.js': `
           import { test, expect } from '@playwright/test';
           test('passing test', async ({ page }, testInfo) => {
-            await test.step('step', async (step) => {
-              await step.attach('text attachment', { body: 'content', contentType: 'text/plain' });
-            })
+            for (const name of ['first', 'second']) {
+              await test.step('step', async (step) => {
+                await step.attach(name, { body: 'content ' + name, contentType: 'text/plain' });
+              });
+            }
           });
         `,
       }, { reporter: 'dot,html' }, { PLAYWRIGHT_HTML_OPEN: 'never' });
@@ -1423,9 +1425,15 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await showReport();
       await page.getByRole('link', { name: 'passing test' }).click();
 
-      await page.getByLabel('step').getByTitle('reveal attachment').click();
-      await page.getByText('text attachment', { exact: true }).click();
-      await expect(page.locator('.attachment-body')).toHaveText('content');
+      const links = page.getByLabel('step', { exact: true }).getByTitle('reveal attachment');
+      await expect(links).toHaveCount(2);
+      for (const [index, name] of ['first', 'second'].entries()) {
+        await expect(links.nth(index)).toHaveAttribute('href', new RegExp('attachment-' + index + '$'));
+        await links.nth(index).click();
+        await expect(page.getByText(name, { exact: true })).toBeInViewport();
+        await page.getByText(name, { exact: true }).click();
+        await expect(page.getByText('content ' + name, { exact: true })).toBeVisible();
+      }
     });
 
     test('should highlight textual diff', async ({ runInlineTest, showReport, page }) => {
