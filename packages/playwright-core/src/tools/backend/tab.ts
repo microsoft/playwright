@@ -572,7 +572,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
     if (this.modalStates().length)
       return this.modalStates();
+    return await this.raceAgainstNewModalState(action);
+  }
 
+  async raceAgainstNewModalState(action: () => Promise<void>): Promise<ModalState[]> {
     const promise = new ManualPromise<ModalState[]>();
     const listener = (modalState: ModalState) => promise.resolve([modalState]);
     this.once(TabEvents.modalState, listener);
@@ -586,7 +589,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async waitForCompletion(callback: () => Promise<void>) {
     await this._initializedPromise;
-    await this.raceAgainstModalStates(() => waitForCompletion(this, callback));
+    await waitForCompletion(this, callback);
   }
 
   async targetLocator(params: { element?: string, target: string }): Promise<{ locator: playwright.Locator, resolved: string, selector: string }> {
