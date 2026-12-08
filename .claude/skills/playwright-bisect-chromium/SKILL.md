@@ -1,7 +1,7 @@
 ---
 name: playwright-bisect-chromium
 description: Bisect a Chromium regression down to the upstream commit with the prebuilt per-commit Chrome for Testing builds - no Chromium checkout and no build. Use when a test or a repro passes on an older Chromium and fails on a newer one, for example on a Chromium roll PR or a tip-of-tree roll PR.
-user_invocable: true
+user-invocable: true
 ---
 
 # Bisecting Chromium
