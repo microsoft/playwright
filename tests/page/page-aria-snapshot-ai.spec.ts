@@ -93,6 +93,7 @@ it('AR-051 should limit depth across iframe boundary', async ({ page }) => {
   expect(snapshot).toContainYaml(`
     - navigation [ref=e2]:
       - iframe [ref=e3]:
+        - /baseURI: about:blank
         - list [ref=f1e2]:
           - listitem [ref=f1e3]
   `);
@@ -100,19 +101,26 @@ it('AR-051 should limit depth across iframe boundary', async ({ page }) => {
 });
 
 it('AR-052 should stitch all frame snapshots', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43628' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43628' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44563' },
+  ],
 }, async ({ page, server }) => {
   await page.goto(server.PREFIX + '/frames/nested-frames.html');
   const snapshot = await snapshotForAI(page);
   expect(snapshot).toContainYaml(`
     - generic [active] [ref=e1]:
       - iframe [ref=e2]:
+        - /baseURI: ${server.PREFIX}/frames/two-frames.html
         - generic [ref=f1e1]:
           - iframe [ref=f1e2]:
+            - /baseURI: ${server.PREFIX}/frames/frame.html
             - generic [ref=f3e1]: Hi, I'm frame
           - iframe [ref=f1e3]:
+            - /baseURI: ${server.PREFIX}/frames/frame.html
             - generic [ref=f4e1]: Hi, I'm frame
       - iframe [ref=e3]:
+        - /baseURI: ${server.PREFIX}/frames/frame.html
         - generic [ref=f2e1]: Hi, I'm frame
   `);
 
@@ -148,6 +156,17 @@ it('AR-052 should stitch all frame snapshots', {
       iframe.textContent = 'Your browser does not support frames';
   });
   expect(await snapshotForAI(page)).toBe(snapshot);
+
+  await page.frameLocator('iframe[name="2frames"]').locator('body').evaluate((body, baseURI) => {
+    body.innerHTML = `<base href="${baseURI}"><a style="cursor: pointer" href="${baseURI}guide?query=1#section">Guide</a>`;
+  }, server.CROSS_PROCESS_PREFIX + '/docs/');
+  expect(await snapshotForAI(page)).toContainYaml(`
+    - generic [active] [ref=e1]:
+      - iframe [ref=e2]:
+        - /baseURI: ${server.CROSS_PROCESS_PREFIX}/docs/
+        - link "Guide" [ref=f1e4] [cursor=pointer]:
+          - /url: guide?query=1#section
+  `);
 });
 
 it('AR-053 should re-number refs across navigations but not same-document navigations', async ({ page, server }) => {
@@ -191,9 +210,11 @@ it('AR-054 should persist iframe references', async ({ page }) => {
     - list [ref=e2]:
       - listitem [ref=e3]:
         - iframe [ref=e4]:
+          - /baseURI: about:blank
           - button "button1" [ref=f1e2]
       - listitem [ref=e5]:
         - iframe [ref=e6]:
+          - /baseURI: about:blank
           - button "button2" [ref=f2e2]
   `);
 
@@ -203,6 +224,7 @@ it('AR-054 should persist iframe references', async ({ page }) => {
       - listitem [ref=e3]
       - listitem [ref=e5]:
         - iframe [ref=e6]:
+          - /baseURI: about:blank
           - button "button2" [ref=f2e2]
   `);
   await expect(page.getByRef('f2e2')).toHaveText('button2');
@@ -216,9 +238,11 @@ it('AR-054 should persist iframe references', async ({ page }) => {
     - list [ref=e2]:
       - listitem [ref=e3]:
         - iframe [ref=e7]:
+          - /baseURI: about:blank
           - button "button1" [ref=f3e2]
       - listitem [ref=e5]:
         - iframe [ref=e6]:
+          - /baseURI: about:blank
           - button "button2" [ref=f2e2]
   `);
   await expect(page.getByRef('f3e2')).toHaveText('button1');
@@ -585,6 +609,47 @@ it('AR-072 should truncate data url in link', async ({ page }) => {
   expect(snapshot).not.toContain(base64);
 });
 
+it('AR-174 should shorten links without changing their targets in ai mode', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44563' },
+}, async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  await page.setContent(`
+    <base href="${server.PREFIX}/docs/">
+    <style>a { cursor: pointer; }</style>
+    <a href="${server.PREFIX}/docs/guide?query=1#section">Guide</a>
+    <a href="${server.PREFIX}/other?query=2#section">Other</a>
+    <a href="${server.CROSS_PROCESS_PREFIX}/docs/guide?query=3#section">External</a>
+    <a href="${server.PREFIX}/docs/part:one">Colon</a>
+    <a href="${server.PREFIX}//other/path">Double slash</a>
+    <a href="?query=4#section">Query</a>
+    <a href="#section">Fragment</a>
+    <a href="mailto:hello@example.com">Email</a>
+  `);
+  expect(await snapshotForAI(page)).toContainYaml(`
+    - generic [active] [ref=e1]:
+      - link "Guide" [ref=e2] [cursor=pointer]:
+        - /url: guide?query=1#section
+      - link "Other" [ref=e3] [cursor=pointer]:
+        - /url: /other?query=2#section
+      - link "External" [ref=e4] [cursor=pointer]:
+        - /url: ${server.CROSS_PROCESS_PREFIX}/docs/guide?query=3#section
+      - link "Colon" [ref=e5] [cursor=pointer]:
+        - /url: /docs/part:one
+      - link "Double slash" [ref=e6] [cursor=pointer]:
+        - /url: ${server.PREFIX}//other/path
+      - link "Query" [ref=e7] [cursor=pointer]:
+        - /url: "?query=4#section"
+      - link "Fragment" [ref=e8] [cursor=pointer]:
+        - /url: "#section"
+      - link "Email" [ref=e9] [cursor=pointer]:
+        - /url: mailto:hello@example.com
+  `);
+  expect(await page.locator('body').ariaSnapshot()).toContain(`/url: ${server.PREFIX}/docs/guide?query=1#section`);
+
+  await page.locator('base').evaluate(base => base.setAttribute('href', location.href));
+  expect(await snapshotForAI(page)).toContain('/url: /docs/guide?query=1#section');
+});
+
 it('AR-073 should gracefully fallback when child frame cant be captured', async ({ page, server }) => {
   await page.setContent(`
     <p>Test</p>
@@ -708,6 +773,7 @@ it('AR-079 should mark iframe as active when it contains focused element', async
     - generic [ref=e1]:
       - textbox "Regular input" [ref=e2]
       - iframe [active] [ref=e3]:
+        - /baseURI: data:text/html,<input id='iframe-input' placeholder='Input in iframe'>
         - textbox "Input in iframe" [active] [ref=f1e2]
   `);
 });
@@ -746,6 +812,7 @@ it('AR-081 should support many properties on iframes', async ({ page }) => {
     - generic [ref=e1]:
       - textbox "Regular input" [ref=e2]
       - iframe [active] [ref=e3] [cursor=pointer]:
+        - /baseURI: data:text/html,<input id='iframe-input' placeholder='Input in iframe'/>
         - textbox "Input in iframe" [active] [ref=f1e2]
   `);
 });
@@ -768,10 +835,13 @@ it('AR-082 should snapshot frameset pages', { annotation: { type: 'issue', descr
     - generic [active] [ref=e1]:
       - generic [ref=e2]:
         - iframe [ref=e3]:
+          - /baseURI: ${server.PREFIX}/frame-one.html
           - button "Button one" [ref=f1e2]
         - iframe [ref=e4]:
+          - /baseURI: ${server.PREFIX}/frame-two.html
           - button "Button two" [ref=f2e2]
       - iframe [ref=e5]:
+        - /baseURI: ${server.PREFIX}/frame-three.html
         - button "Button three" [ref=f3e2]
   `);
   await expect(page.getByRef('f2e2')).toHaveText('Button two');
@@ -803,9 +873,11 @@ it('AR-084 should stitch iframes inside a frameset frame', async ({ page, server
 
   expect(await snapshotForAI(page)).toContainYaml(`
     - iframe [ref=e2]:
+      - /baseURI: ${server.PREFIX}/frame-with-iframe.html
       - generic [ref=f1e1]:
         - button "In frame" [ref=f1e2]
         - iframe [ref=f1e3]:
+          - /baseURI: ${server.PREFIX}/frame-with-iframe.html
           - button "In iframe" [ref=f2e2]
   `);
   await expect(page.getByRef('f1e2')).toHaveText('In frame');
@@ -832,7 +904,9 @@ it('AR-085 should stitch nested frameset documents', async ({ page, server }) =>
 
   expect(await snapshotForAI(page)).toContainYaml(`
     - iframe [ref=e2]:
+      - /baseURI: ${server.PREFIX}/inner-frameset.html
       - iframe [ref=f1e3]:
+        - /baseURI: ${server.PREFIX}/leaf.html
         - button "Leaf button" [ref=f2e2]
   `);
   await expect(page.getByRef('f2e2')).toHaveText('Leaf button');
@@ -1018,6 +1092,7 @@ it('AR-093 should not include hidden iframes', async ({ page }) => {
   const snapshot = await snapshotForAI(page);
   expect(snapshot).toContainYaml(`
     - iframe [ref=e2]:
+      - /baseURI: about:blank
       - button "Visible" [ref=f1e2]
   `);
   expect(snapshot).not.toContain('Hidden');

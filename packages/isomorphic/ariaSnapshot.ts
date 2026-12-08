@@ -73,6 +73,7 @@ export type AriaNodeJSON = {
   cursor?: 'pointer';
   box?: { x: number, y: number, width: number, height: number };
   url?: string;
+  baseURI?: string;
   placeholder?: string;
   text?: string;
   children?: (AriaNodeJSON | string)[];
