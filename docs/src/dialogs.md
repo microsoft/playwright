@@ -75,10 +75,12 @@ await page.GetByRole(AriaRole.Button).ClickAsync(); // Will hang here
 ```
 
 :::note
-If there is no listener for [`event: Page.dialog`], all dialogs are automatically dismissed.
+If there is no listener for [`event: Page.dialog`], all dialogs are automatically dismissed, except `beforeunload` dialogs, which are automatically accepted.
 :::
 
 ## beforeunload dialog
+
+If there is no listener for [`event: Page.dialog`], `beforeunload` dialogs are automatically accepted, so navigating away from a page with a `beforeunload` handler, for example with [`method: Page.goto`], proceeds.
 
 When [`method: Page.close`] is invoked with the truthy [`option: Page.close.runBeforeUnload`] value, the page runs its unload handlers. This is the only case when [`method: Page.close`] does not wait for the page to actually close, because it might be that the page stays open in the end of the operation.
 

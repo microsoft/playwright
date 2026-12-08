@@ -1041,7 +1041,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   on(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -1356,7 +1357,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   addListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -1771,7 +1773,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   prependListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -5391,7 +5394,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   waitForEvent(event: 'dialog', optionsOrPredicate?: { predicate?: (dialog: Dialog) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((dialog: Dialog) => boolean | Promise<boolean>)): Promise<Dialog>;
@@ -9364,7 +9368,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   on(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -9643,7 +9648,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   addListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -10012,7 +10018,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   prependListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -10918,7 +10925,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   waitForEvent(event: 'dialog', optionsOrPredicate?: { predicate?: (dialog: Dialog) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((dialog: Dialog) => boolean | Promise<boolean>)): Promise<Dialog>;
