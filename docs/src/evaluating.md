@@ -158,6 +158,10 @@ var result = await page.EvaluateAsync("data => { window.myApp.use(data); }", dat
 
 Playwright evaluation methods like [`method: Page.evaluate`] take a single optional argument. This argument can be a mix of [Serializable] values and [JSHandle] instances. Handles are automatically converted to the value they represent.
 
+:::note
+Playwright drops object properties with the `__proto__` key from evaluation arguments and return values to prevent prototype pollution. To pass such data unchanged, pass it as a JSON string and parse it in the page.
+:::
+
 ```js
 // A primitive value.
 await page.evaluate(num => num, 42);
