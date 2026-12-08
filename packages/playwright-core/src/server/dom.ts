@@ -254,23 +254,34 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
   }
 
   private async _clickablePoint(progress: Progress): Promise<{ point: types.Point, box: types.Rect } | 'error:notvisible' | 'error:notinviewport' | 'error:notconnected'> {
-    const intersectQuadWithViewport = (quad: types.Quad): types.Quad => {
-      return quad.map(point => ({
-        x: Math.min(Math.max(point.x, 0), metrics.width),
-        y: Math.min(Math.max(point.y, 0), metrics.height),
-      })) as types.Quad;
-    };
-
-    const computeQuadArea = (quad: types.Quad) => {
-      // Compute sum of all directed areas of adjacent triangles
-      // https://en.wikipedia.org/wiki/Polygon#Simple_polygons
-      let area = 0;
-      for (let i = 0; i < quad.length; ++i) {
-        const p1 = quad[i];
-        const p2 = quad[(i + 1) % quad.length];
-        area += (p1.x * p2.y - p2.x * p1.y) / 2;
+    const intersectQuadWithViewport = (quad: types.Quad): types.Point[] => {
+      let polygon: types.Point[] = quad;
+      // Clip edges rather than clamp vertices, which distorts rotated quads.
+      for (const [axis, boundary, direction] of [
+        ['x', 0, 1],
+        ['x', metrics.width, -1],
+        ['y', 0, 1],
+        ['y', metrics.height, -1],
+      ] as const) {
+        const input = polygon;
+        polygon = [];
+        for (let i = 0; i < input.length; ++i) {
+          const a = input[i];
+          const b = input[(i + 1) % input.length];
+          const aInside = direction * (a[axis] - boundary) >= 0;
+          const bInside = direction * (b[axis] - boundary) >= 0;
+          if (aInside !== bInside) {
+            const t = (boundary - a[axis]) / (b[axis] - a[axis]);
+            polygon.push({
+              x: axis === 'x' ? boundary : a.x + t * (b.x - a.x),
+              y: axis === 'y' ? boundary : a.y + t * (b.y - a.y),
+            });
+          }
+          if (bInside)
+            polygon.push(b);
+        }
       }
-      return Math.abs(area);
+      return polygon;
     };
 
     const [quads, metrics] = await progress.race(Promise.all([
@@ -283,11 +294,11 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       return 'error:notvisible';
 
     // Allow 1x1 elements. Compensate for rounding errors by comparing with 0.99 instead.
-    const filtered = quads.map(quad => intersectQuadWithViewport(quad)).filter(quad => computeQuadArea(quad) > 0.99);
+    const filtered = quads.map(quad => intersectQuadWithViewport(quad)).filter(polygon => polygonArea(polygon) > 0.99);
     if (!filtered.length)
       return 'error:notinviewport';
-    const quad = filtered[0];
-    const box = quadToRect(quad);
+    const polygon = filtered[0];
+    const box = polygonToRect(polygon);
     if (this._page.browserContext._browser.options.name === 'firefox') {
       // Firefox internally uses integer coordinates, so 8.x is converted to 8 or 9 when clicking.
       //
@@ -295,15 +306,15 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       // (8;8) and (9;9) is targeted when clicking at (8;8) but not when clicking at (9;9).
       // So, clicking at (8.x;8.y) will sometimes click at (9;9) and miss the target.
       //
-      // Therefore, we try to find an integer point within a quad to make sure we click inside the element.
-      for (const q of filtered) {
-        const integerPoint = findIntegerPointInsideQuad(q);
+      // Therefore, we try to find an integer point within a polygon to make sure we click inside the element.
+      for (const p of filtered) {
+        const integerPoint = findIntegerPointInsidePolygon(p);
         if (integerPoint)
           return { point: integerPoint, box };
       }
     }
-    // Return the middle point of the first quad.
-    return { point: quadMiddlePoint(quad), box };
+    // Return the middle point of the first polygon.
+    return { point: polygonMiddlePoint(polygon), box };
   }
 
   private async _offsetPoint(progress: Progress, offset: types.Point): Promise<{ point: types.Point, box: types.Rect } | 'error:notvisible' | 'error:notconnected'> {
@@ -1011,12 +1022,23 @@ function roundPoint(point: types.Point): types.Point {
   };
 }
 
-function quadToRect(quad: types.Quad): types.Rect {
+function polygonArea(polygon: types.Point[]): number {
+  // Compute sum of all directed areas of adjacent triangles.
+  let area = 0;
+  for (let i = 0; i < polygon.length; ++i) {
+    const p1 = polygon[i];
+    const p2 = polygon[(i + 1) % polygon.length];
+    area += (p1.x * p2.y - p2.x * p1.y) / 2;
+  }
+  return Math.abs(area);
+}
+
+function polygonToRect(polygon: types.Point[]): types.Rect {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const point of quad) {
+  for (const point of polygon) {
     minX = Math.min(minX, point.x);
     minY = Math.min(minY, point.y);
     maxX = Math.max(maxX, point.x);
@@ -1025,11 +1047,11 @@ function quadToRect(quad: types.Quad): types.Rect {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-function quadMiddlePoint(quad: types.Quad): types.Point {
+function polygonMiddlePoint(polygon: types.Point[]): types.Point {
   const result = { x: 0, y: 0 };
-  for (const point of quad) {
-    result.x += point.x / 4;
-    result.y += point.y / 4;
+  for (const point of polygon) {
+    result.x += point.x / polygon.length;
+    result.y += point.y / polygon.length;
   }
   return result;
 }
@@ -1038,33 +1060,34 @@ function triangleArea(p1: types.Point, p2: types.Point, p3: types.Point): number
   return Math.abs(p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y)) / 2;
 }
 
-function isPointInsideQuad(point: types.Point, quad: types.Quad): boolean {
-  const area1 = triangleArea(point, quad[0], quad[1]) + triangleArea(point, quad[1], quad[2]) + triangleArea(point, quad[2], quad[3]) + triangleArea(point, quad[3], quad[0]);
-  const area2 = triangleArea(quad[0], quad[1], quad[2]) + triangleArea(quad[1], quad[2], quad[3]);
-  // Check that point is inside the quad.
-  if (Math.abs(area1 - area2) > 0.1)
+function isPointInsidePolygon(point: types.Point, polygon: types.Point[]): boolean {
+  let area = 0;
+  for (let i = 0; i < polygon.length; ++i)
+    area += triangleArea(point, polygon[i], polygon[(i + 1) % polygon.length]);
+  // Check that point is inside the polygon.
+  if (Math.abs(area - polygonArea(polygon)) > 0.1)
     return false;
   // Check that point is not on the right/bottom edge, because clicking
   // there does not actually click the element.
-  return point.x < Math.max(quad[0].x, quad[1].x, quad[2].x, quad[3].x) &&
-         point.y < Math.max(quad[0].y, quad[1].y, quad[2].y, quad[3].y);
+  return point.x < Math.max(...polygon.map(p => p.x)) &&
+         point.y < Math.max(...polygon.map(p => p.y));
 }
 
-function findIntegerPointInsideQuad(quad: types.Quad): types.Point | undefined {
+function findIntegerPointInsidePolygon(polygon: types.Point[]): types.Point | undefined {
   // Try all four rounding directions of the middle point.
-  const point = quadMiddlePoint(quad);
+  const point = polygonMiddlePoint(polygon);
   point.x = Math.floor(point.x);
   point.y = Math.floor(point.y);
-  if (isPointInsideQuad(point, quad))
+  if (isPointInsidePolygon(point, polygon))
     return point;
   point.x += 1;
-  if (isPointInsideQuad(point, quad))
+  if (isPointInsidePolygon(point, polygon))
     return point;
   point.y += 1;
-  if (isPointInsideQuad(point, quad))
+  if (isPointInsidePolygon(point, polygon))
     return point;
   point.x -= 1;
-  if (isPointInsideQuad(point, quad))
+  if (isPointInsidePolygon(point, polygon))
     return point;
 }
 
