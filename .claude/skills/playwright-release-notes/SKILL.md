@@ -99,7 +99,9 @@ Open one PR for all four files, titled `docs: release notes for v1.xx`. After it
 
 ## 3. GitHub release markdown
 
-Each repo publishes the GitHub release for its language, with markdown converted from its `## Version 1.xx` section on `release-1.xx`. Convert the notes yourself:
+Each repo publishes the GitHub release for its language, with markdown converted from its `## Version 1.xx` section on `release-1.xx`.
+
+For Node.js, the `minor` run of `.github/workflows/publish_manual.yml` creates the draft release with `node utils/render_release_notes.mjs js 1.xx`. For the other languages, convert the notes yourself:
 
 - Leave out the `## Version 1.xx` heading. Move every other heading up one level (`###` becomes `##`, `####` becomes `###`).
 - Replace each link macro with a full link: the language's docs base URL from the table at the top, plus the path below. Use the language's name as the link text:

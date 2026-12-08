@@ -1,5 +1,6 @@
 # Publishes npm packages via ESRP. Manual trigger only, regular publishing
-# is done from GitHub Actions, see .github/workflows/publish_release.yml.
+# is done from GitHub Actions, see .github/workflows/publish_release.yml
+# and .github/workflows/publish_manual.yml.
 # Depending on the selected ref, a manual run publishes:
 # - @next (alpha with commit timestamp) from main
 # - @beta (beta with commit timestamp) from release-* branches

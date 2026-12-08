@@ -1,4 +1,9 @@
-name: "Release: publish npm, trace viewer"
+name: "Daily: publish canary and beta - npm, trace viewer"
+
+# Publishes the pre-release versions:
+# - canary (@next) from main, every day and on a manual run from main
+# - beta (@beta) on each push to a release branch
+# publish_manual.yml publishes the releases.
 
 on:
   workflow_dispatch:
@@ -7,16 +12,13 @@ on:
   push:
     branches:
       - release-*
-  release:
-    types: [published]
 
 jobs:
   publish-npm:
     name: "publish NPM"
     runs-on: ubuntu-24.04
-    # github-actions[bot] is the author of the release created by publish_manual.yml,
-    # that does not need to publish from here.
-    if: github.repository == 'microsoft/playwright' && !(github.event_name == 'release' && github.event.release.author.login == 'github-actions[bot]')
+    # A manual run publishes only from main.
+    if: github.repository == 'microsoft/playwright' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     permissions:
       id-token: write  # This is required for OIDC login (NPM publish) to succeed
       contents: read   # This is required for actions/checkout to succeed
@@ -46,9 +48,6 @@ jobs:
       run: |
         node utils/build/update_canary_version.js --beta --commit-timestamp
         utils/publish_all_packages.sh --beta
-    - name: "publish release to NPM"
-      if: github.event_name == 'release' && github.event.action == 'published'
-      run: utils/publish_all_packages.sh --release
     # promote-npm reads it to move the dist-tag once all packages are live.
     - name: Upload the list of published packages
       id: manifest
@@ -58,11 +57,11 @@ jobs:
         path: npm-publish.json
         if-no-files-found: ignore
 
-  # publish-npm publishes every package under "<tag>-pending" (next-pending, beta-pending or
-  # latest-pending) and leaves <tag> where it is. This moves <tag> to the new version once npm has made
-  # all of the packages live, so next, beta and latest never point at a package whose dependency is
-  # still missing. It is a job of this workflow because the trusted publisher of the packages on npm
-  # is publish_release.yml: npm refuses the OIDC login of another workflow. To retry, re-run the job.
+  # publish-npm publishes every package under "<tag>-pending" (next-pending or beta-pending) and
+  # leaves <tag> where it is. This moves <tag> to the new version once npm has made all of the
+  # packages live, so next and beta never point at a package whose dependency is still missing. It
+  # is a job of this workflow because the trusted publisher of the packages on npm is
+  # publish_release.yml: npm refuses the OIDC login of another workflow. To retry, re-run the job.
   promote-npm:
     name: "move the npm dist-tag"
     needs: publish-npm
@@ -90,7 +89,8 @@ jobs:
   publish-trace-viewer:
     name: "publish Trace Viewer to trace.playwright.dev"
     runs-on: ubuntu-24.04
-    if: github.repository == 'microsoft/playwright'
+    # A manual run publishes only the npm packages.
+    if: github.repository == 'microsoft/playwright' && github.event_name != 'workflow_dispatch'
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -110,15 +110,5 @@ jobs:
     - name: Deploy Beta
       if: contains(github.ref, 'release') && github.event_name == 'push'
       run: bash utils/build/deploy-trace-viewer.sh --beta
-      env:
-        GH_SERVICE_ACCOUNT_TOKEN: ${{ steps.app-token.outputs.token }}
-    - name: Deploy Stable
-      if: github.event_name == 'release' && github.event.action == 'published'
-      run: bash utils/build/deploy-trace-viewer.sh --stable
-      env:
-        GH_SERVICE_ACCOUNT_TOKEN: ${{ steps.app-token.outputs.token }}
-    - name: Deploy Stable (manually)
-      if: contains(github.ref, 'release') && github.event_name == 'workflow_dispatch'
-      run: bash utils/build/deploy-trace-viewer.sh --stable
       env:
         GH_SERVICE_ACCOUNT_TOKEN: ${{ steps.app-token.outputs.token }}
