@@ -368,6 +368,30 @@ test.describe('browser', () => {
     await page.close();
   });
 
+  test('CC-043 should reject request to server with self-signed cert by default', async ({ browser, asset, server, httpsServer, browserName, isMac }) => {
+    let requestCount = 0;
+    httpsServer.setRoute('/data.json', (req, res) => {
+      ++requestCount;
+      res.end('{}');
+    });
+    const page = await browser.newPage({
+      clientCertificates: [{
+        origin: 'https://not-matching.com',
+        certPath: asset('client-certificates/client/trusted/cert.pem'),
+        keyPath: asset('client-certificates/client/trusted/key.pem'),
+      }],
+    });
+    await page.goto(server.EMPTY_PAGE);
+    const prefix = browserName === 'webkit' && isMac ? httpsServer.PREFIX.replace('localhost', 'local.playwright') : httpsServer.PREFIX;
+    const [response] = await Promise.all([
+      page.waitForResponse(prefix + '/data.json'),
+      page.evaluate(url => fetch(url, { mode: 'no-cors' }).catch(() => {}), prefix + '/data.json'),
+    ]);
+    expect(response.status()).toBe(503);
+    expect(requestCount).toBe(0);
+    await page.close();
+  });
+
   test('CC-017 should fail with no client certificates', async ({ browser, startCCServer, asset, browserName, isMac }) => {
     const serverURL = await startCCServer({ useFakeLocalhost: browserName === 'webkit' && isMac });
     const page = await browser.newPage({
