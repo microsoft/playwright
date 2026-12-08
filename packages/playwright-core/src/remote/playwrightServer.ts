@@ -79,8 +79,6 @@ export class PlaywrightServer {
 
       isAllowedPathname: pathname => pathname === this._options.path,
 
-      skipHostCheckOnUpgrade: true,
-
       onHeaders: headers => {
         if (process.env.PWTEST_SERVER_WS_HEADERS)
           headers.push(process.env.PWTEST_SERVER_WS_HEADERS!);
@@ -310,8 +308,8 @@ export class PlaywrightServer {
     });
   }
 
-  async listen(port: number = 0, hostname?: string): Promise<string> {
-    return this._wsServer.listen(port, hostname, this._options.path);
+  async listen(port: number = 0, hostname?: string, allowedHosts?: string[]): Promise<string> {
+    return this._wsServer.listen(port, hostname, this._options.path, allowedHosts);
   }
 
   async close() {

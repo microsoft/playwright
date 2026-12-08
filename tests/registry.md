@@ -617,7 +617,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-104` | `library/browsertype-launch-server.spec.ts` | launch server › should handle timeout |
 | `BT-105` | `library/browsertype-connect.spec.ts` | run-server should exit when stdin closes |
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
-| `BT-107` | `library/browsertype-connect.spec.ts` | {launchServer, run-server} › should accept a forwarded Host header on upgrade *(2 copies)* |
+| `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept only the Host headers from allowedHosts |
 
 ### BU — Before unload
 

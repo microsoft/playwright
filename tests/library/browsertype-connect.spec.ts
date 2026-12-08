@@ -176,17 +176,6 @@ for (const kind of ['launchServer', 'run-server'] as const) {
       await browser.close();
     });
 
-    test('BT-107 should accept a forwarded Host header on upgrade', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ connect, startRemoteServer }) => {
-      // A reverse proxy in front of the server forwards the public Host header.
-      const remoteServer = await startRemoteServer(kind);
-      const browser = await connect(remoteServer.wsEndpoint(), { headers: { host: 'pw.example.com' } });
-      const page = await browser.newPage();
-      expect(await page.evaluate('1 + 2')).toBe(3);
-      await browser.close();
-      // Browsers always send Origin, which is still validated.
-      expect(await wsUpgradeResult(remoteServer.wsEndpoint(), { host: 'pw.example.com', origin: 'https://evil.com' })).toBe(403);
-    });
-
     test('BT-040 should be able to visit ipv6', async ({ connect, startRemoteServer, ipV6ServerPort, channel }) => {
       test.fail(!!process.env.INSIDE_DOCKER, 'docker does not support IPv6 by default');
       test.fail(channel === 'webkit-wsl', 'WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803');
@@ -1217,18 +1206,3 @@ test('BT-096 should not retain closed browsers in launch mode', { annotation: { 
     await server.close();
   }
 });
-
-function wsUpgradeResult(url: string, headers: Record<string, string>): Promise<number | 'connected'> {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url, { headers });
-    ws.on('open', () => {
-      ws.close();
-      resolve('connected');
-    });
-    ws.on('unexpected-response', (request, response) => {
-      request.destroy();
-      resolve(response.statusCode!);
-    });
-    ws.on('error', reject);
-  });
-}

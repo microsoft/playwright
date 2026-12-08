@@ -110,6 +110,7 @@ export type ConnectOptions = {
   timeout?: number;
 };
 export type LaunchServerOptions = LaunchOptions & {
+  allowedHosts?: string[],
   host?: string,
   port?: number,
   wsPath?: string,

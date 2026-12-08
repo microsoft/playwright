@@ -462,6 +462,14 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
 ### option: BrowserType.launchServer.logger = %%-browser-option-logger-%%
 * since: v1.8
 
+### option: BrowserType.launchServer.allowedHosts
+* since: v1.66
+- `allowedHosts` <[Array]<[string]>>
+
+List of `Host` header values that the server accepts, for example `['playwright:3000']` when clients connect through a reverse proxy at `ws://playwright:3000/`. Each value must match the `Host` header exactly, with the port when the header has one. Pass `['*']` to accept any value.
+
+This list replaces the default one. By default, a server on a loopback address accepts only `localhost`, `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts any value.
+
 ### option: BrowserType.launchServer.host
 * since: v1.45
 - `host` <[string]>
