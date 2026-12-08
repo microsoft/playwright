@@ -252,6 +252,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     });
 
     test('BT-046 should send extra headers with connect request', async ({ connect, server }) => {
+      server.onceWebSocketConnection(ws => ws.close());
       const [request] = await Promise.all([
         server.waitForWebSocketConnectionRequest(),
         connect(`ws://localhost:${server.PORT}/ws`, {
@@ -259,7 +260,6 @@ for (const kind of ['launchServer', 'run-server'] as const) {
             'User-Agent': 'Playwright',
             'foo': 'bar',
           },
-          timeout: 100,
         }).catch(() => {})
       ]);
       expect(request.headers['user-agent']).toBe('Playwright');
