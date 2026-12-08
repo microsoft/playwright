@@ -60,3 +60,19 @@ it('LO-056 should click if the target element is removed in pointerdown event', 
   await page.$eval('#clickme', element => element.addEventListener('pointerdown', () => element.remove(), false));
   await page.locator('#clickme').click();
 });
+
+it('LO-057 should click a rotated element partially outside the viewport', async ({ page }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44598' });
+  await page.setContent(`<style>
+    button {
+      position: fixed;
+      left: 460px;
+      top: 672px;
+      width: 360px;
+      height: 80px;
+      transform: rotate(45deg);
+    }
+  </style><button id=clickme onclick="window['result'] = 'Clicked'">Clickable</button>`);
+  await page.locator('#clickme').click();
+  expect(await page.evaluate(() => window['result'])).toBe('Clicked');
+});

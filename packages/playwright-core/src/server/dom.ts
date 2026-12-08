@@ -254,25 +254,6 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
   }
 
   private async _clickablePoint(progress: Progress): Promise<{ point: types.Point, box: types.Rect } | 'error:notvisible' | 'error:notinviewport' | 'error:notconnected'> {
-    const intersectQuadWithViewport = (quad: types.Quad): types.Quad => {
-      return quad.map(point => ({
-        x: Math.min(Math.max(point.x, 0), metrics.width),
-        y: Math.min(Math.max(point.y, 0), metrics.height),
-      })) as types.Quad;
-    };
-
-    const computeQuadArea = (quad: types.Quad) => {
-      // Compute sum of all directed areas of adjacent triangles
-      // https://en.wikipedia.org/wiki/Polygon#Simple_polygons
-      let area = 0;
-      for (let i = 0; i < quad.length; ++i) {
-        const p1 = quad[i];
-        const p2 = quad[(i + 1) % quad.length];
-        area += (p1.x * p2.y - p2.x * p1.y) / 2;
-      }
-      return Math.abs(area);
-    };
-
     const [quads, metrics] = await progress.race(Promise.all([
       this._page.delegate.getContentQuads(this),
       this._page.mainFrame().utilityContext().then(utility => utility.evaluate(() => ({ width: innerWidth, height: innerHeight }))),
@@ -283,7 +264,7 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       return 'error:notvisible';
 
     // Allow 1x1 elements. Compensate for rounding errors by comparing with 0.99 instead.
-    const filtered = quads.map(quad => intersectQuadWithViewport(quad)).filter(quad => computeQuadArea(quad) > 0.99);
+    const filtered = quads.map(quad => clipQuadToViewport(quad, metrics.width, metrics.height)).filter((quad): quad is types.Point[] => !!quad && computeQuadArea(quad) > 0.99);
     if (!filtered.length)
       return 'error:notinviewport';
     const quad = filtered[0];
@@ -1011,7 +992,51 @@ function roundPoint(point: types.Point): types.Point {
   };
 }
 
-function quadToRect(quad: types.Quad): types.Rect {
+function computeQuadArea(quad: types.Point[]): number {
+  // Compute sum of all directed areas of adjacent triangles
+  // https://en.wikipedia.org/wiki/Polygon#Simple_polygons
+  let area = 0;
+  for (let i = 0; i < quad.length; ++i) {
+    const p1 = quad[i];
+    const p2 = quad[(i + 1) % quad.length];
+    area += (p1.x * p2.y - p2.x * p1.y) / 2;
+  }
+  return Math.abs(area);
+}
+
+/**
+ * Clip the convex quad to the viewport rect. Clamping quad vertices to the viewport
+ * distorts rotated quads and can move the click point outside the element; clipping
+ * keeps the intersection of the two convex shapes.
+ */
+function clipQuadToViewport(quad: types.Quad, width: number, height: number): types.Point[] | null {
+  let polygon: types.Point[] = quad;
+  const clip = (inside: (p: types.Point) => boolean, intersect: (a: types.Point, b: types.Point) => types.Point): types.Point[] => {
+    const output: types.Point[] = [];
+    for (let i = 0; i < polygon.length; ++i) {
+      const current = polygon[i];
+      const next = polygon[(i + 1) % polygon.length];
+      const currentInside = inside(current);
+      const nextInside = inside(next);
+      if (currentInside && nextInside)
+        output.push(next);
+      else if (currentInside && !nextInside)
+        output.push(intersect(current, next));
+      else if (!currentInside && nextInside) {
+        output.push(intersect(current, next));
+        output.push(next);
+      }
+    }
+    return output;
+  };
+  polygon = clip(p => p.x >= 0, (a, b) => ({ x: 0, y: a.y + (b.y - a.y) * (0 - a.x) / (b.x - a.x) }));
+  polygon = clip(p => p.x <= width, (a, b) => ({ x: width, y: a.y + (b.y - a.y) * (width - a.x) / (b.x - a.x) }));
+  polygon = clip(p => p.y >= 0, (a, b) => ({ x: a.x + (b.x - a.x) * (0 - a.y) / (b.y - a.y), y: 0 }));
+  polygon = clip(p => p.y <= height, (a, b) => ({ x: a.x + (b.x - a.x) * (height - a.y) / (b.y - a.y), y: height }));
+  return polygon.length >= 3 ? polygon : null;
+}
+
+function quadToRect(quad: types.Point[]): types.Rect {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -1025,32 +1050,38 @@ function quadToRect(quad: types.Quad): types.Rect {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-function quadMiddlePoint(quad: types.Quad): types.Point {
+function quadMiddlePoint(quad: types.Point[]): types.Point {
   const result = { x: 0, y: 0 };
   for (const point of quad) {
-    result.x += point.x / 4;
-    result.y += point.y / 4;
+    result.x += point.x;
+    result.y += point.y;
   }
-  return result;
+  return { x: result.x / quad.length, y: result.y / quad.length };
 }
 
 function triangleArea(p1: types.Point, p2: types.Point, p3: types.Point): number {
   return Math.abs(p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y)) / 2;
 }
 
-function isPointInsideQuad(point: types.Point, quad: types.Quad): boolean {
-  const area1 = triangleArea(point, quad[0], quad[1]) + triangleArea(point, quad[1], quad[2]) + triangleArea(point, quad[2], quad[3]) + triangleArea(point, quad[3], quad[0]);
-  const area2 = triangleArea(quad[0], quad[1], quad[2]) + triangleArea(quad[1], quad[2], quad[3]);
+function isPointInsideQuad(point: types.Point, quad: types.Point[]): boolean {
+  let area1 = 0;
+  for (let i = 0; i < quad.length; ++i)
+    area1 += triangleArea(point, quad[i], quad[(i + 1) % quad.length]);
   // Check that point is inside the quad.
-  if (Math.abs(area1 - area2) > 0.1)
+  if (Math.abs(area1 - computeQuadArea(quad)) > 0.1)
     return false;
   // Check that point is not on the right/bottom edge, because clicking
   // there does not actually click the element.
-  return point.x < Math.max(quad[0].x, quad[1].x, quad[2].x, quad[3].x) &&
-         point.y < Math.max(quad[0].y, quad[1].y, quad[2].y, quad[3].y);
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of quad) {
+    maxX = Math.max(maxX, p.x);
+    maxY = Math.max(maxY, p.y);
+  }
+  return point.x < maxX && point.y < maxY;
 }
 
-function findIntegerPointInsideQuad(quad: types.Quad): types.Point | undefined {
+function findIntegerPointInsideQuad(quad: types.Point[]): types.Point | undefined {
   // Try all four rounding directions of the middle point.
   const point = quadMiddlePoint(quad);
   point.x = Math.floor(point.x);
