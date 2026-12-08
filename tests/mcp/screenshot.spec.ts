@@ -441,6 +441,25 @@ test('browser_take_screenshot (scale: device)', async ({ startClient, server }, 
   expect(device.height).toBe(600);
 });
 
+test('browser_take_screenshot (omitBackground: true)', async ({ client, server, mcpBrowser }, testInfo) => {
+  test.skip(mcpBrowser === 'firefox', 'Transparent screenshots are not supported in Firefox');
+
+  server.setContent('/', `<div style="width: 100px; height: 100px; background: red"></div>`, 'text/html');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+
+  expect(await client.callTool({
+    name: 'browser_take_screenshot',
+    arguments: { omitBackground: true, filename: 'transparent.png' },
+  })).toHaveResponse({
+    code: expect.stringContaining(`omitBackground: true`),
+  });
+
+  const png = PNG.sync.read(await fs.promises.readFile(testInfo.outputPath('transparent.png')));
+  const pixel = (x: number, y: number) => [...png.data.subarray((y * png.width + x) * 4, (y * png.width + x) * 4 + 4)];
+  expect(pixel(50, 50)).toEqual([255, 0, 0, 255]);
+  expect(pixel(png.width - 1, png.height - 1)).toEqual([0, 0, 0, 0]);
+});
+
 test('browser_take_screenshot (fullPage with element should error)', async ({ startClient, server }, testInfo) => {
   const { client } = await startClient({
     config: { outputDir: testInfo.outputPath('output') },

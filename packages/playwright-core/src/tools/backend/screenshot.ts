@@ -31,6 +31,7 @@ const screenshotSchema = optionalElementSchema.extend({
   filename: z.string().optional().describe('File name to save the screenshot to. Relative file names are resolved against the workspace root. If not specified, the screenshot is saved into the output directory as `page-{timestamp}.{png|jpeg|webp}`.'),
   fullPage: z.boolean().optional().describe('When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport. Cannot be used with element screenshots.'),
   scale: z.enum(['css', 'device']).default('css').describe('Image resolution scale. "css" produces a screenshot sized in CSS pixels (smaller, consistent across devices). "device" produces a high-resolution screenshot using device pixels (larger, accounts for the device pixel ratio). Default is css.'),
+  omitBackground: z.boolean().optional().describe('When true, hides the default white background, so that png and webp screenshots can be transparent. Does not remove CSS backgrounds. Not applicable to jpeg. Not supported in Firefox.'),
 });
 
 function inferTypeFromFilename(filename: string | undefined): ImageFormat | undefined {
@@ -64,6 +65,7 @@ const screenshot = defineTabTool({
       type: fileType,
       quality: fileType === 'jpeg' ? 90 : undefined,
       scale: params.scale,
+      omitBackground: params.omitBackground,
       ...tab.actionTimeoutOptions,
       ...(params.fullPage !== undefined && { fullPage: params.fullPage })
     };

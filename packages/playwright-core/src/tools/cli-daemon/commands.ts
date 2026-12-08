@@ -927,9 +927,10 @@ const screenshot = declareCommand({
     type: z.enum(['png', 'jpeg', 'webp']).optional().describe('Image format. If unset, inferred from the filename extension, otherwise png.'),
     ['full-page']: z.boolean().optional().describe('When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport.'),
     hires: z.boolean().optional().describe('When true, captures a high-resolution screenshot using device pixels (accounts for the device pixel ratio), instead of CSS pixels.'),
+    ['omit-background']: z.boolean().optional().describe('When true, hides the default white background, so that png and webp screenshots can be transparent. Not applicable to jpeg. Not supported in Firefox.'),
   }),
   toolName: 'browser_take_screenshot',
-  toolParams: ({ target, filename, type, ['full-page']: fullPage, hires }) => ({ filename, target, type, fullPage, scale: hires ? 'device' : undefined }),
+  toolParams: ({ target, filename, type, ['full-page']: fullPage, hires, ['omit-background']: omitBackground }) => ({ filename, target, type, fullPage, scale: hires ? 'device' : undefined, omitBackground }),
 });
 
 const pdfSave = declareCommand({
