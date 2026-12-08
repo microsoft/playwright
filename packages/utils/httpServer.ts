@@ -351,8 +351,10 @@ export function isAllowedHost(request: http.IncomingMessage, allowedHosts: Set<s
   return !!hostname && allowedHosts.has(hostname);
 }
 
-// Browsers always send Origin with a WebSocket handshake, and a page cannot change it or add headers.
-// Accept only pages of this server. This also rejects sandboxed pages, which have the "null" origin.
+// isAllowedHost stops DNS rebinding, but not a page of another site that opens ws://localhost:PORT directly:
+// browsers apply no same-origin policy or CORS to WebSockets. They always send Origin, and a page cannot change it.
+// Require the same host and port, not only an allowed hostname. This rejects other servers on localhost, and the
+// sandboxed pages of this server that show content from pages under test, which have the "null" origin.
 // Clients that are not browsers send no Origin. A proxy can pass the public host in X-Forwarded-Host.
 function isSameOriginUpgrade(request: http.IncomingMessage): boolean {
   const origin = request.headers.origin;
