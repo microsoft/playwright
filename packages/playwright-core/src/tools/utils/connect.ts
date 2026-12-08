@@ -23,7 +23,7 @@ export async function connectToBrowserAcrossVersions(descriptor: BrowserDescript
   return await browserType.connect(descriptorEndpoint(descriptor));
 }
 
-export function descriptorEndpoint(descriptor: BrowserDescriptor): string {
+function descriptorEndpoint(descriptor: BrowserDescriptor): string {
   // eslint-disable-next-line no-restricted-syntax
   return descriptor.endpoint ?? (descriptor as any).pipeName;
 }

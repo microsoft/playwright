@@ -18,7 +18,7 @@ import { Option as ProgramOption } from 'commander';
 import * as mcpServer from '../utils/mcp/server';
 import { commaSeparatedList, defaultCodegenLanguage, dotenvFileLoader, enumParser, headerParser, numberParser, resolutionParser, resolveCLIConfigForMCP, semicolonSeparatedList } from './config';
 import { setupExitWatchdog } from './watchdog';
-import { connectToBrowserEndpoint, createBrowserWithInfo, createIdleTimer } from './browserFactory';
+import { bindOptionsFromConfig, createBrowserWithInfo, createIdleTimer } from './browserFactory';
 import { BrowserBackend } from '../backend/browserBackend';
 import { filteredTools } from '../backend/tools';
 import { testDebug } from './log';
@@ -26,7 +26,7 @@ import { packageJSON } from '../../package';
 
 import type { Command } from 'commander';
 import type { ClientInfo } from '../utils/mcp/server';
-import type { BrowserWithInfo } from './browserFactory';
+import type { BindOptions, BrowserWithInfo } from './browserFactory';
 import type * as playwright from '../../..';
 
 const version = packageJSON.version;
@@ -36,6 +36,7 @@ export function decorateMCPCommand(command: Command) {
       .option('--allowed-hosts <hosts...>', 'comma-separated list of hosts this server is allowed to serve from. Defaults to localhost, loopback IPs and the host passed via --host; other hosts must be listed explicitly. Pass \'*\' to disable the host check.', commaSeparatedList)
       .option('--allowed-origins <origins>', 'semicolon-separated list of TRUSTED origins to allow the browser to request. Default is to allow all.\nImportant: *does not* serve as a security boundary and *does not* affect redirects. ', semicolonSeparatedList)
       .option('--allow-unrestricted-file-access', 'allow access to files outside of the workspace roots. Also allows unrestricted access to file:// URLs. By default access to file system is restricted to workspace root directories (or cwd if no roots are configured) only, and navigation to file:// URLs is blocked.')
+      .option('--bind [name]', 'bind the browser, so that the Playwright dashboard and other Playwright clients can connect to it. The optional name is the name of the browser for these clients, it defaults to the name of the MCP client.')
       .option('--blocked-origins <origins>', 'semicolon-separated list of origins to block the browser from requesting. Blocklist is evaluated before allowlist. If used without the allowlist, requests not matching the blocklist are still allowed.\nImportant: *does not* serve as a security boundary and *does not* affect redirects.', semicolonSeparatedList)
       .option('--block-service-workers', 'block service workers')
       .option('--browser <browser>', 'browser or chrome channel to use, possible values: chrome, firefox, webkit, msedge.')
@@ -109,9 +110,45 @@ export function decorateMCPCommand(command: Command) {
         const config = await resolveCLIConfigForMCP(options);
         const tools = filteredTools(config);
         const useSharedBrowser = config.sharedBrowserContext || config.browser.isolated;
-        let sharedBrowserPromise: Promise<BrowserWithInfo> | undefined;
-        let clientCount = 0;
-        const clientNameCounters = new Map<string, number>();
+        let sharedBrowser: SharedBrowser | undefined;
+        const bindTitleCounts = new Map<string, number>();
+
+        const numberedBindOptions = (clientInfo: ClientInfo): BindOptions | undefined => {
+          const bindOptions = bindOptionsFromConfig(config, clientInfo);
+          if (!bindOptions)
+            return undefined;
+          const count = (bindTitleCounts.get(bindOptions.title) ?? 0) + 1;
+          bindTitleCounts.set(bindOptions.title, count);
+          return count > 1 ? { ...bindOptions, title: `${bindOptions.title} (${count})` } : bindOptions;
+        };
+
+        const acquireSharedBrowser = async (clientInfo: ClientInfo): Promise<BrowserWithInfo & { shared: SharedBrowser }> => {
+          if (!sharedBrowser) {
+            const shared: SharedBrowser = { promise: createBrowserWithInfo(config, clientInfo, options, bindOptionsFromConfig(config, clientInfo)), clients: 0 };
+            const forget = () => {
+              if (sharedBrowser === shared)
+                sharedBrowser = undefined;
+            };
+            void shared.promise.then(info => info.browser.once('disconnected', forget), forget);
+            sharedBrowser = shared;
+          }
+          const shared = sharedBrowser;
+          ++shared.clients;
+          try {
+            return { ...await shared.promise, shared };
+          } catch (error) {
+            --shared.clients;
+            throw error;
+          }
+        };
+
+        const releaseSharedBrowser = (shared: SharedBrowser): boolean => {
+          if (--shared.clients)
+            return false;
+          if (sharedBrowser === shared)
+            sharedBrowser = undefined;
+          return true;
+        };
 
         const factory: mcpServer.ServerBackendFactory = {
           name: 'Playwright',
@@ -120,86 +157,62 @@ export function decorateMCPCommand(command: Command) {
           toolSchemas: tools.map(tool => tool.schema),
           ignoreRoots: config.ignoreRoots,
           create: async (clientInfo: ClientInfo) => {
-            if (useSharedBrowser && !sharedBrowserPromise) {
-              const promise = createBrowserWithInfo(config, clientInfo, options, { title: clientInfo.clientName, workspaceDir: clientInfo.cwd }).then(shared => {
-                shared.browser.once('disconnected', () => {
-                  if (sharedBrowserPromise === promise)
-                    sharedBrowserPromise = undefined;
-                });
-                return shared;
-              }, error => {
-                if (sharedBrowserPromise === promise)
-                  sharedBrowserPromise = undefined;
-                throw error;
+            if (!useSharedBrowser) {
+              const { browser, idleTimer } = await createBrowserWithInfo(config, clientInfo, options, numberedBindOptions(clientInfo));
+              const browserContext = browser.contexts()[0];
+              return new BrowserBackend(config, browserContext, tools, {
+                idleTimer,
+                dispose: () => closeBrowser(browser, browserContext),
               });
-              sharedBrowserPromise = promise;
             }
-            clientCount++;
-            const promise = sharedBrowserPromise;
-            let shared: BrowserWithInfo | undefined;
-            let info: BrowserWithInfo;
-            let browser: BrowserWithInfo['browser'];
+
+            const { shared, browser, ownership, idleTimer } = await acquireSharedBrowser(clientInfo);
             try {
-              shared = await promise;
-              if (shared) {
-                testDebug('connect to shared browser');
-                info = shared;
-                browser = await connectToBrowserEndpoint(config, shared.browser, shared.endpoint);
-              } else {
-                const count = (clientNameCounters.get(clientInfo.clientName) ?? 0) + 1;
-                clientNameCounters.set(clientInfo.clientName, count);
-                const sessionName = count > 1 ? `${clientInfo.clientName} (${count})` : clientInfo.clientName;
-                info = await createBrowserWithInfo(config, clientInfo, options, { title: sessionName, workspaceDir: clientInfo.cwd });
-                browser = info.browser;
+              if (!config.browser.isolated) {
+                const browserContext = browser.contexts()[0];
+                return new BrowserBackend(config, browserContext, tools, {
+                  idleTimer,
+                  dispose: async () => {
+                    if (releaseSharedBrowser(shared))
+                      await closeBrowser(browser, browserContext);
+                  },
+                });
               }
+
+              const browserContext = await browser.newContext(config.browser.contextOptions);
+              // Each isolated client owns a context in the shared browser, so it has its own idle timer.
+              // Otherwise an idle client keeps its context open while other clients are active.
+              const clientIdleTimer = createIdleTimer(config, ownership, () => browserContext.close().catch(() => { }));
+              return new BrowserBackend(config, browserContext, tools, {
+                idleTimer: clientIdleTimer,
+                dispose: async () => {
+                  clientIdleTimer?.dispose();
+                  const last = releaseSharedBrowser(shared);
+                  testDebug('close context');
+                  await browserContext.close().catch(() => { });
+                  if (last)
+                    await closeBrowser(browser);
+                },
+              });
             } catch (error) {
               // The dispose callback never runs for a failed create.
-              clientCount--;
+              if (releaseSharedBrowser(shared))
+                await closeBrowser(browser);
               throw error;
             }
-
-            let browserContext: playwright.BrowserContext;
-            try {
-              // A `launchServer` remote isolates contexts per connection, so a fresh connection may see none.
-              browserContext = config.browser.isolated ? await browser.newContext(config.browser.contextOptions) : browser.contexts()[0] ?? await browser.newContext(config.browser.contextOptions);
-            } catch (error) {
-              clientCount--;
-              await browser.close().catch(() => { });
-              throw error;
-            }
-
-            // Each isolated client owns a context in the shared browser, so it has its own idle timer.
-            // Otherwise an idle client keeps its context open while other clients are active.
-            const clientIdleTimer = shared && config.browser.isolated ? createIdleTimer(config, shared.ownership, () => browserContext.close().catch(() => { })) : undefined;
-
-            return new BrowserBackend(config, browserContext, tools, {
-              idleTimer: clientIdleTimer ?? info.idleTimer,
-              dispose: async () => {
-                clientIdleTimer?.dispose();
-                clientCount--;
-                const last = !shared || !clientCount;
-                if (last && sharedBrowserPromise === promise)
-                  sharedBrowserPromise = undefined;
-
-                if (!last) {
-                  if (config.browser.isolated) {
-                    testDebug('close context');
-                    await browserContext.close().catch(() => { });
-                  } else {
-                    testDebug('disconnect from shared browser');
-                  }
-                  await browser.close().catch(() => { });
-                  return;
-                }
-
-                testDebug('close browser');
-                await browserContext.close().catch(() => { });
-                await browser.close().catch(() => { });
-                await shared?.browser.close().catch(() => { });
-              },
-            });
           },
         };
         await mcpServer.start(factory, config.server);
       });
+}
+
+type SharedBrowser = {
+  promise: Promise<BrowserWithInfo>;
+  clients: number;
+};
+
+async function closeBrowser(browser: playwright.Browser, browserContext?: playwright.BrowserContext) {
+  testDebug('close browser');
+  await browserContext?.close().catch(() => { });
+  await browser.close().catch(() => { });
 }

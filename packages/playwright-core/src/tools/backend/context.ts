@@ -113,8 +113,8 @@ export class Context {
   readonly config: ContextConfig;
   readonly sessionLog: SessionLog | undefined;
   readonly options: ContextOptions;
-  private _defaultBrowserContext: playwrightTypes.BrowserContext;
-  // Keyed by isolated context name, undefined for the default context.
+  private _primaryBrowserContext: playwrightTypes.BrowserContext;
+  // Keyed by isolated context name, undefined for the primary context.
   // Resolves once the context exists and has routes, init scripts and page listeners installed.
   private _browserContexts = new Map<string | undefined, Promise<playwrightTypes.BrowserContext>>();
   private _tabs: Tab[] = [];
@@ -154,7 +154,7 @@ export class Context {
     this.config = options.config;
     this.sessionLog = options.sessionLog;
     this.options = options;
-    this._defaultBrowserContext = browserContext;
+    this._primaryBrowserContext = browserContext;
     if (this.config.testIdAttribute)
       playwright.selectors.setTestIdAttribute(this.config.testIdAttribute);
     const redactUrlParams = this.config.redactUrlParams?.filter(Boolean);
@@ -170,6 +170,8 @@ export class Context {
     process.off('unhandledRejection', this._onUnhandledRejection);
     await this.stopRecording();
     await this.stopVideoRecording();
+    for (const route of this._routes)
+      await this._primaryBrowserContext.unroute(route.pattern, route.handler).catch(() => {});
     await disposeAll(this._disposables);
     for (const tab of this._tabs)
       await tab.dispose();
@@ -191,7 +193,7 @@ export class Context {
   }
 
   debugger() {
-    return this._defaultBrowserContext.debugger;
+    return this._primaryBrowserContext.debugger;
   }
 
   tabs(): Tab[] {
@@ -491,7 +493,7 @@ export class Context {
   }
 
   private async _initializeBrowserContext(isolatedContext: string | undefined): Promise<playwrightTypes.BrowserContext> {
-    const browserContext = isolatedContext ? await this._createIsolatedContext(isolatedContext) : this._defaultBrowserContext;
+    const browserContext = isolatedContext ? await this._createIsolatedContext(isolatedContext) : this._primaryBrowserContext;
     // Isolated contexts are closed in dispose(), which tears down their routes, scripts and listeners.
     const disposables = isolatedContext ? [] : this._disposables;
     disposables.push(eventsHelper.addEventListener(browserContext, 'error', error => {
@@ -519,7 +521,7 @@ export class Context {
 
   private async _createIsolatedContext(name: string): Promise<playwrightTypes.BrowserContext> {
     await this.ensureBrowserContext();
-    const browser = this._defaultBrowserContext.browser();
+    const browser = this._primaryBrowserContext.browser();
     if (!browser)
       throw new Error('Isolated contexts are not supported for this browser.');
     const browserContext = await browser.newContext(this.config.browser?.contextOptions);
