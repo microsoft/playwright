@@ -31,6 +31,13 @@ test('attach --extension', async ({ user, cli, browserWithExtension, server }) =
     expect(output).toContain(`- Page URL: about:blank`);
   }
 
+  // Without a profile directory, the connect page opens in the Default profile.
+  expect(await browserWithExtension.chromeStubArgs()).toEqual([[
+    `--user-data-dir=${browserWithExtension.userDataDir}`,
+    '--profile-directory=Default',
+    expect.stringContaining(`chrome-extension://${extensionId}/connect.html?`),
+  ]]);
+
   {
     // The session has the name of the browser channel.
     const { output } = await cli(['-s=chromium', 'goto', server.HELLO_WORLD]);
