@@ -57,6 +57,21 @@ test('console --all', async ({ cli, server }) => {
   expect(output).toContain('before-navigation');
 });
 
+test('console strips terminal escape sequences', async ({ cli, server }) => {
+  await cli('open', server.PREFIX);
+  await cli('eval', `console.log(String.fromCharCode(27) + ']0;PWNED' + String.fromCharCode(7) + String.fromCharCode(27) + '[31mX' + String.fromCharCode(27) + '[0m')`);
+  const { output } = await cli('console');
+  expect(output).toContain('[LOG] X @');
+});
+
+test('console --json escapes terminal escape sequences', async ({ cli, server }) => {
+  await cli('open', server.PREFIX);
+  await cli('eval', `console.log(String.fromCharCode(27) + ']0;PWNED' + String.fromCharCode(7) + String.fromCharCode(155) + '31mX' + String.fromCharCode(27) + '[0m')`);
+  const { output } = await cli('--json', 'console');
+  expect(output).toContain('[LOG] \\u001b]0;PWNED\\u0007\\u009b31mX\\u001b[0m @');
+  expect(JSON.parse(output).result).toContain('[LOG] \x1b]0;PWNED\x07\x9b31mX\x1b[0m @');
+});
+
 test('requests', async ({ cli, server }) => {
   await cli('open', server.PREFIX);
   await cli('eval', '() => fetch("/hello-world")');

@@ -21,7 +21,7 @@ import debug from 'debug';
 import { disposeAll } from '@isomorphic/disposable';
 import { eventsHelper } from '@utils/eventsHelper';
 import { Context } from './context';
-import { Response } from './response';
+import { Response, terminalSafeText } from './response';
 import { SessionLog } from './sessionLog';
 import type { ContextConfig } from './context';
 import type { IdleTimer } from './idleTimer';
@@ -102,11 +102,14 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
   async callTool(name: string, rawArguments: mcpServer.CallToolRequest['params']['arguments'] & { _meta?: Record<string, any> } = {}, signal?: AbortSignal): Promise<mcpServer.CallToolResult> {
     this._idleTimer?.poke();
     const json = !!rawArguments._meta?.json;
-    const formatError = (message: string): mcpServer.CallToolResult => ({
-      content: [{ type: 'text' as const, text: json ? JSON.stringify({ isError: true, error: message }, null, 2) : `### Error\n${message}` }],
-      isError: true,
-    });
     const context = this._context!;
+    const formatError = (message: string): mcpServer.CallToolResult => {
+      const text = json ? JSON.stringify({ isError: true, error: message }, null, 2) : `### Error\n${message}`;
+      return {
+        content: [{ type: 'text' as const, text: context.config.skillMode ? terminalSafeText(text, json) : text }],
+        isError: true,
+      };
+    };
     const commandName = context.config.skillMode ? rawArguments._meta?.commandName : undefined;
 
     let parsedArguments: any;

@@ -223,8 +223,9 @@ export class Response {
     const imageResponses = this._context.config.imageResponses ?? 'allow';
     const images: ImageContent[] = imageResponses === 'omit' ? [] : this._imageResults.map(imageResult => ({ type: 'image', data: imageResult.data.toString('base64'), mimeType: `image/${imageResult.imageType}` }));
     const imagesOnly = imageResponses === 'only' && images.length > 0 && !isError;
+    const text = sanitizeUnicode(this._context.redactSecrets(serializedText));
     const content: (TextContent | ImageContent)[] = imagesOnly ? images : [
-      { type: 'text', text: sanitizeUnicode(this._context.redactSecrets(serializedText)) },
+      { type: 'text', text: this._context.config.skillMode ? terminalSafeText(text, this._json) : text },
       ...images,
     ];
 
@@ -408,6 +409,17 @@ export function renderTabsMarkdown(tabs: TabHeader[]): string[] {
  */
 function sanitizeUnicode(text: string): string {
   return text.toWellFormed?.() ?? text;
+}
+
+// The CLI prints the text to a terminal, where page-controlled escape sequences could set the title, write the clipboard or fake the output.
+export function terminalSafeText(text: string, json: boolean): string {
+  // JSON.stringify escapes C0 control characters, but not DEL and C1.
+  if (json)
+    return text.replace(/[\x7f-\x9f]/g, c => '\\u00' + c.charCodeAt(0).toString(16));
+  return text
+      .replace(/\x1b\[[\x20-\x3f]*[\x40-\x7e]/g, '')
+      .replace(/\x1b\][^\x07\x1b\r\n]*(?:\x07|\x1b\\)/g, '')
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
 }
 
 async function listFilesRecursive(dir: string): Promise<{ path: string, size: number, mtimeMs: number }[]> {
