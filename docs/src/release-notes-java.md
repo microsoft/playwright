@@ -32,6 +32,10 @@ System.out.println(normalized.toString());
 
 - Text that the browser does not render, such as text that is not assigned to a slot or text directly inside a closed `<details>`, is no longer part of accessible names and aria snapshots. This can change the results of [`method: Page.getByRole`] with a name, [`method: Locator.ariaSnapshot`] and [`method: LocatorAssertions.toMatchAriaSnapshot`].
 
+### Announcements
+
+- Playwright for Java now bundles Node.js 26 instead of Node.js 24. On Linux, Node.js 26 requires `libatomic.so.1`. Minimal container images may need [`libatomic1` installed](./intro.md#linux-system-dependency) before running Playwright, including the CLI's `install --with-deps` command.
+
 ### Browser Versions
 
 - Chromium 158.0.8127.18

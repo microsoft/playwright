@@ -9,6 +9,16 @@ Playwright was created specifically to accommodate the needs of end-to-end testi
 
 Playwright is distributed as a set of [Maven](https://maven.apache.org/what-is-maven.html) modules. The easiest way to use it is to add one dependency to your project's `pom.xml` as described below. If you're not familiar with Maven please refer to its [documentation](https://maven.apache.org/guides/getting-started/maven-in-five-minutes.html).
 
+## Linux system dependency
+
+Starting with Playwright 1.65, the bundled Node.js 26 requires `libatomic.so.1` on Linux. Minimal container images may not include this library. On Debian and Ubuntu, install `libatomic1` as root before running Playwright commands or using the Java API:
+
+```bash
+apt-get update && apt-get install -y libatomic1
+```
+
+The CLI's `install --with-deps` command cannot install this library if the bundled Node.js cannot start.
+
 ## Usage
 
 Get started by installing Playwright and running the example file to see it in action.
