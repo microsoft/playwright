@@ -21,6 +21,7 @@ import crypto from 'crypto';
 import { execFile } from 'child_process';
 import { Disposable } from '@isomorphic/disposable';
 import { eventsHelper } from '@utils/eventsHelper';
+import { debugLogger } from '@utils/debugLogger';
 import { createClientInfo } from '../cli-client/registry';
 
 import { SessionProviderEvent } from './sessionProvider';
@@ -73,6 +74,7 @@ export class DashboardConnection implements Transport {
   private _onconnected?: () => void;
   private _pushTabsScheduled = false;
   private _visible = true;
+  private _closed = false;
   private _pendingReveal: { sessionName?: string; workspaceDir?: string; pageId?: string } | undefined;
   private _pendingAnnotate: { resolve: (result: AnnotateResult) => void; dispose: () => void } | undefined;
 
@@ -114,9 +116,18 @@ export class DashboardConnection implements Transport {
   }
 
   onclose() {
-    this._provider.dispose();
-    this._attachedPage?.dispose();
+    if (this._closed)
+      return;
+    this._closed = true;
+    void this._dispose().catch(error => debugLogger.log('error', error));
+  }
+
+  private async _dispose() {
+    const attachedPage = this._attachedPage;
     this._attachedPage = undefined;
+    // Keep the browser connection open until the forwarded keys are released.
+    await attachedPage?.dispose();
+    this._provider.dispose();
     for (const contextDebugger of this._contextDebuggers.values())
       contextDebugger.dispose();
     this._contextDebuggers.clear();
@@ -609,11 +620,12 @@ class AttachedPage {
     this._disposed = true;
     this._listeners.forEach(d => d.dispose());
     this._listeners = [];
-    this.releaseKeys().catch(() => {});
+    const released = this.releaseKeys();
     if (this._screencastRunning)
       wrapInternal(this._page, () => this._page.screencast.stop()).catch(() => {});
     this._screencastRunning = false;
     this._recordingPath = null;
+    return released;
   }
 
   async setScreencastActive(active: boolean) {
@@ -677,10 +689,11 @@ class AttachedPage {
   // the dashboard may miss the keyup of a key it forwarded.
   async releaseKeys(params: { keys?: string[] } = {}) {
     const keys = [...this._pressedKeys].filter(key => !params.keys || params.keys.includes(key));
-    for (const key of keys) {
+    for (const key of keys)
       this._pressedKeys.delete(key);
-      await wrapInternal(this._page, () => this._page.keyboard.up(key)).catch(() => {});
-    }
+    await Promise.all(keys.map(key =>
+      wrapInternal(this._page, () => this._page.keyboard.up(key)).catch(error => debugLogger.log('error', error))
+    ));
   }
 
   async startRecording() {

@@ -136,10 +136,14 @@ test('daemon show: closing page exits the process', async ({ cli, connectToDashb
   await expect(() => expect(isAlive(dashboardPid)).toBe(false)).toPass();
 });
 
-test('should allow typing in omnibox in interactive mode', async ({ cli, server, startDashboardServer }) => {
-  server.setContent('/page1', '<html><body>Page 1</body></html>', 'text/html');
+test('should allow typing in omnibox in interactive mode', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44545' },
+}, async ({ boundBrowser, server, startDashboardServer }) => {
+  server.setContent('/page1', '<input autofocus>', 'text/html');
   server.setContent('/page2', '<html><body>Page 2</body></html>', 'text/html');
-  await cli('open', server.PREFIX + '/page1');
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.goto(server.PREFIX + '/page1');
 
   const dashboard = await startDashboardServer();
   await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').first().click();
@@ -148,6 +152,15 @@ test('should allow typing in omnibox in interactive mode', async ({ cli, server,
   // Enter interactive mode.
   await dashboard.getByRole('button', { name: 'Enable interactive mode' }).click();
   await expect(dashboard.getByRole('main')).toHaveClass(/interactive/);
+
+  const screen = dashboard.locator('.screen');
+  await screen.focus();
+  await dashboard.keyboard.down('Control');
+  await dashboard.locator('#omnibox').focus();
+  await dashboard.keyboard.up('Control');
+  await screen.focus();
+  await dashboard.keyboard.press('a');
+  await expect(page.locator('input')).toHaveValue('a');
 
   const schemeless = `${server.HOST}/page2`;
   await dashboard.locator('#omnibox').click();
@@ -237,6 +250,26 @@ test('should type characters produced with AltGraph', async ({ boundBrowser, sta
     dispatch('keyup', { key: 'AltGraph', code: 'AltRight' });
   });
   await expect(page.locator('input')).toHaveValue('@');
+});
+
+test('should release keys when the dashboard disconnects', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44545' },
+}, async ({ boundBrowser, page: dashboardPage, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.setContent('<input autofocus onkeydown="this.dataset.down = event.key" onkeyup="this.dataset.up = event.key">');
+
+  let socket: import('playwright-core').WebSocketRoute;
+  await dashboardPage.routeWebSocket('**/ws', ws => {
+    socket = ws.connectToServer();
+  });
+  const { dashboard } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.keyboard.down('Control');
+  await expect(page.locator('input')).toHaveAttribute('data-down', 'Control');
+  await socket!.close();
+  await expect(page.locator('input')).toHaveAttribute('data-up', 'Control');
+  await page.keyboard.press('a');
+  await expect(page.locator('input')).toHaveValue('a');
 });
 
 test('save recording streams WebM bytes to the chosen file', async ({ cli, server, startDashboardServer }) => {
