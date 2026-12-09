@@ -912,3 +912,105 @@ test('should report workers for projects that run at the same time', async ({ ru
   // while 'setup' and 'teardown' never run together with 'dependent'.
   expect(result.output).toContain('Running 7 tests using 5 workers');
 });
+
+test('should run teardown of a teardown project', async ({ runInlineTest }) => {
+  const files = {
+    'playwright.config.ts': `
+      export default {
+        globalTimeout: 15000,
+        projects: [
+          { name: 'setup', testMatch: '**/setup.ts', teardown: 't1' },
+          { name: 't1', testMatch: '**/t1.ts', teardown: 't2' },
+          { name: 't2', testMatch: '**/t2.ts' },
+          { name: 'main', testMatch: '**/main.spec.ts', dependencies: ['setup'] },
+        ],
+      };`,
+  };
+  for (const name of ['setup.ts', 't1.ts', 't2.ts', 'main.spec.ts']) {
+    files[name] = `
+      import { test } from '@playwright/test';
+      test('test', async ({}, testInfo) => {
+        console.log('\\n%%' + testInfo.project.name);
+      });
+    `;
+  }
+  const result = await runInlineTest(files, { workers: 2 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(4);
+  expect(result.outputLines).toEqual(['setup', 'main', 't1', 't2']);
+});
+
+test('should run dependent project after a worker error in unrelated project', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          { name: 'broken', testMatch: '**/broken.spec.ts' },
+          { name: 'setup', testMatch: '**/setup.ts' },
+          { name: 'dependent', testMatch: '**/dependent.spec.ts', dependencies: ['setup'] },
+        ],
+      };`,
+    'broken.spec.ts': `
+      import { test as base } from '@playwright/test';
+      import fs from 'fs';
+      import path from 'path';
+      const test = base.extend({
+        fixture: [async ({}, use, workerInfo) => {
+          await use('value');
+          fs.writeFileSync(path.join(workerInfo.config.rootDir, 'broken-finished'), '');
+          throw new Error('Worker teardown error');
+        }, { scope: 'worker' }],
+      });
+      test('broken', async ({ fixture }) => {
+        console.log('\\n%%broken');
+      });
+    `,
+    'setup.ts': `
+      import { test, expect } from '@playwright/test';
+      import fs from 'fs';
+      import path from 'path';
+      test('setup', async ({}, testInfo) => {
+        // This test finishes only after the worker error in the unrelated project.
+        await expect.poll(() => fs.existsSync(path.join(testInfo.config.rootDir, 'broken-finished'))).toBe(true);
+        await new Promise(f => setTimeout(f, 1000));
+        console.log('\\n%%setup');
+      });
+    `,
+    'dependent.spec.ts': `
+      import { test } from '@playwright/test';
+      test('dependent', async ({}) => {
+        console.log('\\n%%dependent');
+      });
+    `,
+  }, { workers: 2 });
+  expect(result.exitCode).toBe(1);
+  expect(result.passed).toBe(3);
+  expect(result.output).toContain('Worker teardown error');
+  expect(result.outputLines).toEqual(['broken', 'setup', 'dependent']);
+});
+
+test('should report teardown projects that wait for each other', async ({ runInlineTest }) => {
+  const files = {
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          { name: 'a', testMatch: '**/a.spec.ts', teardown: 't1' },
+          { name: 'b', testMatch: '**/b.spec.ts', dependencies: ['a'], teardown: 't2' },
+          { name: 'c', testMatch: '**/c.spec.ts', dependencies: ['b'], teardown: 't1' },
+          { name: 't1', testMatch: '**/t1.ts' },
+          { name: 't2', testMatch: '**/t2.ts' },
+        ],
+      };`,
+  };
+  for (const name of ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 't1.ts', 't2.ts']) {
+    files[name] = `
+      import { test } from '@playwright/test';
+      test('test', async ({}) => {});
+    `;
+  }
+  const result = await runInlineTest(files, { workers: 2 });
+  expect(result.exitCode).toBe(1);
+  expect(result.passed).toBe(0);
+  // Project "t1" tears down "c" that depends on "b", and project "t2" tears down "b" that depends on "a".
+  expect(result.output).toContain('Teardown projects wait for each other and cannot run: t1, t2.');
+});

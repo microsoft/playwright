@@ -33,13 +33,24 @@ import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
 import { webServerPluginsForProject } from '../plugins/webServerPlugin';
 
-import type { ProjectToRun } from './dispatcher';
+import type { TestGroup } from '../runner/testGroups';
+import type { Env } from './dispatcher';
 import type { Task } from './taskRunner';
 import type { FullResult, TestError } from '../../types/testReporter';
 import type { Matcher, TestCaseFilter } from '../util';
 import type { InternalReporter } from '../reporters/internalReporter';
 
 const readDirAsync = promisify(fs.readdir);
+
+type ProjectToRun = {
+  project: commonConfig.FullProjectInternal;
+  projectSuite: testNs.Suite;
+  testGroups: TestGroup[];
+  // The projects that have this project as a teardown.
+  setups: commonConfig.FullProjectInternal[];
+  // The projects that must finish before this project starts.
+  runAfter: commonConfig.FullProjectInternal[];
+};
 
 export type TestRunOptions = {
   locations?: string[];
@@ -72,7 +83,8 @@ export class TestRun {
   readonly options: TestRunOptions;
   readonly reporter: InternalReporter;
   rootSuite: testNs.Suite | undefined = undefined;
-  dispatcher: Dispatcher | undefined;
+  // Each project comes after the projects that it runs after.
+  readonly projectsToRun: ProjectToRun[] = [];
   readonly filteredProjects: commonConfig.FullProjectInternal[];
   projectFiles: Map<commonConfig.FullProjectInternal, string[]> = new Map();
   projectSuites: Map<commonConfig.FullProjectInternal, testNs.Suite[]> = new Map();
@@ -153,7 +165,7 @@ export function createGlobalSetupTasks(config: FullConfigInternal) {
 
 export function createRunTestsTasks(config: FullConfigInternal) {
   return [
-    createDispatcherTask(),
+    createProjectsToRunTask(),
     createReportBeginTask(),
     createRunTestsTask(),
   ];
@@ -375,35 +387,44 @@ export function createApplyRebaselinesTask(): Task<TestRun> {
   };
 }
 
-function createDispatcherTask(): Task<TestRun> {
+function createProjectsToRunTask(): Task<TestRun> {
   return {
-    title: 'create dispatcher',
+    title: 'create projects to run',
     setup: async testRun => {
       const projectToSuite = new Map(testRun.rootSuite!.suites.map(suite => [suite._fullProject!, suite]));
       const allProjects = [...projectToSuite.keys()];
       const teardownToSetups = buildTeardownToSetupsMap(allProjects);
 
-      // Each project starts as soon as all the projects it runs after have finished.
       const projectsToRun: ProjectToRun[] = [];
       for (const [project, projectSuite] of projectToSuite) {
         const setups = teardownToSetups.get(project) || [];
         // Teardown runs after its setups and all the projects that depend on these setups.
-        const setupsDependents = buildDependentProjects(setups, allProjects);
-        setupsDependents.delete(project);
+        const runAfter = new Set([...project.deps, ...buildDependentProjects(setups, allProjects)]);
+        // Do not wait for the project itself, and for the projects that run after it, for example its own teardown.
+        for (const p of buildDependentProjects([project], allProjects))
+          runAfter.delete(p);
         const testGroups = createTestGroups(projectSuite, testRun.config.config.workers);
         // Shuffle each project separately, so that the order does not depend on which projects start together.
         if (testRun.config.configCLIOverrides.shuffle)
           shuffleTestGroups(testGroups, testRun.config.configCLIOverrides.shuffle);
-        projectsToRun.push({
-          project,
-          projectSuite,
-          testGroups,
-          runAfter: [...new Set([...project.deps, ...setupsDependents])],
-          inheritEnvFrom: [...project.deps, ...setups],
-          ignoreMaxFailures: !!setups.length,
-        });
+        projectsToRun.push({ project, projectSuite, testGroups, setups, runAfter: [...runAfter] });
       }
-      testRun.dispatcher = new Dispatcher(testRun, projectsToRun);
+
+      // Put each project after the projects that it runs after.
+      const sorted = new Set<commonConfig.FullProjectInternal>();
+      while (sorted.size < projectsToRun.length) {
+        const remaining = projectsToRun.filter(p => !sorted.has(p.project));
+        const ready = remaining.filter(p => p.runAfter.every(project => sorted.has(project)));
+        if (!ready.length) {
+          // Dependencies have no cycles, so only teardown projects can wait for each other.
+          const error = new Error(`Teardown projects wait for each other and cannot run: ${remaining.map(p => p.project.project.name).join(', ')}.`);
+          error.stack = '';
+          throw error;
+        }
+        for (const p of ready)
+          sorted.add(p.project);
+        testRun.projectsToRun.push(...ready);
+      }
 
       testRun.config.config.metadata.actualWorkers = maxConcurrentTestGroups(projectsToRun, testRun.config.config.workers);
       if (testRun.config.configCLIOverrides.shuffle)
@@ -414,7 +435,7 @@ function createDispatcherTask(): Task<TestRun> {
 
 // Estimates the largest number of test groups that run at the same time, up to the number of workers.
 // Starts the projects one by one, and assumes that each project keeps running until
-// some project that runs after it starts.
+// some project that runs after it starts. The result is not exact and can be too low.
 function maxConcurrentTestGroups(projectsToRun: ProjectToRun[], workers: number): number {
   const testGroups = new Map(projectsToRun.map(p => [p.project, Math.min(p.project.project.workers ?? workers, p.testGroups.length)]));
   const countTestGroups = (projects: Iterable<commonConfig.FullProjectInternal>) => [...projects].reduce((sum, project) => sum + (testGroups.get(project) ?? 0), 0);
@@ -446,13 +467,38 @@ function maxConcurrentTestGroups(projectsToRun: ProjectToRun[], workers: number)
 }
 
 function createRunTestsTask(): Task<TestRun> {
+  let dispatcher: Dispatcher | undefined;
   return {
     title: 'test suite',
-    setup: async ({ dispatcher }) => {
-      await dispatcher!.run();
-      await dispatcher!.stop();
+    setup: async testRun => {
+      dispatcher = new Dispatcher(testRun);
+      // A project that did not pass prevents the projects that depend on it from running.
+      // Environment variables go to the projects that depend on this one, and to its teardown.
+      type Outcome = { ok: boolean, env: Env };
+      const outcomes = new Map<commonConfig.FullProjectInternal, Promise<Outcome>>();
+      const outcomeOf = (project: commonConfig.FullProjectInternal) => outcomes.get(project)!;
+
+      const runProject = async ({ project, projectSuite, testGroups, setups, runAfter }: ProjectToRun): Promise<Outcome> => {
+        // Each project starts as soon as all the projects it runs after have finished.
+        await Promise.all(runAfter.map(outcomeOf));
+        const deps = await Promise.all(project.deps.map(outcomeOf));
+        const setupOutcomes = await Promise.all(setups.map(outcomeOf));
+        const env: Env = Object.assign({}, ...[...deps, ...setupOutcomes].map(outcome => outcome.env));
+        // Do not run a project when any of its dependencies has failed.
+        if (deps.some(dep => !dep.ok))
+          return { ok: false, env };
+        const { producedEnv, hasWorkerErrors } = await dispatcher!.runProject(project, testGroups, { env, ignoreMaxFailures: !!setups.length });
+        // If the worker broke, we have no way of knowing whether the project did its job.
+        const ok = !hasWorkerErrors && projectSuite.allTests().every(test => test.ok());
+        return { ok, env: { ...env, ...producedEnv } };
+      };
+
+      for (const projectToRun of testRun.projectsToRun)
+        outcomes.set(projectToRun.project, runProject(projectToRun));
+      await Promise.all(outcomes.values());
+      await dispatcher.stop();
     },
-    teardown: async ({ dispatcher }) => {
+    teardown: async () => {
       await dispatcher?.stop();
     },
   };
