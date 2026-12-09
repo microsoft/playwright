@@ -682,6 +682,17 @@ steps.push(new EsbuildStep({
   alias: {
     'raw-body': filePath('utils/build/raw-body.ts'),
   },
+  plugins: [{
+    name: 'graceful-fs-without-cwd-cache',
+    setup: build => build.onLoad({ filter: /[/\\]graceful-fs[/\\]polyfills\.js$/ }, async args => {
+      const contents = await fs.promises.readFile(args.path, 'utf8');
+      // Keep the filesystem polyfills, but do not replace process.cwd or process.chdir.
+      const patched = contents.replace(/var origCwd = process\.cwd[\s\S]*?(var platform = [^\n]+\n)[\s\S]*?(?=module\.exports = patch)/, '$1\n');
+      if (patched === contents)
+        throw new Error('Could not remove the graceful-fs cwd cache');
+      return { contents: patched, loader: 'js' };
+    }),
+  }],
 }, [filePath('packages/playwright-core/src/utilsBundle.ts'), filePath('utils/build/raw-body.ts')]));
 
 // Build playwright-core as a single bundle.

@@ -17,7 +17,7 @@ import path from 'path';
 import { test, expect } from './npmTest';
 import fs from 'fs';
 
-test('installs local packages', async ({ registry, exec, tmpWorkspace }) => {
+test('installs local packages', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44648' } }, async ({ registry, exec, tmpWorkspace, writeFiles }) => {
   const packages = ['playwright', 'playwright-core', 'playwright-chromium', 'playwright-firefox', 'playwright-webkit', '@playwright/test', '@playwright/browser-chromium', '@playwright/browser-firefox', '@playwright/browser-webkit'];
   await exec('npm i --foreground-scripts', ...packages, { env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' } });
 
@@ -33,4 +33,20 @@ test('installs local packages', async ({ registry, exec, tmpWorkspace }) => {
       expect(installedVersion).toBe(expectedPlaywrightVersion);
     });
   }
+
+  await writeFiles({
+    'import.cjs': `
+      const assert = require('node:assert/strict');
+      // Node itself replaces process.chdir when worker_threads first loads.
+      require('node:worker_threads');
+      const cwd = process.cwd;
+      const chdir = process.chdir;
+      Object.defineProperty(process, 'cwd', { writable: false });
+      Object.defineProperty(process, 'chdir', { writable: false });
+      require('playwright-core');
+      assert.strictEqual(process.cwd, cwd);
+      assert.strictEqual(process.chdir, chdir);
+    `,
+  });
+  await exec('node import.cjs');
 });
