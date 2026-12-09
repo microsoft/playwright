@@ -326,28 +326,33 @@ test.describe('browser', () => {
     await page.close();
   });
 
-  test('CC-015 should pass through to non-matching origin with self-signed cert', async ({ browser, asset, httpsServer }) => {
+  test('CC-015 should load non-matching origin with self-signed cert when ignoreHTTPSErrors is set', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/40787' },
+  }, async ({ browser, asset, httpsServer, browserName, isMac }) => {
     httpsServer.setRoute('/hello.html', (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end('<html><body><div data-testid="message">hello</div></body></html>');
     });
     const page = await browser.newPage({
+      ignoreHTTPSErrors: true,
       clientCertificates: [{
         origin: 'https://not-matching.com',
         certPath: asset('client-certificates/client/trusted/cert.pem'),
         keyPath: asset('client-certificates/client/trusted/key.pem'),
       }],
     });
-    await page.goto(httpsServer.PREFIX + '/hello.html');
+    const prefix = browserName === 'webkit' && isMac ? httpsServer.PREFIX.replace('localhost', 'local.playwright') : httpsServer.PREFIX;
+    await page.goto(prefix + '/hello.html');
     await expect(page.getByTestId('message')).toHaveText('hello');
     await page.close();
   });
 
-  test('CC-016 should not intercept TLS for origins without a client certificate', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41106' },
-  }, async ({ browser, asset, httpsServer }) => {
-    // If the proxy intercepted this origin, the browser would see its self-signed cert (CN=localhost)
-    // instead of the real server cert (CN=playwright-test).
+  test('CC-042 should reject self-signed cert of non-matching origin by default', async ({ browser, asset, httpsServer, browserName, isMac }) => {
+    let requestCount = 0;
+    httpsServer.setRoute('/empty.html', (req, res) => {
+      ++requestCount;
+      res.end();
+    });
     const page = await browser.newPage({
       clientCertificates: [{
         origin: 'https://not-matching.com',
@@ -355,10 +360,35 @@ test.describe('browser', () => {
         keyPath: asset('client-certificates/client/trusted/key.pem'),
       }],
     });
-    const response = await page.goto(httpsServer.EMPTY_PAGE);
-    expect(response.ok()).toBe(true);
-    const securityDetails = await response.securityDetails();
-    expect(securityDetails.subjectName).toContain('playwright-test');
+    const url = browserName === 'webkit' && isMac ? httpsServer.EMPTY_PAGE.replace('localhost', 'local.playwright') : httpsServer.EMPTY_PAGE;
+    const response = await page.goto(url);
+    expect(response.status()).toBe(503);
+    await expect(page.getByText('Playwright client-certificate error: self-signed certificate')).toBeVisible();
+    expect(requestCount).toBe(0);
+    await page.close();
+  });
+
+  test('CC-043 should reject request to server with self-signed cert by default', async ({ browser, asset, server, httpsServer, browserName, isMac }) => {
+    let requestCount = 0;
+    httpsServer.setRoute('/data.json', (req, res) => {
+      ++requestCount;
+      res.end('{}');
+    });
+    const page = await browser.newPage({
+      clientCertificates: [{
+        origin: 'https://not-matching.com',
+        certPath: asset('client-certificates/client/trusted/cert.pem'),
+        keyPath: asset('client-certificates/client/trusted/key.pem'),
+      }],
+    });
+    await page.goto(server.EMPTY_PAGE);
+    const prefix = browserName === 'webkit' && isMac ? httpsServer.PREFIX.replace('localhost', 'local.playwright') : httpsServer.PREFIX;
+    const [response] = await Promise.all([
+      page.waitForResponse(prefix + '/data.json'),
+      page.evaluate(url => fetch(url, { mode: 'no-cors' }).catch(() => {}), prefix + '/data.json'),
+    ]);
+    expect(response.status()).toBe(503);
+    expect(requestCount).toBe(0);
     await page.close();
   });
 

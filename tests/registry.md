@@ -688,8 +688,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-012` | `library/client-certificates.spec.ts` | fetch › should work in the browser with request interception |
 | `CC-013` | `library/client-certificates.spec.ts` | browser › validate input |
 | `CC-014` | `library/client-certificates.spec.ts` | browser › should keep supporting http |
-| `CC-015` | `library/client-certificates.spec.ts` | browser › should pass through to non-matching origin with self-signed cert |
-| `CC-016` | `library/client-certificates.spec.ts` | browser › should not intercept TLS for origins without a client certificate |
+| `CC-015` | `library/client-certificates.spec.ts` | browser › should load non-matching origin with self-signed cert when ignoreHTTPSErrors is set |
 | `CC-017` | `library/client-certificates.spec.ts` | browser › should fail with no client certificates |
 | `CC-018` | `library/client-certificates.spec.ts` | browser › should fail with self-signed client certificates |
 | `CC-019` | `library/client-certificates.spec.ts` | browser › should complete browser TLS handshake when server rejects client certificate after it |
@@ -715,6 +714,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-039` | `library/client-certificates.spec.ts` | browser › should handle rejected certificate in handshake with HTTP/2 |
 | `CC-040` | `library/client-certificates.spec.ts` | browser › persistentContext › validate input |
 | `CC-041` | `library/client-certificates.spec.ts` | browser › persistentContext › should pass with matching certificates |
+| `CC-042` | `library/client-certificates.spec.ts` | browser › should reject self-signed cert of non-matching origin by default |
+| `CC-043` | `library/client-certificates.spec.ts` | browser › should reject request to server with self-signed cert by default |
 
 ### CD — CDP
 
