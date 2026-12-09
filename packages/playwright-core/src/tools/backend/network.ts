@@ -167,7 +167,7 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   const hints: string[] = [];
   if (request.postData())
     hints.push(partHint(skillMode, 'request-body', index));
-  if (canHaveResponseBody(httpResponse))
+  if (canHaveResponseBody(httpResponse) && !isOpenEventStream(request))
     hints.push(partHint(skillMode, 'response-body', index));
   if (hints.length)
     lines.push('', ...hints);
@@ -180,6 +180,12 @@ function partHint(skillMode: boolean, part: 'request-body' | 'response-body', in
   return skillMode
     ? `Run \`${part} ${index}\` to read the ${subject}.`
     : `Call browser_network_request with part="${part}" to read the ${subject}.`;
+}
+
+// An event stream can stay open forever, reading its body would block.
+function isOpenEventStream(request: playwright.Request): boolean {
+  const contentType = request.existingResponse()?.headers()['content-type']?.toLowerCase();
+  return contentType?.split(';')[0].trim() === 'text/event-stream' && request.timing().responseEnd < 0;
 }
 
 function canHaveResponseBody(httpResponse: playwright.Response | null): httpResponse is playwright.Response {
@@ -226,6 +232,10 @@ async function renderRequestPart(request: playwright.Request, part: RequestPart,
     return;
   }
   // response-body
+  if (isOpenEventStream(request)) {
+    response.addError('Response body is not available while the text/event-stream response is open.');
+    return;
+  }
   const contentType = httpResponse.headers()['content-type'];
   if (isTextualMimeType(contentType ?? '')) {
     let text: string;
