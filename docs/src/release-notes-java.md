@@ -39,6 +39,7 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 #### Browser connections
 
 - New [`option: BrowserType.connect.launchOptions`] passes browser launch options to a server that launches a browser for each connection. The server ignores options that it does not allow.
+- `PLAYWRIGHT_DRIVER_DIR` can now be set through [`option: Playwright.create.env`] to use a custom driver directory. The `playwright.cli.dir` system property still takes precedence.
 
 #### Pages and locators
 
@@ -50,9 +51,7 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 - [`method: Locator.waitForFunction`] now waits for a promise returned by the JavaScript predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
 - [Aria snapshots](./aria-snapshots.md) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
 - AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
-- With [`option: Browser.newContext.clientCertificates`] configured, server certificates are now validated for all HTTPS origins, not only origins with a matching client certificate. Self-signed servers at other origins can now fail; use trusted certificates or explicitly set [`option: Browser.newContext.ignoreHTTPSErrors`] for tests that require them.
 - Cookies added with a `url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `path` and `domain` explicitly if you need a specific scope.
-- The Playwright server no longer exposes its WebSocket endpoint at `/json`. Pass the WebSocket endpoint directly to [`method: BrowserType.connect`], instead of an HTTP server URL.
 
 ### Announcements
 
@@ -70,8 +69,8 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 
 This version was also tested against the following stable channels:
 
-- Google Chrome 158
-- Microsoft Edge 158
+- Google Chrome 159
+- Microsoft Edge 159
 
 ## Version 1.65
 

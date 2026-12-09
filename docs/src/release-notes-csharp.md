@@ -8,6 +8,20 @@ import LiteYouTube from '@site/src/components/LiteYouTube';
 
 ## Version 1.66
 
+### 🔁 Retry a block of assertions
+
+New [`method: PlaywrightAssertions.expectFunction`] and [`method: FunctionAssertions.toPass`] retry a callback until it completes without throwing an exception:
+
+```csharp
+await Expect(async () =>
+{
+    var response = await page.APIRequest.GetAsync("https://example.com/status");
+    await Expect(response).ToBeOKAsync();
+}).ToPassAsync(new() { Timeout = 60_000 });
+```
+
+Both asynchronous callbacks and synchronous `Action` callbacks are supported. The default timeout is 30 seconds; change it with `SetDefaultExpectToPassTimeout`, or set [`option: FunctionAssertions.toPass.timeout`] for one call. Use [`option: FunctionAssertions.toPass.intervals`] to control the delays between attempts. `SetDefaultExpectTimeout` does not change this timeout.
+
 ### 🔌 Connect to a browser profile
 
 [`method: BrowserType.connectOverCDP`] now accepts `extension://` URLs to connect through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm). The browser opens the extension's connect page, where you select the tabs to share:
@@ -45,17 +59,23 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 - New [`option: BrowserContext.newPage.background`] opens a page without selecting it or bringing it to the front.
 - [`method: Page.getByLabel`], [`method: Frame.getByLabel`] and [`method: Locator.getByLabel`] now support associated labels on form-associated custom elements.
 
+#### Test runner integration
+
+- The NUnit, MSTest, xUnit and xUnit v3 base classes now read `PLAYWRIGHT_BROWSER` to select `chromium`, `firefox` or `webkit`. It takes precedence over `BROWSER` and the `BrowserName` run setting. `BROWSER` still works when it names a supported browser; other values are now ignored.
+- The [test runner base classes](./test-runners.md) now honor each test class's launch and connect options when reusing browsers. Override `LaunchOptionsAsync` to give a class its own launch options. New `MaxBrowsersPerWorker` run setting controls how many browsers with different options each worker keeps; it defaults to `1`.
+
 ### Breaking Changes ⚠️
 
 - [`method: Locator.waitForFunction`] now waits for a promise returned by the JavaScript predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
 - [Aria snapshots](./aria-snapshots.md) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
 - AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
-- With [`option: Browser.newContext.clientCertificates`] configured, server certificates are now validated for all HTTPS origins, not only origins with a matching client certificate. Self-signed servers at other origins can now fail; use trusted certificates or explicitly set [`option: Browser.newContext.ignoreHTTPSErrors`] for tests that require them.
 - Cookies added with a `Url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `Path` and `Domain` explicitly if you need a specific scope.
-- The Playwright server no longer exposes its WebSocket endpoint at `/json`. Pass the WebSocket endpoint directly to [`method: BrowserType.connect`], instead of an HTTP server URL.
+- Event handlers, route handlers, bindings and wait predicates now start on a dedicated thread per connection. Do not block this thread with `.Result`, `.Wait()` or `GetAwaiter().GetResult()` on a Playwright call; use `await` instead. This thread does not inherit the caller's `ExecutionContext`, so capture values such as `AsyncLocal` state or NUnit's `TestContext` before registering a handler.
+- The unused `IPlaywrightAssertions` interface has been removed. Use the existing static `Assertions.Expect` methods instead.
 
 ### Announcements
 
+- `Microsoft.Playwright.MSTest.v4` now depends on stable MSTest 4.0.0 instead of its deprecated preview.
 - [Google Chrome](./browsers.md#google-chrome--microsoft-edge) can now be installed on Linux arm64:
 
   ```bash
@@ -70,8 +90,8 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 
 This version was also tested against the following stable channels:
 
-- Google Chrome 158
-- Microsoft Edge 158
+- Google Chrome 159
+- Microsoft Edge 159
 
 ## Version 1.65
 
