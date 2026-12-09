@@ -974,7 +974,7 @@ const consoleList = declareCommand({
 
 const networkRequests = declareCommand({
   name: 'requests',
-  description: 'List all network requests of the page and of its service workers since loading the page. Each request is numbered for use with the `request` command.',
+  description: 'List all network requests and WebSocket connections of the page and of its service workers since loading the page. Each entry is numbered for use with the `request` and `frames` commands.',
   category: 'network',
   args: z.object({}),
   options: z.object({

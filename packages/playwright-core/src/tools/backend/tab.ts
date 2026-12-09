@@ -78,7 +78,10 @@ type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEnt
 export type WebSocketFrameEntry = {
   direction: 'sent' | 'received';
   wallTime: number;
-  payload: string | Buffer;
+  // Text payload, cut to kMaxWebSocketFrameTextLength. Binary payloads are not kept.
+  text?: string;
+  // Size of the full payload: characters for text, bytes for binary.
+  length: number;
 };
 
 export type WebSocketEntry = {
@@ -111,6 +114,7 @@ type ServiceWorkerMessageEntry = {
 // Avoid unbounded memory growth.
 const kMaxEarlierNavigationRequests = 200;
 const kMaxWebSocketFrames = 200;
+const kMaxWebSocketFrameTextLength = 10000;
 const kMaxServiceWorkerMessages = 200;
 
 
@@ -331,7 +335,12 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         entry.frames.shift();
         entry.droppedFrames++;
       }
-      entry.frames.push({ direction, wallTime: Date.now(), payload });
+      let text: string | undefined;
+      if (typeof payload === 'string') {
+        // A substring keeps the full string alive in V8, copy it.
+        text = payload.length > kMaxWebSocketFrameTextLength ? Buffer.from(payload.substring(0, kMaxWebSocketFrameTextLength)).toString() : payload;
+      }
+      entry.frames.push({ direction, wallTime: Date.now(), text, length: payload.length });
     };
     const disposables = [
       eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => pushFrame('sent', payload)),
@@ -601,11 +610,17 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async clearRequests() {
     await this._initializedPromise;
+    const openWebSockets: WebSocketEntry[] = [];
     for (const entry of this._requests) {
-      if (entry.kind === 'websocket')
-        entry.dispose();
+      if (entry.kind !== 'websocket' || entry.closed)
+        continue;
+      entry.frames = [];
+      entry.droppedFrames = 0;
+      entry.sentCount = 0;
+      entry.receivedCount = 0;
+      openWebSockets.push(entry);
     }
-    this._requests.length = 0;
+    this._requests = openWebSockets;
   }
 
   async captureSnapshot(root: playwright.Locator | undefined, depth: number | undefined, boxes: boolean | undefined, relativeTo: string | undefined, ariaFormat: 'none' | 'text' | 'json' = 'text', updateWebMCP: boolean = false): Promise<TabSnapshot> {

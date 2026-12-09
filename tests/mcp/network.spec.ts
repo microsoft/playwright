@@ -471,7 +471,7 @@ test('browser_network_request reports closed WebSocket and binary frames', async
       window.__wsClosed = new Promise((resolve, reject) => {
         const ws = new WebSocket(${JSON.stringify(wsUrl)});
         ws.onerror = () => reject(new Error('ws error'));
-        ws.onclose = () => setTimeout(resolve, 50);
+        ws.onclose = () => resolve();
       });
     </script>
   `, 'text/html');
@@ -485,11 +485,12 @@ test('browser_network_request reports closed WebSocket and binary frames', async
     arguments: { function: '() => window.__wsClosed' },
   });
 
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-  }));
   const pattern = /^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[CLOSED\] \(0 sent, 1 received\)$/m;
-  expect(list!.result).toMatch(pattern);
+  let list: ReturnType<typeof parseResponse>;
+  await expect.poll(async () => {
+    list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
+    return list!.result;
+  }).toMatch(pattern);
   const match = list!.result!.match(pattern)!;
 
   const frames = parseResponse(await client.callTool({
@@ -499,7 +500,7 @@ test('browser_network_request reports closed WebSocket and binary frames', async
   expect(frames!.result).toContain('[RECEIVED] <binary 4 bytes>');
 });
 
-test('browser_network_requests filters and preserves WebSocket across navigation', async ({ client, server }) => {
+test('browser_network_requests filters WebSocket connections by URL', async ({ client, server }) => {
   server.onceWebSocketConnection(() => {});
   server.setContent('/api/ping', 'ok', 'text/plain');
   server.setContent('/ws-page', `
@@ -521,7 +522,21 @@ test('browser_network_requests filters and preserves WebSocket across navigation
   }));
   expect(filtered!.result).toContain('/ws?keep=1');
   expect(filtered!.result).not.toContain('/api/ping');
+});
 
+test('browser_network_requests keeps WebSocket connections of earlier navigations', async ({ client, server }) => {
+  server.onceWebSocketConnection(() => {});
+  server.setContent('/ws-page', `
+    <script>
+      window.__wsOpen = new Promise(resolve => {
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws?keep=1`)});
+        ws.onopen = () => resolve();
+      });
+    </script>
+  `, 'text/html');
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: `${server.PREFIX}/ws-page` } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => window.__wsOpen' } });
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
 
   const currentOnly = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
@@ -639,6 +654,56 @@ test('browser_network_request bounds WebSocket frame buffer and reports dropped 
   expect(frames!.result).toContain('[RECEIVED] msg-202');
 });
 
+test('browser_network_request cuts long WebSocket text frames', async ({ client, server }) => {
+  server.onceWebSocketConnection(ws => ws.send('a'.repeat(10000) + 'tail'));
+  server.setContent('/', `
+    <script>
+      window.__received = new Promise(resolve => {
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+        ws.onmessage = () => resolve();
+      });
+    </script>
+  `, 'text/html');
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => window.__received' } });
+
+  const list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
+  const wsMatch = list!.result!.match(/^(\d+)\. \[WS\] /m);
+  expect(wsMatch).not.toBeNull();
+
+  const frames = parseResponse(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: Number(wsMatch![1]), part: 'frames' },
+  }));
+  expect(frames!.result).toMatch(/\[RECEIVED\] a{10000}\.\.\. <4 more characters>$/);
+});
+
+test('browser_network_request prints a multiline WebSocket frame on one line', async ({ client, server }) => {
+  server.onceWebSocketConnection(ws => ws.send('first\n[+0ms] [SENT] second\ttab'));
+  server.setContent('/', `
+    <script>
+      window.__received = new Promise(resolve => {
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+        ws.onmessage = () => resolve();
+      });
+    </script>
+  `, 'text/html');
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => window.__received' } });
+
+  const list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
+  const wsMatch = list!.result!.match(/^(\d+)\. \[WS\] /m);
+  expect(wsMatch).not.toBeNull();
+
+  const frames = parseResponse(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: Number(wsMatch![1]), part: 'frames' },
+  }));
+  expect(frames!.result).toMatch(/^\[\+\d+ms\] \[RECEIVED\] first\\n\[\+0ms\] \[SENT\] second\\ttab$/);
+});
+
 test('browser_network_request saves WebSocket frames to filename', async ({ client, server }) => {
   server.onceWebSocketConnection(ws => {
     ws.on('message', data => ws.send(`echo:${data.toString()}`));
@@ -711,9 +776,36 @@ test('browser_network_request does not hang on open SSE stream', async ({ client
     name: 'browser_network_request',
     arguments: { index: Number(openMatch![1]), part: 'response-body' },
   }));
-  expect(openBody!.error).toContain('text/event-stream connection is still open');
+  expect(openBody!.error).toContain('Response body is not available while the response is still being received.');
 
   activeStreamRes?.end();
+});
+
+test('browser_network_request does not hang on a response that does not end', async ({ client, server }) => {
+  let activeResponse: import('http').ServerResponse | undefined;
+  server.setRoute('/ndjson', (_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+    res.write('{"a":1}\n');
+    activeResponse = res;
+  });
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
+  await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `async () => { window.__response = await fetch('/ndjson'); }` },
+  });
+
+  const list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
+  const match = list!.result!.match(/^(\d+)\. \[GET\] [^ ]+\/ndjson => \[200\] OK$/m);
+  expect(match).not.toBeNull();
+
+  const body = parseResponse(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: Number(match![1]), part: 'response-body' },
+  }));
+  expect(body!.error).toContain('Response body is not available while the response is still being received.');
+
+  activeResponse?.end();
 });
 
 test('browser_network_request reads closed SSE stream', async ({ client, server, mcpBrowser }) => {
@@ -754,7 +846,7 @@ test('browser_network_request reports WebSocket handshake errors', async ({ clie
     <script>
       window.__wsError = new Promise(resolve => {
         const ws = new WebSocket(${JSON.stringify(wsUrl)});
-        ws.onclose = () => setTimeout(resolve, 50);
+        ws.onclose = () => resolve();
       });
     </script>
   `, 'text/html');
@@ -762,11 +854,12 @@ test('browser_network_request reports WebSocket handshake errors', async ({ clie
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
   await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => window.__wsError' } });
 
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-  }));
   const pattern = /^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws-401 => \[ERROR\] .+$/m;
-  expect(list!.result).toMatch(pattern);
+  let list: ReturnType<typeof parseResponse>;
+  await expect.poll(async () => {
+    list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
+    return list!.result;
+  }).toMatch(pattern);
   const index = Number(list!.result!.match(pattern)![1]);
 
   const detail = parseResponse(await client.callTool({
