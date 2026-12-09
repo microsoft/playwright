@@ -979,7 +979,7 @@ const filenameOption = z.string().optional().describe('Filename to save the resu
 
 const networkRequest = declareCommand({
   name: 'request',
-  description: 'Show full details (headers, body, response) of a single network request by its number from the `requests` command.',
+  description: 'Show full details (headers, body, response, or WebSocket metadata) of a single network request by its number from the `requests` command.',
   category: 'network',
   args: z.object({
     index: numberArg.describe('1-based number of the request as listed by `requests`'),
@@ -1049,6 +1049,21 @@ const networkResponseBody = declareCommand({
   }),
   toolName: 'browser_network_request',
   toolParams: ({ index, filename }) => ({ index, part: 'response-body', filename }),
+});
+
+const networkFrames = declareCommand({
+  name: 'frames',
+  description: 'Print WebSocket frames for a single WebSocket connection by its number from the `requests` command.',
+  category: 'network',
+  raw: true,
+  args: z.object({
+    index: numberArg.describe('1-based number of the WebSocket connection as listed by `requests`'),
+  }),
+  options: z.object({
+    filename: filenameOption,
+  }),
+  toolName: 'browser_network_request',
+  toolParams: ({ index, filename }) => ({ index, part: 'frames', filename }),
 });
 
 const recordingStart = declareCommand({
@@ -1420,6 +1435,7 @@ const commandsArray: AnyCommandSchema[] = [
   networkRequestBody,
   networkResponseHeaders,
   networkResponseBody,
+  networkFrames,
   routeMock,
   routeList,
   unroute,

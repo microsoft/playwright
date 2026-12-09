@@ -217,6 +217,53 @@ test('request with out-of-range index', { annotation: { type: 'issue', descripti
   expect(exitCode).toBe(1);
 });
 
+test('frames prints WebSocket frames and rejects HTTP requests', async ({ cli, server }, testInfo) => {
+  server.onceWebSocketConnection(ws => {
+    ws.on('message', data => ws.send(`echo:${data.toString()}`));
+  });
+  server.setContent('/api/ping', 'ok', 'text/plain');
+  server.setContent('/', `
+    <script>
+      window.__ready = Promise.all([
+        fetch('/api/ping').then(() => undefined),
+        new Promise(resolve => {
+          const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+          ws.onopen = () => ws.send('ping');
+          ws.onmessage = () => resolve();
+        }),
+      ]);
+    </script>
+  `, 'text/html');
+
+  await cli('open', server.PREFIX);
+  await cli('eval', '() => window.__ready');
+
+  const { output: list } = await cli('requests');
+  const wsMatch = list.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 1 received\)$/m);
+  const httpMatch = list.match(/^(\d+)\. \[GET\] [^ ]+\/api\/ping =>/m);
+  expect(wsMatch).not.toBeNull();
+  expect(httpMatch).not.toBeNull();
+
+  const { output: wsDetail } = await cli('request', wsMatch![1]);
+  expect(wsDetail).toContain(`Run \`frames ${wsMatch![1]}\` to read the frames.`);
+
+  const { output: framesOutput } = await cli('frames', wsMatch![1]);
+  expect(framesOutput).toContain('[SENT] ping');
+  expect(framesOutput).toContain('[RECEIVED] echo:ping');
+
+  const { output: savedOutput } = await cli('frames', wsMatch![1], '--filename=ws-frames.log');
+  expect(savedOutput).toContain('[Frames](./ws-frames.log)');
+  expect(fs.readFileSync(testInfo.outputPath('ws-frames.log'), 'utf-8')).toContain('[SENT] ping');
+
+  const { output: errorOutput, exitCode } = await cli('frames', httpMatch![1]);
+  expect(errorOutput).toContain('Part "frames" is only available for WebSocket connections.');
+  expect(exitCode).toBe(1);
+
+  await cli('requests', '--clear');
+  const { output: cleared } = await cli('requests', '--all');
+  expect(cleared).not.toContain('/ws');
+});
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
