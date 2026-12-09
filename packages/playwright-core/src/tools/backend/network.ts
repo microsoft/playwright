@@ -21,6 +21,8 @@ import * as z from 'zod';
 import { getExtensionForMimeType, isTextualMimeType } from '@isomorphic/mimeType';
 import { isRegexString } from '@isomorphic/rtti';
 import { truncateDataUrl } from '@isomorphic/stringUtils';
+import { monotonicTime } from '@isomorphic/time';
+import { raceAgainstDeadline } from '@isomorphic/timeoutRunner';
 
 import { defineTool, defineTabTool } from './tool';
 
@@ -131,7 +133,7 @@ export function renderRequestLine(request: playwright.Request): string {
   const response = request.existingResponse();
   let line = `[${request.method().toUpperCase()}] ${truncateDataUrl(request.url())}`;
   if (response)
-    line += ` => [${response.status()}] ${response.statusText()}`;
+    line += ` => [${response.status()}] ${response.statusText()}${isOpenEventStream(request) ? ' (streaming)' : ''}`;
   else if (request.failure())
     line += ` => [FAILED] ${request.failure()?.errorText ?? 'Unknown error'}`;
   if (request.serviceWorker())
@@ -148,7 +150,7 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   lines.push('');
   lines.push('  General');
   if (httpResponse)
-    lines.push(`    status:    [${httpResponse.status()}] ${httpResponse.statusText()}`);
+    lines.push(`    status:    [${httpResponse.status()}] ${httpResponse.statusText()}${isOpenEventStream(request) ? ' (streaming)' : ''}`);
   else if (request.failure())
     lines.push(`    status:    [FAILED] ${request.failure()?.errorText ?? 'Unknown error'}`);
   const duration = computeDurationMs(request);
@@ -167,7 +169,7 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   const hints: string[] = [];
   if (request.postData())
     hints.push(partHint(skillMode, 'request-body', index));
-  if (canHaveResponseBody(httpResponse))
+  if (canHaveResponseBody(httpResponse) && !isOpenEventStream(request))
     hints.push(partHint(skillMode, 'response-body', index));
   if (hints.length)
     lines.push('', ...hints);
@@ -180,6 +182,18 @@ function partHint(skillMode: boolean, part: 'request-body' | 'response-body', in
   return skillMode
     ? `Run \`${part} ${index}\` to read the ${subject}.`
     : `Call browser_network_request with part="${part}" to read the ${subject}.`;
+}
+
+const kEventStreamEndTimeout = 50;
+const kResponseEndTimeout = 5000;
+
+function isEventStream(httpResponse: playwright.Response | null): boolean {
+  const contentType = httpResponse?.headers()['content-type']?.toLowerCase();
+  return !!contentType && contentType.split(';')[0].trim() === 'text/event-stream';
+}
+
+function isOpenEventStream(request: playwright.Request): boolean {
+  return isEventStream(request.existingResponse()) && request.timing().responseEnd < 0;
 }
 
 function canHaveResponseBody(httpResponse: playwright.Response | null): httpResponse is playwright.Response {
@@ -226,6 +240,13 @@ async function renderRequestPart(request: playwright.Request, part: RequestPart,
     return;
   }
   // response-body
+  // Reading the body of a response that never ends would block the tool.
+  const timeout = isEventStream(httpResponse) ? kEventStreamEndTimeout : kResponseEndTimeout;
+  const { timedOut } = await raceAgainstDeadline(() => httpResponse.finished().catch(() => {}), monotonicTime() + timeout);
+  if (timedOut) {
+    response.addError('Response body is not available while the response is still being received.');
+    return;
+  }
   const contentType = httpResponse.headers()['content-type'];
   if (isTextualMimeType(contentType ?? '')) {
     let text: string;
