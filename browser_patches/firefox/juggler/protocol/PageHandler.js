@@ -91,12 +91,14 @@ export class PageHandler {
     // We'd like to avoid reporting meaningful events before the `Page.ready` since they are likely
     // to be ignored by the protocol clients.
     this._isPageReady = false;
+    this._isContentPageReady = false;
 
     this._pageEventSink = {};
     helper.decorateAsEventEmitter(this._pageEventSink);
 
     this._pendingEventWatchers = new Set();
     this._eventListeners = [
+      helper.on(this._pageTarget, PageTarget.Events.WindowMaximized, this._maybeReportPageReady.bind(this)),
       helper.on(this._pageTarget, PageTarget.Events.DialogOpened, this._onDialogOpened.bind(this)),
       helper.on(this._pageTarget, PageTarget.Events.DialogClosed, this._onDialogClosed.bind(this)),
       helper.on(this._pageTarget, PageTarget.Events.Crashed, () => {
@@ -159,6 +161,13 @@ export class PageHandler {
   }
 
   _onPageReady(event) {
+    this._isContentPageReady = true;
+    this._maybeReportPageReady();
+  }
+
+  _maybeReportPageReady() {
+    if (!this._isContentPageReady || this._isPageReady || this._pageTarget.waitingForWindowMaximized())
+      return;
     this._isPageReady = true;
     this._session.emitEvent('Page.ready');
     for (const dialog of this._pageTarget.dialogs())
