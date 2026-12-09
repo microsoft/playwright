@@ -70,6 +70,8 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
       key += ` [required]`;
     if (node.selected === true)
       key += ` [selected]`;
+    if (node.modal)
+      key += ` [modal]`;
     if (node.ariaHidden)
       key += ` [aria-hidden]`;
     if (node.ref) {

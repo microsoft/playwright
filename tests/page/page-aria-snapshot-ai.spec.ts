@@ -1098,3 +1098,290 @@ it('AR-093 should not include hidden iframes', async ({ page }) => {
   expect(snapshot).not.toContain('Hidden');
   expect(snapshot).not.toContain('None');
 });
+
+it('AR-175 should limit the page snapshot to an aria-modal dialog', async ({ page }) => {
+  await page.setContent(`
+    <main>
+      <button>Open filters</button>
+      <button>Next page</button>
+    </main>
+    <div id="filters" role="dialog" aria-modal="true" aria-label="Filters" style="position: fixed; inset: 40px; background: white">
+      <button>Apply</button>
+    </div>
+  `);
+
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Filters" [modal] [ref=e5]:
+      - button "Apply" [ref=e6]
+  `));
+
+  await page.locator('#filters').evaluate(e => e.setAttribute('role', 'alertdialog'));
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - alertdialog "Filters" [modal] [ref=e7]:
+      - button "Apply" [ref=e6]
+  `));
+
+  await page.locator('#filters').evaluate(e => e.remove());
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - main [ref=e2]:
+      - button "Open filters" [ref=e3]
+      - button "Next page" [ref=e4]
+  `));
+});
+
+it('AR-176 should limit the page snapshot to a dialog shown with showModal', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <dialog aria-label="Confirm">
+      <button>OK</button>
+    </dialog>
+  `);
+
+  // The dialog is closed.
+  expect(await snapshotForAI(page)).toEqual(`- button "Behind" [ref=e2]`);
+
+  await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.showModal());
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Confirm" [modal] [ref=e3]:
+      - button "OK" [active] [ref=e4]
+  `));
+
+  // The dialog is open, but it is not modal.
+  await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => {
+    dialog.close();
+    dialog.show();
+  });
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - generic [ref=e1]:
+      - button "Behind" [ref=e2]
+      - dialog "Confirm" [ref=e3]:
+        - button "OK" [active] [ref=e4]
+  `));
+});
+
+it('AR-177 should not limit the page snapshot to a modal dialog that is not on screen', async ({ page }) => {
+  const dialogs = {
+    'display: none': `<div role="dialog" aria-modal="true" style="display: none"><button>Apply</button></div>`,
+    'visibility: hidden': `<div role="dialog" aria-modal="true" style="position: fixed; inset: 40px; visibility: hidden"><button>Apply</button></div>`,
+    'transparent ancestor': `<div style="opacity: 0"><div role="dialog" aria-modal="true" style="position: fixed; inset: 40px"><button>Apply</button></div></div>`,
+    'off-canvas': `<div role="dialog" aria-modal="true" style="position: fixed; top: 0; left: 0; width: 300px; height: 100%; transform: translateX(-100%)"><button>Apply</button></div>`,
+    'no size': `<div role="dialog" aria-modal="true" style="width: 0; height: 0; overflow: hidden"><button>Apply</button></div>`,
+    'clip-path': `<div role="dialog" aria-modal="true" style="position: fixed; inset: 40px; clip-path: inset(50%)"><button>Apply</button></div>`,
+    'clip': `<div role="dialog" aria-modal="true" style="position: absolute; width: 300px; height: 200px; clip: rect(0, 0, 0, 0)"><button>Apply</button></div>`,
+    'clipped by ancestor': `<div style="position: relative; width: 0; height: 0; overflow: hidden"><div role="dialog" aria-modal="true" style="position: absolute; top: 0; left: 0; width: 300px; height: 200px"><button>Apply</button></div></div>`,
+    'aria-hidden': `<div role="dialog" aria-modal="true" aria-hidden="true" style="position: fixed; inset: 40px"><button>Apply</button></div>`,
+    'inert': `<div inert><div role="dialog" aria-modal="true" style="position: fixed; inset: 40px"><button>Apply</button></div></div>`,
+    'closed dialog element': `<dialog aria-modal="true" style="display: block"><button>Apply</button></dialog>`,
+  };
+  for (const [name, dialog] of Object.entries(dialogs)) {
+    await page.setContent(`<button>Behind</button>${dialog}`);
+    expect(await snapshotForAI(page), name).toContain('button "Behind"');
+  }
+});
+
+it('AR-178 should limit the page snapshot to a fixed modal dialog outside of a clipping ancestor', async ({ page }) => {
+  // The body locks the scroll and is shorter than the viewport, so the dialog is outside of the body box.
+  await page.setContent(`
+    <body style="overflow: hidden; margin: 0">
+      <button>Behind</button>
+      <div role="dialog" aria-modal="true" aria-label="Filters" style="position: fixed; top: 300px; left: 300px; width: 300px; height: 200px; background: white">
+        <button>Apply</button>
+      </div>
+    </body>
+  `);
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Filters" [modal] [ref=e3]:
+      - button "Apply" [ref=e4]
+  `));
+});
+
+it('AR-187 should limit the page snapshot to a modal dialog without a size that has fixed content', async ({ page }) => {
+  // The dialog element is a wrapper with zero height, and all of its content has a fixed position.
+  await page.setContent(`
+    <button>Behind</button>
+    <div role="dialog" aria-modal="true" aria-label="Filters" style="position: relative; z-index: 10">
+      <div aria-hidden="true" style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3)"></div>
+      <div style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center">
+        <div style="background: white; padding: 40px">
+          <button>Apply</button>
+        </div>
+      </div>
+    </div>
+  `);
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Filters" [modal]:
+      - button "Apply" [ref=e6]
+  `));
+});
+
+it('AR-179 should limit the page snapshot to the modal dialog on top', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <div id="first" role="dialog" aria-modal="true" aria-label="First" style="position: fixed; inset: 40px; background: white">
+      <button>One</button>
+    </div>
+    <div id="second" role="dialog" aria-modal="true" aria-label="Second" style="position: fixed; inset: 80px; background: white">
+      <button>Two</button>
+    </div>
+    <dialog aria-label="Native">
+      <button>Three</button>
+    </dialog>
+  `);
+
+  // The later of the two dialogs is on top.
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Second" [modal] [ref=e5]:
+      - button "Two" [ref=e6]
+  `));
+
+  // The earlier dialog has a larger z-index.
+  await page.locator('#first').evaluate(e => e.style.zIndex = '10');
+  await page.locator('#second').evaluate(e => e.style.zIndex = '1');
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "First" [modal] [ref=e3]:
+      - button "One" [ref=e4]
+  `));
+
+  // A dialog inside another dialog is on top of it.
+  await page.locator('#first').evaluate((first, second) => first.appendChild(second), await page.locator('#second').elementHandle());
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Second" [modal] [ref=e5]:
+      - button "Two" [ref=e6]
+  `));
+
+  // A dialog in the top layer is above any z-index.
+  await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.showModal());
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Native" [modal] [ref=e7]:
+      - button "Three" [active] [ref=e8]
+  `));
+});
+
+it('AR-180 should limit the page snapshot to a modal dialog inside a shadow root', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <div id="host"></div>
+    <div role="dialog" aria-modal="true" aria-label="Light" style="position: fixed; inset: 80px; z-index: 1; background: white">
+      <button>Cancel</button>
+    </div>
+    <script>
+      const root = document.getElementById('host').attachShadow({ mode: 'open' });
+      root.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Shadow" style="position: fixed; inset: 40px; z-index: 10; background: white; clip-path: inset(0)"><button>Apply</button></div>';
+    </script>
+  `);
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Shadow" [modal] [ref=e3]:
+      - button "Apply" [ref=e4]
+  `));
+});
+
+it('AR-181 should not limit the snapshot of a locator to a modal dialog', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <div role="dialog" aria-modal="true" aria-label="Filters" style="position: fixed; inset: 40px; background: white">
+      <button>Apply</button>
+    </div>
+  `);
+  expect(await page.locator('body').ariaSnapshot({ mode: 'ai' })).toEqual(unshift(`
+    - generic [active] [ref=e1]:
+      - button "Behind" [ref=e2]
+      - dialog "Filters" [modal] [ref=e3]:
+        - button "Apply" [ref=e4]
+  `));
+});
+
+it('AR-182 should not limit the page snapshot to a dialog that is not modal', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <div role="dialog" aria-label="Chat" style="position: fixed; inset: 40px; background: white">
+      <button>Send</button>
+    </div>
+    <div role="dialog" aria-modal="false" aria-label="Help" style="position: fixed; inset: 80px; background: white">
+      <button>Close</button>
+    </div>
+  `);
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - generic [active] [ref=e1]:
+      - button "Behind" [ref=e2]
+      - dialog "Chat" [ref=e3]:
+        - button "Send" [ref=e4]
+      - dialog "Help" [ref=e5]:
+        - button "Close" [ref=e6]
+  `));
+});
+
+it('AR-183 should limit each frame of the page snapshot to its own modal dialog', async ({ page }) => {
+  const dialog = `<div role='dialog' aria-modal='true' aria-label='Frame filters' style='position: fixed; inset: 10px; background: white'><button>Frame apply</button></div>`;
+  await page.setContent(`
+    <button>Behind</button>
+    <iframe srcdoc="<button>Frame behind</button>${dialog}"></iframe>
+  `);
+
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - generic [active] [ref=e1]:
+      - button "Behind" [ref=e2]
+      - iframe [ref=e3]:
+        - /baseURI: about:blank
+        - dialog "Frame filters" [modal] [ref=f1e3]:
+          - button "Frame apply" [ref=f1e4]
+  `));
+
+  // The snapshot of a locator keeps the whole frame.
+  expect(await page.locator('body').ariaSnapshot({ mode: 'ai' })).toEqual(unshift(`
+    - generic [active] [ref=e1]:
+      - button "Behind" [ref=e2]
+      - iframe [ref=e3]:
+        - /baseURI: about:blank
+        - generic [ref=f1e1]:
+          - button "Frame behind" [ref=f1e2]
+          - dialog "Frame filters" [modal] [ref=f1e3]:
+            - button "Frame apply" [ref=f1e4]
+  `));
+});
+
+it('AR-184 should include iframes of the modal dialog in the page snapshot', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <iframe srcdoc="<button>Frame behind</button>"></iframe>
+    <div role="dialog" aria-modal="true" aria-label="Payment" style="position: fixed; inset: 40px; background: white">
+      <iframe srcdoc="<button>Pay</button>"></iframe>
+    </div>
+  `);
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Payment" [modal] [ref=e4]:
+      - iframe [ref=e5]:
+        - /baseURI: about:blank
+        - button "Pay" [ref=f2e2]
+  `));
+});
+
+it('AR-185 should resolve refs of elements behind the modal dialog', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <dialog aria-label="Confirm">
+      <button>OK</button>
+    </dialog>
+  `);
+  expect(await snapshotForAI(page)).toEqual(`- button "Behind" [ref=e2]`);
+
+  await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.showModal());
+  expect(await snapshotForAI(page)).toEqual(unshift(`
+    - dialog "Confirm" [modal] [ref=e3]:
+      - button "OK" [active] [ref=e4]
+  `));
+  await expect(page.getByRef('e2')).toHaveText('Behind');
+});
+
+it('AR-186 should not limit the page snapshot to a modal dialog outside of ai mode', async ({ page }) => {
+  await page.setContent(`
+    <button>Behind</button>
+    <div role="dialog" aria-modal="true" aria-label="Filters" style="position: fixed; inset: 40px; background: white">
+      <button>Apply</button>
+    </div>
+  `);
+  expect(await page.ariaSnapshot()).toEqual(unshift(`
+    - button "Behind"
+    - dialog "Filters":
+      - button "Apply"
+  `));
+});

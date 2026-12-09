@@ -37,7 +37,7 @@ const snapshot = defineTabTool({
   schema: {
     name: 'browser_snapshot',
     title: 'Page snapshot',
-    description: 'Capture accessibility snapshot of the current page, this is better than screenshot',
+    description: 'Capture accessibility snapshot of the current page, this is better than screenshot. While a modal dialog is open, the snapshot contains only this dialog, marked as [modal]; pass "body" as the target to see the page behind it',
     inputSchema: z.object({
       target: z.string().optional().describe(elementTargetDescription),
       filename: z.string().optional().describe('Save snapshot to a file instead of returning it in the response. Relative file names are resolved against the workspace root.'),

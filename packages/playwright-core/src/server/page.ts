@@ -1132,10 +1132,13 @@ export class InitScript extends DisposableObject {
   }
 }
 
-type AriaSnapshotOptions = { mode?: 'ai' | 'default', doNotRenderActive?: boolean, depth?: number, boxes?: boolean, strict?: boolean };
+type AriaSnapshotOptions = { mode?: 'ai' | 'default', doNotRenderActive?: boolean, depth?: number, boxes?: boolean, strict?: boolean, scopeToModalDialog?: boolean };
 
 export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions = {}): Promise<AriaSnapshotJSON> {
-  return (await ariaSnapshotWithBaseURIForFrame(progress, frame, selector, options)).json;
+  // A snapshot of the whole page for AI shows only the open modal dialog, in each of the frames.
+  // A snapshot of an explicit element is never limited.
+  const scopeToModalDialog = options.mode === 'ai' && !selector;
+  return (await ariaSnapshotWithBaseURIForFrame(progress, frame, selector, { ...options, scopeToModalDialog })).json;
 }
 
 async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
@@ -1152,6 +1155,7 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
         doNotRenderActive: options.doNotRenderActive,
         depth: options.depth,
         boxes: options.boxes,
+        scopeToModalDialog: options.scopeToModalDialog,
       }));
       if (!resolved) {
         if (selector)

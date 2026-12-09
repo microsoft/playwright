@@ -367,6 +367,10 @@ playwright-cli snapshot e34
 # include each element's bounding box as [box=x,y,width,height]
 playwright-cli snapshot --boxes
 
+# while a modal dialog is open, the snapshot contains only this dialog, marked as [modal];
+# snapshot the body to see the page behind it
+playwright-cli snapshot body
+
 # search a large snapshot instead of capturing it all — returns matching nodes
 # with 3 lines of context around each match (like grep -C)
 playwright-cli find "Add to cart"

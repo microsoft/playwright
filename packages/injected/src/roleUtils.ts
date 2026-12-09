@@ -1204,6 +1204,27 @@ export function getAriaPressed(element: Element): boolean | 'mixed' {
   return false;
 }
 
+export const kAriaModalRoles = ['alertdialog', 'dialog'];
+export function getAriaModal(element: Element): boolean {
+  // https://www.w3.org/TR/wai-aria-1.2/#aria-modal
+  // A closed <dialog> is not modal, whatever its attributes say.
+  if (elementSafeTagName(element) === 'DIALOG' && !element.hasAttribute('open'))
+    return false;
+  if (!kAriaModalRoles.includes(getAriaRole(element) || ''))
+    return false;
+  return isNativeModalDialog(element) || getAriaBoolean(element.getAttribute('aria-modal')) === true;
+}
+
+// A <dialog> shown with showModal() is in the top layer, and the rest of the document is inert.
+export function isNativeModalDialog(element: Element): boolean {
+  try {
+    return element.matches('dialog:modal');
+  } catch {
+    // Old browsers do not know the ":modal" pseudo-class.
+    return false;
+  }
+}
+
 export const kAriaExpandedRoles = ['application', 'button', 'checkbox', 'combobox', 'gridcell', 'link', 'listbox', 'menuitem', 'row', 'rowheader', 'tab', 'treeitem', 'columnheader', 'menuitemcheckbox', 'menuitemradio', 'rowheader', 'switch'];
 export function getAriaExpanded(element: Element): boolean | undefined {
   // https://www.w3.org/TR/wai-aria-1.2/#aria-expanded

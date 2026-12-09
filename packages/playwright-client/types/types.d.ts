@@ -2099,6 +2099,21 @@ export interface Page {
 
   /**
    * Captures the aria snapshot of the page. Read more about [aria snapshots](https://playwright.dev/docs/aria-snapshots).
+   *
+   * **Details**
+   *
+   * While a modal dialog is open, an AI-optimized snapshot of the page, controlled by
+   * [`mode`](https://playwright.dev/docs/api/class-page#page-aria-snapshot-option-mode), contains only that dialog,
+   * because the user cannot reach the content behind it.
+   * - A modal dialog is a `<dialog>` element shown with `showModal()`, or an open element with the `dialog` or
+   *   `alertdialog` role and `aria-modal="true"`.
+   * - When more than one modal dialog is open, the snapshot contains the one on top.
+   * - A modal dialog that is not visible on the screen does not limit the snapshot.
+   * - The content of each `<iframe>` is limited to the modal dialog of that iframe in the same way.
+   * - References of the elements behind the dialog continue to work.
+   *
+   * To capture the content behind the dialog, take the snapshot of an element instead, for example of `body`, with
+   * [locator.ariaSnapshot([options])](https://playwright.dev/docs/api/class-locator#locator-aria-snapshot).
    * @param options
    */
   ariaSnapshot(options?: {
@@ -2146,7 +2161,8 @@ export interface Page {
    * [page.ariaSnapshot([options])](https://playwright.dev/docs/api/class-page#page-aria-snapshot), serialized as a JSON
    * value instead of YAML markup. See
    * [locator.ariaSnapshotJSON([options])](https://playwright.dev/docs/api/class-locator#locator-aria-snapshot-json) for
-   * the details of the format.
+   * the details of the format. While a modal dialog is open, an AI-optimized snapshot contains only that dialog, see
+   * [page.ariaSnapshot([options])](https://playwright.dev/docs/api/class-page#page-aria-snapshot) for the details.
    * @param options
    */
   ariaSnapshotJSON(options?: {
@@ -14678,7 +14694,8 @@ export interface Locator {
    *    otherwise uses a path starting with `/` for links on the same origin, or a full URL. Query strings and
    *    fragments are preserved, so resolving the printed URL against `document.baseURI` gives the original target.
    *    6. Includes `/baseURI` on iframe nodes for resolving links inside each iframe. For the top-level document,
-   *    the base URI is normally the page URL.
+   *    the base URI is normally the page URL. 7. Marks modal dialogs with `[modal]`: a `<dialog>` element shown with
+   *    `showModal()`, or an open element with the `dialog` or `alertdialog` role and `aria-modal="true"`.
    * @param options
    */
   ariaSnapshot(options?: {
@@ -14746,6 +14763,7 @@ export interface Locator {
    * - `baseURI` Base URI of an iframe document in AI-optimized snapshots, used to resolve links in its children.
    * - `ref` Element reference for AI-optimized snapshots.
    * - `cursor` Set to `"pointer"` for clickable elements in AI-optimized snapshots.
+   * - `modal` Set to `true` for modal dialogs in AI-optimized snapshots.
    * - `box` Bounding box of the element when
    *   [`boxes`](https://playwright.dev/docs/api/class-locator#locator-aria-snapshot-json-option-boxes) is set.
    * @param options

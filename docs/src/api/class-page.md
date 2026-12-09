@@ -4442,6 +4442,17 @@ Page height in pixels.
 
 Captures the aria snapshot of the page. Read more about [aria snapshots](../aria-snapshots.md).
 
+**Details**
+
+While a modal dialog is open, an AI-optimized snapshot of the page, controlled by [`option: Page.ariaSnapshot.mode`], contains only that dialog, because the user cannot reach the content behind it.
+* A modal dialog is a `<dialog>` element shown with `showModal()`, or an open element with the `dialog` or `alertdialog` role and `aria-modal="true"`.
+* When more than one modal dialog is open, the snapshot contains the one on top.
+* A modal dialog that is not visible on the screen does not limit the snapshot.
+* The content of each `<iframe>` is limited to the modal dialog of that iframe in the same way.
+* References of the elements behind the dialog continue to work.
+
+To capture the content behind the dialog, take the snapshot of an element instead, for example of `body`, with [`method: Locator.ariaSnapshot`].
+
 ### option: Page.ariaSnapshot.mode
 * since: v1.59
 - `mode` "AriaSnapshotMode" <"ai"|"default">
@@ -4477,6 +4488,7 @@ Defaults to `false`.
 Captures the aria snapshot of the page as a free form JSON object.
 Returns the same tree as [`method: Page.ariaSnapshot`], serialized as a JSON value instead of YAML markup.
 See [`method: Locator.ariaSnapshotJSON`] for the details of the format.
+While a modal dialog is open, an AI-optimized snapshot contains only that dialog, see [`method: Page.ariaSnapshot`] for the details.
 
 ## async method: Page.ariaSnapshotJSON
 * since: v1.63

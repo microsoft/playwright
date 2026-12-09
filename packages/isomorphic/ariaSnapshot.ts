@@ -49,6 +49,8 @@ export type AriaNode = AriaProps & {
   children: (AriaNode | string)[];
   box: AriaBox;
   receivesPointerEvents: boolean;
+  // A dialog that makes the content outside of it unavailable.
+  modal?: boolean;
   props: Record<string, string>;
 };
 
@@ -68,6 +70,7 @@ export type AriaNodeJSON = {
   pressed?: true | 'mixed';
   required?: true;
   selected?: true;
+  modal?: true;
   ariaHidden?: true;
   ref?: string;
   cursor?: 'pointer';

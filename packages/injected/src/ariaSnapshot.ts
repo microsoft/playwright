@@ -19,7 +19,7 @@ import { renderAriaSnapshotAsYaml } from '@isomorphic/ariaSnapshotRenderer';
 import { normalizeWhiteSpace, truncateDataUrl } from '@isomorphic/stringUtils';
 
 import { distillAriaSnapshot } from './ariaSnapshotDistiller';
-import { computeBox, getElementComputedStyle, isElementVisible } from './domUtils';
+import { computeBox, getElementComputedStyle, isElementInert, isElementStyleVisibilityVisible, isElementVisible, isInsideScope, parentElementOrShadowHost } from './domUtils';
 import * as roleUtils from './roleUtils';
 
 export type AriaSnapshot = {
@@ -43,6 +43,8 @@ export type AriaTreeOptions = {
   doNotRenderActive?: boolean;
   depth?: number;
   boxes?: boolean;
+  // Limits the snapshot to the modal dialog that the user sees on top of the page, if there is one.
+  scopeToModalDialog?: boolean;
 };
 
 type InternalOptions = {
@@ -83,6 +85,8 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
   const visited = new Set<Node>();
   // For each node, the elements that contributed to its accessible name.
   const nameSourceElements = new Map<aria.AriaNode, Set<Element> | undefined>();
+  // Modal dialogs in the tree, in the document order.
+  const modalDialogs: aria.AriaNode[] = [];
 
   const snapshot: AriaSnapshot = {
     root: { role: 'fragment', name: '', children: [], props: {}, box: computeBox(rootElement), receivesPointerEvents: true },
@@ -150,6 +154,8 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
         if (childAriaNode.role === 'iframe')
           snapshot.iframeRefs.push(childAriaNode.ref);
       }
+      if (childAriaNode.modal)
+        modalDialogs.push(childAriaNode);
       ariaNode.children.push(childAriaNode);
     }
     processElement(childAriaNode || ariaNode, element, ariaChildren, visible);
@@ -213,6 +219,11 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
   roleUtils.beginAriaCaches();
   try {
     visit(snapshot.root, rootElement, true);
+    // The user cannot reach the content outside of an open modal dialog, so the snapshot leaves it out.
+    // The refs of the elements that are left out still resolve.
+    const modalDialog = publicOptions.scopeToModalDialog ? topmostModalDialog(modalDialogs) : undefined;
+    if (modalDialog)
+      snapshot.root.children = [modalDialog];
   } finally {
     roleUtils.endAriaCaches();
   }
@@ -237,6 +248,126 @@ function relativeLink(href: string, baseURI: string): string {
       return relative;
   }
   return url.href;
+}
+
+type Rect = { left: number, top: number, right: number, bottom: number };
+
+function intersectRects(a: Rect, b: Rect): Rect | undefined {
+  const rect = { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
+  return rect.right > rect.left && rect.bottom > rect.top ? rect : undefined;
+}
+
+function rectArea(rect: Rect): number {
+  return (rect.right - rect.left) * (rect.bottom - rect.top);
+}
+
+// The part of a modal dialog that the user sees, if any. A dialog that the user does not see must
+// never hide the page, so every doubtful case counts as not seen.
+function modalDialogBoxOnScreen(dialog: Element): Rect | undefined {
+  const view = dialog.ownerDocument.defaultView;
+  const style = getElementComputedStyle(dialog);
+  if (!view || !style)
+    return;
+  if (roleUtils.isElementHiddenForAria(dialog) || isElementInert(dialog) || !isElementStyleVisibilityVisible(dialog, style))
+    return;
+
+  // A dialog that is moved off the screen has no part inside the viewport.
+  const viewport = { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+  const rect = dialog.getBoundingClientRect();
+  let box = intersectRects(rect, viewport);
+  // The dialog element has no size of its own when all of its content is positioned, for example a
+  // wrapper around a "position: fixed" backdrop and panel. Then its largest descendant on screen
+  // stands for the dialog, and the hit test below tells whether that descendant is painted.
+  let boxElement = dialog;
+  let needsHitTest = false;
+  if (!rect.width || !rect.height) {
+    needsHitTest = true;
+    for (const descendant of dialog.querySelectorAll('*')) {
+      const descendantBox = intersectRects(descendant.getBoundingClientRect(), viewport);
+      if (descendantBox && (!box || rectArea(descendantBox) > rectArea(box))) {
+        box = descendantBox;
+        boxElement = descendant;
+      }
+    }
+  }
+  if (!box)
+    return;
+
+  // Opacity of an ancestor makes the dialog transparent, and "content-visibility: auto" can skip it.
+  // Both the old and the new names of the options are passed for the sake of older browsers.
+  if (!Element.prototype.checkVisibility.call(boxElement, { checkOpacity: true, opacityProperty: true, checkVisibilityCSS: true, visibilityProperty: true, contentVisibilityAuto: true }))
+    return;
+
+  // "clip-path" and "clip" remove painted pixels and keep the box, on the dialog or on any ancestor.
+  // An ancestor with "overflow" clips the boxes that are laid out inside it.
+  for (let element: Element | undefined = boxElement; element; element = parentElementOrShadowHost(element)) {
+    const elementStyle = getElementComputedStyle(element);
+    if (!elementStyle)
+      continue;
+    const clipsItself = elementStyle.clipPath !== 'none' || elementStyle.clip !== 'auto';
+    const clipsOverflow = elementStyle.overflowX !== 'visible' || elementStyle.overflowY !== 'visible';
+    if (!clipsItself && !clipsOverflow)
+      continue;
+    const clippedBox = intersectRects(box, element.getBoundingClientRect());
+    if (!clippedBox) {
+      if (clipsItself)
+        return;
+      // A dialog with "position: fixed" escapes the overflow clip, so the hit test decides.
+      needsHitTest = true;
+      break;
+    }
+    box = clippedBox;
+    needsHitTest ||= clipsItself;
+  }
+  if (!needsHitTest)
+    return box;
+
+  // The hit test tells whether something of the dialog is painted at the point. A dialog inside a
+  // shadow root asks its own root, because the document reports the shadow host instead.
+  const root = dialog.getRootNode() as Document | ShadowRoot;
+  const hits = root.elementsFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+  return hits.some(element => dialog.contains(element)) ? box : undefined;
+}
+
+// The element that the user sees at the point, also when it is inside a shadow root.
+function deepElementFromPoint(document: Document, x: number, y: number): Element | undefined {
+  let root: Document | ShadowRoot = document;
+  let result: Element | undefined;
+  while (true) {
+    const element: Element | null = root.elementFromPoint(x, y);
+    if (!element || element === result)
+      return result;
+    result = element;
+    if (!element.shadowRoot)
+      return result;
+    root = element.shadowRoot;
+  }
+}
+
+// The modal dialog that the user sees on top of the page and of the other modal dialogs.
+function topmostModalDialog(modalDialogs: aria.AriaNode[]): aria.AriaNode | undefined {
+  let candidates: { node: aria.AriaNode, element: Element, box: Rect }[] = [];
+  for (const node of modalDialogs) {
+    const element = ariaNodeElement(node);
+    const box = modalDialogBoxOnScreen(element);
+    if (box)
+      candidates.push({ node, element, box });
+  }
+  // The top layer is above all other content.
+  const topLayer = candidates.filter(candidate => roleUtils.isNativeModalDialog(candidate.element));
+  if (topLayer.length)
+    candidates = topLayer;
+
+  // The dialogs are in the document order. A later dialog is above an earlier one, for example a
+  // dialog inside another dialog, unless the hit test where the two overlap finds only the earlier one.
+  let topmost = candidates.shift();
+  for (const candidate of candidates) {
+    const overlap = intersectRects(topmost!.box, candidate.box);
+    const hit = overlap ? deepElementFromPoint(candidate.element.ownerDocument, (overlap.left + overlap.right) / 2, (overlap.top + overlap.bottom) / 2) : undefined;
+    if (!hit || isInsideScope(candidate.element, hit) || !isInsideScope(topmost!.element, hit))
+      topmost = candidate;
+  }
+  return topmost?.node;
 }
 
 function computeAriaRef(ariaNode: aria.AriaNode, options: InternalOptions) {
@@ -312,6 +443,9 @@ function toAriaNode(element: Element, options: InternalOptions, nameSourceElemen
 
   if (roleUtils.kAriaLevelRoles.includes(role))
     result.level = roleUtils.getAriaLevel(element);
+
+  if (roleUtils.kAriaModalRoles.includes(role))
+    result.modal = roleUtils.getAriaModal(element);
 
   if (roleUtils.kAriaPressedRoles.includes(role))
     result.pressed = roleUtils.getAriaPressed(element);
@@ -517,6 +651,8 @@ export function renderAriaTreeAsJSON(ariaSnapshot: AriaSnapshot, publicOptions: 
       node.required = true;
     if (ariaNode.selected === true)
       node.selected = true;
+    if (ariaNode.modal && publicOptions.mode === 'ai')
+      node.modal = true;
     if (ariaNode.ref) {
       node.ref = ariaNode.ref;
       if (renderCursorPointer && aria.hasPointerCursor(ariaNode))

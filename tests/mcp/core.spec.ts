@@ -358,6 +358,39 @@ test('snapshot depth', async ({ client, server }) => {
   });
 });
 
+test('snapshot is limited to the open modal dialog', async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Title</title>
+    <button onclick="document.querySelector('dialog').showModal()">Delete</button>
+    <dialog aria-label="Delete the file?">
+      <button>Cancel</button>
+    </dialog>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'e2' },
+  })).toHaveResponse({
+    snapshot: `- dialog "Delete the file?" [modal] [ref=e3]:
+  - button "Cancel" [active] [ref=e4]`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+    arguments: { target: 'body' },
+  })).toHaveResponse({
+    inlineSnapshot: `- generic [ref=e1]:
+  - button "Delete" [ref=e2]
+  - dialog "Delete the file?" [modal] [ref=e3]:
+    - button "Cancel" [active] [ref=e4]`,
+  });
+});
+
 test('snapshot with boxes', async ({ client, server }) => {
   server.setContent('/', `
     <style>body { margin: 0; }</style>

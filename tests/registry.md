@@ -311,6 +311,19 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-172` | `library/role-utils.spec.ts` | option and optgroup should use label attribute |
 | `AR-173` | `page/page-aria-snapshot.spec.ts` | should snapshot option and optgroup with label attribute |
 | `AR-174` | `page/page-aria-snapshot-ai.spec.ts` | should shorten links without changing their targets in ai mode |
+| `AR-175` | `page/page-aria-snapshot-ai.spec.ts` | should limit the page snapshot to an aria-modal dialog |
+| `AR-176` | `page/page-aria-snapshot-ai.spec.ts` | should limit the page snapshot to a dialog shown with showModal |
+| `AR-177` | `page/page-aria-snapshot-ai.spec.ts` | should not limit the page snapshot to a modal dialog that is not on screen |
+| `AR-178` | `page/page-aria-snapshot-ai.spec.ts` | should limit the page snapshot to a fixed modal dialog outside of a clipping ancestor |
+| `AR-179` | `page/page-aria-snapshot-ai.spec.ts` | should limit the page snapshot to the modal dialog on top |
+| `AR-180` | `page/page-aria-snapshot-ai.spec.ts` | should limit the page snapshot to a modal dialog inside a shadow root |
+| `AR-181` | `page/page-aria-snapshot-ai.spec.ts` | should not limit the snapshot of a locator to a modal dialog |
+| `AR-182` | `page/page-aria-snapshot-ai.spec.ts` | should not limit the page snapshot to a dialog that is not modal |
+| `AR-183` | `page/page-aria-snapshot-ai.spec.ts` | should limit each frame of the page snapshot to its own modal dialog |
+| `AR-184` | `page/page-aria-snapshot-ai.spec.ts` | should include iframes of the modal dialog in the page snapshot |
+| `AR-185` | `page/page-aria-snapshot-ai.spec.ts` | should resolve refs of elements behind the modal dialog |
+| `AR-186` | `page/page-aria-snapshot-ai.spec.ts` | should not limit the page snapshot to a modal dialog outside of ai mode |
+| `AR-187` | `page/page-aria-snapshot-ai.spec.ts` | should limit the page snapshot to a modal dialog without a size that has fixed content |
 
 ### AT — Add script and style tags
 
