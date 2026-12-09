@@ -155,7 +155,8 @@ test('CD-003 should connect when the opener of an existing page has no renderer'
 
 test('CD-004 should connect when an existing page has been discarded', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
-}, async ({ browserType, createUserDataDir, server }, testInfo) => {
+}, async ({ browserType, createUserDataDir, server, isMac }, testInfo) => {
+  test.fixme(isMac && process.arch === 'arm64', 'The "Urgent Discard" link is sometimes disabled on the macOS arm64 bot. Not reproducible locally.');
   const port = 9339 + testInfo.workerIndex;
   const userDataDir = await createUserDataDir();
   // chrome://discards is an internal debug page that is only available with this pref.
