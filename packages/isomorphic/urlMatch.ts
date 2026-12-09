@@ -200,7 +200,9 @@ export function resolveGlobToRegexPattern(baseURL: string | undefined, glob: str
   if (webSocketUrl)
     baseURL = toWebSocketBaseUrl(baseURL);
   glob = resolveGlobBase(baseURL, glob);
-  return globToRegexPattern(glob);
+  // Match encoded literals too, but keep raw spaces for opaque URLs such as data:.
+  return globToRegexPattern(glob).replace(/[ "<>\u0080-\u{10ffff}]/gu, c =>
+    c.isWellFormed() ? `(?:${c}|${encodeURIComponent(c)})` : c);
 }
 
 function toWebSocketBaseUrl(baseURL: string | undefined) {
