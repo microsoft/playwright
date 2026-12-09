@@ -1428,6 +1428,35 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await expect(page.locator('.attachment-body')).toHaveText('content');
     });
 
+    test('repeated steps with attachments are not grouped', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44612' } }, async ({ runInlineTest, page, showReport }) => {
+      const result = await runInlineTest({
+        'a.test.js': `
+          import { test, expect } from '@playwright/test';
+          test('passing test', async ({ page }, testInfo) => {
+            for (const name of ['first', 'second']) {
+              await test.step('step', async (step) => {
+                await step.attach(name, { body: 'content ' + name, contentType: 'text/plain' });
+              });
+            }
+          });
+        `,
+      }, { reporter: 'dot,html' }, { PLAYWRIGHT_HTML_OPEN: 'never' });
+      expect(result.exitCode).toBe(0);
+
+      await showReport();
+      await page.getByRole('link', { name: 'passing test' }).click();
+
+      const links = page.getByLabel('step', { exact: true }).getByTitle('reveal attachment');
+      await expect(links).toHaveCount(2);
+      for (const [index, name] of ['first', 'second'].entries()) {
+        await expect(links.nth(index)).toHaveAttribute('href', new RegExp('attachment-' + index + '$'));
+        await links.nth(index).click();
+        await expect(page.getByText(name, { exact: true })).toBeInViewport();
+        await page.getByText(name, { exact: true }).click();
+        await expect(page.getByText('content ' + name, { exact: true })).toBeVisible();
+      }
+    });
+
     test('should highlight textual diff', async ({ runInlineTest, showReport, page }) => {
       const result = await runInlineTest({
         'helper.ts': `
