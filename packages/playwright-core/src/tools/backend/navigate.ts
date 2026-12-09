@@ -15,9 +15,9 @@
  */
 
 import * as z from 'zod';
-import { defineTool, defineTabTool } from './tool';
+import { defineTabTool } from './tool';
 
-const navigate = defineTool({
+const navigate = defineTabTool({
   capability: 'core-navigation',
 
   schema: {
@@ -30,8 +30,7 @@ const navigate = defineTool({
     type: 'action',
   },
 
-  handle: async (context, params, response) => {
-    const tab = await context.ensureTab();
+  handle: async (tab, params, response) => {
     const url = await tab.checkUrlAndNavigate(params.url);
 
     response.setIncludeSnapshot();

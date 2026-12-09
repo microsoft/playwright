@@ -16,7 +16,7 @@
 
 import { test, expect } from './fixtures';
 
-test('alert dialog', async ({ client, server }) => {
+test('alert dialog', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44653' } }, async ({ client, server }) => {
   server.setContent('/', `<title>Title</title><button onclick="alert('Alert')">Button</button>`, 'text/html');
   expect(await client.callTool({
     name: 'browser_navigate',
@@ -43,6 +43,16 @@ test('alert dialog', async ({ client, server }) => {
       target: 'e2',
     },
   })).toHaveResponse({
+    code: undefined,
+    modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  })).toHaveResponse({
+    isError: true,
+    error: `Error: Tool "browser_navigate" does not handle the modal state.`,
     code: undefined,
     modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
   });
