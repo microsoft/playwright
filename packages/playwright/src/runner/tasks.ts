@@ -404,7 +404,8 @@ function createPhasesTask(): Task<TestRun> {
       const teardownToSetupsDependents = new Map<commonConfig.FullProjectInternal, commonConfig.FullProjectInternal[]>();
       for (const [teardown, setups] of teardownToSetups) {
         const closure = buildDependentProjects(setups, allProjects);
-        closure.delete(teardown);
+        for (let project: commonConfig.FullProjectInternal | undefined = teardown; project; project = project.teardown)
+          closure.delete(project);
         teardownToSetupsDependents.set(teardown, [...closure]);
       }
 
