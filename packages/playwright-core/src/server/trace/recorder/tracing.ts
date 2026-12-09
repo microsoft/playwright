@@ -372,6 +372,10 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     this._harTracer.stop();
   }
 
+  abortPendingWrites() {
+    this._fs.abort();
+  }
+
   async flush() {
     this.abort();
     for (const harRecorder of this.harRecorders.values())
