@@ -132,7 +132,7 @@ it.describe('element screenshot', () => {
     await verifyViewport(page, 500, 500);
   });
 
-  it('EH-080 should scroll element into view', async ({ page }) => {
+  it('EH-080 should scroll element into view', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44626' } }, async ({ page }) => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.setContent(`
       <div style="height: 14px">oooo</div>
@@ -154,6 +154,18 @@ it.describe('element screenshot', () => {
     const elementHandle = await page.$('div.to-screenshot');
     const screenshot = await elementHandle.screenshot();
     expect(screenshot).toMatchSnapshot('screenshot-element-scrolled-into-view.png');
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.setContent(`
+      <iframe style="position:absolute;top:1500px" srcdoc="
+        <div class='to-screenshot' style='border:2px solid blue;background:green;width:50px;height:50px'></div>
+      "></iframe>
+    `);
+    const target = page.frameLocator('iframe').locator('div.to-screenshot');
+    await expect(target).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await target.screenshot({ timeout: 5000 })).toMatchSnapshot('screenshot-element-scrolled-into-view.png');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
   it('EH-081 should scroll 15000px into view', async ({ page }) => {
