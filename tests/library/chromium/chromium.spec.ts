@@ -712,6 +712,20 @@ test('CR-025 should emit console messages from service worker', async ({ page, c
   });
 });
 
+test('CR-048 should emit console messages from service worker with a page listener only', async ({ page, context, server }) => {
+  const [worker] = await Promise.all([
+    context.waitForEvent('serviceworker'),
+    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
+  ]);
+
+  const [message] = await Promise.all([
+    page.waitForEvent('console'),
+    worker.evaluate(() => console.log('hello from service worker')),
+  ]);
+  expect(message.text()).toBe('hello from service worker');
+  expect(message.worker()).toBe(worker);
+});
+
 test('CR-026 should capture console.log from ServiceWorker start', async ({ context, page, server }) => {
   server.setRoute('/serviceworkers/empty/sw.js', (req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });

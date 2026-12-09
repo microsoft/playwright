@@ -124,7 +124,9 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     this.addObjectListener(BrowserContext.Events.Console, (message: ConsoleMessage) => {
       const pageDispatcher = PageDispatcher.fromNullable(this, message.page());
       const workerDispatcher = WorkerDispatcher.fromNullable(this, message.worker());
-      if (this._shouldDispatchEvent(message.page(), 'console') || workerDispatcher?._subscriptions.has('console')) {
+      // The client decides which pages get a message, for example the pages in the scope of a service worker. So a listener on any page counts.
+      const hasPageListener = this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('console'));
+      if (this._subscriptions.has('console') || hasPageListener || workerDispatcher?._subscriptions.has('console')) {
         this._dispatchEvent('console', {
           page: pageDispatcher,
           worker: workerDispatcher,
