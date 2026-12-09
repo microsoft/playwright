@@ -21,12 +21,10 @@ import * as z from 'zod';
 import { getExtensionForMimeType, isTextualMimeType } from '@isomorphic/mimeType';
 import { isRegexString } from '@isomorphic/rtti';
 import { truncateDataUrl } from '@isomorphic/stringUtils';
-import { monotonicTime } from '@isomorphic/time';
-import { raceAgainstDeadline } from '@isomorphic/timeoutRunner';
 
 import { defineTool, defineTabTool } from './tool';
 
-import type { WebSocketEntry, WebSocketFrameEntry } from './tab';
+import type { WebSocketEntry } from './tab';
 import type { Response as ToolResponse } from './response';
 import type * as playwright from '../../..';
 
@@ -36,7 +34,7 @@ const requests = defineTabTool({
   schema: {
     name: 'browser_network_requests',
     title: 'List network requests',
-    description: 'Returns a numbered list of network requests and WebSocket connections of the page and of its service workers since loading the page. Use browser_network_request with the number to get full details or WebSocket frames.',
+    description: 'Returns a numbered list of network requests and WebSocket connections of the page and of its service workers since loading the page. Use browser_network_request with the number to get full details.',
     inputSchema: z.object({
       static: z.boolean().default(false).describe('Whether to include successful static resources like images, fonts, scripts, etc. Defaults to false.'),
       filter: z.string().optional().refine(v => !v || isRegexString(v), { message: 'Invalid regular expression' }).describe('Only return requests whose URL matches this regexp (e.g. "/api/.*user").'),
@@ -72,7 +70,7 @@ const requests = defineTabTool({
   },
 });
 
-const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body', 'frames'] as const;
+const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body'] as const;
 type RequestPart = typeof REQUEST_PARTS[number];
 
 const request = defineTabTool({
@@ -84,7 +82,7 @@ const request = defineTabTool({
     description: 'Returns full details (headers and body, or WebSocket metadata) of a single network request, or a single part if `part` is set. Use the number from browser_network_requests.',
     inputSchema: z.object({
       index: z.number().int().min(1).describe('1-based index of the request, as printed by browser_network_requests.'),
-      part: z.enum(REQUEST_PARTS).optional().describe('Return only this part of the request. "frames" is for WebSocket connections only. Omit to return full details.'),
+      part: z.enum(REQUEST_PARTS).optional().describe('Return only this part of the request. Omit to return full details.'),
       filename: z.string().optional().describe('File name to save the result to. Relative file names are resolved against the workspace root. If not provided, output is returned as text.'),
     }),
     type: 'readOnly',
@@ -99,19 +97,10 @@ const request = defineTabTool({
     }
     if (entry.kind === 'websocket') {
       if (params.part) {
-        if (params.part !== 'frames') {
-          const hint = tab.context.config.skillMode ? `use \`frames ${entry.index}\`` : 'use part="frames"';
-          response.addError(`Part "${params.part}" is not available for WebSocket connections; ${hint}.`);
-          return;
-        }
-        await renderWebSocketFrames(entry, response, params.filename);
+        response.addError(`Part "${params.part}" is not available for WebSocket connections.`);
         return;
       }
-      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
-      return;
-    }
-    if (params.part === 'frames') {
-      response.addError('Part "frames" is only available for WebSocket connections.');
+      await response.addResult('Request', renderWebSocketDetails(entry), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
       return;
     }
     if (params.part) {
@@ -151,13 +140,10 @@ export function isFetch(request: playwright.Request): boolean {
 export function renderRequestLine(request: playwright.Request): string {
   const response = request.existingResponse();
   let line = `[${request.method().toUpperCase()}] ${truncateDataUrl(request.url())}`;
-  if (response) {
+  if (response)
     line += ` => [${response.status()}] ${response.statusText()}`;
-    if (isEventStream(response) && request.timing().responseEnd < 0)
-      line += ' (streaming)';
-  } else if (request.failure()) {
+  else if (request.failure())
     line += ` => [FAILED] ${request.failure()?.errorText ?? 'Unknown error'}`;
-  }
   if (request.serviceWorker())
     line += ' (service worker)';
   return line;
@@ -178,7 +164,7 @@ function renderWebSocketLine(entry: WebSocketEntry): string {
   return line;
 }
 
-function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean): string {
+function renderWebSocketDetails(entry: WebSocketEntry): string {
   const lines: string[] = [];
   lines.push(`#${entry.index} [WS] ${truncateDataUrl(entry.url)}`);
   lines.push('');
@@ -187,34 +173,7 @@ function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean): stri
   lines.push('    type:      websocket');
   lines.push(`    sent:      ${entry.sentCount}`);
   lines.push(`    received:  ${entry.receivedCount}`);
-  if (entry.sentCount || entry.receivedCount)
-    lines.push('', partHint(skillMode, 'frames', entry.index));
   return lines.join('\n');
-}
-
-async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
-  if (!entry.frames.length) {
-    await response.addResult('Frames', 'No frames captured.', { prefix: 'frames', ext: 'log', suggestedFilename });
-    return;
-  }
-  const lines: string[] = [];
-  if (entry.droppedFrames > 0)
-    lines.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped (showing latest ${entry.frames.length}).`, '');
-  for (const frame of entry.frames) {
-    const relativeTime = Math.max(0, frame.wallTime - entry.wallTime);
-    const direction = frame.direction === 'sent' ? 'SENT' : 'RECEIVED';
-    lines.push(`[+${relativeTime}ms] [${direction}] ${renderWebSocketPayload(frame)}`);
-  }
-  await response.addResult('Frames', lines.join('\n'), { prefix: 'frames', ext: 'log', suggestedFilename });
-}
-
-function renderWebSocketPayload(frame: WebSocketFrameEntry): string {
-  if (frame.text === undefined)
-    return `<binary ${frame.length} bytes>`;
-  // Keep each frame on one line.
-  const text = frame.text.replace(/[\u0000-\u001f]/g, c => JSON.stringify(c).slice(1, -1));
-  const cut = frame.length - frame.text.length;
-  return cut > 0 ? `${text}... <${cut} more characters>` : text;
 }
 
 function renderRequestDetails(index: number, request: playwright.Request, skillMode: boolean): string {
@@ -226,7 +185,7 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   lines.push('');
   lines.push('  General');
   if (httpResponse)
-    lines.push(`    status:    [${httpResponse.status()}] ${httpResponse.statusText()}${isEventStream(httpResponse) && request.timing().responseEnd < 0 ? ' (streaming)' : ''}`);
+    lines.push(`    status:    [${httpResponse.status()}] ${httpResponse.statusText()}`);
   else if (request.failure())
     lines.push(`    status:    [FAILED] ${request.failure()?.errorText ?? 'Unknown error'}`);
   const duration = computeDurationMs(request);
@@ -245,7 +204,7 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   const hints: string[] = [];
   if (request.postData())
     hints.push(partHint(skillMode, 'request-body', index));
-  if (canHaveResponseBody(httpResponse) && !(isEventStream(httpResponse) && request.timing().responseEnd < 0))
+  if (canHaveResponseBody(httpResponse))
     hints.push(partHint(skillMode, 'response-body', index));
   if (hints.length)
     lines.push('', ...hints);
@@ -253,19 +212,11 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   return lines.join('\n');
 }
 
-function partHint(skillMode: boolean, part: 'request-body' | 'response-body' | 'frames', index: number): string {
-  const subject = part === 'request-body' ? 'request body' : part === 'response-body' ? 'response body' : 'frames';
+function partHint(skillMode: boolean, part: 'request-body' | 'response-body', index: number): string {
+  const subject = part === 'request-body' ? 'request body' : 'response body';
   return skillMode
     ? `Run \`${part} ${index}\` to read the ${subject}.`
     : `Call browser_network_request with part="${part}" to read the ${subject}.`;
-}
-
-const kEventStreamEndTimeout = 50;
-const kResponseEndTimeout = 5000;
-
-function isEventStream(httpResponse: playwright.Response | null): boolean {
-  const contentType = httpResponse?.headers()['content-type']?.toLowerCase();
-  return !!contentType && contentType.split(';')[0].trim() === 'text/event-stream';
 }
 
 function canHaveResponseBody(httpResponse: playwright.Response | null): httpResponse is playwright.Response {
@@ -312,13 +263,6 @@ async function renderRequestPart(request: playwright.Request, part: RequestPart,
     return;
   }
   // response-body
-  // Reading the body of a response that never ends would block the tool.
-  const timeout = isEventStream(httpResponse) ? kEventStreamEndTimeout : kResponseEndTimeout;
-  const { timedOut } = await raceAgainstDeadline(() => httpResponse.finished().catch(() => {}), monotonicTime() + timeout);
-  if (timedOut) {
-    response.addError('Response body is not available while the response is still being received.');
-    return;
-  }
   const contentType = httpResponse.headers()['content-type'];
   if (isTextualMimeType(contentType ?? '')) {
     let text: string;

@@ -75,22 +75,10 @@ type RequestLogEntry = {
 
 type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
-export type WebSocketFrameEntry = {
-  direction: 'sent' | 'received';
-  wallTime: number;
-  // Text payload, cut to kMaxWebSocketFrameTextLength. Binary payloads are not kept.
-  text?: string;
-  // Size of the full payload: characters for text, bytes for binary.
-  length: number;
-};
-
 export type WebSocketEntry = {
   kind: 'websocket';
   index: number;
   url: string;
-  wallTime: number;
-  frames: WebSocketFrameEntry[];
-  droppedFrames: number;
   sentCount: number;
   receivedCount: number;
   closed: boolean;
@@ -113,8 +101,6 @@ type ServiceWorkerMessageEntry = {
 
 // Avoid unbounded memory growth.
 const kMaxEarlierNavigationRequests = 200;
-const kMaxWebSocketFrames = 200;
-const kMaxWebSocketFrameTextLength = 10000;
 const kMaxServiceWorkerMessages = 200;
 
 
@@ -318,33 +304,14 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       kind: 'websocket',
       index: ++this._lastRequestIndex,
       url: webSocket.url(),
-      wallTime: Date.now(),
-      frames: [],
-      droppedFrames: 0,
       sentCount: 0,
       receivedCount: 0,
       closed: webSocket.isClosed(),
       dispose: () => {},
     };
-    const pushFrame = (direction: 'sent' | 'received', payload: string | Buffer) => {
-      if (direction === 'sent')
-        entry.sentCount++;
-      else
-        entry.receivedCount++;
-      if (entry.frames.length >= kMaxWebSocketFrames) {
-        entry.frames.shift();
-        entry.droppedFrames++;
-      }
-      let text: string | undefined;
-      if (typeof payload === 'string') {
-        // A substring keeps the full string alive in V8, copy it.
-        text = payload.length > kMaxWebSocketFrameTextLength ? Buffer.from(payload.substring(0, kMaxWebSocketFrameTextLength)).toString() : payload;
-      }
-      entry.frames.push({ direction, wallTime: Date.now(), text, length: payload.length });
-    };
     const disposables = [
-      eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => pushFrame('sent', payload)),
-      eventsHelper.addEventListener(webSocket, 'framereceived', ({ payload }) => pushFrame('received', payload)),
+      eventsHelper.addEventListener(webSocket, 'framesent', () => { entry.sentCount++; }),
+      eventsHelper.addEventListener(webSocket, 'framereceived', () => { entry.receivedCount++; }),
       eventsHelper.addEventListener(webSocket, 'socketerror', error => { entry.error = error; }),
       eventsHelper.addEventListener(webSocket, 'close', () => {
         entry.closed = true;
@@ -614,8 +581,6 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     for (const entry of this._requests) {
       if (entry.kind !== 'websocket' || entry.closed)
         continue;
-      entry.frames = [];
-      entry.droppedFrames = 0;
       entry.sentCount = 0;
       entry.receivedCount = 0;
       openWebSockets.push(entry);

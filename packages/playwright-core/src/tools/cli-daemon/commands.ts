@@ -974,7 +974,7 @@ const consoleList = declareCommand({
 
 const networkRequests = declareCommand({
   name: 'requests',
-  description: 'List all network requests and WebSocket connections of the page and of its service workers since loading the page. Each entry is numbered for use with the `request` and `frames` commands.',
+  description: 'List all network requests and WebSocket connections of the page and of its service workers since loading the page. Each entry is numbered for use with the `request` command.',
   category: 'network',
   args: z.object({}),
   options: z.object({
@@ -1061,21 +1061,6 @@ const networkResponseBody = declareCommand({
   }),
   toolName: 'browser_network_request',
   toolParams: ({ index, filename }) => ({ index, part: 'response-body', filename }),
-});
-
-const networkFrames = declareCommand({
-  name: 'frames',
-  description: 'Print WebSocket frames for a single WebSocket connection by its number from the `requests` command.',
-  category: 'network',
-  raw: true,
-  args: z.object({
-    index: numberArg.describe('1-based number of the WebSocket connection as listed by `requests`'),
-  }),
-  options: z.object({
-    filename: filenameOption,
-  }),
-  toolName: 'browser_network_request',
-  toolParams: ({ index, filename }) => ({ index, part: 'frames', filename }),
 });
 
 const recordingStart = declareCommand({
@@ -1447,7 +1432,6 @@ const commandsArray: AnyCommandSchema[] = [
   networkRequestBody,
   networkResponseHeaders,
   networkResponseBody,
-  networkFrames,
   routeMock,
   routeList,
   unroute,
