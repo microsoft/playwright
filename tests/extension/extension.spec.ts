@@ -134,6 +134,23 @@ test('client does not reset the emulation of the tab that the user picks', {
   expect(await isPrint()).toBe(true);
 });
 
+test('client clicks in a tab that is not active', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
+}, async ({ user, connect }) => {
+  user.definePage('Alpha', `<button onclick="this.textContent = 'Clicked'">Click me</button>`);
+  const page = await user.openTab('Alpha');
+  // The test drives the browser of the user with Playwright, which enables focus emulation.
+  // A tab of a real user does not have it. Only the session that enabled it can disable it.
+  const session = (page as any)._connection.toImpl(page).delegate._mainFrameSession._client;
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+
+  const client = await connect('worker', { tabs: ['Alpha'] });
+  await (await user.openTab('Beta')).bringToFront();
+  await client.runCode(`page => page.getByRole('button', { name: 'Click me' }).click({ timeout: 5000 })`);
+  await expect(page.getByRole('button')).toHaveText('Clicked');
+  expect(await user.activeTabs()).toEqual(['Beta']);
+});
+
 test('client evaluates in the web worker of each tab', async ({ user, connect, server }) => {
   server.setContent('/worker-1.js', `self.workerName = 'worker-1';`, 'application/javascript');
   server.setContent('/worker-2.js', `self.workerName = 'worker-2';`, 'application/javascript');
@@ -214,7 +231,7 @@ test('token is not in the url of the connect page', {
   expect(JSON.stringify(response)).not.toContain(await user.token());
 });
 
-test('client reports an error when the extension refuses the token', {
+test('client retries when the extension does not connect', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1732' },
 }, async ({ user, start }) => {
   const client = await start('worker', {
@@ -230,6 +247,28 @@ test('client reports an error when the extension refuses the token', {
 
   // The client does not keep the failed attempt. The next tool call opens a new connect page.
   await Promise.all([user.waitForConnectPage(), client.tabs()]);
+});
+
+test('client retries when the user closes the connect page without approving', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1877' },
+}, async ({ user, start }) => {
+  const client = await start('worker', {
+    env: { PLAYWRIGHT_MCP_EXTENSION_TOKEN: '' },
+  });
+  const connectPage = user.waitForConnectPage();
+  const response = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  // The extension knows the pending connection when the page shows the button.
+  await expect((await connectPage).getByRole('button', { name: 'Allow' })).toBeVisible();
+  await (await connectPage).close();
+  expect(await response).toHaveResponse({
+    error: expect.stringContaining('User closed the connect page'),
+    isError: true,
+  });
+
+  const retryConnectPage = user.waitForConnectPage();
+  const retryResponse = client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+  await user.allow(await retryConnectPage);
+  expect(await retryResponse).toHaveResponse({ result: expect.stringContaining('about:blank') });
 });
 
 test('client reconnects after the user disconnects it', {
@@ -268,6 +307,23 @@ test('--background does not show the tabs of the client to the user', {
   await client.selectTab('Beta');
   expect(await client.currentTab()).toBe('Beta');
   expect(await user.activeTabs()).toEqual(['Alpha']);
+});
+
+test('page that the client opens in the background does not become active', async ({ user, connect }) => {
+  const client = await connect('worker');
+  await client.navigate('Alpha');
+  expect(await user.activeTabs()).toEqual(['Alpha']);
+
+  await client.runCode(`async page => {
+    const background = await page.context().newPage({ background: true });
+    await background.goto('${user.urlOf('Beta')}');
+  }`);
+  expect(await user.tab('Beta')).toEqual({ group: 'Playwright · worker', badge: '✓' });
+  expect(await user.activeTabs()).toEqual(['Alpha']);
+
+  // A page with no option becomes active.
+  await client.openTab('Gamma');
+  expect(await user.activeTabs()).toEqual(['Gamma']);
 });
 
 // The manage page.
@@ -310,9 +366,9 @@ test('user rotates the token on the manage page', async ({ user, connectWithToke
 
 // Protocol versions.
 
-test('connect page asks for protocol version 2', async ({ openConnectPage }) => {
+test('connect page asks for protocol version 3', async ({ openConnectPage }) => {
   const { connectPage } = await openConnectPage('worker');
-  expect(new URL(connectPage.url()).searchParams.get('protocolVersion')).toBe('2');
+  expect(new URL(connectPage.url()).searchParams.get('protocolVersion')).toBe('3');
 });
 
 testWithOldExtension('client works with an old version of the extension', async ({ connect }) => {
@@ -435,3 +491,16 @@ function wsUpgradeResult(url: string, headers?: Record<string, string>): Promise
     ws.on('error', reject);
   });
 }
+
+test('client records webm video by default', async ({ connect }) => {
+  const client = await connect('worker', {}, { args: ['--caps=devtools'] });
+  await client.navigate('Alpha');
+
+  // The extension cannot open the CDP session that the mp4 recorder needs.
+  expect(await client.mcp.callTool({ name: 'browser_start_video' })).toHaveResponse({
+    result: 'Video recording started.',
+  });
+  expect(await client.mcp.callTool({ name: 'browser_stop_video' })).toHaveResponse({
+    result: expect.stringMatching(/video-.*\.webm\)$/),
+  });
+});

@@ -14,12 +14,10 @@
  * limitations under the License.
  */
 
-import { parseEvaluationResultValue } from '@isomorphic/utilityScriptSerializers';
 import { assert } from '@isomorphic/assert';
 import * as js from '../javascript';
 import * as dom from '../dom';
 import * as bidi from './third_party/bidiProtocol';
-import { BidiSerializer } from './third_party/bidiSerializer';
 import { deserializeBidiValue } from './bidiDeserializer';
 
 import type { BidiSession } from './bidiConnection';
@@ -80,13 +78,12 @@ export class BidiExecutionContext implements js.ExecutionContextDelegate {
     throw new js.JavaScriptErrorInEvaluate('Unexpected response type: ' + JSON.stringify(response));
   }
 
-  async evaluateWithArguments(functionDeclaration: string, returnByValue: boolean, utilityScript: js.JSHandle, values: any[], handles: js.JSHandle[]): Promise<any> {
+  async callFunction(functionDeclaration: string, returnByValue: boolean, utilityScript: js.JSHandle, handles: js.JSHandle[]): Promise<any> {
     const response = await this._session.send('script.callFunction', {
       functionDeclaration,
       target: this._target,
       arguments: [
         { handle: utilityScript._objectId! },
-        ...values.map(BidiSerializer.serialize),
         ...handles.map(handle => ({ handle: handle._objectId! })),
       ],
       resultOwnership: returnByValue ? undefined : bidi.Script.ResultOwnership.Root, // Necessary for the handle to be returned.
@@ -98,7 +95,7 @@ export class BidiExecutionContext implements js.ExecutionContextDelegate {
       throw new js.JavaScriptErrorInEvaluate(response.exceptionDetails.text);
     if (response.type === 'success') {
       if (returnByValue)
-        return parseEvaluationResultValue(deserializeBidiValue(response.result));
+        return deserializeBidiValue(response.result);
       return createHandle(utilityScript._context, response.result);
     }
     throw new js.JavaScriptErrorInEvaluate('Unexpected response type: ' + JSON.stringify(response));

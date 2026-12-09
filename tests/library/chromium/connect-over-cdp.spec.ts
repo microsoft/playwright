@@ -34,7 +34,13 @@ test('CD-001 should connect to an existing cdp session', {
     args: ['--remote-debugging-port=0']
   });
   try {
-    const [port] = (await fs.promises.readFile(path.join(userDataDir, 'DevToolsActivePort'), 'utf-8')).split('\n');
+    // The browser writes this file some time after the launch, and not atomically.
+    let activePort = '';
+    await expect.poll(async () => {
+      activePort = await fs.promises.readFile(path.join(userDataDir, 'DevToolsActivePort'), 'utf-8').catch(() => '');
+      return activePort;
+    }).toMatch(/^\d+\n\/devtools\/browser\/.+/);
+    const [port] = activePort.split('\n');
     const cdpBrowser = await browserType.connectOverCDP({
       endpointURL: `http://127.0.0.1:${port}/`,
     });
@@ -584,18 +590,25 @@ test('CD-019 should return valid browser from context.browser()', async ({ brows
 });
 
 test('CD-055 should work with registered selector engines', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44381' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44381' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44416' },
+  ],
 }, async ({ playwright, browserType }, testInfo) => {
   const port = 9339 + testInfo.workerIndex;
   const browserServer = await browserType.launch({
     args: ['--remote-debugging-port=' + port]
   });
   try {
+    const existingPage = await browserServer.newPage();
+    await existingPage.setContent('<div>existing</div>');
+    await existingPage.evaluate(() => console.log(document.querySelector('div')));
     await playwright.selectors.register('cdpTag', () => ({
       query: (root, selector) => root.querySelector(selector),
       queryAll: (root, selector) => Array.from(root.querySelectorAll(selector)),
     }));
     const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
+    expect(await cdpBrowser.contexts()[0].pages()[0].locator('cdpTag=div').textContent()).toBe('existing');
     const page = await cdpBrowser.contexts()[0].newPage();
     await page.setContent('<div>hello</div>');
     expect(await page.locator('cdpTag=div').textContent()).toBe('hello');
@@ -970,6 +983,33 @@ test('CD-035 noDefaults should not affect new contexts', async ({ browserType, m
   }
 });
 
+test('CD-058 should click in a background page with noDefaults', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44096' },
+}, async ({ browserType }, testInfo) => {
+  const port = 9339 + testInfo.workerIndex;
+  const browserServer = await browserType.launch({
+    args: ['--remote-debugging-port=' + port]
+  });
+  try {
+    const browser = await browserType.connectOverCDP({
+      endpointURL: `http://127.0.0.1:${port}/`,
+      noDefaults: true,
+    });
+    const defaultContext = browser.contexts()[0];
+    const page = await defaultContext.newPage();
+    await page.setContent(`<button onclick="this.textContent = 'Clicked'">Click me</button>`);
+    const otherPage = await defaultContext.newPage();
+    await otherPage.bringToFront();
+
+    await page.getByRole('button').click({ timeout: 5000 });
+    await expect(page.getByRole('button')).toHaveText('Clicked');
+
+    await browser.close();
+  } finally {
+    await browserServer.close();
+  }
+});
+
 test('CD-036 should connect over CDP using a ConnectionTransport', async ({ browserType, mode, server }, testInfo) => {
   test.skip(mode !== 'default', 'Passing a transport to connectOverCDP is only available in-process');
 
@@ -1041,6 +1081,70 @@ test('CD-054 should not wait for a busy page longer than maxPageAttachTime', {
   } finally {
     await browserServer.close();
   }
+});
+
+test('CD-057 should connect to an existing page that activated a prerender', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43842' },
+}, async ({ browserType, createUserDataDir, childProcess, headless, server }) => {
+  test.skip(!!process.env.PWTEST_CHANNEL, 'Test default channel only');
+
+  // Chromium does not prerender in a tab with a DevTools session attached, so the tab
+  // must prerender and activate before anything connects to it. Launch the browser
+  // without Playwright and open the tab through the http endpoint.
+  server.setRoute('/prerender-a.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`
+      <script type="speculationrules">{"prerender":[{"source":"list","urls":["/prerender-b.html"]}]}</script>
+      <a id="go" href="/prerender-b.html">go</a>
+      <script>setTimeout(() => go.click(), 1000)</script>
+    `);
+  });
+  server.setRoute('/prerender-b.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<title>Page B</title><button onclick="alert(\'hi\')">button</button>');
+  });
+
+  const browserProcess = childProcess({
+    command: [
+      browserType.executablePath(),
+      ...(headless ? ['--headless=new'] : []),
+      '--remote-debugging-port=0',
+      '--user-data-dir=' + await createUserDataDir(),
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--no-sandbox',
+      // Without these, the browser can wait for the system key storage and never load the page.
+      '--password-store=basic',
+      '--use-mock-keychain',
+    ],
+  });
+  // The browser prints the endpoint when it starts to listen.
+  const endpointRegex = /DevTools listening on ws:\/\/([^/]+)\//;
+  await expect.poll(() => browserProcess.stderr).toMatch(endpointRegex);
+  const endpointURL = `http://${browserProcess.stderr.match(endpointRegex)![1]}/`;
+  const { id: targetId } = await (await fetch(endpointURL + 'json/new?' + server.PREFIX + '/prerender-a.html', { method: 'PUT' })).json();
+  // Wait for the tab to activate the prerendered page.
+  await expect.poll(async () => {
+    const targets = await (await fetch(endpointURL + 'json/list')).json();
+    return targets.find(t => t.id === targetId)?.url;
+  }).toBe(server.PREFIX + '/prerender-b.html');
+
+  const cdpBrowser = await browserType.connectOverCDP(endpointURL);
+  const page = cdpBrowser.contexts()[0].pages().find(p => p.url() === server.PREFIX + '/prerender-b.html');
+  expect(page).toBeTruthy();
+  expect(await page.title()).toBe('Page B');
+  // Make sure the page was actually prerendered, otherwise this test is not testing anything.
+  expect(await page.evaluate(() => (performance.getEntriesByType('navigation')[0] as any).activationStart)).toBeGreaterThan(0);
+  expect(await page.locator('button').boundingBox()).toBeTruthy();
+  const session = await page.context().newCDPSession(page.mainFrame());
+  expect((await session.send('Runtime.evaluate', { expression: 'document.title' })).result.value).toBe('Page B');
+  const dialogPromise = page.waitForEvent('dialog');
+  const clickPromise = page.locator('button').click();
+  const dialog = await dialogPromise;
+  expect(dialog.message()).toBe('hi');
+  await dialog.dismiss();
+  await clickPromise;
+  await cdpBrowser.close();
 });
 
 test.fixme('CD-053 should connect when another client inspects a terminated shared worker', {

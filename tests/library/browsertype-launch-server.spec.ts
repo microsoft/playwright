@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import * as path from 'path';
 import { playwrightTest as it, expect } from '../config/browserTest';
 
 it.describe('launch server', () => {
@@ -28,6 +29,18 @@ it.describe('launch server', () => {
 
   it('BT-023 should validate options', async ({ browserType }) => {
     await expect(browserType.launchServer({ channel: null })).rejects.toThrow(/channel: expected string, got object/);
+  });
+
+  it('BT-106 launch-server should exit with an error when startup fails', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44433' } }, async ({ childProcess, browserName }, testInfo) => {
+    const configFile = testInfo.outputPath('missing.json');
+    const server = childProcess({
+      command: ['node', '--unhandled-rejections=warn', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'launch-server', '--browser', browserName, '--config', configFile],
+    });
+    expect(await server.exited).toEqual({ exitCode: 1, signal: null });
+    expect(server.stderr).toContain('ENOENT');
+    expect(server.stderr).toContain(configFile);
+    expect(server.stderr).not.toContain('UnhandledPromiseRejectionWarning');
+    expect(server.stdout).toBe('');
   });
 
   it('BT-104 should handle timeout', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43819' } }, async ({ browserType }) => {
@@ -78,6 +91,23 @@ it.describe('launch server', () => {
     const error = await browserType.connect(browserServer.wsEndpoint() + '-foo').catch(e => e);
     await browserServer.close();
     expect(error.message).toContain('400 Bad Request');
+  });
+
+  it('BT-107 should accept only the Host headers from allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ browserType }) => {
+    const browserServer = await browserType.launchServer({ allowedHosts: ['playwright:3000'] });
+    const browser = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000' } });
+    const page = await browser.newPage();
+    expect(await page.evaluate('1 + 2')).toBe(3);
+    await browser.close();
+    const hostError = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'other:3000' } }).catch(e => e);
+    expect(hostError.message).toContain('403 Forbidden');
+    // The list replaces the default one.
+    const defaultHostError = await browserType.connect(browserServer.wsEndpoint()).catch(e => e);
+    expect(defaultHostError.message).toContain('403 Forbidden');
+    // The option does not allow web pages of that host.
+    const originError = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000', Origin: 'http://playwright:3000' } }).catch(e => e);
+    expect(originError.message).toContain('403 Forbidden');
+    await browserServer.close();
   });
 
   it('BT-030 should fire "close" event during kill', async ({ browserType }) => {

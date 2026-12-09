@@ -276,7 +276,9 @@ function toMcpToolDefinition(tab: Tab, frame: playwright.Frame, tool: CollectedT
         openWorldHint: true,
       },
     },
-    handle: (params, response) => callWebMCPTool(tab, frame, tool.frameLabel, tool.name, params, response),
+    handle: async (params, response) => {
+      await tab.raceAgainstModalStates(() => callWebMCPTool(tab, frame, tool.frameLabel, tool.name, params, response));
+    },
   };
 }
 

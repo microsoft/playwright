@@ -58,6 +58,82 @@ test('alert dialog', async ({ client, server }) => {
   });
 });
 
+test('alert dialog opened by select option', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `<select onchange="alert('Selection')"><option>One</option><option>Two</option></select>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_select_option',
+    arguments: { target: 'select', values: ['Two'] },
+  })).toHaveResponse({
+    code: `await page.locator('select').selectOption('Two');`,
+    modalState: `- ["alert" dialog with message "Selection"]: can be handled by browser_handle_dialog`,
+  });
+});
+
+test('alert dialog opened by drag', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <div id="source" style="width: 100px; height: 100px; background: red" onmousedown="alert('Dragging')">Source</div>
+    <div id="target" style="width: 100px; height: 100px; background: blue">Target</div>
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_drag',
+    arguments: { startTarget: '#source', endTarget: '#target' },
+  })).toHaveResponse({
+    code: `await page.locator('#source').dragTo(page.locator('#target'));`,
+    modalState: `- ["alert" dialog with message "Dragging"]: can be handled by browser_handle_dialog`,
+  });
+});
+
+test('browser_handle_dialog while a file chooser is open', async ({ client, server }) => {
+  server.setContent('/', `<title>Title</title><input type="file" onclick="setTimeout(() => alert('Alert'), 100)">`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'input' },
+  })).toHaveResponse({
+    modalState: expect.stringContaining(`- [File chooser]: can be handled by browser_file_upload`),
+  });
+
+  await expect.poll(() => client.callTool({
+    name: 'browser_snapshot',
+  })).toHaveResponse({
+    modalState: expect.stringContaining(`- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`),
+  });
+
+  expect(await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  })).toHaveResponse({
+    modalState: `- [File chooser]: can be handled by browser_file_upload`,
+  });
+
+  await client.callTool({
+    name: 'browser_file_upload',
+    arguments: {},
+  });
+
+  // The page does not answer when the dialog is still open.
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => document.title` },
+  })).toHaveResponse({
+    result: `"Title"`,
+  });
+});
+
 test('two alert dialogs', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>

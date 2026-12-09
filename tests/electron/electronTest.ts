@@ -34,10 +34,12 @@ type LocalFixtures = PageTestFixtures & {
   launchElectronApp: (appFile: string, args?: string[], options?: Parameters<Electron['launch']>[0]) => Promise<ElectronApplication>;
   newWindow: (app: ElectronApplication) => Promise<Page>;
   createUserDataDir: () => Promise<string>;
+  launchPackagedElectronApp: (appFolder: string) => Promise<ElectronApplication>;
 };
 
 type LocalWorkerFixtures = PageWorkerFixtures & {
   sharedApp: ElectronApplication;
+  packagedElectron: { executablePath: string, appDir: string };
 };
 
 export const electronTest = baseTest
@@ -115,6 +117,44 @@ export const electronTest = baseTest
               // Prevents 'Electron Security Policy' console message.
               ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
               ...options?.env,
+              PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
+            }),
+          });
+          apps.push(app);
+          return app;
+        });
+        for (const app of apps)
+          await app.close();
+      },
+
+      packagedElectron: [async ({}, use) => {
+        // A packaged app is a copy of the Electron distribution that has the app in its resources folder.
+        // Electron starts this app by itself, so there are no Playwright arguments and no Playwright loader.
+        const executablePath: string = require('electron/index.js');
+        const isMac = process.platform === 'darwin';
+        // On macOS the executable is at Electron.app/Contents/MacOS/Electron.
+        const distDir = isMac ? path.resolve(executablePath, '..', '..', '..') : path.dirname(executablePath);
+        const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'playwright-test-'));
+        const copyDir = path.join(tmpDir, path.basename(distDir));
+        await fs.promises.cp(distDir, copyDir, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE });
+        await use({
+          executablePath: path.join(copyDir, path.relative(distDir, executablePath)),
+          appDir: isMac ? path.join(copyDir, 'Contents', 'Resources', 'app') : path.join(copyDir, 'resources', 'app'),
+        });
+        await removeFolders([tmpDir]);
+      }, { scope: 'worker' }],
+
+      launchPackagedElectronApp: async ({ packagedElectron, createUserDataDir }, use) => {
+        const apps: ElectronApplication[] = [];
+        const userDataDir = await createUserDataDir();
+        await use(async (appFolder: string) => {
+          await fs.promises.rm(packagedElectron.appDir, { recursive: true, force: true });
+          await fs.promises.cp(path.join(__dirname, appFolder), packagedElectron.appDir, { recursive: true });
+          const app = await electron.launch({
+            executablePath: packagedElectron.executablePath,
+            env: inheritAndCleanEnv({
+              // Prevents 'Electron Security Policy' console message.
+              ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
               PWTEST_ELECTRON_USER_DATA_DIR: userDataDir,
             }),
           });

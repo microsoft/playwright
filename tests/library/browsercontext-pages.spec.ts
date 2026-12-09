@@ -190,3 +190,12 @@ it('BC-061 should keep selection in multiple pages', async ({ context }) => {
     expect(range).toEqual({ rangeCount: 1, startOffset: 6, endOffset: 11 });
   }
 });
+
+it('BC-089 should click in a page opened in the background', async ({ contextFactory }) => {
+  const context = await contextFactory();
+  await context.newPage();
+  const page = await context.newPage({ background: true });
+  await page.setContent(`<button onclick="this.textContent = 'clicked'">click me</button>`);
+  await page.getByRole('button').click();
+  await expect(page.getByRole('button')).toHaveText('clicked');
+});

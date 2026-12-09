@@ -77,10 +77,9 @@ export class ElectronApplication extends SdkObject {
       const crExecutionContext = new CRExecutionContext(this._nodeSession, event.context);
       this._nodeExecutionContext = new js.ExecutionContext(this, crExecutionContext, 'electron');
       const { result: remoteObject } = await crExecutionContext._client.send('Runtime.evaluate', {
-        expression: `require('electron')`,
+        // There is no global "require" in the main process, see https://github.com/microsoft/playwright/issues/28048.
+        expression: `process.getBuiltinModule('module').createRequire(process.execPath)('electron')`,
         contextId: event.context.id,
-        // Needed after Electron 28 to get access to require: https://github.com/microsoft/playwright/issues/28048
-        includeCommandLineAPI: true,
       });
       this._nodeElectronHandlePromise.resolve(new js.JSHandle(this._nodeExecutionContext!, 'object', 'ElectronModule', remoteObject.objectId!));
     });

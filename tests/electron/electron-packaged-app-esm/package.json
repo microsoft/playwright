@@ -1,0 +1,6 @@
+{
+  "name": "my-packaged-esm-app",
+  "version": "3.0.0",
+  "type": "module",
+  "main": "main.mjs"
+}

@@ -100,6 +100,12 @@ npm run ctest-mcp snapshot                             # By file name part
 - Good models: "should return event source" in `tests/page/page-network-request.spec.ts` (an SSE endpoint through `server.setRoute`, no lifecycle hooks); "should use light DOM structure for child combinator with slotted content" in `tests/page/selectors-css.spec.ts` (`page.setContent` with inline shadow DOM); "should report worker script as network request after redirect" in `tests/page/workers.spec.ts` (routes and redirects, plus a `fixme` for a browser gap).
 - Run the test on all three browsers: `npm run ctest <file>`, `npm run ftest <file>`, `npm run wtest <file>`; `--headed` for a headed run.
 
+## New APIs
+
+**All new APIs are for all languages.** When you add a class, method, option, or event to `docs/src/api/`, do not add `* langs: js`. Write the docs so that the Python, Java, and .NET ports can implement the API: give the per-language aliases, parameter forms, and code snippets where they differ.
+
+Make an API JavaScript-only only when the user explicitly asks for it. Do not infer it from the task, and do not use `* langs: js` to skip the work for the other languages. If you think an API cannot work in the other languages, stop and ask.
+
 ## DEPS System
 
 Import boundaries are enforced via `DEPS.list` files (52+ across the repo), checked by `npm run flint`.

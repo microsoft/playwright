@@ -109,11 +109,35 @@ Additional HTTP headers to be sent with web socket connect request. Optional.
 
 ### option: BrowserType.connect.launchOptions
 * since: v1.66
-* langs: js
-- `launchOptions` <[LaunchOptions]>
+- `launchOptions` "ConnectLaunchOptions" <[Object]>
+  - `args` ?<[Array]<[string]>> Additional arguments to pass to the browser instance.
+  - `artifactsDir` ?<[path]> If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
+  - `channel` ?<[string]> Browser distribution channel.
+  - `chromiumSandbox` ?<[boolean]> Enable Chromium sandboxing. Defaults to `false`.
+  - `downloadsPath` ?<[path]> If specified, accepted downloads are downloaded into this directory.
+  - `executablePath` ?<[path]> Path to a browser executable to run instead of the bundled one.
+  - `firefoxUserPrefs` ?<[Object]<[string], [string]|[float]|[boolean]>> Firefox user preferences.
+    * langs: js, python
+  - `firefoxUserPrefs` ?<[Object]<[string], [any]>> Firefox user preferences.
+    * langs: csharp, java
+  - `headless` ?<[boolean]> Whether to run browser in headless mode. Defaults to `true`.
+  - `ignoreAllDefaultArgs` ?<[boolean]> If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. Defaults to `false`.
+    * langs: csharp, java
+  - `ignoreDefaultArgs` ?<[boolean]|[Array]<[string]>> If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. If an array is given, then filters out the given default arguments.
+    * langs: js, python
+  - `ignoreDefaultArgs` ?<[Array]<[string]>> Filters out the given default arguments.
+    * langs: csharp, java
+  - `proxy` "Proxy" ?<[Object]> Network proxy settings.
+    * alias-python: ProxySettings
+    - `server` <[string]> Proxy to be used for all requests. HTTP and SOCKS proxies are supported, for example `http://myproxy.com:3128` or `socks5://myproxy.com:3128`. Short form `myproxy.com:3128` is considered an HTTP proxy.
+    - `bypass` ?<[string]> Optional comma-separated domains to bypass proxy, for example `".com, chromium.org, .domain.com"`.
+    - `username` ?<[string]> Optional username to use if HTTP proxy requires authentication.
+    - `password` ?<[string]> Optional password to use if HTTP proxy requires authentication.
+  - `slowMo` ?<[float]> Slows down Playwright operations by the specified amount of milliseconds.
+  - `timeout` ?<[float]> Maximum time in milliseconds to wait for the browser instance to start. Defaults to `180000` (3 minutes).
 
-Options used to launch the browser, as passed to [`method: BrowserType.launch`]. Only applies when the server
-launches a browser for each connection. The server ignores the options that it does not allow.
+Options used to launch the browser. These options have the same meaning as the options of [`method: BrowserType.launch`].
+Only applies when the server launches a browser for each connection. The server ignores the options that it does not allow.
 
 ### option: BrowserType.connect.slowMo
 * since: v1.10
@@ -228,6 +252,7 @@ When [`param: endpointURL`] is an extension URL such as `extension://chrome`, th
 * `x-playwright-extension-tab-group-title` - the title of the tab group.
 * `x-playwright-extension-tab-group-color` - the color of the tab group: `green`, `blue`, `purple`, `orange`, `pink`, `cyan`, `yellow` or `red`.
 * `x-playwright-extension-background` - pass `true` to keep the tabs from becoming active.
+* `x-playwright-extension-close-tabs-on-disconnect` - pass `true` to close the tabs of the connection when the client disconnects. This includes the tabs that the user picked for the connection.
 
 ### option: BrowserType.connectOverCDP.isLocal
 * since: v1.58
@@ -256,7 +281,7 @@ Maximum time in milliseconds to wait for the connection to be established. Defau
 
 When true, Playwright will not apply its default overrides to the existing default browser context.
 Specifically, [`option: Browser.newContext.acceptDownloads`] and font families are left at the browser's
-settings, focus emulation is not enabled, and media emulation options (such as [`option: Browser.newContext.colorScheme`],
+settings, and media emulation options (such as [`option: Browser.newContext.colorScheme`],
 [`option: Browser.newContext.reducedMotion`], [`option: Browser.newContext.forcedColors`], and
 [`option: Browser.newContext.contrast`]) are not applied. Useful when attaching to a user's daily-driver
 browser where these overrides would interfere with existing browser state. New contexts created via
@@ -436,6 +461,14 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
 
 ### option: BrowserType.launchServer.logger = %%-browser-option-logger-%%
 * since: v1.8
+
+### option: BrowserType.launchServer.allowedHosts
+* since: v1.66
+- `allowedHosts` <[Array]<[string]>>
+
+List of `Host` header values that the server accepts, for example `['playwright:3000']` when clients connect through a reverse proxy at `ws://playwright:3000/`. Each value must match the `Host` header exactly, with the port when the header has one. Pass `['*']` to accept any value.
+
+This list replaces the default one. By default, a server on a loopback address accepts only `localhost`, `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts any value.
 
 ### option: BrowserType.launchServer.host
 * since: v1.45

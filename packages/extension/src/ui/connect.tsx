@@ -27,7 +27,8 @@ type Status =
   | { type: 'connecting' | 'connected' | 'error', message: string }
   | { type: 'error', versionMismatch: { extensionVersion: string } };
 
-const SUPPORTED_PROTOCOL_VERSION = 2;
+// Version 2 clients send chrome.* commands. Version 3 clients send CDP.
+const SUPPORTED_PROTOCOL_VERSIONS = [2, 3];
 const params = new URLSearchParams(window.location.search);
 const options = sessionOptions();
 
@@ -41,7 +42,13 @@ function sessionOptions(): SessionOptions {
     title: params.get('tabGroupTitle') ?? undefined,
     color: params.get('tabGroupColor') ?? undefined,
   };
-  return { clientName, tabGroup, background: params.get('background') === 'true' };
+  return {
+    protocolVersion: requestedProtocolVersion(),
+    clientName,
+    tabGroup,
+    background: params.get('background') === 'true',
+    closeTabsOnDisconnect: params.get('closeTabsOnDisconnect') === 'true',
+  };
 }
 
 function relayUrlError(relayUrl: string | null): string | undefined {
@@ -56,12 +63,15 @@ function relayUrlError(relayUrl: string | null): string | undefined {
   }
 }
 
+function requestedProtocolVersion(): number {
+  const version = parseInt(params.get('protocolVersion') ?? '', 10);
+  return isNaN(version) ? 1 : version;
+}
+
 function protocolVersionError(): Status | undefined {
-  const parsedVersion = parseInt(params.get('protocolVersion') ?? '', 10);
-  const requestedVersion = isNaN(parsedVersion) ? 1 : parsedVersion;
-  if (requestedVersion > SUPPORTED_PROTOCOL_VERSION)
+  if (options.protocolVersion > Math.max(...SUPPORTED_PROTOCOL_VERSIONS))
     return { type: 'error', versionMismatch: { extensionVersion: chrome.runtime.getManifest().version } };
-  if (requestedVersion < SUPPORTED_PROTOCOL_VERSION)
+  if (options.protocolVersion < Math.min(...SUPPORTED_PROTOCOL_VERSIONS))
     return { type: 'error', message: 'The client uses an unsupported protocol version. Update Playwright MCP or CLI to the latest version.' };
 }
 
@@ -100,14 +110,23 @@ const ConnectApp: React.FC = () => {
         setCandidates(await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' }));
         return;
       }
-      // With a token, this page becomes the blank tab of the client; keep the token out of its history.
+      // This page can become the blank tab of the client; keep the token out of its history.
       const url = new URL(window.location.href);
       url.searchParams.delete('token');
       window.history.replaceState(null, '', url);
-      if (token === getOrCreateAuthToken())
-        await connect({});
-      else
+      if (token !== getOrCreateAuthToken()) {
         setStatus({ type: 'error', message: 'Invalid token provided.' });
+        return;
+      }
+      let selection: Selection = {};
+      const title = options.tabGroup?.title;
+      if (params.get('resumeSession') === 'true' && title) {
+        const { groups }: Candidates = await chrome.runtime.sendMessage<PageMessage>({ type: 'getCandidates' });
+        const matches = groups.filter(group => group.color === 'grey' && group.title === title);
+        if (matches.length === 1)
+          selection = { groupId: matches[0].id };
+      }
+      await connect(selection);
     };
     void start();
     // The service worker holds the pending request and stops after 30s without messages.

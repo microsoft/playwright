@@ -25,7 +25,7 @@ import path from 'path';
 import type http from 'http';
 import { pathToFileURL } from 'url';
 import { expect, playwrightTest } from '../config/browserTest';
-import type { FrameLocator, Locator } from '@playwright/test';
+import type { FrameLocator, Locator, Page } from '@playwright/test';
 import { parseTrace, rafraf, roundBox } from '../config/utils';
 
 const test = playwrightTest.extend<TraceViewerFixtures>(traceViewerFixtures);
@@ -2322,9 +2322,16 @@ test('TV-101 should force aria mode when there are no dom snapshots', async ({ r
   await expect(traceViewer.displayAriaSetting).toBeChecked({ checked: true });
 });
 
+// A hosted viewer has no localServer parameter.
+function hostedViewerURL(traceViewer: { page: Page }) {
+  const url = new URL(traceViewer.page.url());
+  url.searchParams.delete('localServer');
+  return url.toString();
+}
+
 test('TV-102 should notify parent when ready to receive messages', async ({ browser, server, showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  const traceViewerURL = traceViewer.page.url();
+  const traceViewerURL = hostedViewerURL(traceViewer);
   await using context = await browser.newContext();
   const host = await context.newPage();
   await host.goto(server.EMPTY_PAGE);
@@ -2355,7 +2362,7 @@ test('TV-102 should notify parent when ready to receive messages', async ({ brow
 
 test('TV-103 should render blob trace received from opener', async ({ browser, server, showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  const traceViewerURL = traceViewer.page.url();
+  const traceViewerURL = hostedViewerURL(traceViewer);
   await using context = await browser.newContext();
   const opener = await context.newPage();
   await opener.goto(server.EMPTY_PAGE);
@@ -2418,6 +2425,7 @@ test('TV-103 should render blob trace received from opener', async ({ browser, s
 
 test("TV-104 shouldn't render not-blob trace received from message", async ({ showTraceViewer }) => {
   const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
+  await traceViewer.page.goto(hostedViewerURL(traceViewer));
 
   await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
   await expect(traceViewer.actionTitles).not.toBeVisible();
@@ -2762,6 +2770,28 @@ test('TV-117 should neutralize meta http-equiv refresh during rendering', async 
   // neutralize the http-equiv and content attributes so it has no effect.
   await expect.poll(() => frame.locator('head').evaluate(head => !!head.querySelector('meta[http-equiv="refresh"]'))).toBe(false);
   await expect(traceViewer.page).toHaveTitle(/Playwright Trace Viewer/);
+});
+
+test('TV-139 should not render link resource hints', async ({ runAndTrace, page, server }) => {
+  const traceViewer = await runAndTrace(async () => {
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(prefix => {
+      for (const rel of ['prerender', 'prefetch', 'preload', 'modulepreload', 'preconnect', 'dns-prefetch', 'icon']) {
+        const link = document.createElement('link');
+        link.rel = rel;
+        link.as = 'fetch';
+        link.href = `${prefix}/hint-${rel}`;
+        document.head.appendChild(link);
+      }
+      const div = document.createElement('div');
+      div.textContent = 'safe';
+      document.body.appendChild(div);
+    }, server.CROSS_PROCESS_PREFIX);
+  });
+  const frame = await traceViewer.snapshotFrame('Evaluate');
+  await expect(frame.locator('div')).toHaveText('safe');
+  // The recorder drops the hints, and the renderer disables the rel of what is left.
+  await expect(frame.locator('link[rel]')).toHaveCount(0);
 });
 
 test('TV-118 snapshots should be served with a script-src policy', async ({ runAndTrace, page, server }) => {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { serializeAsCallArgument } from '@isomorphic/utilityScriptSerializers';
+import { parseEvaluationResultValue, serializeAsCallArgument } from '@isomorphic/utilityScriptSerializers';
 import { LongStandingScope } from '@isomorphic/manualPromise';
 import { isUnderTest } from '@utils/debug';
 import { SdkObject } from './instrumentation';
@@ -49,7 +49,7 @@ export type SmartHandle<T> = T extends Node ? dom.ElementHandle<T> : JSHandle<T>
 export interface ExecutionContextDelegate {
   rawEvaluateJSON(expression: string): Promise<any>;
   rawEvaluateHandle(context: ExecutionContext, expression: string): Promise<JSHandle>;
-  evaluateWithArguments(expression: string, returnByValue: boolean, utilityScript: JSHandle, values: any[], handles: JSHandle[]): Promise<any>;
+  callFunction(functionDeclaration: string, returnByValue: boolean, utilityScript: JSHandle, handles: JSHandle[]): Promise<any>;
   getProperties(object: JSHandle): Promise<Map<string, JSHandle>>;
   releaseHandle(handle: JSHandle): Promise<void>;
   shouldPrependErrorPrefix(): boolean;
@@ -85,9 +85,10 @@ export class ExecutionContext extends SdkObject {
     return this.raceAgainstContextDestroyed(this.delegate.rawEvaluateHandle(this, expression));
   }
 
-  async _evaluateWithArguments(expression: string, returnByValue: boolean, values: any[], handles: JSHandle[]): Promise<any> {
+  async _callUtilityScript(functionDeclaration: string, returnByValue: boolean, handles: JSHandle[]): Promise<any> {
     const utilityScript = await this._utilityScript();
-    return this.raceAgainstContextDestroyed(this.delegate.evaluateWithArguments(expression, returnByValue, utilityScript, values, handles));
+    const result = await this.raceAgainstContextDestroyed(this.delegate.callFunction(functionDeclaration, returnByValue, utilityScript, handles));
+    return returnByValue ? parseEvaluationResultValue(result) : result;
   }
 
   getProperties(object: JSHandle): Promise<Map<string, JSHandle>> {
@@ -204,8 +205,7 @@ export class JSHandle<T = any> extends SdkObject {
   private async _jsonValue(): Promise<T> {
     if (!this._objectId)
       return this._value;
-    const script = `(utilityScript, ...args) => utilityScript.jsonValue(...args)`;
-    return this._context._evaluateWithArguments(script, true, [true], [this]);
+    return this._context._callUtilityScript(`(utilityScript, value) => utilityScript.jsonValue(value)`, true, [this]);
   }
 
   asElement(): dom.ElementHandle | null {
@@ -286,11 +286,10 @@ export async function evaluateExpression(context: ExecutionContext, expression: 
   }
 
   // See UtilityScript for arguments.
-  const utilityScriptValues = [options.isFunction, options.returnByValue, expression, args.length, ...args];
-
-  const script = `(utilityScript, ...args) => utilityScript.evaluate(...args)`;
+  const returnByValue = !!options.returnByValue;
+  const script = `(utilityScript, ...handles) => utilityScript.evaluate(${options.isFunction}, ${returnByValue}, ${JSON.stringify(expression)}, ${JSON.stringify(args)}, handles)`;
   try {
-    return await context._evaluateWithArguments(script, options.returnByValue || false, utilityScriptValues, utilityScriptObjects);
+    return await context._callUtilityScript(script, returnByValue, utilityScriptObjects);
   } finally {
     for (const handlePromise of toDispose)
       void handlePromise.then(handle => handle.dispose());

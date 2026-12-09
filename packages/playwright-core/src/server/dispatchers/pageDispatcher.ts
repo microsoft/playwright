@@ -19,7 +19,7 @@ import { deserializeURLMatch, urlMatches } from '@isomorphic/urlMatch';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { Page, Worker } from '../page';
 import { Dispatcher } from './dispatcher';
-import { parseError, serializeError } from '../errors';
+import { parseError, serializeError, TargetClosedError } from '../errors';
 import { ArtifactDispatcher } from './artifactDispatcher';
 import { ElementHandleDispatcher } from './elementHandlerDispatcher';
 import { FrameDispatcher } from './frameDispatcher';
@@ -32,7 +32,7 @@ import { DisposableDispatcher } from './disposableDispatcher';
 import { SdkObject } from '../instrumentation';
 import { Recorder } from '../recorder';
 import { disposeAll } from '../disposable';
-import { VideoRecorder } from '../videoRecorder';
+import { kMp4NotSupportedError, VideoRecorder } from '../videoRecorder';
 import { nullProgress } from '../progress';
 
 import type { Artifact } from '../artifact';
@@ -44,7 +44,7 @@ import type { BrowserContextDispatcher } from './browserContextDispatcher';
 import type { Frame } from '../frames';
 import type { RouteHandler } from '../network';
 import type { InitScript } from '../page';
-import type { Disposable } from '../disposable';
+import type { Disposable, DisposableObject } from '../disposable';
 import type { ConsoleMessage } from '../console';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
@@ -67,7 +67,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
   private _screencastClient: ScreencastClient | undefined;
   private _screencastFrameId = 0;
   private _screencastFrameAcks = new Map<number, ManualPromise<void>>();
-  private _videoRecorder: VideoRecorder | undefined;
+  private _videoRecorder: { stop(): Promise<void> } | undefined;
 
   static from(parentScope: BrowserContextDispatcher, page: Page): PageDispatcher {
     return PageDispatcher.fromNullable(parentScope, page)!;
@@ -146,8 +146,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
       this._dispatchEvent('bindingCall', { binding });
       return binding.promise();
     }, params.noGlobal);
-    this._disposables.push(binding);
-    return { disposable: new DisposableDispatcher(this, binding) };
+    return { disposable: this._registerDisposable(binding) };
   }
 
   async setExtraHTTPHeaders(params: channels.PageSetExtraHTTPHeadersParams, progress: Progress): Promise<void> {
@@ -201,8 +200,18 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
 
   async addInitScript(params: channels.PageAddInitScriptParams, progress: Progress): Promise<channels.PageAddInitScriptResult> {
     const initScript = await this._page.addInitScript(progress, params.source);
-    this._disposables.push(initScript);
-    return { disposable: new DisposableDispatcher(this, initScript) };
+    return { disposable: this._registerDisposable(initScript) };
+  }
+
+  private _registerDisposable(disposable: DisposableObject): DisposableDispatcher {
+    // The page can close, or the client can disconnect, while the call is in progress.
+    // The client does not have this page anymore, so it cannot receive a new child object.
+    if (this._disposed) {
+      disposable.dispose().catch(() => {});
+      throw new TargetClosedError(this._page.closeReason());
+    }
+    this._disposables.push(disposable);
+    return new DisposableDispatcher(this, disposable);
   }
 
   async setNetworkInterceptionPatterns(params: channels.PageSetNetworkInterceptionPatternsParams, progress: Progress): Promise<void> {
@@ -398,6 +407,20 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     if (params.fps !== undefined && params.fps <= 0)
       throw new Error(`"fps" must be a positive number, got ${params.fps}`);
 
+    const mp4 = params.record && params.format === 'mp4';
+    let artifact: Artifact | undefined;
+    if (mp4) {
+      if (!this._page.delegate.startMp4Recording)
+        throw new Error(kMp4NotSupportedError);
+      const recorder = this._page.delegate.startMp4Recording(params);
+      await recorder.started.catch(async e => {
+        await recorder.stop();
+        throw e;
+      });
+      this._videoRecorder = recorder;
+      artifact = recorder.artifact;
+    }
+
     if (params.sendFrames) {
       this._screencastClient = {
         onFrame: async (frame: ScreencastFrame) => {
@@ -416,10 +439,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
       this._page.screencast.addClient(this._screencastClient);
     }
 
-    let artifact: Artifact | undefined;
-    if (params.record) {
-      this._videoRecorder = new VideoRecorder(this._page.screencast);
-      artifact = this._videoRecorder.start(params);
+    if (params.record && !mp4) {
+      const recorder = new VideoRecorder(this._page.screencast);
+      this._videoRecorder = recorder;
+      artifact = recorder.start(params);
     }
     return { artifact: artifact ? createVideoDispatcher(this.parentScope(), artifact) : undefined };
   }

@@ -1041,7 +1041,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   on(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -1356,7 +1357,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   addListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -1771,7 +1773,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   prependListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -4615,13 +4618,13 @@ export interface Page {
    *
    * ```js
    * // Single selection matching the value or label
-   * page.selectOption('select#colors', 'blue');
+   * await page.selectOption('select#colors', 'blue');
    *
    * // single selection matching the label
-   * page.selectOption('select#colors', { label: 'Blue' });
+   * await page.selectOption('select#colors', { label: 'Blue' });
    *
    * // multiple selection
-   * page.selectOption('select#colors', ['red', 'green', 'blue']);
+   * await page.selectOption('select#colors', ['red', 'green', 'blue']);
    *
    * ```
    *
@@ -5391,7 +5394,8 @@ export interface Page {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   waitForEvent(event: 'dialog', optionsOrPredicate?: { predicate?: (dialog: Dialog) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((dialog: Dialog) => boolean | Promise<boolean>)): Promise<Dialog>;
@@ -8419,13 +8423,13 @@ export interface Frame {
    *
    * ```js
    * // Single selection matching the value or label
-   * frame.selectOption('select#colors', 'blue');
+   * await frame.selectOption('select#colors', 'blue');
    *
    * // single selection matching both the value and the label
-   * frame.selectOption('select#colors', { label: 'Blue' });
+   * await frame.selectOption('select#colors', { label: 'Blue' });
    *
    * // multiple selection
-   * frame.selectOption('select#colors', ['red', 'green', 'blue']);
+   * await frame.selectOption('select#colors', ['red', 'green', 'blue']);
    * ```
    *
    * @param selector A selector to query for.
@@ -9364,7 +9368,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   on(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -9643,7 +9648,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   addListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -10012,7 +10018,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   prependListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
@@ -10266,7 +10273,7 @@ export interface BrowserContext {
    * const context = await browser.newContext();
    * await context.grantPermissions(['clipboard-read']);
    * // do stuff ..
-   * context.clearPermissions();
+   * await context.clearPermissions();
    * ```
    *
    */
@@ -10393,8 +10400,14 @@ export interface BrowserContext {
 
   /**
    * Creates a new page in the browser context.
+   * @param options
    */
-  newPage(): Promise<Page>;
+  newPage(options?: {
+    /**
+     * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
+     */
+    background?: boolean;
+  }): Promise<Page>;
 
   /**
    * Returns all open pages in the context.
@@ -10912,7 +10925,8 @@ export interface BrowserContext {
    *
    * **NOTE** When no [page.on('dialog')](https://playwright.dev/docs/api/class-page#page-event-dialog) or
    * [browserContext.on('dialog')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-dialog)
-   * listeners are present, all dialogs are automatically dismissed.
+   * listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are
+   * automatically accepted.
    *
    */
   waitForEvent(event: 'dialog', optionsOrPredicate?: { predicate?: (dialog: Dialog) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((dialog: Dialog) => boolean | Promise<boolean>)): Promise<Dialog>;
@@ -11314,8 +11328,8 @@ export interface Browser {
    * This is a convenience API that should only be used for the single-page scenarios and short snippets. Production
    * code and testing frameworks should explicitly create
    * [browser.newContext([options])](https://playwright.dev/docs/api/class-browser#browser-new-context) followed by the
-   * [browserContext.newPage()](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page) to
-   * control their exact life times.
+   * [browserContext.newPage([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page)
+   * to control their exact life times.
    * @param options
    */
   newPage(options?: {
@@ -13846,13 +13860,13 @@ export interface ElementHandle<T=Node> extends JSHandle<T> {
    *
    * ```js
    * // Single selection matching the value or label
-   * handle.selectOption('blue');
+   * await handle.selectOption('blue');
    *
    * // single selection matching the label
-   * handle.selectOption({ label: 'Blue' });
+   * await handle.selectOption({ label: 'Blue' });
    *
    * // multiple selection
-   * handle.selectOption(['red', 'green', 'blue']);
+   * await handle.selectOption(['red', 'green', 'blue']);
    * ```
    *
    * @param values Options to select. If the `<select>` has the `multiple` attribute, all matching options are selected, otherwise
@@ -14660,7 +14674,11 @@ export interface Locator {
    * 1. Includes element references `[ref=e2]`. 2. Does not wait for an element matching the locator, and throws when
    *    no elements match. 3. Includes snapshots of `<iframe>`s inside the target. 4. Can omit names that repeat
    *    printed descendants, such as a heading containing a link. Names that identify dialogs, landmarks, groups,
-   *    tables and table headers are retained.
+   *    tables and table headers are retained. 5. Shortens link URLs relative to `document.baseURI` when possible,
+   *    otherwise uses a path starting with `/` for links on the same origin, or a full URL. Query strings and
+   *    fragments are preserved, so resolving the printed URL against `document.baseURI` gives the original target.
+   *    6. Includes `/baseURI` on iframe nodes for resolving links inside each iframe. For the top-level document,
+   *    the base URI is normally the page URL.
    * @param options
    */
   ariaSnapshot(options?: {
@@ -14725,6 +14743,7 @@ export interface Locator {
    * - Boolean and value properties for element state flags: `checked`, `disabled`, `expanded`, `active`, `invalid`,
    *   `level`, `pressed`, `required` and `selected`.
    * - Additional element properties, for example `url` for links and `placeholder` for text boxes.
+   * - `baseURI` Base URI of an iframe document in AI-optimized snapshots, used to resolve links in its children.
    * - `ref` Element reference for AI-optimized snapshots.
    * - `cursor` Set to `"pointer"` for clickable elements in AI-optimized snapshots.
    * - `box` Bounding box of the element when
@@ -16498,7 +16517,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').last();
+   * const banana = page.getByRole('listitem').last();
    * ```
    *
    */
@@ -16582,7 +16601,7 @@ export interface Locator {
    * **Usage**
    *
    * ```js
-   * const banana = await page.getByRole('listitem').nth(2);
+   * const banana = page.getByRole('listitem').nth(2);
    * ```
    *
    * @param index
@@ -16843,13 +16862,13 @@ export interface Locator {
    *
    * ```js
    * // single selection matching the value or label
-   * element.selectOption('blue');
+   * await element.selectOption('blue');
    *
    * // single selection matching the label
-   * element.selectOption({ label: 'Blue' });
+   * await element.selectOption({ label: 'Blue' });
    *
    * // multiple selection for red, green and blue options
-   * element.selectOption(['red', 'green', 'blue']);
+   * await element.selectOption(['red', 'green', 'blue']);
    * ```
    *
    * @param values Options to select. If the `<select>` has the `multiple` attribute, all matching options are selected, otherwise
@@ -18380,6 +18399,17 @@ export interface BrowserType<Unused = {}> {
    * @param options
    */
   launchServer(options?: {
+    /**
+     * List of `Host` header values that the server accepts, for example `['playwright:3000']` when clients connect
+     * through a reverse proxy at `ws://playwright:3000/`. Each value must match the `Host` header exactly, with the port
+     * when the header has one. Pass `['*']` to accept any value.
+     *
+     * This list replaces the default one. By default, a server on a loopback address accepts only `localhost`,
+     * `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts
+     * any value.
+     */
+    allowedHosts?: Array<string>;
+
     /**
      * **NOTE** Use custom browser args at your own risk, as some of them may break Playwright functionality.
      *
@@ -24517,7 +24547,7 @@ export interface WebStorage {
  * ```
  *
  * **Supported Electron versions are:**
- * - v21+
+ * - v32+
  *
  * **Known issues:**
  *
@@ -26320,6 +26350,8 @@ export interface ConnectOverCDPOptions {
    * - `x-playwright-extension-tab-group-color` - the color of the tab group: `green`, `blue`, `purple`, `orange`,
    *   `pink`, `cyan`, `yellow` or `red`.
    * - `x-playwright-extension-background` - pass `true` to keep the tabs from becoming active.
+   * - `x-playwright-extension-close-tabs-on-disconnect` - pass `true` to close the tabs of the connection when the
+   *   client disconnects. This includes the tabs that the user picked for the connection.
    */
   headers?: { [key: string]: string; };
 
@@ -26332,8 +26364,8 @@ export interface ConnectOverCDPOptions {
   /**
    * When true, Playwright will not apply its default overrides to the existing default browser context. Specifically,
    * [`acceptDownloads`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-accept-downloads) and
-   * font families are left at the browser's settings, focus emulation is not enabled, and media emulation options (such
-   * as [`colorScheme`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-color-scheme),
+   * font families are left at the browser's settings, and media emulation options (such as
+   * [`colorScheme`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-color-scheme),
    * [`reducedMotion`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-reduced-motion),
    * [`forcedColors`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-forced-colors), and
    * [`contrast`](https://playwright.dev/docs/api/class-browser#browser-new-context-option-contrast)) are not applied.
@@ -26381,12 +26413,94 @@ export interface ConnectOptions {
   headers?: { [key: string]: string; };
 
   /**
-   * Options used to launch the browser, as passed to
+   * Options used to launch the browser. These options have the same meaning as the options of
    * [browserType.launch([options])](https://playwright.dev/docs/api/class-browsertype#browser-type-launch). Only
    * applies when the server launches a browser for each connection. The server ignores the options that it does not
    * allow.
    */
-  launchOptions?: LaunchOptions;
+  launchOptions?: {
+    /**
+     * Additional arguments to pass to the browser instance.
+     */
+    args?: Array<string>;
+
+    /**
+     * If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
+     */
+    artifactsDir?: string;
+
+    /**
+     * Browser distribution channel.
+     */
+    channel?: string;
+
+    /**
+     * Enable Chromium sandboxing. Defaults to `false`.
+     */
+    chromiumSandbox?: boolean;
+
+    /**
+     * If specified, accepted downloads are downloaded into this directory.
+     */
+    downloadsPath?: string;
+
+    /**
+     * Path to a browser executable to run instead of the bundled one.
+     */
+    executablePath?: string;
+
+    /**
+     * Firefox user preferences.
+     */
+    firefoxUserPrefs?: { [key: string]: string|number|boolean; };
+
+    /**
+     * Whether to run browser in headless mode. Defaults to `true`.
+     */
+    headless?: boolean;
+
+    /**
+     * If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. If an array is
+     * given, then filters out the given default arguments.
+     */
+    ignoreDefaultArgs?: boolean|Array<string>;
+
+    /**
+     * Network proxy settings.
+     */
+    proxy?: {
+      /**
+       * Proxy to be used for all requests. HTTP and SOCKS proxies are supported, for example `http://myproxy.com:3128` or
+       * `socks5://myproxy.com:3128`. Short form `myproxy.com:3128` is considered an HTTP proxy.
+       */
+      server: string;
+
+      /**
+       * Optional comma-separated domains to bypass proxy, for example `".com, chromium.org, .domain.com"`.
+       */
+      bypass?: string;
+
+      /**
+       * Optional username to use if HTTP proxy requires authentication.
+       */
+      username?: string;
+
+      /**
+       * Optional password to use if HTTP proxy requires authentication.
+       */
+      password?: string;
+    };
+
+    /**
+     * Slows down Playwright operations by the specified amount of milliseconds.
+     */
+    slowMo?: number;
+
+    /**
+     * Maximum time in milliseconds to wait for the browser instance to start. Defaults to `180000` (3 minutes).
+     */
+    timeout?: number;
+  };
 
   /**
    * Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going

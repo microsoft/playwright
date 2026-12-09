@@ -45,7 +45,8 @@ import type { ClientCertificatesProxy } from './socksClientCertificatesIntercept
 import type { SerializedStorage } from '@injected/storageScript';
 import type * as types from './types';
 import type * as channels from './channels';
-import type { HttpCredentials } from '@protocol/structs';
+import type { HttpCredentials, SetOriginStorage } from '@protocol/structs';
+import type { SerializedValue } from '@isomorphic/utilityScriptSerializers';
 
 const BrowserContextEvent = {
   Console: 'console',
@@ -279,7 +280,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
 
   // BrowserContext methods.
   abstract possiblyUninitializedPages(): Page[];
-  abstract doCreateNewPage(): Promise<Page>;
+  abstract doCreateNewPage(options: { background?: boolean }): Promise<Page>;
   abstract addCookies(cookies: channels.SetNetworkCookie[]): Promise<void>;
   abstract setGeolocation(geolocation?: types.Geolocation): Promise<void>;
   abstract setUserAgent(userAgent: string | undefined): Promise<void>;
@@ -546,6 +547,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
         this.fetchRequest.tracing().flush().catch(e => flushError = flushError ?? e),
       ]));
       await progress.race(Promise.all(this.pages().map(page => page.screencast.handlePageOrContextClose())));
+      await progress.race(Promise.all(this.pages().map(page => page.delegate.stopMp4Recordings?.())));
 
       if (this._customCloseHandler) {
         await progress.race(this._customCloseHandler());
@@ -572,11 +574,11 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
       throw flushError;
   }
 
-  async newPage(progress: Progress, forStorageState?: boolean): Promise<Page> {
+  async newPage(progress: Progress, options: { background?: boolean, forStorageState?: boolean } = {}): Promise<Page> {
     let page: Page | undefined;
     try {
-      this._creatingStorageStatePage = !!forStorageState;
-      page = await progress.race(this.doCreateNewPage());
+      this._creatingStorageStatePage = !!options.forStorageState;
+      page = await progress.race(this.doCreateNewPage({ background: options.background }));
       const pageOrError = await progress.race(page.waitForInitializedOrError());
       if (pageOrError instanceof Page) {
         if (pageOrError.isClosed())
@@ -644,7 +646,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   }
 
   async visitOrigins(progress: Progress, origins: Set<string>, callback: (frame: frames.Frame, origin: string) => Promise<void>) {
-    const page = await this.newPage(progress, true /* forStorageState */);
+    const page = await this.newPage(progress, { forStorageState: true });
     try {
       await page.addRequestInterceptor(progress, route => {
         route.fulfill({ body: '<html></html>' }).catch(() => {});
@@ -691,7 +693,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
         if (mode === 'resetForReuse')
           page = this.pages()[0];
         if (!page)
-          page = await this.newPage(progress, mode !== 'resetForReuse' /* forStorageState */);
+          page = await this.newPage(progress, { forStorageState: mode !== 'resetForReuse' });
 
         interceptor = (route: network.Route) => {
           route.fulfill({ body: '<html></html>' }).catch(() => {});
@@ -705,7 +707,7 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
             const module = {};
             ${rawStorageSource.source}
             const script = new (module.exports.StorageScript())(${JSON.stringify(this._browser.options.name)});
-            return script.restore(${JSON.stringify(newOrigins.get(origin))});
+            return script.restore(${JSON.stringify(upgradeEncodedIndexedDBRecords(newOrigins.get(origin)))}, ${mode !== 'initial'});
           })()`;
           await frame.evaluateExpression(progress, restoreScript, { world: 'utility' });
         }
@@ -773,6 +775,67 @@ export function validateBrowserContextOptions(options: types.BrowserContextOptio
 export function findMatchingHttpCredentials(credentials: HttpCredentials[] | undefined, url: string): HttpCredentials | undefined {
   const origin = new URL(url).origin.toLowerCase();
   return credentials?.find(c => !c.origin || c.origin.toLowerCase() === origin);
+}
+
+// Storage state files from the older versions encode arrays, objects, maps and sets
+// in IndexedDB keys and values in the old way:
+//   - { a: [item1, item2, ...], id } is an array;
+//   - { o: [{ k: key1, v: value1 }, ...], id } is an object;
+//   - { m: [{ k: key1, v: value1 }, ...], id } is a map;
+//   - { s: [item1, item2, ...], id } is a set;
+//   - { ref: id } refers to the one with this id.
+// This function converts them to the current encoding, see SerializedValue.
+// TODO: remove in March 2027.
+function upgradeEncodedIndexedDBRecords(origin: SetOriginStorage | undefined): SetOriginStorage | undefined {
+  if (!origin?.indexedDB)
+    return origin;
+  return {
+    ...origin,
+    indexedDB: origin.indexedDB.map(db => ({
+      ...db,
+      stores: db.stores.map(store => ({
+        ...store,
+        records: store.records.map(record => {
+          const result = { ...record };
+          if ('keyEncoded' in record)
+            result.keyEncoded = upgradeEncodedValue(record.keyEncoded);
+          if ('valueEncoded' in record)
+            result.valueEncoded = upgradeEncodedValue(record.valueEncoded);
+          return result;
+        }),
+      })),
+    })),
+  };
+}
+
+function upgradeEncodedValue(encoded: any): SerializedValue {
+  // Maps the id in the old encoding to the number in the current encoding.
+  const numbers = new Map<number, number>();
+  let lastNumber = 0;
+  const upgrade = (value: any): SerializedValue => {
+    // An array is a value in the current encoding.
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+      return value;
+    if ('ref' in value)
+      return { ref: numbers.get(value.ref) ?? 0 };
+    const tag = (['a', 'o', 'm', 's'] as const).find(tag => tag in value);
+    if (!tag)
+      return value;
+    numbers.set(value.id, ++lastNumber);
+    const result: SerializedValue = [tag];
+    for (const item of value[tag]) {
+      if (tag === 'a' || tag === 's')
+        result.push(upgrade(item));
+      else if (tag === 'o')
+        result.push(item.k, upgradeProperty(item.v));
+      else
+        result.push(upgradeProperty(item.k), upgradeProperty(item.v));
+    }
+    return result;
+  };
+  // JSON turns undefined inside an array into null, so a missing key or value must be explicit.
+  const upgradeProperty = (value: any): SerializedValue => upgrade(value) ?? { v: 'undefined' };
+  return upgrade(encoded);
 }
 
 export function verifyGeolocation(geolocation?: types.Geolocation): asserts geolocation is types.Geolocation {

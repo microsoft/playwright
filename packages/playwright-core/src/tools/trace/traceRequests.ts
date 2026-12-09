@@ -20,7 +20,13 @@ import path from 'path';
 import { msToString } from '@isomorphic/formatUtils';
 import { loadTrace, formatTimestamp } from './traceUtils';
 
-export async function traceRequests(options: { grep?: string, method?: string, status?: string, failed?: boolean }) {
+import type { ResourceEntry } from '@isomorphic/trace/traceModel';
+
+export function isFailedRequest(resource: ResourceEntry): boolean {
+  return resource.response.status >= 400 || resource.response.status <= 0 || !!resource.response._failureText;
+}
+
+export async function traceRequests(options: { grep?: string, method?: string, status?: string, failed?: boolean, json?: boolean }) {
   const trace = await loadTrace();
   const model = trace.model;
 
@@ -38,7 +44,19 @@ export async function traceRequests(options: { grep?: string, method?: string, s
     indexed = indexed.filter(({ resource: r }) => r.response.status === code);
   }
   if (options.failed)
-    indexed = indexed.filter(({ resource: r }) => r.response.status >= 400 || r.response.status === -1);
+    indexed = indexed.filter(({ resource: r }) => isFailedRequest(r));
+
+  if (options.json) {
+    console.log(JSON.stringify(indexed.map(({ resource: r, ordinal }) => ({
+      ordinal,
+      method: r.request.method,
+      url: r.request.url,
+      status: r.response.status,
+      duration: r.time,
+      failure: r.response._failureText ?? null,
+    })), null, 2));
+    return;
+  }
 
   if (!indexed.length) {
     console.log('  No network requests');

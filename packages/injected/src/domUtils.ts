@@ -140,7 +140,8 @@ function computeElementStyleVisibilityVisible(element: Element, style?: CSSStyle
   // Element.checkVisibility checks for content-visibility and also looks at
   // styles up the flat tree including user-agent ShadowRoots, such as the
   // details element for example.
-  if (!element.checkVisibility() && !isWebKitListBoxOptionVisible(element, style))
+  // Use the prototype because named form controls can override the method.
+  if (!Element.prototype.checkVisibility.call(element) && !isWebKitListBoxOptionVisible(element, style))
     return false;
   if (style.visibility !== 'visible')
     return false;

@@ -103,6 +103,76 @@ test('client with the token gets a blank tab, the group it left waits for the us
   ]);
 });
 
+test('client gets the connect page as its blank tab only when the page is blank', async ({ user, connectCDP }) => {
+  // Hold the navigation of the connect page to the blank page until the test releases it.
+  await user.chrome(async chrome => {
+    const g = globalThis as any;
+    const update = chrome.tabs.update.bind(chrome.tabs);
+    chrome.tabs.update = async (tabId: number, properties: any) => {
+      if (properties.url !== 'about:blank')
+        return await update(tabId, properties);
+      g.__navigateToBlankPage = () => update(tabId, properties);
+      return await chrome.tabs.get(tabId);
+    };
+  });
+  const client = await connectCDP('worker');
+  const autoAttach = client.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+  await expect.poll(() => user.chrome(async () => !!(globalThis as any).__navigateToBlankPage)).toBe(true);
+  // The client is connected, and it has no tab while the tab shows the connect page.
+  expect(await user.connectedClients()).toEqual(['worker']);
+  expect(client.targets()).toEqual([]);
+
+  await user.chrome(async () => (globalThis as any).__navigateToBlankPage());
+  await autoAttach;
+  expect(client.targets().map(target => target.targetInfo.url)).toEqual(['about:blank']);
+});
+
+test('token connection resumes only a unique free gray group with the session name', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44529' },
+}, async ({ user, connectWithToken }) => {
+  const options = {
+    args: ['--session-name', 'worker'],
+    env: { PLAYWRIGHT_MCP_RESUME_SESSION: '1' },
+  };
+  const first = await connectWithToken('agent', options);
+  expect(await first.tabs()).toEqual(['']);
+  await first.navigate('Alpha');
+  await first.openTab('Beta');
+
+  // An active group with the same title is not a match.
+  const second = await connectWithToken('agent', options);
+  expect(await second.tabs()).toEqual(['']);
+  await second.navigate('Gamma');
+  await second.close();
+  await expect.poll(user.groups).toEqual([
+    { title: 'worker', color: 'green', tabs: ['Alpha', 'Beta'] },
+    { title: 'worker', color: 'grey', tabs: ['Gamma'] },
+  ]);
+
+  const resumed = await connectWithToken('agent', options);
+  expect(await resumed.tabs()).toEqual(['Gamma']);
+  await resumed.expectControls('Gamma');
+  expect(await first.tabs()).toEqual(['Alpha', 'Beta']);
+  await resumed.close();
+  await first.close();
+  await expect.poll(user.groupColors).toEqual(['grey', 'grey']);
+
+  // More than one match leaves both groups untouched.
+  const ambiguous = await connectWithToken('agent', options);
+  expect(await ambiguous.tabs()).toEqual(['']);
+  await ambiguous.navigate('Delta');
+  await user.closeTab('Delta');
+  await ambiguous.close();
+  await user.closeTab('Gamma');
+  await expect.poll(user.groups).toEqual([{ title: 'worker', color: 'grey', tabs: ['Alpha', 'Beta'] }]);
+
+  const last = await connectWithToken('another agent', { args: ['--session-name', 'worker', '--resume-session'] });
+  expect(await last.tabs()).toEqual(['Alpha', 'Beta']);
+  await last.expectControls('Alpha');
+  await last.expectControls('Beta');
+  await expect.poll(user.groups).toEqual([{ title: 'worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
+});
+
 test('user gives one of two free groups to each new client', async ({ user, connect, connectWithToken }) => {
   const one = await connectWithToken('one');
   await one.navigate('Alpha');
@@ -195,6 +265,35 @@ test('client that lost all its tabs stays connected and opens a new tab', async 
   await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Beta'] }]);
 });
 
+test('client that takes a group with only a chrome:// tab connects with no tabs and opens a new tab', async ({ user, connect }) => {
+  await user.openUrl('chrome://version/', 'About Version');
+  await user.dragIntoNewGroup('About Version', 'Tools');
+
+  // The client cannot control the tab of the group, so it connects with no tabs.
+  const client = await connect('worker', { group: 'Tools' });
+  await client.navigate('Alpha');
+  expect(await client.tabs()).toEqual(['Alpha']);
+  await expect.poll(user.groups).toEqual([{ title: 'Tools', color: 'green', tabs: ['About Version', 'Alpha'] }]);
+});
+
+for (const protocolVersion of [2, 3]) {
+  test(`version ${protocolVersion} client that disconnects while it connects leaves the group that the user picked free`, async ({ user, server, connect, connectSocket }) => {
+    await user.openTab('Alpha');
+    await user.dragIntoNewGroup('Alpha', 'Work');
+
+    // The test server is the client. It drops the connection before the extension gives it the tabs of the group.
+    server.onceWebSocketConnection(socket => socket.terminate());
+    await connectSocket('gone', protocolVersion, { group: 'Work' });
+    await expect.poll(user.connectedClients).toEqual([]);
+    expect(await user.tab('Alpha')).toEqual({ group: 'Work', badge: '' });
+
+    // The group has no owner, so the next client is offered it.
+    const next = await connect('next', { group: 'Work' });
+    await next.expectControls('Alpha');
+    expect(await user.groups()).toEqual([{ title: 'Work', color: 'green', tabs: ['Alpha'] }]);
+  });
+}
+
 test('clients that connect and leave at the same time each leave a free group', async ({ user, connect, connectWithToken }) => {
   const names = ['Alpha', 'Beta', 'Gamma'];
   const clients = await Promise.all(names.map(async name => {
@@ -273,4 +372,40 @@ test('extension service worker stops: the groups turn gray and the client connec
   // The gray group is free for a client without the token.
   const human = await connect('human', { group: 'Playwright · agent' });
   await human.expectControls('Alpha');
+});
+
+// With --close-tabs-on-disconnect, the extension closes the tabs of a client that leaves.
+
+test('client with --close-tabs-on-disconnect leaves no tabs and no group', async ({ user, connect, connectWithToken }) => {
+  await user.openTab('Alpha');
+  await user.openTab('Beta');
+  const userTabs = (await user.tabs()).filter(title => title !== 'Alpha');
+
+  const other = await connectWithToken('other');
+  await other.navigate('Delta');
+  // The client gets a tab that the user picked, and opens one more.
+  const worker = await connect('worker', { tabs: ['Alpha'] }, { args: ['--close-tabs-on-disconnect'] });
+  await worker.openTab('Gamma');
+  await expect.poll(user.groups).toEqual([
+    { title: 'Playwright · worker', color: 'blue', tabs: ['Alpha', 'Gamma'] },
+    { title: 'Playwright · other', color: 'green', tabs: ['Delta'] },
+  ]);
+
+  await worker.close();
+  await expect.poll(() => user.tabs()).toEqual([...userTabs, 'Delta']);
+  expect(await user.groups()).toEqual([{ title: 'Playwright · other', color: 'green', tabs: ['Delta'] }]);
+  await other.expectControls('Delta');
+});
+
+test('extension service worker stops: the tabs of a client with --close-tabs-on-disconnect close', async ({ user, connectWithToken }) => {
+  const userTabs = await user.tabs();
+  const worker = await connectWithToken('worker', { args: ['--close-tabs-on-disconnect'] });
+  await worker.navigate('Alpha');
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha'] }]);
+
+  // The new service worker finds the group of the previous one.
+  await user.stopExtensionWorker();
+  await expect.poll(user.connectedClients).toEqual([]);
+  await expect.poll(() => user.tabs()).toEqual(userTabs);
+  expect(await user.groups()).toEqual([]);
 });

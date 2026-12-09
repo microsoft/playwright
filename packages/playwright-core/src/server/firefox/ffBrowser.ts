@@ -234,9 +234,10 @@ export class FFBrowserContext extends BrowserContext {
     return this._ffPages().map(ffPage => ffPage._page);
   }
 
-  override async doCreateNewPage(): Promise<Page> {
+  override async doCreateNewPage(options: { background?: boolean }): Promise<Page> {
     const { targetId } = await this._browser.session.send('Browser.newPage', {
-      browserContextId: this._browserContextId
+      browserContextId: this._browserContextId,
+      background: options.background,
     }).catch(e =>  {
       if (e.message.includes('Failed to override timezone'))
         throw new Error(`Invalid timezone ID: ${this._options.timezoneId}`);

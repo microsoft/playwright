@@ -18,8 +18,10 @@ import { EventEmitter } from 'events';
 
 import * as z from 'zod';
 import debug from 'debug';
+import { disposeAll } from '@isomorphic/disposable';
+import { eventsHelper } from '@utils/eventsHelper';
 import { Context } from './context';
-import { Response } from './response';
+import { Response, terminalSafeText } from './response';
 import { SessionLog } from './sessionLog';
 import type { ContextConfig } from './context';
 import type { IdleTimer } from './idleTimer';
@@ -27,6 +29,7 @@ import type * as playwright from '../../..';
 import type { Tool } from './tool';
 import type * as mcpServer from '../utils/mcp/server';
 import type { ClientInfo, ServerBackend } from '../utils/mcp/server';
+import type { Disposable } from '@isomorphic/disposable';
 
 const backendDebug = debug('pw:mcp:backend');
 
@@ -45,6 +48,7 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
   private _browserContext: playwright.BrowserContext;
   private _disposeCallback: (() => Promise<void>) | undefined;
   private _idleTimer: IdleTimer | undefined;
+  private _disposables: Disposable[] = [];
 
   constructor(config: ContextConfig, browserContext: playwright.BrowserContext, tools: Tool[], options: BrowserBackendOptions = {}) {
     super();
@@ -53,15 +57,22 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     this._browserContext = browserContext;
     this._disposeCallback = options.dispose;
     this._idleTimer = options.idleTimer;
-    const markDisconnected = () => {
-      if (this._disconnected)
-        return;
-      backendDebug('browser disconnected');
-      this._disconnected = true;
-      this.emit('disconnected');
+    const onDisconnected = () => {
+      if (!this._disconnected)
+        backendDebug('browser disconnected');
+      this._markDisconnected();
     };
-    this._browserContext.once('close', markDisconnected);
-    this._browserContext.browser()?.once('disconnected', markDisconnected);
+    this._disposables.push(eventsHelper.addEventListener(this._browserContext, 'close', onDisconnected));
+    const browser = this._browserContext.browser();
+    if (browser)
+      this._disposables.push(eventsHelper.addEventListener(browser, 'disconnected', onDisconnected));
+  }
+
+  private _markDisconnected() {
+    if (this._disconnected)
+      return;
+    this._disconnected = true;
+    this.emit('disconnected');
   }
 
   async initialize(clientInfo: ClientInfo): Promise<void> {
@@ -82,18 +93,23 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     if (this._disposed)
       return;
     this._disposed = true;
+    await disposeAll(this._disposables);
     await this._context?.dispose().catch(e => debug('pw:tools:error')(e));
     await this._disposeCallback?.().catch(e => debug('pw:tools:error')(e));
+    this._markDisconnected();
   }
 
   async callTool(name: string, rawArguments: mcpServer.CallToolRequest['params']['arguments'] & { _meta?: Record<string, any> } = {}, signal?: AbortSignal): Promise<mcpServer.CallToolResult> {
     this._idleTimer?.poke();
     const json = !!rawArguments._meta?.json;
-    const formatError = (message: string): mcpServer.CallToolResult => ({
-      content: [{ type: 'text' as const, text: json ? JSON.stringify({ isError: true, error: message }, null, 2) : `### Error\n${message}` }],
-      isError: true,
-    });
     const context = this._context!;
+    const formatError = (message: string): mcpServer.CallToolResult => {
+      const text = json ? JSON.stringify({ isError: true, error: message }, null, 2) : `### Error\n${message}`;
+      return {
+        content: [{ type: 'text' as const, text: context.config.skillMode ? terminalSafeText(text, json) : text }],
+        isError: true,
+      };
+    };
     const commandName = context.config.skillMode ? rawArguments._meta?.commandName : undefined;
 
     let parsedArguments: any;

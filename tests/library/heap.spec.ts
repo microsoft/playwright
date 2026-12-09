@@ -301,15 +301,18 @@ test.describe(() => {
   });
 });
 
-test('LE-014 cycle handles', async ({ page, server, trace }) => {
+test('LE-014 cycle handles', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44517' } }, async ({ page, server, trace }) => {
   test.slow();
   test.skip(trace === 'on', 'too slow with 2000 snapshots');
 
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`<div><span>hi</span></div>`.repeat(2000));
   const divs = await page.$$('div');
-  for (const div of divs) {
-    const span = await div.$('span');
-    expect(await span.textContent()).toBe('hi');
+  const batchSize = 100;
+  for (let i = 0; i < divs.length; i += batchSize) {
+    await Promise.all(divs.slice(i, i + batchSize).map(async div => {
+      const span = await div.$('span');
+      expect(await span.textContent()).toBe('hi');
+    }));
   }
 });

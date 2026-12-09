@@ -22,7 +22,9 @@ export type ExtensionSessionOptions = {
   clientName: string;
   // Undefined for a client without a tab group.
   tabGroup?: { title?: string, color?: string };
+  resumeSession?: boolean;
   background?: boolean;
+  closeTabsOnDisconnect?: boolean;
   // The CDP headers and the CDP timeout of the config. The headers can give the options of the extension connection.
   headers?: Record<string, string>;
   timeout?: number;
@@ -36,12 +38,13 @@ export async function createExtensionBrowser(extensionURL: string, options: Exte
     'x-playwright-extension-tab-group': options.tabGroup ? undefined : 'false',
     'x-playwright-extension-tab-group-title': options.tabGroup?.title,
     'x-playwright-extension-tab-group-color': options.tabGroup?.color,
+    'x-playwright-extension-resume-session': options.resumeSession ? 'true' : undefined,
     'x-playwright-extension-background': options.background ? 'true' : undefined,
+    'x-playwright-extension-close-tabs-on-disconnect': options.closeTabsOnDisconnect ? 'true' : undefined,
   };
   for (const [name, value] of Object.entries(options.headers ?? {}))
     headers[name.toLowerCase()] = value;
-  // Without a token the user approves the connection in the browser, which has no time limit.
-  const timeout = options.timeout ?? (headers['x-playwright-extension-token'] ? +(process.env.PWTEST_EXTENSION_CONNECT_TIMEOUT ?? 30_000) : 0);
+  const timeout = options.timeout ?? +(process.env.PWTEST_EXTENSION_CONNECT_TIMEOUT ?? 30_000);
   return await playwright.chromium.connectOverCDP(extensionURL, {
     headers: Object.fromEntries(Object.entries(headers).filter(([, value]) => value)) as Record<string, string>,
     timeout,

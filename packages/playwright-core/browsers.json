@@ -3,28 +3,28 @@
   "browsers": [
     {
       "name": "chromium",
-      "revision": "1257",
+      "revision": "1258",
       "installByDefault": true,
-      "browserVersion": "159.0.8154.33",
+      "browserVersion": "160.0.8195.7",
       "title": "Chrome for Testing"
     },
     {
       "name": "chromium-headless-shell",
-      "revision": "1257",
+      "revision": "1258",
       "installByDefault": true,
-      "browserVersion": "159.0.8154.33",
+      "browserVersion": "160.0.8195.7",
       "title": "Chrome Headless Shell"
     },
     {
       "name": "firefox",
-      "revision": "1578",
+      "revision": "1586",
       "installByDefault": true,
-      "browserVersion": "159.0",
+      "browserVersion": "162.0",
       "title": "Firefox"
     },
     {
       "name": "webkit",
-      "revision": "2401",
+      "revision": "2405",
       "installByDefault": true,
       "revisionOverrides": {
         "mac14": "2251",

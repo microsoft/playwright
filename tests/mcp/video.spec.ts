@@ -16,7 +16,7 @@
 
 import fs from 'fs';
 
-import { test, expect } from './fixtures';
+import { test, expect, parseResponse } from './fixtures';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 
 for (const mode of ['isolated', 'persistent']) {
@@ -92,6 +92,79 @@ test('reports missing ffmpeg, not missing browser, when recordVideo is enabled',
   expect.soft(response).toHaveResponse({
     isError: true,
     error: expect.not.stringContaining(`Browser "${mcpBrowser}" is not installed`),
+  });
+});
+
+test('browser_start_video records mp4 by default where the browser supports it', async ({ startClient, server, mcpBrowser }, testInfo) => {
+  const { client } = await startClient({ args: ['--caps=devtools'] });
+  await navigateToTestPage(client, server);
+  expect(await client.callTool({
+    name: 'browser_start_video',
+  })).toHaveResponse({
+    result: 'Video recording started.',
+  });
+  await produceFrames(client);
+
+  const response = parseResponse(await client.callTool({ name: 'browser_stop_video' }));
+  const mp4 = mcpBrowser !== 'firefox' && mcpBrowser !== 'webkit';
+  const [, link] = response.result.match(/^- \[Video\]\((.*)\)$/);
+  expect(link).toMatch(mp4 ? /video-.*\.mp4$/ : /video-.*\.webm$/);
+  expect(fs.readFileSync(testInfo.outputPath(link)).includes('av01')).toBe(mp4);
+});
+
+test('browser_start_video records mp4 when the file name has the .mp4 extension', async ({ startClient, server, mcpBrowser }, testInfo) => {
+  const { client } = await startClient({ args: ['--caps=devtools'] });
+  await navigateToTestPage(client, server);
+  const videoPath = testInfo.outputPath('video.mp4');
+  const startResponse = await client.callTool({
+    name: 'browser_start_video',
+    arguments: { filename: videoPath },
+  });
+  if (mcpBrowser === 'firefox' || mcpBrowser === 'webkit') {
+    expect(startResponse).toHaveResponse({
+      isError: true,
+      error: expect.stringContaining('Recording mp4 video is not supported in this browser'),
+    });
+    return;
+  }
+
+  expect(startResponse).toHaveResponse({
+    result: 'Video recording started.',
+  });
+  await produceFrames(client);
+  expect(await client.callTool({
+    name: 'browser_stop_video',
+  })).toHaveResponse({
+    result: expect.stringContaining('video.mp4'),
+  });
+  expect(fs.readFileSync(videoPath).includes('av01')).toBe(true);
+});
+
+test('browser_start_video works after a failed start', async ({ startClient, server }) => {
+  const { client } = await startClient({ args: ['--caps=devtools'] });
+  await navigateToTestPage(client, server);
+  expect(await client.callTool({
+    name: 'browser_start_video',
+    arguments: { fps: -1 },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('"fps" must be a positive number'),
+  });
+  expect(await client.callTool({
+    name: 'browser_stop_video',
+  })).toHaveResponse({
+    result: 'No videos were recorded.',
+  });
+
+  expect(await client.callTool({
+    name: 'browser_start_video',
+  })).toHaveResponse({
+    result: 'Video recording started.',
+  });
+  expect(await client.callTool({
+    name: 'browser_stop_video',
+  })).toHaveResponse({
+    result: expect.stringContaining('[Video]'),
   });
 });
 

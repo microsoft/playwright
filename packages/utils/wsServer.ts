@@ -15,7 +15,7 @@
  */
 
 import { WebSocketServer as wsServer } from 'ws';
-import { computeAllowedHosts, isAllowedHost, urlHostFromAddress } from './httpServer';
+import { defaultAllowedHosts, isAllowedHost, urlHostFromAddress } from './httpServer';
 import { createHttpServer } from './network';
 import { debugLogger } from './debugLogger';
 
@@ -56,13 +56,16 @@ export class WSServer {
   private _delegate: WSServerDelegate;
   // Allowed Host headers for HTTP requests. null disables the check (server bound to a public address).
   private _allowedHosts: Set<string> | null = null;
+  // Host header values from the user. They replace the default list for the Host check, not for the Origin check.
+  private _userAllowedHosts: string[] | undefined;
 
   constructor(delegate: WSServerDelegate) {
     this._delegate = delegate;
   }
 
-  async listen(port: number = 0, hostname: string | undefined, defaultPath: string): Promise<string> {
+  async listen(port: number = 0, hostname: string | undefined, defaultPath: string, allowedHosts?: string[]): Promise<string> {
     debugLogger.log('server', `Server started at ${new Date()}`);
+    this._userAllowedHosts = allowedHosts?.map(host => host.toLowerCase());
 
     // Default to loopback so the WebSocket RPC is not exposed to the network unless
     // the caller explicitly opts in by passing a host (e.g. '0.0.0.0').
@@ -86,7 +89,7 @@ export class WSServer {
         // Advertise the bound IP literal in the wsEndpoint so the client connects to
         // the same address family the server bound to. Otherwise the client and
         // server resolvers can disagree on what 'localhost' means (see #40605).
-        this._allowedHosts = computeAllowedHosts(hostname, address.address);
+        this._allowedHosts = defaultAllowedHosts(hostname);
         resolve(`ws://${urlHostFromAddress(address)}:${address.port}${defaultPath}`);
       }).on('error', reject);
     });
@@ -107,7 +110,7 @@ export class WSServer {
         socket.destroy();
         return;
       }
-      if (!isAllowedHost(request, this._allowedHosts) || !this._isAllowedOrigin(request.headers.origin)) {
+      if (!this._isAllowedHost(request) || !this._isAllowedOrigin(request.headers.origin)) {
         socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
         socket.destroy();
         return;
@@ -134,12 +137,21 @@ export class WSServer {
   }
 
   private _onRequest(request: http.IncomingMessage, response: http.ServerResponse) {
-    if (!isAllowedHost(request, this._allowedHosts)) {
+    if (!this._isAllowedHost(request)) {
       response.statusCode = 403;
       response.end();
       return;
     }
     this._delegate.onRequest(request, response);
+  }
+
+  private _isAllowedHost(request: http.IncomingMessage): boolean {
+    if (!this._userAllowedHosts)
+      return isAllowedHost(request, this._allowedHosts);
+    if (this._userAllowedHosts.includes('*'))
+      return true;
+    const host = request.headers.host?.toLowerCase();
+    return !!host && this._userAllowedHosts.includes(host);
   }
 
   private _isAllowedOrigin(origin: string | undefined): boolean {

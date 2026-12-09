@@ -399,7 +399,6 @@ A glob or regex pattern to filter requests that are stored in the HAR. Defaults 
 
 ### option: Tracing.startHar.resourcesDir
 * since: v1.60
-* langs: js
 - `resourcesDir` <[path]>
 
 Only used together with `content: 'attach'`. When set, response bodies are placed in this directory instead of next to

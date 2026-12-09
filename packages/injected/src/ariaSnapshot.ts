@@ -201,7 +201,7 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
 
     if (ariaNode.role === 'link' && element.hasAttribute('href')) {
       const href = element.getAttribute('href')!;
-      ariaNode.props['url'] = truncateDataUrl(href);
+      ariaNode.props['url'] = truncateDataUrl(publicOptions.mode === 'ai' ? relativeLink(href, element.ownerDocument.baseURI) : href);
     }
 
     if (ariaNode.role === 'textbox' && element.hasAttribute('placeholder') && element.getAttribute('placeholder') !== ariaNode.name) {
@@ -219,6 +219,24 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
 
   distillAriaSnapshot(snapshot, publicOptions);
   return snapshot;
+}
+
+function relativeLink(href: string, baseURI: string): string {
+  if (!URL.canParse(href, baseURI))
+    return href;
+  const url = new URL(href, baseURI);
+  const resolvesToTarget = (relative: string) => URL.canParse(relative, baseURI) && new URL(relative, baseURI).href === url.href;
+  if (url.href.startsWith(baseURI)) {
+    const relative = url.href.slice(baseURI.length);
+    if (resolvesToTarget(relative))
+      return relative;
+  }
+  if (url.origin === new URL(baseURI).origin) {
+    const relative = url.pathname + url.search + url.hash;
+    if (resolvesToTarget(relative))
+      return relative;
+  }
+  return url.href;
 }
 
 function computeAriaRef(ariaNode: aria.AriaNode, options: InternalOptions) {

@@ -1,16 +1,18 @@
-name: "PR: roll Chromium"
+# Rolls Chromium to Chrome Canary in a PR that never merges: the PR is there to run
+# the tests against tip-of-tree Chromium and to find upstream regressions early.
+name: "Daily: roll Chromium tip-of-tree PR (do not merge)"
 on:
   workflow_dispatch:
   schedule:
-    # At 10:00am UTC (3AM PST) every day, to roll to every new Chromium beta.
-    - cron: "0 10 * * *"
+    # At 10:05am UTC (3AM PST) every Tuesday and Thursday.
+    - cron: "5 10 * * 2,4"
 
 permissions:
-  contents: write   # Push the roll branch
+  contents: write        # Push the roll branch
 
 jobs:
   roll:
-    name: Roll Chromium
+    name: Roll Chromium tip-of-tree
     runs-on: ubuntu-24.04
     if: github.repository == 'microsoft/playwright'
     timeout-minutes: 30
@@ -21,7 +23,7 @@ jobs:
           node-version: lts/*
       - name: Find the build to roll to
         id: roll
-        run: node utils/resolve_chromium_roll.mjs beta
+        run: node utils/resolve_chromium_roll.mjs tip-of-tree
       - run: npm ci
         if: ${{ steps.roll.outputs.revision }}
       - run: npm run build
@@ -47,7 +49,7 @@ jobs:
           git add .
           git commit -m "$TITLE" -m "$DESCRIPTION"
           git push origin "$BRANCH"
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         if: ${{ steps.roll.outputs.revision }}
         id: app-token
         with:
@@ -57,12 +59,13 @@ jobs:
           permission-pull-requests: write
       - name: Create Pull Request
         if: ${{ steps.roll.outputs.revision }}
+        id: create-pr
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: ${{ steps.roll.outputs.branch }}
           TITLE: ${{ steps.roll.outputs.title }}
           DESCRIPTION: ${{ steps.roll.outputs.description }}
         run: |
-          NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="$TITLE" -f body="$DESCRIPTION" --jq .number)
-          echo "Created https://github.com/$GITHUB_REPOSITORY/pull/$NUMBER"
-          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels" -f "labels[]=CQ1" --silent
+          URL=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="$TITLE" -f body="$DESCRIPTION" --jq .html_url)
+          echo "Created $URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"

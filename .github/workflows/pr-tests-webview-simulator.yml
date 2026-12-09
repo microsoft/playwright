@@ -1,4 +1,4 @@
-name: "tests WebView (iOS Simulator)"
+name: "PR: tests WebView (iOS Simulator)"
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'tests/webview/**'
       - 'packages/playwright-core/src/server/webkit/webview/**'
-      - '.github/workflows/tests_webview_simulator.yml'
+      - '.github/workflows/pr-tests-webview-simulator.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}

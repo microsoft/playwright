@@ -36,19 +36,20 @@ const fillForm = defineTabTool({
     type: 'input',
   },
 
-  handle: async (tab, params, response) => {
+  handle: async (tab, params, response, signal) => {
     for (const field of params.fields) {
+      signal.throwIfAborted();
       const { locator, selector } = await tab.targetLocator({ element: field.name, target: field.target });
       if (field.type === 'textbox' || field.type === 'slider') {
         const secret = tab.context.lookupSecret(field.value);
-        await locator.fill(secret.value, tab.actionTimeoutOptions);
         response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
+        await locator.fill(secret.value, tab.actionTimeoutOptions);
       } else if (field.type === 'checkbox' || field.type === 'radio') {
-        await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
         response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
+        await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
       } else if (field.type === 'combobox') {
-        await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
         response.addAction({ name: 'select', selector, options: [field.value] });
+        await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
       }
     }
   },

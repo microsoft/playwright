@@ -26,10 +26,12 @@ test('stitched aria frames', async ({ client }) => {
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]:
   - heading "Hello" [level=1] [ref=e2]
   - iframe [ref=e3]:
+    - /baseURI: data:text/html,<button>World</button><main><iframe src='data:text/html,<p>Nested</p>'></iframe></main>
     - generic [ref=f1e1]:
       - button "World" [ref=f1e2]
       - main [ref=f1e3]:
         - iframe [ref=f1e4]:
+          - /baseURI: data:text/html,<p>Nested</p>
           - paragraph [ref=f3e2]: Nested`),
   });
 

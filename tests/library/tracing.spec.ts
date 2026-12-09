@@ -47,6 +47,11 @@ test('TR-001 should collect trace with resources, but no js', {
   await page.keyboard.insertText('abc');
   await page.goto(server.PREFIX + '/input/fileupload.html');
   await page.locator('input[type="file"]').setInputFiles(asset('file-to-upload.txt'));
+  const input = await page.$('input[type="file"]');
+  await input.setInputFiles(asset('file-to-upload.txt'));
+  await page.addLocatorHandler(page.locator('dialog'), async () => {});
+  await page.addLocatorHandler(page.locator('dialog'), async () => {});
+  await page.removeLocatorHandler(page.locator('dialog'));
   await page.waitForTimeout(2000);  // Give it some time to produce screenshots.
   await page.close();
   await context.tracing.stop({ path: testInfo.outputPath('trace.zip') });
@@ -62,6 +67,11 @@ test('TR-001 should collect trace with resources, but no js', {
     'Insert "abc"',
     `Navigate ${server.HOST}/input/fileupload.html`,
     `Set input files locator('input[type="file"]')`,
+    `Query selector locator('input[type="file"]')`,
+    'Set input files',
+    `Register locator handler locator('dialog')`,
+    `Register locator handler locator('dialog')`,
+    'Unregister locator handler',
     'Wait for timeout',
     'Close page',
   ]);
@@ -287,14 +297,24 @@ test('TR-011 should record context API request trace independently', async ({ co
   expect(apiTrace.events.filter(event => event.type === 'resource-snapshot').map(event => event.snapshot._apiRequestRef)).toEqual([expect.stringMatching(/^request-context@/)]);
 });
 
-test('TR-012 should collect two traces', async ({ context, page, server }, testInfo) => {
+test('TR-012 should collect two traces', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44423' }
+}, async ({ context, page, server, mode, toImplInWorkerScope }, testInfo) => {
+  const frame = mode === 'default' ? toImplInWorkerScope(page).mainFrame() : undefined;
+  const lifecycleListeners = frame?.listeners('addlifecycle');
   await context.tracing.start({ screenshots: true, snapshots: true });
+  if (frame)
+    expect(frame.listenerCount('addlifecycle')).toBe(lifecycleListeners.length + 1);
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<button>Click</button>');
   await page.click('"Click"');
   await context.tracing.stop({ path: testInfo.outputPath('trace1.zip') });
+  if (frame)
+    expect(frame.listeners('addlifecycle')).toEqual(lifecycleListeners);
 
   await context.tracing.start({ screenshots: true, snapshots: true });
+  if (frame)
+    expect(frame.listenerCount('addlifecycle')).toBe(lifecycleListeners.length + 1);
   await page.dblclick('"Click"');
   await page.close();
   await context.tracing.stop({ path: testInfo.outputPath('trace2.zip') });

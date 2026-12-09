@@ -20,6 +20,7 @@ import path from 'path';
 
 import debug from 'debug';
 import { escapeRegExp, escapeWithQuotes } from '@isomorphic/stringUtils';
+import { urlMatches } from '@isomorphic/urlMatch';
 import { disposeAll } from '@isomorphic/disposable';
 import { eventsHelper } from '@utils/eventsHelper';
 import { isPathInside, isSystemDirectory, isWritableDirectory, resolveSymlinks, sanitizeForFilePath } from '@utils/fileUtils';
@@ -86,11 +87,18 @@ type ContextOptions = {
 
 export type RouteEntry = {
   pattern: string;
+  resourceType?: string;
+  abort?: string;
   status?: number;
   body?: string;
+  bodyFile?: string;
   contentType?: string;
   addHeaders?: Record<string, string>;
   removeHeaders?: string[];
+  allowOrigin?: string;
+  upstream?: string;
+  hits: number;
+  lastError?: string;
   handler: (route: playwrightTypes.Route) => Promise<void>;
 };
 
@@ -113,12 +121,15 @@ export class Context {
   readonly config: ContextConfig;
   readonly sessionLog: SessionLog | undefined;
   readonly options: ContextOptions;
-  private _defaultBrowserContext: playwrightTypes.BrowserContext;
-  // Keyed by isolated context name, undefined for the default context.
+  private _primaryBrowserContext: playwrightTypes.BrowserContext;
+  // Keyed by isolated context name, undefined for the primary context.
   // Resolves once the context exists and has routes, init scripts and page listeners installed.
   private _browserContexts = new Map<string | undefined, Promise<playwrightTypes.BrowserContext>>();
   private _tabs: Tab[] = [];
   private _currentTab: Tab | undefined;
+  // URLs of the current tabs that closed, when the client did not close them. The next response reports them one time.
+  private _closedCurrentTabUrls: string[] = [];
+  private _tabsClosedByClient = new WeakSet<Tab>();
   private _routes: RouteEntry[] = [];
   private _video: {
     params: VideoParams;
@@ -151,7 +162,7 @@ export class Context {
     this.config = options.config;
     this.sessionLog = options.sessionLog;
     this.options = options;
-    this._defaultBrowserContext = browserContext;
+    this._primaryBrowserContext = browserContext;
     if (this.config.testIdAttribute)
       playwright.selectors.setTestIdAttribute(this.config.testIdAttribute);
     const redactUrlParams = this.config.redactUrlParams?.filter(Boolean);
@@ -167,6 +178,8 @@ export class Context {
     process.off('unhandledRejection', this._onUnhandledRejection);
     await this.stopRecording();
     await this.stopVideoRecording();
+    for (const route of this._routes)
+      await this._primaryBrowserContext.unroute(route.pattern, route.handler).catch(() => {});
     await disposeAll(this._disposables);
     for (const tab of this._tabs)
       await tab.dispose();
@@ -188,7 +201,7 @@ export class Context {
   }
 
   debugger() {
-    return this._defaultBrowserContext.debugger;
+    return this._primaryBrowserContext.debugger;
   }
 
   tabs(): Tab[] {
@@ -197,6 +210,12 @@ export class Context {
 
   currentTab(): Tab | undefined {
     return this._currentTab;
+  }
+
+  takeClosedCurrentTabUrls(): string[] {
+    const urls = this._closedCurrentTabUrls;
+    this._closedCurrentTabUrls = [];
+    return urls;
   }
 
   currentTabOrDie(): Tab {
@@ -226,6 +245,7 @@ export class Context {
     await this.ensureBrowserContext();
     const crashed = this._currentTab?.crashed;
     if (crashed) {
+      this._tabsClosedByClient.add(this._currentTab!);
       await this._currentTab!.page.close().catch(() => {});
       this._setCurrentTab(undefined);
     }
@@ -242,6 +262,7 @@ export class Context {
     if (!tab)
       throw new Error(`Tab ${index} not found`);
     const url = tab.page.url();
+    this._tabsClosedByClient.add(tab);
     await tab.page.close();
     return url;
   }
@@ -268,8 +289,13 @@ export class Context {
       throw new Error('Video recording has already been started.');
     await this.ensureBrowserContext();
     this._video = { params, fileName, fileNames: [] };
-    for (const tab of this._tabs)
-      await this._startPageVideo(tab.page);
+    try {
+      for (const tab of this._tabs)
+        await this._startPageVideo(tab.page);
+    } catch (error) {
+      await this.stopVideoRecording().catch(() => {});
+      throw error;
+    }
   }
 
   async stopVideoRecording(): Promise<string[]> {
@@ -389,8 +415,12 @@ export class Context {
       return;
     this._tabs.splice(index, 1);
 
-    if (this._currentTab === tab)
-      this._setCurrentTab(this._tabs[Math.min(index, this._tabs.length - 1)]);
+    if (this._currentTab !== tab)
+      return;
+    // The page or the user closed the tab, or the browser detached it. The client must know that it now reads another tab.
+    if (!this._tabsClosedByClient.has(tab))
+      this._closedCurrentTabUrls.push(tab.page.url());
+    this._setCurrentTab(this._tabs[Math.min(index, this._tabs.length - 1)]);
   }
 
   currentWebMCPTools(): WebMCPToolDefinition[] {
@@ -471,7 +501,7 @@ export class Context {
   }
 
   private async _initializeBrowserContext(isolatedContext: string | undefined): Promise<playwrightTypes.BrowserContext> {
-    const browserContext = isolatedContext ? await this._createIsolatedContext(isolatedContext) : this._defaultBrowserContext;
+    const browserContext = isolatedContext ? await this._createIsolatedContext(isolatedContext) : this._primaryBrowserContext;
     // Isolated contexts are closed in dispose(), which tears down their routes, scripts and listeners.
     const disposables = isolatedContext ? [] : this._disposables;
     disposables.push(eventsHelper.addEventListener(browserContext, 'error', error => {
@@ -481,6 +511,15 @@ export class Context {
         tab.logError(error);
       else
         debug('pw:tools:error')(error);
+    }));
+    // The server sends service worker console messages only when the context has a console listener.
+    // The client then emits them on the pages under the worker script directory, where the tabs take them.
+    disposables.push(eventsHelper.addEventListener(browserContext, 'console', () => {}));
+    disposables.push(eventsHelper.addEventListener(browserContext, 'request', (request: playwrightTypes.Request) => {
+      if (!request.serviceWorker())
+        return;
+      for (const tab of this._tabs.filter(tab => tab.page.context() === browserContext))
+        tab.addServiceWorkerRequest(request);
     }));
     await this._setupRequestInterception(browserContext, disposables);
 
@@ -499,7 +538,7 @@ export class Context {
 
   private async _createIsolatedContext(name: string): Promise<playwrightTypes.BrowserContext> {
     await this.ensureBrowserContext();
-    const browser = this._defaultBrowserContext.browser();
+    const browser = this._primaryBrowserContext.browser();
     if (!browser)
       throw new Error('Isolated contexts are not supported for this browser.');
     const browserContext = await browser.newContext(this.config.browser?.contextOptions);
@@ -514,6 +553,13 @@ export class Context {
       return;
     if (new URL(url).protocol === 'file:')
       throw new Error(`Access to "file:" protocol is blocked. Attempted URL: "${url}"`);
+  }
+
+  isOriginAllowed(url: string): boolean {
+    const matches = (origins: string[] | undefined) => !!origins?.some(origin => urlMatches(undefined, url, originOrHostGlob(origin)));
+    if (matches(this.config.network?.blockedOrigins))
+      return false;
+    return !this.config.network?.allowedOrigins?.length || matches(this.config.network.allowedOrigins);
   }
 
   lookupSecret(secretName: string): { value: string, code: string, isSecret: boolean } {

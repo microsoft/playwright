@@ -16,6 +16,8 @@
 !lib/**/*.md
 # Include the WebP codec WASM binary (see @utils/webp/webp).
 !lib/**/*.wasm
+# Include agent skills with their source templates.
+!lib/tools/skills/**/*
 !lib/xdg-open
 !lib/**/manifest.webmanifest
 # Exclude injected files. A preprocessed version of these is included via lib/generated.

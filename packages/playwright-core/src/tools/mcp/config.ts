@@ -37,6 +37,7 @@ export type CLIOptions = {
   allowedHosts?: string[];
   allowedOrigins?: string[];
   allowUnrestrictedFileAccess?: boolean;
+  bind?: boolean | string;
   blockedOrigins?: string[];
   blockServiceWorkers?: boolean;
   browser?: string;
@@ -44,6 +45,7 @@ export type CLIOptions = {
   cdpEndpoint?: string;
   cdpHeader?: Record<string, string>;
   cdpTimeout?: number;
+  closeTabsOnDisconnect?: boolean;
   codegen?: 'typescript' | 'python' | 'java' | 'csharp' | 'none';
   config?: string;
   consoleLevel?: 'error' | 'warning' | 'info' | 'debug';
@@ -80,6 +82,7 @@ export type CLIOptions = {
   storageState?: string;
   tabGroup?: boolean;
   sessionName?: string;
+  resumeSession?: boolean;
   sessionColor?: string;
   background?: boolean;
   testIdAttribute?: string;
@@ -395,12 +398,15 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
       initPage: cliOptions.initPage,
       initScript: cliOptions.initScript,
       remoteEndpoint: cliOptions.endpoint,
+      bind: cliOptions.bind,
     },
     extension: cliOptions.extension,
     tabGroup: cliOptions.tabGroup === false ? false : undefined,
     sessionName: cliOptions.sessionName,
+    resumeSession: cliOptions.resumeSession,
     sessionColor: cliOptions.sessionColor,
     background: cliOptions.background,
+    closeTabsOnDisconnect: cliOptions.closeTabsOnDisconnect,
     server: {
       port: cliOptions.port,
       host: cliOptions.host,
@@ -454,7 +460,9 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.allowedOrigins = semicolonSeparatedList(e.PLAYWRIGHT_MCP_ALLOWED_ORIGINS);
   options.allowUnrestrictedFileAccess = envToBoolean(e.PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS);
   options.background = envToBoolean(e.PLAYWRIGHT_MCP_BACKGROUND);
+  options.bind = envToBoolean(e.PLAYWRIGHT_MCP_BIND) ?? envToString(e.PLAYWRIGHT_MCP_BIND);
   options.sessionName = envToString(e.PLAYWRIGHT_MCP_SESSION_NAME);
+  options.resumeSession = envToBoolean(e.PLAYWRIGHT_MCP_RESUME_SESSION);
   options.sessionColor = envToString(e.PLAYWRIGHT_MCP_SESSION_COLOR);
   options.blockedOrigins = semicolonSeparatedList(e.PLAYWRIGHT_MCP_BLOCKED_ORIGINS);
   options.blockServiceWorkers = envToBoolean(e.PLAYWRIGHT_MCP_BLOCK_SERVICE_WORKERS);
@@ -463,6 +471,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.cdpEndpoint = envToString(e.PLAYWRIGHT_MCP_CDP_ENDPOINT);
   options.cdpHeader = headerParser(envToString(e.PLAYWRIGHT_MCP_CDP_HEADERS));
   options.cdpTimeout = numberParser(e.PLAYWRIGHT_MCP_CDP_TIMEOUT);
+  options.closeTabsOnDisconnect = envToBoolean(e.PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT);
   if (e.PLAYWRIGHT_MCP_CODEGEN)
     options.codegen = enumParser<'typescript' | 'python' | 'java' | 'csharp' | 'none'>('--codegen', ['none', 'typescript', 'python', 'java', 'csharp'], e.PLAYWRIGHT_MCP_CODEGEN);
   options.config = envToString(e.PLAYWRIGHT_MCP_CONFIG);

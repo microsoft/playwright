@@ -1,0 +1,87 @@
+# Starts a release: creates the release branch with the release version, then asks the Playwright
+# bot for a pull request with the release notes. Start it from the Actions tab.
+name: "Manual: make release branch"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Where to branch from: a branch or a full commit SHA, for example main"
+        type: string
+        required: true
+      version:
+        description: "Release version, for example 1.66"
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  make-branch:
+    name: "set version, push the branch"
+    if: github.repository == 'microsoft/playwright'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write  # This is required to push the release branch
+    env:
+      VERSION: ${{ inputs.version }}
+      BRANCH: release-${{ inputs.version }}
+    steps:
+    - name: Check the version
+      run: |
+        if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+          echo "ERROR: '$VERSION' is not a release version, expected a version like 1.66"
+          exit 1
+        fi
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ inputs.ref }}
+    - name: Check that the branch does not exist
+      run: |
+        if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
+          echo "ERROR: the branch $BRANCH exists already"
+          exit 1
+        fi
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: lts/*
+    - run: npm ci
+    - run: npm run build
+    - run: npx playwright install --with-deps
+    - name: Set the release version
+      run: |
+        ./utils/workspace.js --set-version "$VERSION.0"
+        npm run doc
+    # A push with the workflow token does not start other workflows, so publish_release.yml does not
+    # publish a beta version for this commit.
+    - name: Commit the version and push the branch
+      run: |
+        git config user.name "microsoft-playwright-automation[bot]"
+        git config user.email "203992400+microsoft-playwright-automation[bot]@users.noreply.github.com"
+        git checkout -b "$BRANCH"
+        git commit --all --message "chore: mark v$VERSION.0"
+        git push origin "$BRANCH"
+
+  release-notes:
+    name: "ask the bot for the release notes"
+    needs: make-branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      id: app-token
+      with:
+        client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}
+        private-key: ${{ secrets.PLAYWRIGHT_PRIVATE_KEY }}
+        owner: microsoft
+        repositories: devops.playwright.dev
+        permission-actions: write
+    - name: Start the bot
+      env:
+        GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        TASK="Use the playwright-release-notes skill to write the release notes for v$VERSION. Create a pull request with the release notes against the release-$VERSION branch: its base branch must be release-$VERSION, not main. Do not cherry-pick anything."
+        gh workflow run task.yml --repo microsoft/devops.playwright.dev --ref main \
+          -f repo="$GITHUB_REPOSITORY" -f branch="release-$VERSION" -f task="$TASK"

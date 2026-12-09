@@ -122,9 +122,9 @@ test('http transport browser lifecycle (isolated)', async ({ serverEndpoint, ser
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create http session': 2,
     'delete http session': 2,
-    'create browser \(isolated\)': 2,
-    'connect to shared browser': 2,
+    'create browser (isolated)': 2,
     'create context': 2,
+    'close context': 2,
     'close browser': 2,
   });
 });
@@ -144,10 +144,10 @@ test('http transport browser sigint', async ({ serverEndpoint, server }) => {
 
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create browser (isolated)': 1,
-    'connect to shared browser': 1,
     'create context': 1,
     'create http session': 1,
     'gracefully closing 1': 1,
+    'close context': 1,
     'close browser': 1,
   });
 });
@@ -191,8 +191,7 @@ test('http transport browser lifecycle (isolated, multiclient)', { annotation: {
     'delete http session': 3,
     'create context': 3,
     'create browser (isolated)': 1,
-    'connect to shared browser': 3,
-    'close context': 2,
+    'close context': 3,
     'close browser': 1,
   });
 });
@@ -222,8 +221,7 @@ test('http transport browser lifecycle (isolated, concurrent clients)', { annota
     'delete http session': 3,
     'create context': 3,
     'create browser (isolated)': 1,
-    'connect to shared browser': 3,
-    'close context': 2,
+    'close context': 3,
     'close browser': 1,
   });
 });
@@ -283,10 +281,9 @@ test('http transport isolated multiclient relaunches a crashed shared browser', 
     'create http session': 2,
     'delete http session': 2,
     'create browser (isolated)': 2,
-    'connect to shared browser': 4,
     'create context': 4,
     'close browser': 2,
-    'close context': 2,
+    'close context': 4,
   }));
 });
 
@@ -320,10 +317,10 @@ test('http transport isolated closes the browser despite an earlier failed backe
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create http session': 1,
     'delete http session': 1,
-    'create browser (isolated)': 1,
-    'connect to shared browser': 2,
+    'create browser (isolated)': 2,
     'create context': 1,
-    'close browser': 1,
+    'close context': 1,
+    'close browser': 2,
   });
 });
 
@@ -437,8 +434,6 @@ test('http transport shared context', { annotation: { type: 'issue', description
 
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create browser (persistent)': 1,
-    'connect to shared browser': 2,
-    'disconnect from shared browser': 1,
     'create http session': 2,
     'delete http session': 2,
     'create context': 2,
@@ -497,13 +492,43 @@ test('http transport shared context refuses browser_close', { annotation: { type
 
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create browser (persistent)': 1,
-    'connect to shared browser': 2,
-    'disconnect from shared browser': 1,
     'create http session': 2,
     'delete http session': 2,
     'create context': 2,
     'close browser': 1,
   });
+});
+
+test('http transport shared context removes the routes of a disconnected client', async ({ serverEndpoint, server }) => {
+  server.setContent('/page', '<body>Real page</body>', 'text/html');
+  const { url } = await serverEndpoint({ args: ['--shared-browser-context', '--caps=network'] });
+
+  const client1 = await connectClient(url, 'test1');
+  await client1.client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/page', body: '<body>Mocked page</body>', contentType: 'text/html' },
+  });
+  expect(await client1.client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX + '/page' },
+  })).toHaveResponse({
+    snapshot: expect.stringContaining('Mocked page'),
+  });
+
+  const client2 = await connectClient(url, 'test2');
+  await client2.client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+  await client1.close();
+
+  expect(await client2.client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX + '/page' },
+  })).toHaveResponse({
+    snapshot: expect.stringContaining('Real page'),
+  });
+  await client2.close();
 });
 
 async function connectClient(url: URL, name: string) {
@@ -537,7 +562,6 @@ test('http transport shared context: one idle timer across clients', async ({ se
   await keepBusy(client2.client, 3000);
   expect(formatLog(stderr())).toEqual({
     'create browser (persistent)': 1,
-    'connect to shared browser': 2,
     'create http session': 2,
     'create context': 2,
   });
@@ -551,8 +575,6 @@ test('http transport shared context: one idle timer across clients', async ({ se
 
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create browser (persistent)': 1,
-    'connect to shared browser': 2,
-    'disconnect from shared browser': 1,
     'create http session': 2,
     'create context': 2,
     'close browser': 1,
@@ -568,8 +590,6 @@ test('http transport shared context: one idle timer across clients', async ({ se
   }
   expect(formatLog(stderr())).toEqual({
     'create browser (persistent)': 2,
-    'connect to shared browser': 4,
-    'disconnect from shared browser': 1,
     'create http session': 2,
     'create context': 4,
     'close browser': 1,
@@ -579,8 +599,6 @@ test('http transport shared context: one idle timer across clients', async ({ se
   await client2.close();
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create browser (persistent)': 2,
-    'connect to shared browser': 4,
-    'disconnect from shared browser': 2,
     'create http session': 2,
     'delete http session': 2,
     'create context': 4,
@@ -601,7 +619,6 @@ test('http transport isolated: one idle timer per client', { annotation: { type:
   await keepBusy(client2.client, 3000);
   expect(formatLog(stderr())).toEqual({
     'create browser (isolated)': 1,
-    'connect to shared browser': 2,
     'create http session': 2,
     'create context': 2,
     'close context': 1,
@@ -618,10 +635,36 @@ test('http transport isolated: one idle timer per client', { annotation: { type:
   await client2.close();
   await expect.poll(() => formatLog(stderr())).toEqual({
     'create browser (isolated)': 1,
-    'connect to shared browser': 3,
     'create http session': 2,
     'delete http session': 2,
     'create context': 3,
+    'close context': 3,
+    'close browser': 1,
+  });
+});
+
+test('http transport isolated clients share one connection to the remote endpoint', async ({ serverEndpoint, server, wsEndpoint, mcpBrowser }) => {
+  test.skip(mcpBrowser !== 'chromium', 'Run only on the chromium project; the remote server connection is browser-agnostic.');
+  const { url, stderr } = await serverEndpoint({ args: ['--isolated', `--endpoint=${wsEndpoint}`] });
+
+  const client1 = await connectClient(url, 'test1');
+  const client2 = await connectClient(url, 'test2');
+  for (const { client } of [client1, client2]) {
+    expect(await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })).toHaveResponse({
+      snapshot: expect.stringContaining(`Hello, world!`),
+    });
+  }
+
+  await client1.close();
+  await client2.close();
+  await expect.poll(() => formatLog(stderr())).toEqual({
+    'create browser (remote)': 1,
+    'create http session': 2,
+    'delete http session': 2,
+    'create context': 2,
     'close context': 2,
     'close browser': 1,
   });

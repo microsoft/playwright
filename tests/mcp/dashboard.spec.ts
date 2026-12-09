@@ -136,10 +136,14 @@ test('daemon show: closing page exits the process', async ({ cli, connectToDashb
   await expect(() => expect(isAlive(dashboardPid)).toBe(false)).toPass();
 });
 
-test('should allow typing in omnibox in interactive mode', async ({ cli, server, startDashboardServer }) => {
-  server.setContent('/page1', '<html><body>Page 1</body></html>', 'text/html');
+test('should allow typing in omnibox in interactive mode', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44545' },
+}, async ({ boundBrowser, server, startDashboardServer }) => {
+  server.setContent('/page1', '<input autofocus>', 'text/html');
   server.setContent('/page2', '<html><body>Page 2</body></html>', 'text/html');
-  await cli('open', server.PREFIX + '/page1');
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.goto(server.PREFIX + '/page1');
 
   const dashboard = await startDashboardServer();
   await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').first().click();
@@ -149,6 +153,15 @@ test('should allow typing in omnibox in interactive mode', async ({ cli, server,
   await dashboard.getByRole('button', { name: 'Enable interactive mode' }).click();
   await expect(dashboard.getByRole('main')).toHaveClass(/interactive/);
 
+  const screen = dashboard.locator('.screen');
+  await screen.focus();
+  await dashboard.keyboard.down('Control');
+  await dashboard.locator('#omnibox').focus();
+  await dashboard.keyboard.up('Control');
+  await screen.focus();
+  await dashboard.keyboard.press('a');
+  await expect(page.locator('input')).toHaveValue('a');
+
   const schemeless = `${server.HOST}/page2`;
   await dashboard.locator('#omnibox').click();
   await dashboard.locator('#omnibox').fill(schemeless);
@@ -156,6 +169,107 @@ test('should allow typing in omnibox in interactive mode', async ({ cli, server,
 
   await dashboard.locator('#omnibox').press('Enter');
   await expect(dashboard.locator('#omnibox')).toHaveValue(server.PREFIX + '/page2', { timeout: 10000 });
+});
+
+async function startInteractiveDashboard(startDashboardServer: (options?: { cwd?: string, session?: string }) => Promise<import('playwright-core').Page>) {
+  const dashboard = await startDashboardServer();
+  await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').first().click();
+  await expect(dashboard.locator('img#display')).toBeVisible();
+  await dashboard.getByRole('button', { name: 'Enable interactive mode' }).click();
+  await expect(dashboard.getByRole('main')).toHaveClass(/interactive/);
+  const screen = dashboard.locator('.screen');
+  await screen.focus();
+  return { dashboard, screen };
+}
+
+test('should release held keys when the screen loses focus', async ({ boundBrowser, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.setContent('<input autofocus>');
+
+  const { dashboard, screen } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.keyboard.down('Meta');
+  await dashboard.locator('#omnibox').focus();
+  await dashboard.keyboard.up('Meta');
+
+  await screen.focus();
+  await dashboard.keyboard.type('a');
+  await expect(page.locator('input')).toHaveValue('a');
+});
+
+test('should release held keys when interactive mode is turned off', async ({ boundBrowser, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.setContent('<input autofocus>');
+
+  const { dashboard } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.keyboard.down('Meta');
+  // Dispatching the click keeps the focus on the screen.
+  await dashboard.getByRole('button', { name: 'Disable interactive mode' }).dispatchEvent('click');
+  await dashboard.keyboard.up('Meta');
+  await dashboard.getByRole('button', { name: 'Enable interactive mode' }).dispatchEvent('click');
+  await expect(dashboard.getByRole('main')).toHaveClass(/interactive/);
+
+  await dashboard.keyboard.type('a');
+  await expect(page.locator('input')).toHaveValue('a');
+});
+
+test('should release held keys when another tab is selected', async ({ boundBrowser, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page1 = await context.newPage();
+  await page1.setContent('<input autofocus>');
+  const page2 = await context.newPage();
+  await page2.setContent('<input autofocus>');
+
+  const { dashboard } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.keyboard.down('Meta');
+  // Dispatching the click keeps the focus on the screen.
+  await dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').nth(1).dispatchEvent('click');
+  await expect(dashboard.getByRole('navigation', { name: 'Sessions' }).getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
+  await dashboard.keyboard.up('Meta');
+
+  await page1.keyboard.type('a');
+  await expect(page1.locator('input')).toHaveValue('a');
+});
+
+test('should type characters produced with AltGraph', async ({ boundBrowser, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.setContent('<input autofocus>');
+
+  const { screen } = await startInteractiveDashboard(startDashboardServer);
+  // On Windows, AltGr reaches the browser as a Control keydown followed by an
+  // AltGraph keydown, and the character carries the AltGraph modifier state.
+  await screen.evaluate(element => {
+    const dispatch = (type: string, init: KeyboardEventInit) => element.dispatchEvent(new KeyboardEvent(type, { bubbles: true, ...init }));
+    dispatch('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true });
+    dispatch('keydown', { key: 'AltGraph', code: 'AltRight', modifierAltGraph: true });
+    dispatch('keydown', { key: '@', code: 'KeyQ', modifierAltGraph: true });
+    dispatch('keyup', { key: '@', code: 'KeyQ', modifierAltGraph: true });
+    dispatch('keyup', { key: 'Control', code: 'ControlLeft' });
+    dispatch('keyup', { key: 'AltGraph', code: 'AltRight' });
+  });
+  await expect(page.locator('input')).toHaveValue('@');
+});
+
+test('should release keys when the dashboard disconnects', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44545' },
+}, async ({ boundBrowser, page: dashboardPage, startDashboardServer }) => {
+  const context = await boundBrowser.newContext();
+  const page = await context.newPage();
+  await page.setContent('<input autofocus onkeydown="this.dataset.down = event.key" onkeyup="this.dataset.up = event.key">');
+
+  let socket: import('playwright-core').WebSocketRoute;
+  await dashboardPage.routeWebSocket('**/ws', ws => {
+    socket = ws.connectToServer();
+  });
+  const { dashboard } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.keyboard.down('Control');
+  await expect(page.locator('input')).toHaveAttribute('data-down', 'Control');
+  await socket!.close();
+  await expect(page.locator('input')).toHaveAttribute('data-up', 'Control');
+  await page.keyboard.press('a');
+  await expect(page.locator('input')).toHaveValue('a');
 });
 
 test('save recording streams WebM bytes to the chosen file', async ({ cli, server, startDashboardServer }) => {

@@ -1,7 +1,7 @@
 ---
 name: playwright-cherry-pick
-description: Cherry-pick a commit or PR from main into a release branch (release-<version>) and retitle it as cherry-pick(#<pr>): <original title>. Use when asked to cherry-pick, backport, or port a change into a release.
-user_invocable: true
+description: "Cherry-pick a commit or PR from main into a release branch (release-<version>) and retitle it as cherry-pick(#<pr>): <original title>. Use when asked to cherry-pick, backport, or port a change into a release."
+user-invocable: true
 ---
 
 # Cherry-pick into a release branch

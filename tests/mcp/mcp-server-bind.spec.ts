@@ -16,9 +16,10 @@
 
 import { test, expect } from './cli-fixtures';
 
-test('browser started by MCP is bound to server registry', async ({ startClient, cli, cliEnv, server }) => {
+test('browser started by MCP with --bind is bound to server registry', async ({ startClient, cli, cliEnv, server }) => {
   const { client } = await startClient({
     clientName: 'My Agent',
+    args: ['--bind'],
     env: cliEnv,
   });
   await client.callTool({
@@ -27,5 +28,35 @@ test('browser started by MCP is bound to server registry', async ({ startClient,
   });
 
   const { output } = await cli('list', '--all');
-  expect(output).toContain('My Agent');
+  expect(output).toContain('browser "My Agent"');
+});
+
+test('--bind=name binds the browser under the name', async ({ startClient, cli, cliEnv, server }) => {
+  const { client } = await startClient({
+    clientName: 'My Agent',
+    args: ['--bind=my-browser'],
+    env: cliEnv,
+  });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+
+  const { output } = await cli('list', '--all');
+  expect(output).toContain('browser "my-browser"');
+});
+
+test('browser.bind in the config binds the browser', async ({ startClient, cli, cliEnv, server }) => {
+  const { client } = await startClient({
+    clientName: 'My Agent',
+    config: { browser: { bind: 'my-browser' } },
+    env: cliEnv,
+  });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+
+  const { output } = await cli('list', '--all');
+  expect(output).toContain('browser "my-browser"');
 });

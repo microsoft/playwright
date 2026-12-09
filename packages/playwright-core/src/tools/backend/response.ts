@@ -223,8 +223,9 @@ export class Response {
     const imageResponses = this._context.config.imageResponses ?? 'allow';
     const images: ImageContent[] = imageResponses === 'omit' ? [] : this._imageResults.map(imageResult => ({ type: 'image', data: imageResult.data.toString('base64'), mimeType: `image/${imageResult.imageType}` }));
     const imagesOnly = imageResponses === 'only' && images.length > 0 && !isError;
+    const text = sanitizeUnicode(this._context.redactSecrets(serializedText));
     const content: (TextContent | ImageContent)[] = imagesOnly ? images : [
-      { type: 'text', text: sanitizeUnicode(this._context.redactSecrets(serializedText)) },
+      { type: 'text', text: this._context.config.skillMode ? terminalSafeText(text, this._json) : text },
       ...images,
     ];
 
@@ -294,6 +295,8 @@ export class Response {
     const logRelativeTo = this._context.config.filePaths === 'absolute' ? undefined : this._clientWorkspace;
     const tabSnapshot = this._context.currentTab() ? await this._context.currentTabOrDie().captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP) : undefined;
     const tabHeaders = await Promise.all(this._context.tabs().map(tab => tab.headerSnapshot()));
+    const extensionDetachHint = `Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`;
+    let needsExtensionDetachHint = !!this._context.config.extension;
     if (this._includeSnapshot !== 'none' || tabHeaders.some(header => header.changed)) {
       if (tabHeaders.length !== 1)
         addSection('Open tabs', renderTabsMarkdown(tabHeaders));
@@ -302,8 +305,9 @@ export class Response {
         addSection('Page', renderTabMarkdown(currentTab));
       } else if (this._includeSnapshot !== 'none' && !this._errors.length) {
         const error = ['No open tabs. The page was closed before a snapshot could be captured.'];
-        if (this._context.config.extension)
-          error.push(`Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`);
+        if (needsExtensionDetachHint)
+          error.push(extensionDetachHint);
+        needsExtensionDetachHint = false;
         addSection('Error', error);
       }
     }
@@ -336,6 +340,12 @@ export class Response {
 
     // Handle tab log
     const text: string[] = [];
+    // Without this note, the client does not know that the tab in this response is not the tab that it had before.
+    const closedCurrentTabUrls = this._context.takeClosedCurrentTabUrls();
+    for (const url of closedCurrentTabUrls)
+      text.push(`- Current tab was closed: ${url}`);
+    if (closedCurrentTabUrls.length && needsExtensionDetachHint)
+      text.push(`- ${extensionDetachHint}`);
     if (tabSnapshot?.consoleLink)
       text.push(`- New console entries: ${tabSnapshot.consoleLink}`);
     if (tabSnapshot?.events.filter(event => event.type !== 'request').length) {
@@ -399,6 +409,17 @@ export function renderTabsMarkdown(tabs: TabHeader[]): string[] {
  */
 function sanitizeUnicode(text: string): string {
   return text.toWellFormed?.() ?? text;
+}
+
+// The CLI prints the text to a terminal, where page-controlled escape sequences could set the title, write the clipboard or fake the output.
+export function terminalSafeText(text: string, json: boolean): string {
+  // JSON.stringify escapes C0 control characters, but not DEL and C1.
+  if (json)
+    return text.replace(/[\x7f-\x9f]/g, c => '\\u00' + c.charCodeAt(0).toString(16));
+  return text
+      .replace(/\x1b\[[\x20-\x3f]*[\x40-\x7e]/g, '')
+      .replace(/\x1b\][^\x07\x1b\r\n]*(?:\x07|\x1b\\)/g, '')
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '');
 }
 
 async function listFilesRecursive(dir: string): Promise<{ path: string, size: number, mtimeMs: number }[]> {

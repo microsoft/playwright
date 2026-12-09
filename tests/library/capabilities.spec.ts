@@ -279,6 +279,7 @@ it('CA-020 requestFullscreen', { annotation: { type: 'issue', description: 'http
     page.evaluate(url => window.open(url, 'popup', 'popup'), server.EMPTY_PAGE),
   ]);
   await popup.waitForLoadState();
+  await popup.mouse.click(10, 10);
   await popup.evaluate(() => {
     document.addEventListener('keydown', event => {
       if (event.key === 'f')

@@ -1502,8 +1502,12 @@ export type BrowserContextGrantPermissionsOptions = {
   origin?: string,
 };
 export type BrowserContextGrantPermissionsResult = void;
-export type BrowserContextNewPageParams = {};
-export type BrowserContextNewPageOptions = {};
+export type BrowserContextNewPageParams = {
+  background?: boolean,
+};
+export type BrowserContextNewPageOptions = {
+  background?: boolean,
+};
 export type BrowserContextNewPageResult = {
   page: PageChannel,
 };
@@ -2061,6 +2065,8 @@ export type BrowserTypeConnectOverCDPParams = {
   maxPageAttachTime?: number,
   artifactsDir?: string,
   transport?: Binary,
+  selectorEngines?: SelectorEngine[],
+  testIdAttributeName?: string,
 };
 export type BrowserTypeConnectOverCDPOptions = {
   endpointURL?: string,
@@ -2072,6 +2078,8 @@ export type BrowserTypeConnectOverCDPOptions = {
   maxPageAttachTime?: number,
   artifactsDir?: string,
   transport?: Binary,
+  selectorEngines?: SelectorEngine[],
+  testIdAttributeName?: string,
 };
 export type BrowserTypeConnectOverCDPResult = {
   browser: BrowserChannel,
@@ -4638,6 +4646,7 @@ export type PageScreencastStartParams = {
   fps?: number,
   sendFrames?: boolean,
   record?: boolean,
+  format?: 'webm' | 'mp4',
 };
 export type PageScreencastStartOptions = {
   size?: {
@@ -4648,6 +4657,7 @@ export type PageScreencastStartOptions = {
   fps?: number,
   sendFrames?: boolean,
   record?: boolean,
+  format?: 'webm' | 'mp4',
 };
 export type PageScreencastStartResult = {
   artifact?: ArtifactChannel,

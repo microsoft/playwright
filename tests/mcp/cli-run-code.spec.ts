@@ -87,3 +87,11 @@ test('run-code reports route handler exception', async ({ cli, server }) => {
   const { output: gotoOutput } = await cli('goto', server.PREFIX + '/next');
   expect(gotoOutput).toContain('Page Title: Next');
 });
+
+test('run-code error strips terminal escape sequences', async ({ cli, server }) => {
+  await cli('open', server.PREFIX);
+  const { output } = await cli('run-code', `async page => {
+    throw new Error(await page.evaluate(() => String.fromCharCode(27) + '[31mBOOM' + String.fromCharCode(27) + '[0m'));
+  }`);
+  expect(output).toContain('### Error\nError: BOOM');
+});

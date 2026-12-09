@@ -41,7 +41,7 @@ const { _electron: electron } = require('playwright');
 ```
 
 **Supported Electron versions are:**
-* v21+
+* v32+
 
 **Known issues:**
 

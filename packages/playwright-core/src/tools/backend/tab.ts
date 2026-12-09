@@ -103,9 +103,15 @@ export type HttpRequestEntry = {
 
 export type NetworkEntry = HttpRequestEntry | WebSocketEntry;
 
+type ServiceWorkerMessageEntry = {
+  index: number;
+  message: ConsoleMessage;
+};
+
 // Avoid unbounded memory growth.
 const kMaxEarlierNavigationRequests = 200;
 const kMaxWebSocketFrames = 200;
+const kMaxServiceWorkerMessages = 200;
 
 
 export type TabHeader = {
@@ -136,6 +142,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _requests: NetworkEntry[] = [];
   private _lastRequestIndex = 0;
   private _navigationRequestIndex = 0;
+  private _serviceWorkerMessages: ServiceWorkerMessageEntry[] = [];
+  private _lastServiceWorkerMessageIndex = 0;
+  private _navigationServiceWorkerMessageIndex = 0;
   private _mainDocumentStatus: { status: number, statusText: string } | undefined;
   private _onPageClose: (tab: Tab) => void;
   crashed = false;
@@ -158,7 +167,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._onPageClose = onPageClose;
     const p = page;
     this._disposables = [
-      eventsHelper.addEventListener(p, 'console', event => this._handleConsoleMessage(messageToConsoleMessage(event))),
+      eventsHelper.addEventListener(p, 'console', (message: playwright.ConsoleMessage) => this._handlePageConsoleMessage(message)),
       eventsHelper.addEventListener(p, 'pageerror', error => this._handleConsoleMessage(pageErrorToConsoleMessage(error))),
       eventsHelper.addEventListener(p, 'error', error => this.logError(error)),
       eventsHelper.addEventListener(p, 'request', request => this._handleRequest(request)),
@@ -284,6 +293,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._webmcpTools = undefined;
     this._downloads.length = 0;
     this._markRequestsNavigation();
+    this._navigationServiceWorkerMessageIndex = this._lastServiceWorkerMessageIndex;
     this._mainDocumentStatus = undefined;
     this._recentEventEntries.length = 0;
     this._resetLogs();
@@ -356,7 +366,32 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._navigationRequestIndex = this._lastRequestIndex;
   }
 
+  // The client sends service worker console messages to the pages under the worker script directory. Requests follow the same rule.
+  addServiceWorkerRequest(request: playwright.Request) {
+    if (this.page.url().startsWith(new URL('.', request.serviceWorker()!.url()).href))
+      this._addRequest(request);
+  }
+
+  private _handlePageConsoleMessage(message: playwright.ConsoleMessage) {
+    const consoleMessage = messageToConsoleMessage(message);
+    // page.consoleMessages() does not keep service worker messages.
+    if (!message.page()) {
+      this._serviceWorkerMessages.push({ index: ++this._lastServiceWorkerMessageIndex, message: consoleMessage });
+      if (this._serviceWorkerMessages.length > kMaxServiceWorkerMessages)
+        this._serviceWorkerMessages.shift();
+    }
+    this._handleConsoleMessage(consoleMessage);
+  }
+
+  private _serviceWorkerConsoleMessages(all?: boolean): ConsoleMessage[] {
+    return this._serviceWorkerMessages
+        .filter(entry => all || entry.index > this._navigationServiceWorkerMessageIndex)
+        .map(entry => entry.message);
+  }
+
   private _handleRequest(request: playwright.Request) {
+    if (request.isNavigationRequest() && request.frame() === this.page.mainFrame() && !request.redirectedFrom())
+      this._navigationServiceWorkerMessageIndex = this._lastServiceWorkerMessageIndex;
     this._addRequest(request);
     // TODO: request start time is not available for fetch() before the
     // response is received, so we use Date.now() as a fallback.
@@ -411,7 +446,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     let title: string | undefined;
     let consoleCounts = { total: 0, errors: 0, warnings: 0 };
     if (!this.crashed) {
-      await this._raceAgainstModalStates(async () => {
+      await this.raceAgainstModalStates(async () => {
         title = await this.page.title();
       });
       consoleCounts = await this.consoleMessageCount();
@@ -464,7 +499,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
     let modalStates: ModalState[];
     try {
-      modalStates = await this._raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstModalStates(async () => {
         await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
       });
       abortDownloadEvent();
@@ -490,21 +525,21 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async reload() {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(async () => {
+    await this.raceAgainstModalStates(async () => {
       await this.page.reload(this.navigationTimeoutOptions);
     });
   }
 
   async goBack() {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(async () => {
+    await this.raceAgainstModalStates(async () => {
       await this.page.goBack({ waitUntil: 'commit', ...this.navigationTimeoutOptions });
     });
   }
 
   async goForward() {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(async () => {
+    await this.raceAgainstModalStates(async () => {
       await this.page.goForward({ waitUntil: 'commit', ...this.navigationTimeoutOptions });
     });
   }
@@ -513,15 +548,15 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async consoleMessageCount(all?: boolean): Promise<{ total: number, errors: number, warnings: number }> {
     await this._initializedPromise;
     const filter = all ? 'all' : 'since-navigation';
-    const messages = await this.page.consoleMessages({ filter });
+    const messages = [...(await this.page.consoleMessages({ filter })).map(message => message.type()), ...this._serviceWorkerConsoleMessages(all).map(message => message.type)];
     const pageErrors = await this.page.pageErrors({ filter });
     const eventHandlerErrors = this._eventHandlerErrors;
     let errors = pageErrors.length + eventHandlerErrors.length;
     let warnings = 0;
-    for (const message of messages) {
-      if (message.type() === 'error')
+    for (const type of messages) {
+      if (type === 'error')
         errors++;
-      else if (message.type() === 'warning')
+      else if (type === 'warning')
         warnings++;
     }
     return { total: messages.length + pageErrors.length + eventHandlerErrors.length, errors, warnings };
@@ -529,13 +564,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async consoleMessages(level: ConsoleMessageLevel, all?: boolean): Promise<ConsoleMessage[]> {
     await this._initializedPromise;
-    const result: ConsoleMessage[] = [];
-    const messages = await this.page.consoleMessages({ filter: all ? 'all' : 'since-navigation' });
-    for (const message of messages) {
-      const cm = messageToConsoleMessage(message);
-      if (shouldIncludeMessage(level, cm.type))
-        result.push(cm);
-    }
+    const messages = (await this.page.consoleMessages({ filter: all ? 'all' : 'since-navigation' })).map(messageToConsoleMessage);
+    const result = [...messages, ...this._serviceWorkerConsoleMessages(all)]
+        .sort((a, b) => a.timestamp - b.timestamp)
+        .filter(message => shouldIncludeMessage(level, message.type));
     if (shouldIncludeMessage(level, 'error')) {
       const errors = await this.page.pageErrors({ filter: all ? 'all' : 'since-navigation' });
       for (const error of errors)
@@ -548,6 +580,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async clearConsoleMessages() {
     await this._initializedPromise;
     this._eventHandlerErrors.length = 0;
+    this._serviceWorkerMessages.length = 0;
     await Promise.all([
       this.page.clearConsoleMessages(),
       this.page.clearPageErrors()
@@ -582,7 +615,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     let tabSnapshot: TabSnapshot | undefined;
     let modalStates: ModalState[] = [];
     if (ariaFormat !== 'none') {
-      modalStates = await this._raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstModalStates(async () => {
         if (ariaFormat === 'json') {
           const ariaSnapshotJSON = root
             ? await root.ariaSnapshotJSON({ mode: 'ai', depth, boxes })
@@ -626,7 +659,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       events: [],
     };
     if (webmcpPromise)
-      await this._raceAgainstModalStates(() => webmcpPromise);
+      await this.raceAgainstModalStates(() => webmcpPromise);
     return result;
   }
 
@@ -652,10 +685,13 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return this._modalStates.some(state => state.type === 'dialog');
   }
 
-  private async _raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
+  async raceAgainstModalStates(action: () => Promise<void>): Promise<ModalState[]> {
     if (this.modalStates().length)
       return this.modalStates();
+    return await this.raceAgainstNewModalState(action);
+  }
 
+  async raceAgainstNewModalState(action: () => Promise<void>): Promise<ModalState[]> {
     const promise = new ManualPromise<ModalState[]>();
     const listener = (modalState: ModalState) => promise.resolve([modalState]);
     this.once(TabEvents.modalState, listener);
@@ -669,7 +705,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async waitForCompletion(callback: () => Promise<void>) {
     await this._initializedPromise;
-    await this._raceAgainstModalStates(() => waitForCompletion(this, callback));
+    await waitForCompletion(this, callback);
   }
 
   async targetLocator(params: { element?: string, target: string }): Promise<{ locator: playwright.Locator, resolved: string, selector: string }> {

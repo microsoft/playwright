@@ -30,6 +30,9 @@ const _licenseCache = new Map();
  * @returns {string}
  */
 function normalizeRepositoryUrlToGitHub(pkg) {
+  // This package omits the repository field from its published metadata.
+  if (!pkg.repository && pkg.name === '@isaacs/nonrecursive-glob-match')
+    return 'https://github.com/isaacs/nonrecursive-glob-match';
   let url = typeof pkg.repository === 'object' ? pkg.repository.url : pkg.repository;
   if (typeof url !== 'string')
     throw new Error(`Malformed repository for ${pkg.name}@${pkg.version}: ${JSON.stringify(pkg.repository)}`);

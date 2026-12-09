@@ -108,6 +108,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO` | Route | `page/{page-route, page-request-continue, page-request-fulfill, page-request-fallback, page-request-intercept, page-request-gc, interception}`<br>`library/{browsercontext-route, unroute-behavior}` |
 | `SC` | Screencast | `library/{screencast, screencast-actions, screencast-overlay}` |
 | `SE` | Selectors | `page/{selectors-css, selectors-text, selectors-role, selectors-get-by, selectors-frame, selectors-misc, selectors-register}`<br>`library/selectors-register` |
+| `SF` | Serialized filesystem | `library/unit/serialized-fs` |
 | `SI` | Signals | `library/signals` |
 | `SL` | Slow motion | `library/slowmo` |
 | `SM` | Strict mode | `page/page-strict`<br>`library/browsercontext-strict` |
@@ -307,6 +308,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-169` | `library/role-utils.spec.ts` | should ignore invalid aria-labelledby |
 | `AR-170` | `library/role-utils.spec.ts` | should support search element |
 | `AR-171` | `page/page-aria-snapshot.spec.ts` | should include inert elements and elements outside of a modal dialog |
+| `AR-172` | `library/role-utils.spec.ts` | option and optgroup should use label attribute |
+| `AR-173` | `page/page-aria-snapshot.spec.ts` | should snapshot option and optgroup with label attribute |
+| `AR-174` | `page/page-aria-snapshot-ai.spec.ts` | should shorten links without changing their targets in ai mode |
 
 ### AT — Add script and style tags
 
@@ -478,6 +482,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC-082` | `library/browsercontext-reuse.spec.ts` | reuse {launch, connect} › should work with routeWebSocket *(2 copies)* |
 | `BC-083` | `library/browsercontext-reuse.spec.ts` | reuse {launch, connect} › should update viewport and media *(2 copies)* |
 | `BC-084` | `library/browsercontext-basic.spec.ts` | should locate only visible elements when configured |
+| `BC-089` | `library/browsercontext-pages.spec.ts` | should click in a page opened in the background |
 
 ### BP — Browsers path
 
@@ -608,6 +613,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-103` | `library/browsertype-launch-selenium.spec.ts` | selenium grid 3.141.59 standalone chromium through run-driver |
 | `BT-104` | `library/browsertype-launch-server.spec.ts` | launch server › should handle timeout |
 | `BT-105` | `library/browsertype-connect.spec.ts` | run-server should exit when stdin closes |
+| `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
+| `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept only the Host headers from allowedHosts |
+| `BT-108` | `library/browsertype-connect.spec.ts` | run-server should accept only the Host headers from --allowed-hosts |
 
 ### BU — Before unload
 
@@ -680,8 +688,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-012` | `library/client-certificates.spec.ts` | fetch › should work in the browser with request interception |
 | `CC-013` | `library/client-certificates.spec.ts` | browser › validate input |
 | `CC-014` | `library/client-certificates.spec.ts` | browser › should keep supporting http |
-| `CC-015` | `library/client-certificates.spec.ts` | browser › should pass through to non-matching origin with self-signed cert |
-| `CC-016` | `library/client-certificates.spec.ts` | browser › should not intercept TLS for origins without a client certificate |
+| `CC-015` | `library/client-certificates.spec.ts` | browser › should load non-matching origin with self-signed cert when ignoreHTTPSErrors is set |
 | `CC-017` | `library/client-certificates.spec.ts` | browser › should fail with no client certificates |
 | `CC-018` | `library/client-certificates.spec.ts` | browser › should fail with self-signed client certificates |
 | `CC-019` | `library/client-certificates.spec.ts` | browser › should complete browser TLS handshake when server rejects client certificate after it |
@@ -707,6 +714,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-039` | `library/client-certificates.spec.ts` | browser › should handle rejected certificate in handshake with HTTP/2 |
 | `CC-040` | `library/client-certificates.spec.ts` | browser › persistentContext › validate input |
 | `CC-041` | `library/client-certificates.spec.ts` | browser › persistentContext › should pass with matching certificates |
+| `CC-042` | `library/client-certificates.spec.ts` | browser › should reject self-signed cert of non-matching origin by default |
+| `CC-043` | `library/client-certificates.spec.ts` | browser › should reject request to server with self-signed cert by default |
 
 ### CD — CDP
 
@@ -768,6 +777,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CD-054` | `library/chromium/connect-over-cdp.spec.ts` | should not wait for a busy page longer than maxPageAttachTime |
 | `CD-055` | `library/chromium/connect-over-cdp.spec.ts` | should work with registered selector engines |
 | `CD-056` | `library/chromium/connect-over-cdp.spec.ts` | should respect the test id attribute in strict mode errors |
+| `CD-057` | `library/chromium/connect-over-cdp.spec.ts` | should connect to an existing page that activated a prerender |
+| `CD-058` | `library/chromium/connect-over-cdp.spec.ts` | should click in a background page with noDefaults |
 
 ### CF — Code frame
 
@@ -1230,6 +1241,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CK-219` | `library/unit/clock.spec.ts` | works with slow setTimeout in busy embedder when not paused |
 | `CK-220` | `library/page-clock.spec.ts` | while on pause › should keep timers scheduled during load pending when paused |
 | `CK-221` | `library/unit/clock.spec.ts` | runFor › should wait for an in-progress timer after replay pauses the clock |
+| `CK-222` | `library/unit/clock.spec.ts` | stubTimers › should keep EventTarget methods on performance |
 
 ### CL — Click
 
@@ -1355,6 +1367,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CL-120` | `page/page-click-timeout-4.spec.ts` | should timeout waiting for stable position |
 | `CL-121` | `page/page-click-timeout-4.spec.ts` | should click for the second time after first timeout |
 | `CL-122` | `page/page-click-timeout-4.spec.ts` | should fail to click the button behind a large header after scrolling around |
+| `CL-123` | `page/page-click.spec.ts` | should click an inline element when its first child is visually hidden |
 
 ### CM — Console messages
 
@@ -1506,6 +1519,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CR-042` | `library/chromium/bfcache.spec.ts` | bindings should work after restoring from bfcache |
 | `CR-045` | `library/chromium/disable-web-security.spec.ts` | test utility world in popup w/ --disable-web-security |
 | `CR-046` | `library/chromium/disable-web-security.spec.ts` | test init script w/ --disable-web-security |
+| `CR-047` | `library/chromium/chromium.spec.ts` | should open a page in the background |
+| `CR-048` | `library/chromium/chromium.spec.ts` | should emit console messages from service worker with a page listener only |
 
 ### CS — CSP
 
@@ -1876,6 +1891,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EF-026` | `library/browsercontext-expose-function.spec.ts` | should be callable from-inside addInitScript |
 | `EF-027` | `library/browsercontext-expose-function.spec.ts` | should work with CSP |
 | `EF-028` | `library/browsercontext-expose-function.spec.ts` | should call binding from pagehide handler when navigating away |
+| `EF-029` | `page/page-expose-function.spec.ts` | should not crash when the page closes during exposeBinding |
 
 ### EH — ElementHandle
 
@@ -2247,6 +2263,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EV-135` | `page/page-evaluate-no-stall.spec.ts` | should work |
 | `EV-136` | `page/page-evaluate-no-stall.spec.ts` | should throw while pending navigation |
 | `EV-137` | `page/page-evaluate-no-stall.spec.ts` | should throw when no main execution context |
+| `EV-138` | `page/page-evaluate.spec.ts` | should pass a deeply nested argument |
 
 ### EX — Expect
 
@@ -2580,6 +2597,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-326` | `page/expect-with-snapshot.spec.ts` | matchers that should not include an aria snapshot › toMatchAriaSnapshot failure has no extra aria snapshot |
 | `EX-327` | `page/matchers.misc.spec.ts` | should outlive frame navigation |
 | `EX-328` | `page/matchers.misc.spec.ts` | should print no-locator-resolved error when locator matcher did not resolve to any element |
+| `EX-329` | `page/expect-to-have-text.spec.ts` | not.toHaveText › should preserve received text when negated normalized matches fail |
 
 ### FA — Favicon
 
@@ -3167,6 +3185,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-112` | `library/har-websocket.spec.ts` | should respect PLAYWRIGHT\_HAR\_NO\_WEBSOCKET\_FRAMES |
 | `HA-113` | `library/har.spec.ts` | should store binary content with a textual mime type as base64 |
 | `HA-114` | `library/browsercontext-har.spec.ts` | should reject a malformed har.zip |
+| `HA-115` | `library/har.spec.ts` | tracing.startHar › should wait for response bodies added while flushing |
 
 ### HE — Headful
 
@@ -3877,6 +3896,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NA-095` | `library/browsercontext-base-url.spec.ts` | should be able to match a URL relative to its given URL with urlMatcher |
 | `NA-096` | `library/browsercontext-base-url.spec.ts` | should not construct a new URL with baseURL when a glob was used |
 | `NA-097` | `page/page-goto.spec.ts` | should navigate while a new service worker takes over |
+| `NA-098` | `page/page-goto.spec.ts` | should work with redirect chain through visited sites |
+| `NA-099` | `page/page-goto.spec.ts` | should fail request of a canceled cross-process navigation |
+| `NA-100` | `page/page-goto.spec.ts` | should report cross-process redirect chain back to the initial site |
+| `NA-101` | `page/page-goto.spec.ts` | should report cross-process redirect chain through visited {sites, sites with route} *(2 copies)* |
 
 ### NE — Network
 
@@ -4027,6 +4050,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NE-143` | `page/page-event-network.spec.ts` | should resolve responses after a same-process navigation |
 | `NE-144` | `library/browsercontext-network-event.spec.ts` | should not wait for navigation after background cache revalidation |
 | `NE-145` | `page/page-network-response.spec.ts` | should return source for a module script loaded from cache |
+| `NE-146` | `page/page-network-request.spec.ts` | should report cookie header when a route that does not match is registered |
 
 ### OO — OOPIF
 
@@ -4061,6 +4085,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `OO-027` | `library/chromium/oopif.spec.ts` | should navigate a local frame to oopif with frame.goto |
 | `OO-028` | `library/chromium/oopif.spec.ts` | should allow to re-connect to OOPIFs with CDP when iframes were there already |
 | `OO-029` | `library/chromium/oopif.spec.ts` | should report the whole frame tree when connecting over CDP to nested OOPIFs |
+| `OO-030` | `library/chromium/oopif.spec.ts` | should detach an oopif that was removed right after it went cross-process |
 
 ### PA — Page
 
@@ -4599,6 +4624,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SC-036` | `library/screencast-overlay.spec.ts` | should allow styles in overlay html |
 | `SC-037` | `library/screencast-overlay.spec.ts` | should show overlay above {dialog, popover} opened before it *(2 copies)* |
 | `SC-038` | `library/screencast-overlay.spec.ts` | should keep overlay above {dialog, popover} opened after it *(2 copies)* |
+| `SC-039` | `library/screencast.spec.ts` | start should record mp4 video in Chromium |
+| `SC-040` | `library/screencast.spec.ts` | start should record a page opened in the background |
 
 ### SE — Selectors
 
@@ -4766,6 +4793,12 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SE-165` | `library/selectors-register.spec.ts` | should throw "already registered" error when registering |
 | `SE-166` | `library/selectors-register.spec.ts` | should not rely on engines working from the root |
 | `SE-167` | `library/selectors-register.spec.ts` | should throw a nice error if the selector returns a bad value |
+
+### SF — Serialized filesystem
+
+| ID | File | Title |
+|---|---|---|
+| `SF-001` | `library/unit/serialized-fs.spec.ts` | should skip only existing files |
 
 ### SI — Signals
 
@@ -5044,6 +5077,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-030` | `page/page-localstorage.spec.ts` | localStorage and sessionStorage are independent |
 | `ST-031` | `page/page-localstorage.spec.ts` | storage methods are scoped to the current origin |
 | `ST-032` | `page/page-cache-storage.spec.ts` | CacheStorage entry should survive page.reload() |
+| `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
 
 ### TA — Tap
 
@@ -5261,6 +5295,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `TV-135` | `library/snapshot-renderer.spec.ts` | stripAnsiEscapes handles common ANSI sequences after fix |
 | `TV-136` | `library/snapshot-renderer.spec.ts` | snapshot renderer selects the nearest out-of-order screencast frame |
 | `TV-137` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes declarative shadow roots |
+| `TV-138` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes link resource hints |
+| `TV-139` | `library/trace-viewer.spec.ts` | should not render link resource hints |
 
 ### TZ — Timezone
 

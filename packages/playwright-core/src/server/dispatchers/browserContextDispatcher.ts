@@ -29,7 +29,7 @@ import { FrameDispatcher } from './frameDispatcher';
 import { APIRequestContextDispatcher, RequestDispatcher, ResponseDispatcher, RouteDispatcher, parseClearCookiesParams } from './networkDispatchers';
 import { BindingCallDispatcher, PageDispatcher, WorkerDispatcher } from './pageDispatcher';
 import { CRBrowser, CRBrowserContext } from '../chromium/crBrowser';
-import { serializeError } from '../errors';
+import { serializeError, TargetClosedError } from '../errors';
 import { DisposableDispatcher } from './disposableDispatcher';
 import { TracingDispatcher } from './tracingDispatcher';
 import { WebSocketRouteDispatcher } from './webSocketRouteDispatcher';
@@ -43,7 +43,7 @@ import type { ConsoleMessage } from '../console';
 import type { Dialog } from '../dialog';
 import type { Request, Response, RouteHandler } from '../network';
 import type { InitScript, Page, PageError } from '../page';
-import type { Disposable } from '../disposable';
+import type { Disposable, DisposableObject } from '../disposable';
 import type { DispatcherScope } from './dispatcher';
 import type * as channels from '../channels';
 import type { Progress } from '../progress';
@@ -124,7 +124,9 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     this.addObjectListener(BrowserContext.Events.Console, (message: ConsoleMessage) => {
       const pageDispatcher = PageDispatcher.fromNullable(this, message.page());
       const workerDispatcher = WorkerDispatcher.fromNullable(this, message.worker());
-      if (this._shouldDispatchEvent(message.page(), 'console') || workerDispatcher?._subscriptions.has('console')) {
+      // The client decides which pages get a message, for example the pages in the scope of a service worker. So a listener on any page counts.
+      const hasPageListener = this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('console'));
+      if (this._subscriptions.has('console') || hasPageListener || workerDispatcher?._subscriptions.has('console')) {
         this._dispatchEvent('console', {
           page: pageDispatcher,
           worker: workerDispatcher,
@@ -256,12 +258,11 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
       this._dispatchEvent('bindingCall', { binding });
       return binding.promise();
     }, undefined, params.noGlobal);
-    this._disposables.push(binding);
-    return { disposable: new DisposableDispatcher(this, binding) };
+    return { disposable: this._registerDisposable(binding) };
   }
 
   async newPage(params: channels.BrowserContextNewPageParams, progress: Progress): Promise<channels.BrowserContextNewPageResult> {
-    return { page: PageDispatcher.from(this, await this._context.newPage(progress)) };
+    return { page: PageDispatcher.from(this, await this._context.newPage(progress, { background: params.background })) };
   }
 
   async cookies(params: channels.BrowserContextCookiesParams, progress: Progress): Promise<channels.BrowserContextCookiesResult> {
@@ -308,8 +309,18 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
 
   async addInitScript(params: channels.BrowserContextAddInitScriptParams, progress: Progress): Promise<channels.BrowserContextAddInitScriptResult> {
     const initScript = await this._context.addInitScript(progress, params.source);
-    this._disposables.push(initScript);
-    return { disposable: new DisposableDispatcher(this, initScript) };
+    return { disposable: this._registerDisposable(initScript) };
+  }
+
+  private _registerDisposable(disposable: DisposableObject): DisposableDispatcher {
+    // The context can close, or the client can disconnect, while the call is in progress.
+    // The client does not have this context anymore, so it cannot receive a new child object.
+    if (this._disposed) {
+      disposable.dispose().catch(() => {});
+      throw new TargetClosedError(this._context.closeReason());
+    }
+    this._disposables.push(disposable);
+    return new DisposableDispatcher(this, disposable);
   }
 
   async setNetworkInterceptionPatterns(params: channels.BrowserContextSetNetworkInterceptionPatternsParams, progress: Progress): Promise<void> {

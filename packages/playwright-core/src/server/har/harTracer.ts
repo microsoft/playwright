@@ -160,12 +160,12 @@ export class HarTracer {
       };
       (pageEntry as any)[startedDateSymbol] = date;
 
-      page.mainFrame().on(Frame.Events.AddLifecycle, (event: LifecycleEvent) => {
+      this._eventListeners.push(eventsHelper.addEventListener(page.mainFrame(), Frame.Events.AddLifecycle, (event: LifecycleEvent) => {
         if (event === 'load')
           this._onLoad(page, pageEntry!);
         if (event === 'domcontentloaded')
           this._onDOMContentLoaded(page, pageEntry!);
-      });
+      }));
 
       (page as any)[this._pageEntrySymbol] = pageEntry;
       this._pageEntries.push(pageEntry);
@@ -654,7 +654,8 @@ export class HarTracer {
   }
 
   async flush() {
-    await Promise.all(this._barrierPromises);
+    while (this._barrierPromises.size)
+      await Promise.all(this._barrierPromises);
   }
 
   stop() {
@@ -689,6 +690,8 @@ export class HarTracer {
           pageEntry.pageTimings.onLoad = -1;
       }
     }
+    for (const page of context?.pages() || [])
+      delete (page as any)[this._pageEntrySymbol];
     this._pageEntries = [];
     return log;
   }

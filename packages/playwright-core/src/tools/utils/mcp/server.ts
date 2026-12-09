@@ -143,7 +143,12 @@ const initializeServer = async (server: ServerType, factory: ServerBackendFactor
   };
 
   const backend = await factory.create(clientInfo);
-  await backend.initialize?.(clientInfo);
+  try {
+    await backend.initialize?.(clientInfo);
+  } catch (error) {
+    await backend.dispose?.().catch(serverDebug);
+    throw error;
+  }
   return backend;
 };
 

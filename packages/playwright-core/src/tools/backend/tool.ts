@@ -64,7 +64,7 @@ export type TabTool<Input extends z.Schema = z.Schema> = {
   skillOnly?: boolean;
   schema: ToolSchema<Input>;
   clearsModalState?: ModalState['type'];
-  handle: (tab: Tab, params: z.output<Input>, response: Response, signal?: AbortSignal) => Promise<void>;
+  handle: (tab: Tab, params: z.output<Input>, response: Response, signal: AbortSignal) => Promise<void>;
 };
 
 export function defineTabTool<Input extends z.Schema>(tool: TabTool<Input>): Tool<Input> {
@@ -73,16 +73,24 @@ export function defineTabTool<Input extends z.Schema>(tool: TabTool<Input>): Too
     handle: async (context, params, response, signal) => {
       const tab = await context.ensureTab();
       const modalStates = tab.modalStates();
+      // A tool is blocked by the modal states that it does not clear. The dialog tool is
+      // the exception: an open dialog blocks the page, so it must be handled first.
+      const blockingStates = tool.clearsModalState === 'dialog' ? [] : modalStates.filter(state => state.type !== tool.clearsModalState);
       if (tool.clearsModalState && !modalStates.some(state => state.type === tool.clearsModalState)) {
         response.addError(context.config.skillMode
           ? `${response.commandName ?? 'This command'} requires an open ${tool.clearsModalState === 'dialog' ? 'dialog' : 'file chooser'}.`
           : `Error: The tool "${tool.schema.name}" can only be used when there is related modal state present.`);
-      } else if (!tool.clearsModalState && modalStates.length) {
+      } else if (blockingStates.length) {
         response.addError(context.config.skillMode
-          ? modalStates.map(state => `${response.commandName ?? 'This command'} is blocked by an open ${state.description}; run ${state.clearedBy.skill} first.`).join('\n')
+          ? blockingStates.map(state => `${response.commandName ?? 'This command'} is blocked by an open ${state.description}; run ${state.clearedBy.skill} first.`).join('\n')
           : `Error: Tool "${tool.schema.name}" does not handle the modal state.`);
       } else {
-        return tool.handle(tab, params, response, signal);
+        const controller = new AbortController();
+        const handlerSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+        // A tool that clears a modal state starts with one, so only a new one interrupts the handler.
+        await tab.raceAgainstNewModalState(() => tool.handle(tab, params, response, handlerSignal));
+        if (tab.modalStates().length)
+          controller.abort();
       }
     },
   };

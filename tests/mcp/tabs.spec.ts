@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { test, expect } from './fixtures';
+import { test, expect, parseResponse } from './fixtures';
 
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 
@@ -133,6 +133,32 @@ test('close tab', async ({ client }) => {
   })).toHaveResponse({
     result: `- 0: [](about:blank)
 - 1: (current) [Tab one](data:text/html,<title>Tab one</title><body>Body one</body>)`,
+    // The client closed the current tab itself, so the response has no note about it.
+    events: undefined,
+  });
+});
+
+test('report the current tab that the user closed', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44399' },
+}, async ({ startClient, cdpServer, server }) => {
+  const browserContext = await cdpServer.start();
+  const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.HELLO_WORLD } });
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'new', url: server.EMPTY_PAGE } });
+
+  // The user closes the current tab of the client.
+  await browserContext.pages().find(page => page.url() === server.EMPTY_PAGE)!.close();
+
+  // One response says that the current tab is gone.
+  await expect.poll(async () => {
+    const response = await client.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
+    return parseResponse(response).events;
+  }).toBe(`- Current tab was closed: ${server.EMPTY_PAGE}`);
+
+  // The client reads the other tab now, and the note does not come again.
+  expect(await client.callTool({ name: 'browser_tabs', arguments: { action: 'list' } })).toHaveResponse({
+    result: `- 0: (current) [Title](${server.HELLO_WORLD})`,
+    events: undefined,
   });
 });
 

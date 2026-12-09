@@ -294,6 +294,19 @@ CLI. See the following example:
 dotnet test -- Playwright.BrowserName=chromium Playwright.LaunchOptions.Headless=false Playwright.LaunchOptions.Channel=msedge
 ```
 
+A test class can have launch options of its own: override the `LaunchOptionsAsync` method of the base class. Each worker keeps one browser by default, and uses it again for the tests that have the same options. When a test needs a browser with other options, the worker first closes its browser, and then it launches a new one.
+
+If your tests use many different launch options and your computer has enough memory and CPU, set `MaxBrowsersPerWorker` to a larger value. Each worker then keeps that many browsers, and closes the one that it did not use for the longest time. The tests launch fewer browsers overall, and the run is faster:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <Playwright>
+    <MaxBrowsersPerWorker>4</MaxBrowsersPerWorker>
+  </Playwright>
+</RunSettings>
+```
+
 ## Retrying failed tests
 
 Playwright for .NET does not retry failed tests itself, use the retries of your test runner. NUnit and MSTest have an attribute that retries a single test, and [Microsoft.Testing.Platform](#retrying-with-microsofttestingplatform) can retry all failed tests of a run. Every attempt gets a new [BrowserContext] and [Page].
@@ -416,6 +429,55 @@ dotnet test --retry-failed-tests 2
 
 When you have enabled the [verbose API log](./debug.md#verbose-api-logs), via the `DEBUG` environment variable, you will see the messages in the standard error stream. Within Visual Studio, that will be the `Tests` pane of the `Output` window. It will also be displayed in the `Test Log` for each test.
 
+## Testing an ASP.NET Core app
+
+Playwright for .NET does not start your web app. To test an ASP.NET Core app, start it in the test process with [`WebApplicationFactory`](https://learn.microsoft.com/aspnet/core/test/integration-tests). By default, the factory uses an in-memory server that a browser cannot reach. Since ASP.NET Core 10, the `UseKestrel` method of the factory starts the app on a real port.
+
+In the test project, add the `Microsoft.AspNetCore.Mvc.Testing` package and a reference to the project of your app:
+
+```bash
+dotnet add package Microsoft.AspNetCore.Mvc.Testing
+dotnet add reference ../MyApp/MyApp.csproj
+```
+
+Add a class that starts the app one time for the test run, when the first test needs it:
+
+```csharp
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace PlaywrightTests;
+
+public static class TestApp
+{
+    private static readonly Lazy<WebApplicationFactory<Program>> _factory = new(() =>
+    {
+        var factory = new WebApplicationFactory<Program>();
+        // Port 0 selects a free port.
+        factory.UseKestrel(0);
+        factory.StartServer();
+        return factory;
+    });
+
+    public static string BaseURL => _factory.Value.ClientOptions.BaseAddress.ToString();
+}
+```
+
+Then use the address of the app as the `BaseURL` in the `ContextOptions` method of your test classes, see [above](#customizing-browsercontext-options):
+
+```csharp
+public override BrowserNewContextOptions ContextOptions()
+{
+    return new BrowserNewContextOptions()
+    {
+        BaseURL = TestApp.BaseURL,
+    };
+}
+```
+
+A test can now navigate with a relative URL, for example `await Page.GotoAsync("/login")`. The app runs in the test process and stops when the test run ends.
+
+To change the services or the configuration of the app for the tests, make a class that derives from `WebApplicationFactory<Program>` and override its `ConfigureWebHost` method.
+
 ## Using the .runsettings file
 
 When running tests from Visual Studio, you can take advantage of the `.runsettings` file. The following shows a reference of the supported values.
@@ -452,6 +514,7 @@ For example, to specify the number of workers you can use `NUnit.NumberOfTestWor
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
@@ -485,6 +548,7 @@ For example, to specify the number of workers, you can use `MSTest.Parallelize.W
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
@@ -516,6 +580,7 @@ For example, to specify the number of workers, you can use `xUnit.MaxParallelThr
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>
@@ -546,6 +611,7 @@ For example, to specify the number of workers, you can use `xUnit.MaxParallelThr
   <Playwright>
     <BrowserName>chromium</BrowserName>
     <ExpectTimeout>5000</ExpectTimeout>
+    <MaxBrowsersPerWorker>1</MaxBrowsersPerWorker>
     <LaunchOptions>
       <Headless>false</Headless>
       <Channel>msedge</Channel>

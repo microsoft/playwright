@@ -1,0 +1,11 @@
+<script>
+  console.log('page loaded');
+  const controlled = navigator.serviceWorker.controller ? Promise.resolve() : new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve));
+  navigator.serviceWorker.register('sw.js');
+
+  async function fetchData() {
+    await controlled;
+    const response = await fetch('data.json');
+    return await response.text();
+  }
+</script>

@@ -111,7 +111,9 @@ playwright-cli open https://example.com --profile=/path/to/profile
 
 Use `attach` to connect to a browser that is already running, instead of launching a new one.
 
-Before you attach, run `list --all` to know what you attach to:
+To connect to the default browser profile of the user, attach with `--extension=<channel>`. See [Attach via browser extension](#attach-via-browser-extension).
+
+To connect to a different profile, or to connect with remote debugging, run `list --all` first to know what you attach to:
 
 ```bash
 playwright-cli list --all
@@ -152,14 +154,24 @@ playwright-cli attach --cdp=http://localhost:9222
 
 ### Attach via browser extension
 
-Connect to the everyday browser profile of the user: their tabs, logins and cookies. A browser can have several profiles, and the Playwright Extension is installed separately in each profile. Use the URL of the profile from `list --all`. When there are several profiles, ask the user which one to use:
+Connect to the everyday browser profile of the user: their tabs, logins and cookies. Use `--extension=<channel>` to connect to the default profile of the browser:
 
 ```bash
-playwright-cli attach --cdp="extension://chrome/Default"
+# The default profile of Chrome
+playwright-cli attach --extension=chrome
+
+# The default profile of Microsoft Edge
+playwright-cli attach --extension=msedge
+```
+
+A browser can have several profiles, and the Playwright Extension is installed separately in each profile. To connect to a different profile, run `list --all` and use the command that it gives for that profile. The command has the URL of the profile, `extension://<channel>/<profile directory>`. When you do not know which profile to use, ask the user:
+
+```bash
+playwright-cli list --all
 playwright-cli attach --cdp="extension://msedge/Profile 1"
 ```
 
-Without the profile directory, `extension://chrome` connects to the `Default` profile. `--extension=chrome --profile-dir-name="Profile 1"` is a short form of `--cdp="extension://chrome/Profile 1"`.
+`--extension=chrome` is a short form of `--cdp="extension://chrome/Default"`.
 
 When the extension is not installed in that profile, `attach` fails with `Playwright Extension not found in "<profile path>"`. Use another profile from the list, or ask the user to install the extension.
 
@@ -168,7 +180,7 @@ The session controls only its own tabs: the tabs that the user picked on the con
 ```bash
 # The tab group has the title "finance" and the color blue.
 # Colors: blue, red, yellow, green, pink, purple, cyan, orange.
-playwright-cli attach --cdp="extension://msedge/Default" --session=finance --session-color=blue
+playwright-cli attach --extension=msedge --session=finance --session-color=blue
 
 # Each next command names the session
 playwright-cli -s=finance goto https://example.com

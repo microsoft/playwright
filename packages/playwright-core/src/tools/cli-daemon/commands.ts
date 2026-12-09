@@ -447,9 +447,10 @@ const evaluate = declareCommand({
   }),
   options: z.object({
     filename: z.string().optional().describe('Save evaluation result to a file instead of returning it in the response.'),
+    format: z.enum(['json', 'string', 'default']).optional().describe('Result format: json (JSON.stringify), string (String), or default (JSON for JSON-compatible values, JavaScript inspection otherwise).'),
   }),
   toolName: 'browser_evaluate',
-  toolParams: ({ func, target, filename }) => ({ function: func, filename, target }),
+  toolParams: ({ func, target, filename, format }) => ({ function: func, filename, target, format }),
 });
 
 const dialogAccept = declareCommand({
@@ -857,26 +858,36 @@ const sessionStorageClear = declareCommand({
 
 const routeMock = declareCommand({
   name: 'route',
-  description: 'Mock network requests matching a URL pattern',
+  description: 'Mock, abort or modify network requests matching a URL pattern',
   category: 'network',
   args: z.object({
     pattern: z.string().describe('URL pattern to match (e.g., "**/api/users")'),
   }),
   options: z.object({
+    ['resource-type']: z.string().optional().describe('Only handle requests of this resource type (e.g. fetch, xhr, image, script)'),
+    abort: z.union([z.boolean(), z.string()]).optional().describe('Abort matching requests, optionally with an error code (e.g. --abort=timedout)'),
     status: numberArg.optional().describe('HTTP status code (default: 200)'),
     body: z.string().optional().describe('Response body (text or JSON string)'),
+    ['body-file']: z.string().optional().describe('Path to a file with the response body, Content-Type follows the file extension'),
     ['content-type']: z.string().optional().describe('Content-Type header'),
     header: stringArrayArg.optional().describe('Header to add in "Name: Value" format (repeatable)'),
     ['remove-header']: z.string().optional().describe('Comma-separated header names to remove'),
+    ['allow-origin']: z.string().optional().describe('Access-Control-Allow-Origin header to set on the response (e.g. "*")'),
+    upstream: z.string().optional().describe('URL to fetch the response from, in place of the requested URL'),
   }),
   toolName: 'browser_route',
-  toolParams: ({ pattern, status, body, ['content-type']: contentType, header: headers, ['remove-header']: removeHeaders }) => ({
+  toolParams: ({ pattern, ['resource-type']: resourceType, abort, status, body, ['body-file']: bodyFile, ['content-type']: contentType, header: headers, ['remove-header']: removeHeaders, ['allow-origin']: allowOrigin, upstream }) => ({
     pattern,
+    resourceType,
+    abort: abort === true ? 'failed' : abort || undefined,
     status,
     body,
+    bodyFile,
     contentType,
     headers,
     removeHeaders,
+    allowOrigin,
+    upstream,
   }),
 });
 
@@ -926,9 +937,10 @@ const screenshot = declareCommand({
     type: z.enum(['png', 'jpeg', 'webp']).optional().describe('Image format. If unset, inferred from the filename extension, otherwise png.'),
     ['full-page']: z.boolean().optional().describe('When true, takes a screenshot of the full scrollable page, instead of the currently visible viewport.'),
     hires: z.boolean().optional().describe('When true, captures a high-resolution screenshot using device pixels (accounts for the device pixel ratio), instead of CSS pixels.'),
+    ['omit-background']: z.boolean().optional().describe('When true, hides the default white background, so that png and webp screenshots can be transparent. Not applicable to jpeg. Not supported in Firefox.'),
   }),
   toolName: 'browser_take_screenshot',
-  toolParams: ({ target, filename, type, ['full-page']: fullPage, hires }) => ({ filename, target, type, fullPage, scale: hires ? 'device' : undefined }),
+  toolParams: ({ target, filename, type, ['full-page']: fullPage, hires, ['omit-background']: omitBackground }) => ({ filename, target, type, fullPage, scale: hires ? 'device' : undefined, omitBackground }),
 });
 
 const pdfSave = declareCommand({
@@ -947,7 +959,7 @@ const pdfSave = declareCommand({
 
 const consoleList = declareCommand({
   name: 'console',
-  description: 'List console messages',
+  description: 'List console messages of the page and of its service workers',
   category: 'devtools',
   args: z.object({
     ['min-level']: z.string().optional().describe('Level of the console messages to return. Each level includes the messages of more severe levels. Defaults to "info".'),
@@ -962,7 +974,7 @@ const consoleList = declareCommand({
 
 const networkRequests = declareCommand({
   name: 'requests',
-  description: 'List all network requests since loading the page. Each request is numbered for use with the `request` command.',
+  description: 'List all network requests of the page and of its service workers since loading the page. Each request is numbered for use with the `request` command.',
   category: 'network',
   args: z.object({}),
   options: z.object({

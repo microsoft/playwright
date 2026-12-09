@@ -16,9 +16,9 @@
 
 /* eslint-disable no-console */
 
-import { loadTrace, formatTimestamp } from './traceUtils';
+import { loadTrace, formatTimestamp, stdioText } from './traceUtils';
 
-export async function traceConsole(options: { grep?: string, errorsOnly?: boolean, warnings?: boolean, browser?: boolean, stdio?: boolean }) {
+export async function traceConsole(options: { grep?: string, errorsOnly?: boolean, warnings?: boolean, browser?: boolean, stdio?: boolean, json?: boolean }) {
   const trace = await loadTrace();
   const model = trace.model;
 
@@ -34,13 +34,7 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
 
   for (const event of model.events) {
     if (event.type === 'console') {
-      if (options.stdio)
-        continue;
       const level = event.messageType;
-      if (options.errorsOnly && level !== 'error')
-        continue;
-      if (options.warnings && level !== 'error' && level !== 'warning')
-        continue;
       const url = event.location.url;
       const filename = url ? url.substring(url.lastIndexOf('/') + 1) : '<anonymous>';
       items.push({
@@ -52,8 +46,6 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
       });
     }
     if (event.type === 'event' && event.method === 'pageError') {
-      if (options.stdio)
-        continue;
       const error = event.params.error;
       items.push({
         type: 'browser',
@@ -65,17 +57,7 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
   }
 
   for (const event of model.stdio) {
-    if (options.browser)
-      continue;
-    if (options.errorsOnly && event.type !== 'stderr')
-      continue;
-    if (options.warnings && event.type !== 'stderr')
-      continue;
-    let text = '';
-    if (event.text)
-      text = event.text.trim();
-    if (event.base64)
-      text = Buffer.from(event.base64, 'base64').toString('utf-8').trim();
+    const text = stdioText(event);
     if (!text)
       continue;
     items.push({
@@ -88,10 +70,28 @@ export async function traceConsole(options: { grep?: string, errorsOnly?: boolea
 
   items.sort((a, b) => a.timestamp - b.timestamp);
 
-  let filtered = items;
+  let filtered = items.map((item, index) => ({ ...item, ordinal: index + 1 }));
+  if (options.stdio)
+    filtered = filtered.filter(item => item.type !== 'browser');
+  if (options.browser)
+    filtered = filtered.filter(item => item.type === 'browser');
+  if (options.errorsOnly)
+    filtered = filtered.filter(item => item.level === 'error');
+  if (options.warnings)
+    filtered = filtered.filter(item => item.level === 'error' || item.level === 'warning');
   if (options.grep) {
     const pattern = new RegExp(options.grep, 'i');
     filtered = filtered.filter(item => pattern.test(item.text));
+  }
+
+  if (options.json) {
+    console.log(JSON.stringify(filtered.map(item => ({
+      ordinal: item.ordinal,
+      type: item.type === 'browser' ? item.level : item.type,
+      text: item.text,
+      location: item.location ?? null,
+    })), null, 2));
+    return;
   }
 
   if (!filtered.length) {

@@ -1590,13 +1590,13 @@ Triggers a `change` and `input` event once all the provided options have been se
 
 ```js
 // Single selection matching the value or label
-frame.selectOption('select#colors', 'blue');
+await frame.selectOption('select#colors', 'blue');
 
 // single selection matching both the value and the label
-frame.selectOption('select#colors', { label: 'Blue' });
+await frame.selectOption('select#colors', { label: 'Blue' });
 
 // multiple selection
-frame.selectOption('select#colors', ['red', 'green', 'blue']);
+await frame.selectOption('select#colors', ['red', 'green', 'blue']);
 ```
 
 ```java

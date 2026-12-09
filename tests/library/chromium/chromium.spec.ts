@@ -712,6 +712,20 @@ test('CR-025 should emit console messages from service worker', async ({ page, c
   });
 });
 
+test('CR-048 should emit console messages from service worker with a page listener only', async ({ page, context, server }) => {
+  const [worker] = await Promise.all([
+    context.waitForEvent('serviceworker'),
+    page.goto(server.PREFIX + '/serviceworkers/empty/sw.html')
+  ]);
+
+  const [message] = await Promise.all([
+    page.waitForEvent('console'),
+    worker.evaluate(() => console.log('hello from service worker')),
+  ]);
+  expect(message.text()).toBe('hello from service worker');
+  expect(message.worker()).toBe(worker);
+});
+
 test('CR-026 should capture console.log from ServiceWorker start', async ({ context, page, server }) => {
   server.setRoute('/serviceworkers/empty/sw.js', (req, res) => {
     res.writeHead(200, 'OK', { 'Content-Type': 'text/javascript' });
@@ -776,6 +790,18 @@ test.describe('WebUI navigation', () => {
       await context.close();
     }
   });
+});
+
+test('CR-047 should open a page in the background', async ({ context, isHeadlessShell, toImpl }) => {
+  test.skip(isHeadlessShell, 'Headless shell does not have tabs');
+  const page1 = await context.newPage();
+  const page2 = await context.newPage({ background: true });
+  // Focus emulation shows each page as visible. Without it, a page shows the state of its tab.
+  // Only the session that turned focus emulation on can turn it off.
+  for (const page of [page1, page2])
+    await toImpl(page).delegate._mainFrameSession._client.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await expect.poll(() => page1.evaluate(() => document.visibilityState)).toBe('visible');
+  await expect.poll(() => page2.evaluate(() => document.visibilityState)).toBe('hidden');
 });
 
 test('CR-031 should fire dialogclosed event when dialog is closed out of band', async ({ page }) => {

@@ -1,0 +1,61 @@
+name: "Daily: bump stable-test-runner PR"
+on:
+  workflow_dispatch:
+  schedule:
+    # At 10:00am UTC (3AM PST) every Monday.
+    - cron: "0 10 * * 1"
+
+permissions:
+  contents: write   # Push the roll branch
+
+jobs:
+  roll:
+    name: Roll stable-test-runner
+    runs-on: ubuntu-24.04
+    if: github.repository == 'microsoft/playwright'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+      # Rolls to the newest @playwright/test that was published at least 8 days ago.
+      # There is no version output when stable-test-runner is at that version already.
+      - name: Roll
+        id: roll
+        run: node utils/roll_stable_test_runner.mjs
+      - name: Push branch
+        id: push
+        if: ${{ steps.roll.outputs.version }}
+        env:
+          BRANCH: roll-stable-test-runner/${{ steps.roll.outputs.version }}
+          TITLE: "test: roll stable-test-runner to ${{ steps.roll.outputs.version }}"
+        run: |
+          if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
+            echo "The $BRANCH branch is on the remote already."
+            exit 0
+          fi
+          git config --global user.name microsoft-playwright-automation[bot]
+          git config --global user.email 203992400+microsoft-playwright-automation[bot]@users.noreply.github.com
+          git checkout -b "$BRANCH"
+          git add tests/playwright-test/stable-test-runner
+          git commit -m "$TITLE"
+          git push origin "$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: ${{ steps.push.outputs.pushed }}
+        id: app-token
+        with:
+          client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PLAYWRIGHT_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - name: Create Pull Request
+        if: ${{ steps.push.outputs.pushed }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: roll-stable-test-runner/${{ steps.roll.outputs.version }}
+          TITLE: "test: roll stable-test-runner to ${{ steps.roll.outputs.version }}"
+        run: |
+          NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="$TITLE" --jq .number)
+          echo "Created https://github.com/$GITHUB_REPOSITORY/pull/$NUMBER"

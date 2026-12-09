@@ -57,6 +57,35 @@ test('console --all', async ({ cli, server }) => {
   expect(output).toContain('before-navigation');
 });
 
+test('console strips terminal escape sequences', async ({ cli, server }) => {
+  await cli('open', server.PREFIX);
+  await cli('eval', `console.log(String.fromCharCode(27) + ']0;PWNED' + String.fromCharCode(7) + String.fromCharCode(27) + '[31mX' + String.fromCharCode(27) + '[0m')`);
+  const { output } = await cli('console');
+  expect(output).toContain('[LOG] X @');
+});
+
+test('console --json escapes terminal escape sequences', async ({ cli, server }) => {
+  await cli('open', server.PREFIX);
+  await cli('eval', `console.log(String.fromCharCode(27) + ']0;PWNED' + String.fromCharCode(7) + String.fromCharCode(155) + '31mX' + String.fromCharCode(27) + '[0m')`);
+  const { output } = await cli('--json', 'console');
+  expect(output).toContain('[LOG] \\u001b]0;PWNED\\u0007\\u009b31mX\\u001b[0m @');
+  expect(JSON.parse(output).result).toContain('[LOG] \x1b]0;PWNED\x07\x9b31mX\x1b[0m @');
+});
+
+test('console includes service worker messages', async ({ cli, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker console messages are reported in Chromium only');
+
+  const prefix = server.PREFIX + '/serviceworkers/logging';
+  await cli('open', prefix + '/sw.html');
+  await cli('eval', '() => fetchData()');
+  const { output } = await cli('console');
+  expect(output).toContain(`Total messages: 3 (Errors: 0, Warnings: 0)
+
+[LOG] page loaded @ ${prefix}/sw.html:2
+[LOG] service worker installed @ ${prefix}/sw.js:2
+[LOG] service worker fetch data.json @ ${prefix}/sw.js:13`);
+});
+
 test('requests', async ({ cli, server }) => {
   await cli('open', server.PREFIX);
   await cli('eval', '() => fetch("/hello-world")');
@@ -64,6 +93,19 @@ test('requests', async ({ cli, server }) => {
   expect(output).not.toContain(`[GET] ${`${server.PREFIX}/`} => [200] OK`);
   expect(output).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/hello-world`)} => \[200\] OK$`, 'm'));
   expect(output).toContain('Note: 1 static request not shown, run with --static option to see it.');
+});
+
+test('requests includes service worker requests', async ({ cli, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker requests are reported in Chromium only');
+
+  const prefix = server.PREFIX + '/serviceworkers/logging';
+  await cli('open', prefix + '/sw.html');
+  await cli('eval', '() => fetchData()');
+  const { output } = await cli('requests');
+  expect(output).toMatch(new RegExp([
+    String.raw`^\d+\. \[GET\] ${escapeRegExp(`${prefix}/data.json`)} => \[200\] OK`,
+    String.raw`\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/simple.json`)} => \[200\] OK \(service worker\)$`,
+  ].join('\n'), 'm'));
 });
 
 test('requests --static', async ({ cli, server }) => {

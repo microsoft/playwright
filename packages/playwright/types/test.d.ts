@@ -1827,7 +1827,7 @@ interface TestConfig<TestArgs = {}, WorkerArgs = {}> {
    *   This minimizes the interference between retried tests and the rest of the suite, at the expense of the total
    *   run time.
    *
-   * Learn more about [test retries](https://playwright.dev/docs/test-retries#retries).
+   * Learn more about [test retries](https://playwright.dev/docs/test-retries#retry-strategy).
    *
    * **Usage**
    *
@@ -2746,6 +2746,13 @@ export interface TestInfo {
    * Line number where the currently running test is declared.
    */
   line: number;
+
+  /**
+   * List of locks declared for the test, including locks declared directly on the test and those inherited from
+   * enclosing scopes. This property only reflects declared locks and does not indicate whether a lock is currently
+   * held. Learn more about [test locks](https://playwright.dev/docs/test-parallel#test-locks).
+   */
+  locks: Array<string>;
 
   /**
    * Absolute path to the output directory for this specific test run. Each test run gets its own directory so they

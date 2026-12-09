@@ -121,3 +121,39 @@ await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
     inlineSnapshot: expect.stringContaining('checkbox \"Subscribe to newsletter\" [checked]'),
   });
 });
+
+test('browser_fill_form should stop when dialog opens', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44585' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <input id="name" oninput="confirm('Name changed')">
+    <input id="email" value="initial">
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_fill_form',
+    arguments: {
+      fields: [
+        { name: 'Name', type: 'textbox', target: '#name', value: 'Jane Doe' },
+        { name: 'Email', type: 'textbox', target: '#email', value: 'jane.doe@example.com' },
+      ],
+    },
+  })).toHaveResponse({
+    code: `await page.locator('#name').fill('Jane Doe');`,
+    modalState: `- ["confirm" dialog with message "Name changed"]: can be handled by browser_handle_dialog`,
+  });
+
+  await client.callTool({
+    name: 'browser_handle_dialog',
+    arguments: { accept: true },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => document.querySelector('#email').value` },
+  })).toHaveResponse({
+    result: `"initial"`,
+  });
+});

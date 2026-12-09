@@ -1,7 +1,7 @@
 ---
 name: playwright-audit-deps
 description: Roll the runtime dependencies that npm audit flags with a moderate or higher advisory to safe versions that are at least 8 days old, and commit them with a table of every package the lock file change touched (old and new version, publish date, weekly downloads). Use when asked to fix audit findings, bump vulnerable or outdated runtime dependencies, or update package-lock.json for an advisory.
-user_invocable: true
+user-invocable: true
 ---
 
 # Roll runtime dependencies flagged by npm audit

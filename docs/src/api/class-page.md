@@ -280,7 +280,7 @@ try {
   // Crash might happen during a click.
   await page.ClickAsync("button");
   // Or while waiting for an event.
-  await page.WaitForPopup();
+  await page.WaitForPopupAsync();
 } catch (PlaywrightException e) {
   // When the page crashes, exception message contains "crash".
 }
@@ -316,7 +316,7 @@ page.RequestFailed += (_, request) =>
 ```
 
 :::note
-When no [`event: Page.dialog`] or [`event: BrowserContext.dialog`] listeners are present, all dialogs are automatically dismissed.
+When no [`event: Page.dialog`] or [`event: BrowserContext.dialog`] listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are automatically accepted.
 :::
 
 ## event: Page.dialogClosed
@@ -2889,7 +2889,6 @@ Controls which messages are returned:
 
 ## async method: Page.pageErrors
 * since: v1.56
-* langs: js, python
 - returns: <[Array]<[Error]>>
 
 Returns up to (currently) 200 last page errors from this page. See [`event: Page.pageError`] for more details.
@@ -2898,8 +2897,6 @@ Returns up to (currently) 200 last page errors from this page. See [`event: Page
 * since: v1.56
 * langs: csharp, java
 - returns: <[Array]<[string]>>
-
-Returns up to (currently) 200 last page errors from this page. See [`event: Page.pageError`] for more details.
 
 ### option: Page.pageErrors.filter
 * since: v1.59
@@ -4137,13 +4134,13 @@ Triggers a `change` and `input` event once all the provided options have been se
 
 ```js
 // Single selection matching the value or label
-page.selectOption('select#colors', 'blue');
+await page.selectOption('select#colors', 'blue');
 
 // single selection matching the label
-page.selectOption('select#colors', { label: 'Blue' });
+await page.selectOption('select#colors', { label: 'Blue' });
 
 // multiple selection
-page.selectOption('select#colors', ['red', 'green', 'blue']);
+await page.selectOption('select#colors', ['red', 'green', 'blue']);
 
 ```
 
@@ -4475,12 +4472,16 @@ Defaults to `false`.
 
 ## async method: Page.ariaSnapshotJSON
 * since: v1.63
-* langs: js
 - returns: <[Serializable]>
 
 Captures the aria snapshot of the page as a free form JSON object.
 Returns the same tree as [`method: Page.ariaSnapshot`], serialized as a JSON value instead of YAML markup.
 See [`method: Locator.ariaSnapshotJSON`] for the details of the format.
+
+## async method: Page.ariaSnapshotJSON
+* since: v1.63
+* langs: csharp, java
+- returns: <[string]>
 
 ### option: Page.ariaSnapshotJSON.mode
 * since: v1.63
@@ -4879,13 +4880,13 @@ const download = await downloadPromise;
 
 ```python async
 async with page.expect_event("framenavigated") as event_info:
-    await page.get_by_role("button")
+    await page.get_by_role("button").click()
 frame = await event_info.value
 ```
 
 ```python sync
 with page.expect_event("framenavigated") as event_info:
-    page.get_by_role("button")
+    page.get_by_role("button").click()
 frame = event_info.value
 ```
 

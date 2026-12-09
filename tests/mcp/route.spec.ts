@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import fs from 'fs';
 import { test, expect, parseResponse } from './fixtures';
 
 test.use({
@@ -383,5 +384,161 @@ test('browser_route applies to isolated contexts', async ({ client, server }) =>
     arguments: { action: 'new', url: server.PREFIX, isolatedContext: 'bob' },
   })).toHaveResponse({
     snapshot: expect.stringContaining('Mocked'),
+  });
+});
+
+test('browser_route aborts requests', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/api/users', abort: 'connectionrefused' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => fetch('/api/users').then(() => 'loaded', () => 'rejected')` },
+  })).toHaveResponse({
+    result: `"rejected"`,
+  });
+});
+
+test('browser_route fulfills with a file body', async ({ client, server }, testInfo) => {
+  await fs.promises.writeFile(testInfo.outputPath('users.json'), JSON.stringify({ name: 'Alice' }));
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/api/users', bodyFile: 'users.json' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: `async () => {
+        const response = await fetch('/api/users');
+        return response.headers.get('content-type') + ' ' + (await response.json()).name;
+      }`,
+    },
+  })).toHaveResponse({
+    result: `"application/json Alice"`,
+  });
+});
+
+test('browser_route handles only the given resource type', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/pptr.png', resourceType: 'fetch', body: 'mocked' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: `async () => {
+        const image = new Image();
+        image.src = '/pptr.png';
+        await image.decode();
+        const response = await fetch('/pptr.png');
+        return 'image width: ' + image.naturalWidth + ', fetch: ' + await response.text();
+      }`,
+    },
+  })).toHaveResponse({
+    result: `"image width: 69, fetch: mocked"`,
+  });
+});
+
+test('browser_route_list shows hit counts', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/api/users', body: '[]' },
+  });
+
+  await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `async () => { await fetch('/api/users'); await fetch('/api/users'); }` },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_route_list',
+  })).toHaveResponse({
+    result: '1. **/api/users (body=[], hits=2)',
+  });
+});
+
+test('browser_route sets allowOrigin on a mocked response', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/api/users', body: '[]', allowOrigin: 'https://example.com' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => fetch('/api/users').then(response => response.headers.get('access-control-allow-origin'))` },
+  })).toHaveResponse({
+    result: `"https://example.com"`,
+  });
+});
+
+test('browser_route sets allowOrigin on a real cross-origin response', async ({ client, server }) => {
+  server.setContent('/api/users', 'from server', 'text/plain');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/api/users', allowOrigin: '*' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => fetch('${server.CROSS_PROCESS_PREFIX}/api/users').then(response => response.text(), () => 'rejected')` },
+  })).toHaveResponse({
+    result: `"from server"`,
+  });
+});
+
+test('browser_route fetches the response from an upstream URL', async ({ client, server }) => {
+  server.setContent('/upstream', 'from upstream', 'text/plain');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+
+  await client.callTool({
+    name: 'browser_route',
+    arguments: { pattern: '**/api/users', upstream: server.CROSS_PROCESS_PREFIX + '/upstream' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => fetch('/api/users').then(response => response.text())` },
+  })).toHaveResponse({
+    result: `"from upstream"`,
   });
 });

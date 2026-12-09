@@ -252,6 +252,7 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     });
 
     test('BT-046 should send extra headers with connect request', async ({ connect, server }) => {
+      server.onceWebSocketConnection(ws => ws.close());
       const [request] = await Promise.all([
         server.waitForWebSocketConnectionRequest(),
         connect(`ws://localhost:${server.PORT}/ws`, {
@@ -259,7 +260,6 @@ for (const kind of ['launchServer', 'run-server'] as const) {
             'User-Agent': 'Playwright',
             'foo': 'bar',
           },
-          timeout: 100,
         }).catch(() => {})
       ]);
       expect(request.headers['user-agent']).toBe('Playwright');
@@ -1160,6 +1160,23 @@ test('BT-105 run-server should exit when stdin closes', { annotation: { type: 'i
   await server.waitForOutput('Listening on ');
   server.process.stdin!.end();
   expect(await server.exited).toEqual({ exitCode: 0, signal: null });
+});
+
+test('BT-108 run-server should accept only the Host headers from --allowed-hosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ connect, childProcess }) => {
+  const server = new RunServer();
+  await server.start(childProcess, { allowedHosts: ['playwright:3000', 'pw.example.com'] });
+  for (const host of ['playwright:3000', 'pw.example.com']) {
+    const browser = await connect(server.wsEndpoint(), { headers: { Host: host } });
+    const page = await browser.newPage();
+    expect(await page.evaluate('1 + 2')).toBe(3);
+    await browser.close();
+  }
+  const hostError = await connect(server.wsEndpoint(), { headers: { Host: 'other:3000' } }).catch(e => e);
+  expect(hostError.message).toContain('403 Forbidden');
+  // The list replaces the default one.
+  const defaultHostError = await connect(server.wsEndpoint()).catch(e => e);
+  expect(defaultHostError.message).toContain('403 Forbidden');
+  await server.close();
 });
 
 test('BT-094 should filter local paths from unsafe launch options', async ({ connect, startRemoteServer, server, trace }, testInfo) => {

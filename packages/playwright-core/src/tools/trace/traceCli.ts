@@ -22,6 +22,7 @@ import { traceRequests } from './traceRequests';
 import { traceRequest } from './traceRequests';
 import { traceConsole } from './traceConsole';
 import { traceErrors } from './traceErrors';
+import { traceSummary } from './traceSummary';
 import { traceSnapshot } from './traceSnapshot';
 import { traceScreenshot } from './traceScreenshot';
 import { traceAttachments } from './traceAttachments';
@@ -54,7 +55,8 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
       .description('list actions in the trace')
       .option('--grep <pattern>', 'filter actions by title pattern')
       .option('--errors-only', 'only show failed actions')
-      .action(async (options: { grep?: string, errorsOnly?: boolean }) => {
+      .option('--json', 'output in JSON format')
+      .action(async (options: { grep?: string, errorsOnly?: boolean, json?: boolean }) => {
         traceActions(options).catch(logErrorAndExit);
       });
 
@@ -71,8 +73,9 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
       .option('--grep <pattern>', 'filter by URL pattern')
       .option('--method <method>', 'filter by HTTP method')
       .option('--status <code>', 'filter by status code')
-      .option('--failed', 'only show failed requests (status >= 400)')
-      .action(async (options: { grep?: string, method?: string, status?: string, failed?: boolean }) => {
+      .option('--failed', 'only show HTTP errors or failed transfers')
+      .option('--json', 'output in JSON format')
+      .action(async (options: { grep?: string, method?: string, status?: string, failed?: boolean, json?: boolean }) => {
         traceRequests(options).catch(logErrorAndExit);
       });
 
@@ -91,15 +94,25 @@ export function addTraceCommands(program: Command, logErrorAndExit: (e: Error) =
       .option('--warnings', 'show errors and warnings')
       .option('--browser', 'only browser console messages')
       .option('--stdio', 'only stdout/stderr')
-      .action(async (options: { grep?: string, errorsOnly?: boolean, warnings?: boolean, browser?: boolean, stdio?: boolean }) => {
+      .option('--json', 'output in JSON format')
+      .action(async (options: { grep?: string, errorsOnly?: boolean, warnings?: boolean, browser?: boolean, stdio?: boolean, json?: boolean }) => {
         traceConsole(options).catch(logErrorAndExit);
       });
 
   traceCommand
       .command('errors')
       .description('show errors with stack traces')
-      .action(async () => {
-        traceErrors().catch(logErrorAndExit);
+      .option('--json', 'output in JSON format')
+      .action(async (options: { json?: boolean }) => {
+        traceErrors(options).catch(logErrorAndExit);
+      });
+
+  traceCommand
+      .command('summary')
+      .description('show trace metadata and diagnostic counts')
+      .option('--json', 'output in JSON format')
+      .action(async (options: { json?: boolean }) => {
+        traceSummary(options).catch(logErrorAndExit);
       });
 
   traceCommand
