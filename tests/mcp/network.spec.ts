@@ -166,6 +166,60 @@ test('browser_network_requests all option', async ({ client, server }) => {
   expect(details.result).toContain(`#${page1Index} [GET] ${server.PREFIX}/api/page1`);
 });
 
+test('browser_network_requests includes service worker requests', async ({ client, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker requests are reported in Chromium only');
+
+  const prefix = server.PREFIX + '/serviceworkers/logging';
+  await client.callTool({ name: 'browser_navigate', arguments: { url: prefix + '/sw.html' } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => fetchData()' } });
+
+  const response = parseResponse(await client.callTool({
+    name: 'browser_network_requests',
+  }));
+  expect(response.result).toMatch(new RegExp([
+    String.raw`^\d+\. \[GET\] ${escapeRegExp(`${prefix}/data.json`)} => \[200\] OK`,
+    String.raw`\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/simple.json`)} => \[200\] OK \(service worker\)$`,
+  ].join('\n'), 'm'));
+});
+
+test('browser_network_requests does not number service worker requests of other origins', async ({ client, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker requests are reported in Chromium only');
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/serviceworkers/logging/sw.html' } });
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'new', url: server.CROSS_PROCESS_PREFIX + '/empty.html' } });
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 0 } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => fetchData()' } });
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 1 } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: `() => fetch('/simple.json').then(response => response.status)` } });
+
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: true },
+  })).toHaveResponse({
+    result: `1. [GET] ${server.CROSS_PROCESS_PREFIX}/empty.html => [200] OK
+2. [GET] ${server.CROSS_PROCESS_PREFIX}/simple.json => [200] OK`,
+  });
+});
+
+test('browser_network_request shows service worker request details', async ({ client, server, mcpBrowser }) => {
+  test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Service worker requests are reported in Chromium only');
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/serviceworkers/logging/sw.html' } });
+  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => fetchData()' } });
+
+  const list = parseResponse(await client.callTool({
+    name: 'browser_network_requests',
+  }));
+  const index = Number(list.result.match(/^(\d+)\. \[GET\] [^ ]+\/simple\.json =>/m)![1]);
+
+  const detail = parseResponse(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index },
+  }));
+  expect(detail.result).toContain(`#${index} [GET] ${server.PREFIX}/simple.json`);
+  expect(detail.result).toContain('status:    [200] OK');
+});
+
 test('browser_network_request shows full request and response details', async ({ client, server }) => {
   server.setContent('/', `
     <button onclick="fetch('/api', { method: 'POST', headers: { 'X-Custom-Header': 'test-value' }, body: JSON.stringify({ key: 'value' }) })">Click me</button>

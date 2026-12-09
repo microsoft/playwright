@@ -959,7 +959,7 @@ const pdfSave = declareCommand({
 
 const consoleList = declareCommand({
   name: 'console',
-  description: 'List console messages',
+  description: 'List console messages of the page and of its service workers',
   category: 'devtools',
   args: z.object({
     ['min-level']: z.string().optional().describe('Level of the console messages to return. Each level includes the messages of more severe levels. Defaults to "info".'),
@@ -974,7 +974,7 @@ const consoleList = declareCommand({
 
 const networkRequests = declareCommand({
   name: 'requests',
-  description: 'List all network requests since loading the page. Each request is numbered for use with the `request` command.',
+  description: 'List all network requests of the page and of its service workers since loading the page. Each request is numbered for use with the `request` command.',
   category: 'network',
   args: z.object({}),
   options: z.object({

@@ -512,6 +512,15 @@ export class Context {
       else
         debug('pw:tools:error')(error);
     }));
+    // The server sends service worker console messages only when the context has a console listener.
+    // The client then emits them on the pages under the worker script directory, where the tabs take them.
+    disposables.push(eventsHelper.addEventListener(browserContext, 'console', () => {}));
+    disposables.push(eventsHelper.addEventListener(browserContext, 'request', (request: playwrightTypes.Request) => {
+      if (!request.serviceWorker())
+        return;
+      for (const tab of this._tabs.filter(tab => tab.page.context() === browserContext))
+        tab.addServiceWorkerRequest(request);
+    }));
     await this._setupRequestInterception(browserContext, disposables);
 
     for (const initScript of this.config.browser?.initScript || [])
