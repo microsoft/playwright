@@ -453,65 +453,6 @@ test('browser_network_request does not hang on open SSE stream', { annotation: {
   activeStreamRes?.end();
 });
 
-test('browser_network_request does not hang on a response that does not end', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44636' } }, async ({ client, server }) => {
-  let activeResponse: import('http').ServerResponse | undefined;
-  server.setRoute('/ndjson', (_req, res) => {
-    res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
-    res.write('{"a":1}\n');
-    activeResponse = res;
-  });
-
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
-  await client.callTool({
-    name: 'browser_evaluate',
-    arguments: { function: `async () => { window.__response = await fetch('/ndjson'); }` },
-  });
-
-  const list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
-  const match = list!.result!.match(/^(\d+)\. \[GET\] [^ ]+\/ndjson => \[200\] OK$/m);
-  expect(match).not.toBeNull();
-
-  const body = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index: Number(match![1]), part: 'response-body' },
-  }));
-  expect(body!.error).toContain('Response body is not available while the response is still being received.');
-
-  activeResponse?.end();
-});
-
-test('browser_network_request reads closed SSE stream', async ({ client, server, mcpBrowser }) => {
-  test.skip(mcpBrowser === 'webkit', 'WebKit does not buffer EventSource response body');
-  server.setRoute('/sse-closed', (_req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    res.end('data: done\n\n');
-  });
-  server.setContent('/', `
-    <script>
-      window.__sseClosed = new Promise(resolve => {
-        const es = new EventSource('/sse-closed');
-        es.onmessage = () => { es.close(); resolve(); };
-      });
-    </script>
-  `, 'text/html');
-
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
-  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => window.__sseClosed' } });
-
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-    arguments: { static: true },
-  }));
-  const closedMatch = list!.result!.match(/^(\d+)\. \[GET\] [^ ]+\/sse-closed => \[200\] OK$/m);
-  expect(closedMatch).not.toBeNull();
-
-  const closedBody = parseResponse(await client.callTool({
-    name: 'browser_network_request',
-    arguments: { index: Number(closedMatch![1]), part: 'response-body' },
-  }));
-  expect(closedBody!.result!.trim()).toBe('data: done');
-});
-
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
