@@ -288,6 +288,37 @@ test('requests lists WebSocket connections and details', async ({ cli, server })
   expect(wsDetail).toContain('received:  1');
 });
 
+test('requests --clear keeps open WebSocket connections', async ({ cli, server }) => {
+  server.onceWebSocketConnection(ws => {
+    ws.on('message', data => ws.send(`echo:${data.toString()}`));
+  });
+  server.setContent('/api/data', 'ok', 'text/plain');
+  server.setContent('/', `
+    <script>
+      window.__wsOpen = new Promise(resolve => {
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+        window.__ws = ws;
+        ws.onopen = () => resolve();
+      });
+    </script>
+  `, 'text/html');
+
+  await cli('open', server.PREFIX);
+  await cli('eval', '() => window.__wsOpen');
+  await cli('eval', `async () => { await fetch('/api/data'); }`);
+
+  await cli('requests', '--clear');
+
+  await cli('eval', `() => new Promise(resolve => {
+    window.__ws.onmessage = () => resolve();
+    window.__ws.send('after-clear');
+  })`);
+
+  const { output: list } = await cli('requests', '--static');
+  expect(list).not.toContain('/api/data');
+  expect(list).toMatch(/^\d+\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 1 received\)$/m);
+});
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

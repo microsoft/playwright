@@ -567,45 +567,6 @@ test('browser_network_requests preserves WebSocket across navigation with all', 
   expect(all!.result).toContain('/ws?keep=1');
 });
 
-test('browser_network_clear keeps open WebSocket connections', async ({ client, server }) => {
-  server.onceWebSocketConnection(ws => {
-    ws.on('message', data => ws.send(`echo:${data.toString()}`));
-  });
-  server.setContent('/api/data', 'ok', 'text/plain');
-  server.setContent('/', `
-    <script>
-      window.__wsOpen = new Promise(resolve => {
-        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
-        window.__ws = ws;
-        ws.onopen = () => resolve();
-      });
-    </script>
-  `, 'text/html');
-
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
-  await client.callTool({ name: 'browser_evaluate', arguments: { function: '() => window.__wsOpen' } });
-  await client.callTool({ name: 'browser_evaluate', arguments: { function: `async () => { await fetch('/api/data'); }` } });
-
-  await client.callTool({ name: 'browser_network_clear' });
-
-  await client.callTool({
-    name: 'browser_evaluate',
-    arguments: {
-      function: `() => new Promise(resolve => {
-        window.__ws.onmessage = () => resolve();
-        window.__ws.send('after-clear');
-      })`,
-    },
-  });
-
-  const list = parseResponse(await client.callTool({
-    name: 'browser_network_requests',
-    arguments: { static: true },
-  }));
-  expect(list!.result).not.toContain('/api/data');
-  expect(list!.result).toMatch(/^\d+\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 1 received\)$/m);
-});
-
 test('browser_network_request rejects part for WebSocket connections', async ({ client, server }) => {
   server.onceWebSocketConnection(() => {});
   server.setContent('/', `
