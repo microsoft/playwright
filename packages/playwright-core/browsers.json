@@ -17,9 +17,9 @@
     },
     {
       "name": "firefox",
-      "revision": "1584",
+      "revision": "1586",
       "installByDefault": true,
-      "browserVersion": "160.0",
+      "browserVersion": "162.0",
       "title": "Firefox"
     },
     {

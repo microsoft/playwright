@@ -8,6 +8,7 @@ const {ContextualIdentityService} = ChromeUtils.importESModule("moz-src:///toolk
 const {NetUtil} = ChromeUtils.importESModule('resource://gre/modules/NetUtil.sys.mjs');
 const {Downloads} = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs');
 const {AppConstants} = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
+const {windowManager} = ChromeUtils.importESModule("chrome://remote/content/shared/WindowManager.sys.mjs");
 
 const Cr = Components.results;
 
@@ -340,7 +341,7 @@ export class TargetRegistry {
       }
       if (!browserContext)
         throw new Error(`Internal error: cannot find context for userContextId=${userContextId}`);
-      const target = new PageTarget(this, window, tab, browserContext, openerTarget);
+      const target = new PageTarget(this, window, tab, browserContext, openerTarget, hasExplicitSize);
       target.updateOverridesForBrowsingContext(tab.linkedBrowser.browsingContext);
       if (!hasExplicitSize)
         target.updateViewportSize();
@@ -615,7 +616,7 @@ export class TargetRegistry {
 }
 
 export class PageTarget {
-  constructor(registry, win, tab, browserContext, opener) {
+  constructor(registry, win, tab, browserContext, opener, hasExplicitSize) {
     helper.decorateAsEventEmitter(this);
 
     this._targetId = helper.generateId();
@@ -627,6 +628,8 @@ export class PageTarget {
     this._tab = tab;
     this._linkedBrowser = tab.linkedBrowser;
     this._browserContext = browserContext;
+    this._hasExplicitSize = hasExplicitSize;
+    this._windowMaximized = false;
     this._viewportSize = undefined;
     this._deviceScaleFactor = undefined;
     this._screenSize = undefined;
@@ -785,8 +788,7 @@ export class PageTarget {
 
   updateCacheDisabled(browsingContext = this._linkedBrowser.browsingContext) {
     const enableFlags = Ci.nsIRequest.LOAD_NORMAL;
-    const disableFlags = Ci.nsIRequest.LOAD_BYPASS_CACHE |
-                  Ci.nsIRequest.INHIBIT_CACHING;
+    const disableFlags = Ci.nsIRequest.LOAD_BYPASS_CACHE;
 
     browsingContext.defaultLoadFlags = (this._browserContext.disableCache || this.disableCache) ? disableFlags : enableFlags;
   }
@@ -871,6 +873,10 @@ export class PageTarget {
     }
   }
 
+  waitingForWindowMaximized() {
+    return this._browserContext.viewportMaximized && !this._hasExplicitSize && !this._windowMaximized;
+  }
+
   async updateViewportSize() {
     await waitForWindowReady(this._window);
     this.updateDPPXOverride();
@@ -887,6 +893,10 @@ export class PageTarget {
     // default viewport.
     const viewportSize = this._viewportSize || this._browserContext.defaultViewportSize;
     if (viewportSize) {
+      if (this._windowMaximized) {
+        await windowManager.restoreWindow(this._window);
+        this._windowMaximized = false;
+      }
       const {width, height} = viewportSize;
       this._linkedBrowser.style.setProperty('width', width + 'px');
       this._linkedBrowser.style.setProperty('height', height + 'px');
@@ -907,6 +917,12 @@ export class PageTarget {
       this._linkedBrowser.closest('.browserStack').style.removeProperty('overflow');
       this._linkedBrowser.closest('.browserStack').style.removeProperty('contain');
       this._linkedBrowser.closest('.browserStack').style.removeProperty('scrollbar-width');
+
+      if (this.waitingForWindowMaximized()) {
+        await windowManager.maximizeWindow(this._window);
+        this._windowMaximized = true;
+        this.emit(PageTarget.Events.WindowMaximized);
+      }
 
       const actualSize = this._linkedBrowser.getBoundingClientRect();
       await this._activateDocShellAndRun(() => this._channel.connect('').send('awaitViewportDimensions', {
@@ -1138,6 +1154,7 @@ export class PageTarget {
 PageTarget.Events = {
   ScreencastFrame: Symbol('PageTarget.ScreencastFrame'),
   Crashed: Symbol('PageTarget.Crashed'),
+  WindowMaximized: Symbol('PageTarget.WindowMaximized'),
   DialogOpened: Symbol('PageTarget.DialogOpened'),
   DialogClosed: Symbol('PageTarget.DialogClosed'),
 };
@@ -1200,6 +1217,7 @@ class BrowserContext {
     this.deviceScaleFactor = undefined;
     this.screenSize = undefined;
     this.isMobile = undefined;
+    this.viewportMaximized = false;
     this.defaultUserAgent = null;
     this.timezoneOverride = undefined;
     this.languageOverride = undefined;
@@ -1359,10 +1377,12 @@ class BrowserContext {
   }
 
   async setDefaultViewport(viewport) {
-    this.defaultViewportSize = viewport ? viewport.viewportSize : undefined;
-    this.deviceScaleFactor = viewport ? viewport.deviceScaleFactor : undefined;
-    this.screenSize = viewport ? viewport.screenSize : undefined;
-    this.isMobile = viewport ? viewport.isMobile : undefined;
+    this.viewportMaximized = viewport === 'maximized';
+    const metrics = this.viewportMaximized ? undefined : viewport;
+    this.defaultViewportSize = metrics ? metrics.viewportSize : undefined;
+    this.deviceScaleFactor = metrics ? metrics.deviceScaleFactor : undefined;
+    this.screenSize = metrics ? metrics.screenSize : undefined;
+    this.isMobile = metrics ? metrics.isMobile : undefined;
     await Promise.all(Array.from(this.pages).map(page => page.updateViewportSize()));
   }
 

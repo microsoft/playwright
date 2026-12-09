@@ -743,7 +743,10 @@ export class NetworkObserver {
       new NetworkRequest(this, httpChannel, redirectedFrom);
     } else {
       const redirectedRequest = this._channelToRequest.get(httpChannel);
-      if (redirectedRequest)
+      // Cached authentication retries skip promptAuth(), so no redirect was expected.
+      if (redirectedRequest?._sentOnResponse)
+        new NetworkRequest(this, httpChannel, redirectedRequest);
+      else if (redirectedRequest)
         redirectedRequest._onInternalRedirectReady();
       else
         new NetworkRequest(this, httpChannel);

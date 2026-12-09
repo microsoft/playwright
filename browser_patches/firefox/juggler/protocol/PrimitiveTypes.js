@@ -50,6 +50,19 @@ t.Enum = function(values) {
   }
 }
 
+t.Either = function(leftScheme, rightScheme) {
+  return function(x, details = {}, path = ['<root>']) {
+    const leftDetails = {};
+    if (checkScheme(leftScheme, x, leftDetails, path))
+      return true;
+    const rightDetails = {};
+    if (checkScheme(rightScheme, x, rightDetails, path))
+      return true;
+    details.error = `Value "${path.join('.')}" matches neither scheme:\n${leftDetails.error}\n${rightDetails.error}`;
+    return false;
+  }
+}
+
 t.Nullable = function(scheme) {
   return function(x, details = {}, path = ['<root>']) {
     if (Object.is(x, null))

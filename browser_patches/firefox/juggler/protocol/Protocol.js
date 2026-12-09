@@ -359,7 +359,7 @@ const Browser = {
     'setDefaultViewport': {
       params: {
         browserContextId: t.Optional(t.String),
-        viewport: t.Nullable(pageTypes.Viewport),
+        viewport: t.Nullable(t.Either(t.Enum(['maximized']), pageTypes.Viewport)),
       }
     },
     'setInitScripts': {
