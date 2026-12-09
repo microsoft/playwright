@@ -158,6 +158,15 @@ it('RO-153 should work with glob', async () => {
   expect(urlMatches(undefined, 'http://localhost/', 'http://localhost:80/**')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/foo%20bar', 'http://example.com/foo bar')).toBeTruthy();
   expect(urlMatches(undefined, 'http://xn--mnchen-3ya.de/', 'http://münchen.de/')).toBeTruthy();
+  // Literal characters next to glob metacharacters, in the query and in globs that start
+  // with '*' are percent-encoded the same way.
+  expect(urlMatches(undefined, 'http://example.com/search?q=caf%C3%A9', 'http://example.com/search?q=café')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/search?q=red%20shoes', '**/search?q=red shoes')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/caf%C3%A9-noir', 'http://example.com/café-*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/1', '**/книги/*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a%22b%3Cc%3E', '**/a"b<c>')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/search?q=caf%C3%A9', '**/search?q=caf%C3%A9')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/search?q=cafe', '**/search?q=café')).toBeFalsy();
 
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**/?a=b')).toBeTruthy();
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**?a=b')).toBeTruthy();

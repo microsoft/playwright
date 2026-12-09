@@ -264,7 +264,30 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
     }
     match = resolved;
   }
-  return match;
+  // Tokens with glob metacharacters, and globs that start with '*', do not go through
+  // new URL(), so encode their literal characters the same way.
+  return percentEncodeGlobLiterals(match);
+}
+
+// Characters that a URL always holds percent-encoded: space, '"', '<', '>' and non-ASCII.
+// The browser encodes them in request.url(), so a glob must match the encoded form.
+function percentEncodeGlobLiterals(glob: string): string {
+  let result = '';
+  let escaped = false;
+  for (const c of glob) {
+    if (escaped) {
+      escaped = false;
+      result += c;
+      continue;
+    }
+    if (c === '\\') {
+      escaped = true;
+      result += c;
+      continue;
+    }
+    result += /^[ "<>]$|[^\x00-\x7f]/.test(c) && c.isWellFormed() ? encodeURIComponent(c) : c;
+  }
+  return result;
 }
 
 function parseURL(url: string): URL | null {
