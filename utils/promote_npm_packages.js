@@ -51,25 +51,43 @@ function isLive(name) {
   }
 }
 
+const deadline = Date.now() + TIMEOUT_MS;
+
+/** @param {string} what */
+async function waitFor(what) {
+  if (Date.now() > deadline)
+    throw new Error(`Timed out after ${TIMEOUT_MS / 3600000} hours, waiting for ${what}`);
+  console.log(`Waiting for ${what}`);
+  await new Promise(f => setTimeout(f, POLL_INTERVAL_MS));
+}
+
 async function waitUntilLive() {
-  const deadline = Date.now() + TIMEOUT_MS;
   let missing = packages;
   while (true) {
     missing = missing.filter(name => !isLive(name));
     if (!missing.length)
       return;
-    if (Date.now() > deadline)
-      throw new Error(`Not live after ${TIMEOUT_MS / 3600000} hours: ${missing.map(name => `${name}@${version}`).join(', ')}`);
-    console.log(`Waiting for ${missing.map(name => `${name}@${version}`).join(', ')}`);
-    await new Promise(f => setTimeout(f, POLL_INTERVAL_MS));
+    await waitFor(missing.map(name => `${name}@${version}`).join(', '));
   }
 }
 
-function checkInstall() {
+// The registry can answer 404 for the tarball of a version that it lists, and it keeps that answer for 5 minutes.
+async function waitUntilInstallable() {
+  while (!canInstall())
+    await waitFor('npm install to pass');
+}
+
+function canInstall() {
   // Install them together, as users do, to check that the tarballs download and the dependencies resolve.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promote-'));
-  npm(['install', '--prefix', dir, '--ignore-scripts', '--no-audit', '--no-fund', ...packages.map(name => `${name}@${version}`)]);
-  fs.rmSync(dir, { recursive: true, force: true });
+  try {
+    npm(['install', '--prefix', dir, '--ignore-scripts', '--no-audit', '--no-fund', ...packages.map(name => `${name}@${version}`)]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function moveDistTags() {
@@ -113,7 +131,7 @@ function publishTime(name, packageVersion) {
 (async () => {
   console.log(`Promoting ${version} to @${tag}: ${packages.join(', ')}`);
   await waitUntilLive();
-  checkInstall();
+  await waitUntilInstallable();
   moveDistTags();
   console.log('Done.');
 })().catch(error => {
