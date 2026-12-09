@@ -1,8 +1,8 @@
-name: "Daily: bump driver/Docker Node.js PR"
+name: "Daily: bump Docker Node.js PR"
 on:
   workflow_dispatch:
   schedule:
-    # At 10:00am UTC  (3AM PST) every tuesday and thursday to roll to new Node.js driver
+    # At 10:00am UTC  (3AM PST) every tuesday and thursday to roll the Docker images to new Node.js
     - cron: "0 10 * * 2,4"
 jobs:
   trigger-nodejs-roll:
@@ -31,7 +31,7 @@ jobs:
           git config --global user.email 203992400+microsoft-playwright-automation[bot]@users.noreply.github.com
           git checkout -b "$BRANCH_NAME"
           git add .
-          git commit -m "chore: roll driver/Dockerfile to recent Node.js LTS version"
+          git commit -m "chore: roll Docker images to recent Node.js LTS version"
           git push origin $BRANCH_NAME
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token
@@ -49,5 +49,5 @@ jobs:
               repo: 'playwright',
               head: 'microsoft:${{ steps.prepare-branch.outputs.BRANCH_NAME }}',
               base: 'main',
-              title: 'chore: roll driver/Dockerfile to recent Node.js LTS version',
+              title: 'chore: roll Docker images to recent Node.js LTS version',
             });
