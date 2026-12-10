@@ -178,7 +178,7 @@ This method attaches Playwright to an existing browser instance using the Chrome
 The default browser context is accessible via [`method: Browser.contexts`].
 
 :::note
-Connecting over the Chrome DevTools Protocol is only supported for Chromium-based browsers.
+This method works only with browsers that support the Chrome DevTools Protocol (CDP).
 :::
 
 :::note
