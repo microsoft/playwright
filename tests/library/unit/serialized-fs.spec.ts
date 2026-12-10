@@ -16,17 +16,47 @@
 
 import fs from 'fs';
 import { test, expect } from '@playwright/test';
+import { ManualPromise } from '@isomorphic/manualPromise';
 import { SerializedFS } from '@utils/serializedFS';
 
 test('SF-001 should skip only existing files', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44425' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44425' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44677' },
+  ],
 }, async ({}, testInfo) => {
   const serializedFS = new SerializedFS();
   const file = testInfo.outputPath('resource.txt');
-  serializedFS.writeFile(file, 'original', true);
+  const writeStarted = new ManualPromise<void>();
+  const finishWrite = new ManualPromise<void>();
+  const writeFile = fs.promises.writeFile;
+  let slowWrite = true;
+  fs.promises.writeFile = async (file, data, options) => {
+    if (!slowWrite || data !== 'original')
+      return writeFile(file, data, options);
+    slowWrite = false;
+    await writeFile(file, 'orig', options);
+    writeStarted.resolve();
+    await finishWrite;
+    await fs.promises.appendFile(file, 'inal');
+  };
+  const concurrentFS = new SerializedFS();
+  try {
+    concurrentFS.writeFile(file, 'original', true);
+    await writeStarted;
+    serializedFS.writeFile(file, 'original', true);
+    await serializedFS.sync();
+    expect(await fs.promises.readFile(file, 'utf8')).toBe('original');
+  } finally {
+    finishWrite.resolve();
+    fs.promises.writeFile = writeFile;
+    await concurrentFS.sync();
+  }
+
   serializedFS.writeFile(file, 'replacement', true);
   await serializedFS.sync();
   expect(await fs.promises.readFile(file, 'utf8')).toBe('original');
+  expect(await fs.promises.readdir(testInfo.outputPath())).toEqual(['resource.txt']);
 
   serializedFS.writeFile(testInfo.outputPath('missing', 'resource.txt'), 'content', true);
   await expect(serializedFS.sync()).rejects.toMatchObject({ code: 'ENOENT' });

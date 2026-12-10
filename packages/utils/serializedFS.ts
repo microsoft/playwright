@@ -19,6 +19,8 @@ import fs from 'fs';
 import * as yazl from 'yazl';
 import { ManualPromise } from '@isomorphic/manualPromise';
 
+import { createGuid } from './crypto';
+
 import type { EventEmitter } from 'events';
 
 type NameValue = { name: string, value: string };
@@ -163,14 +165,26 @@ export class SerializedFS {
         return;
       }
       case 'writeFile': {
-        // Note: 'wx' flag only writes when the file does not exist.
-        // See https://nodejs.org/api/fs.html#file-system-flags.
-        // This way tracing never have to write the same resource twice.
         if (op.skipIfExists) {
-          await fs.promises.writeFile(op.file, op.content, { flag: 'wx' }).catch(error => {
-            if (error.code !== 'EEXIST')
+          try {
+            await fs.promises.access(op.file);
+            return;
+          } catch (error) {
+            if (error.code !== 'ENOENT')
               throw error;
-          });
+          }
+          const temporaryFile = `${op.file}.${createGuid()}.tmp`;
+          try {
+            await fs.promises.writeFile(temporaryFile, op.content, { flag: 'wx' });
+            // Publish the complete file atomically without replacing a resource
+            // that another SerializedFS instance has already published.
+            await fs.promises.link(temporaryFile, op.file).catch(error => {
+              if (error.code !== 'EEXIST')
+                throw error;
+            });
+          } finally {
+            await fs.promises.rm(temporaryFile, { force: true });
+          }
         } else {
           await fs.promises.writeFile(op.file, op.content);
         }
