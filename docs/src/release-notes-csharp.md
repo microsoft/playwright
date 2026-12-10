@@ -84,7 +84,7 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 
 ### Browser Versions
 
-- Chromium 160.0.8195.7
+- Chromium 160.0.8195.19
 - Mozilla Firefox 162.0
 - WebKit 27.2
 
