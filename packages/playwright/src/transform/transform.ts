@@ -388,7 +388,7 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
     const oldStackTraceLimit = Error.stackTraceLimit;
     Error.prepareStackTrace = callerLocation;
     // Bun can omit tail-called callbacks, leaving native frames before the JavaScript caller.
-    Error.stackTraceLimit = 'Bun' in globalThis ? Infinity : 2;
+    Error.stackTraceLimit = 'Bun' in globalThis ? 10 : 2;
     const obj: { stack: Location } = {} as any;
     let location: Location;
     try {
@@ -403,7 +403,7 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
 }
 
 function callerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
-  const caller = stackFrames.slice(1).find(frame => !frame.isNative())!;
+  const caller = stackFrames.slice(1).find(frame => !frame.isNative()) ?? stackFrames[1];
   if (bunHasZeroBasedColumns) {
     // Older Bun versions do not apply source maps of .js files, and use 0-based columns.
     const position = sourceMapSupport.mapSourcePosition({ source: caller.getFileName()!, line: caller.getLineNumber()!, column: caller.getColumnNumber()! });

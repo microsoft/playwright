@@ -19,10 +19,7 @@ import path from 'path';
 import fs from 'fs';
 
 test('should list tests', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43934' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44673' },
-  ],
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43934' },
 }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
@@ -47,17 +44,24 @@ test('should list tests', {
     `  a.test.js:6:7 › example2`,
     `Total: 4 tests in 1 file`
   ].join('\n'));
+});
 
-  const parameterized = await runInlineTest({
+test('should list tests registered in an array callback', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44673' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
     'a.test.ts': `
       import { test } from '@playwright/test';
-      (['one', 'two', 'three', 'four'] as const).forEach(name => test(name, () => {}));
+      (['one', 'two'] as const).forEach(name => test(name, () => {}));
+      [['three', 'four']].forEach(names => names.map(name => test(name, () => {})));
     `,
   }, { 'list': true }, {}, { additionalArgs: ['a.test.ts'] });
-  expect(parameterized.exitCode).toBe(0);
-  for (const name of ['one', 'two', 'three', 'four'])
-    expect(parameterized.output).toMatch(new RegExp(`a.test.ts:3:\\d+ › ${name}`));
-  expect(parameterized.output).toContain('Total: 8 tests in 1 file');
+  expect(result.exitCode).toBe(0);
+  for (const name of ['one', 'two'])
+    expect(result.output).toMatch(new RegExp(`a.test.ts:3:\\d+ › ${name}`));
+  for (const name of ['three', 'four'])
+    expect(result.output).toMatch(new RegExp(`a.test.ts:4:\\d+ › ${name}`));
+  expect(result.output).toContain('Total: 4 tests in 1 file');
 });
 
 test('should list tests to stdout when JSON reporter outputs to a file', async ({ runInlineTest }) => {
