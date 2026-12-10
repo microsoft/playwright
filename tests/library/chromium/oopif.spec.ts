@@ -516,6 +516,40 @@ it('OO-030 should detach an oopif that was removed right after it went cross-pro
   await expect.poll(() => page.frames().length).toBe(1);
 });
 
+it('OO-031 should preserve replacement oopif sessions during old-session cleanup', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44642' } }, async function({ page, browser, server, toImpl }) {
+  await page.goto(server.PREFIX + '/dynamic-oopif.html');
+  expect(page.frames().length).toBe(2);
+  await assertOOPIFCount(browser, 1);
+  expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html');
+  const crPage = toImpl(page).delegate;
+  const oldSession = crPage._sessionForFrame(toImpl(page.frames()[1]));
+  const dispose = oldSession.dispose.bind(oldSession);
+  let disposeRequested = false;
+  // Hold old-session cleanup until a replacement owns the same target.
+  oldSession.dispose = () => disposeRequested = true;
+  await Promise.all([
+    page.frames()[1].waitForNavigation(),
+    page.evaluate('goLocal()'),
+  ]);
+  await expect.poll(() => disposeRequested).toBe(true);
+  oldSession.dispose = dispose;
+  expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.PREFIX + '/grid.html');
+  await assertOOPIFCount(browser, 0);
+  await Promise.all([
+    page.frames()[1].waitForNavigation(),
+    page.evaluate('goRemote()'),
+  ]);
+  expect(await page.frames()[1].evaluate(() => '' + location.href)).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html');
+  await assertOOPIFCount(browser, 1);
+  const replacement = crPage._sessions.get(oldSession._targetId);
+  expect(replacement).toBeTruthy();
+  expect(replacement).not.toBe(oldSession);
+  dispose();
+  expect(crPage._sessions.get(oldSession._targetId)).toBe(replacement);
+  await page.frames()[1].evaluate(() => location.hash = 'after-swap');
+  await expect.poll(() => page.frames()[1].url()).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html#after-swap');
+});
+
 async function assertOOPIFCount(browser: Browser, count: number) {
   if (browser.browserType().name() !== 'chromium')
     return;

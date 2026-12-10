@@ -4087,6 +4087,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `OO-028` | `library/chromium/oopif.spec.ts` | should allow to re-connect to OOPIFs with CDP when iframes were there already |
 | `OO-029` | `library/chromium/oopif.spec.ts` | should report the whole frame tree when connecting over CDP to nested OOPIFs |
 | `OO-030` | `library/chromium/oopif.spec.ts` | should detach an oopif that was removed right after it went cross-process |
+| `OO-031` | `library/chromium/oopif.spec.ts` | should preserve replacement oopif sessions during old-session cleanup |
 
 ### PA — Page
 
