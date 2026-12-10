@@ -161,7 +161,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       }),
       eventsHelper.addEventListener(p, 'framenavigated', frame => {
         if (frame === p.mainFrame())
-          this._modalStates = this._modalStates.filter(state => state.type !== 'fileChooser');
+          this._modalStates = [];
       }),
       eventsHelper.addEventListener(p, 'dialog', dialog => this._dialogShown(dialog)),
       eventsHelper.addEventListener(p, 'dialogclosed', dialog => this._dialogClosed(dialog)),
