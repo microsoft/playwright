@@ -10,6 +10,7 @@ Each version of Playwright needs specific versions of browser binaries to operat
 With every release, Playwright updates the versions of the browsers it supports, so that the latest Playwright would support the latest browsers at any moment. It means that every time you update Playwright, you might need to re-run the `install` CLI command.
 
 ## Install browsers
+* langs: js, python, java
 
 Playwright can install supported browsers. Running the command without arguments will install the default browsers.
 
@@ -23,10 +24,6 @@ mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="in
 
 ```bash python
 playwright install
-```
-
-```bash csharp
-pwsh bin/Debug/netX/playwright.ps1 install
 ```
 
 You can also install specific browsers by providing an argument:
@@ -43,10 +40,6 @@ mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="in
 playwright install webkit
 ```
 
-```bash csharp
-pwsh bin/Debug/netX/playwright.ps1 install webkit
-```
-
 See all supported browsers:
 
 ```bash js
@@ -61,7 +54,30 @@ mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="in
 playwright install --help
 ```
 
-```bash csharp
+## Install driver and browsers
+* langs: csharp
+
+Playwright needs a Node.js driver to operate. Playwright can install the driver and supported browsers. Running the command without arguments will install the driver and the default browsers.
+
+```bash
+pwsh bin/Debug/netX/playwright.ps1 install
+```
+
+You can also install specific browsers by providing an argument:
+
+```bash
+pwsh bin/Debug/netX/playwright.ps1 install webkit
+```
+
+To install the driver without any browsers, pass `driver`:
+
+```bash
+pwsh bin/Debug/netX/playwright.ps1 install driver
+```
+
+See all supported browsers:
+
+```bash
 pwsh bin/Debug/netX/playwright.ps1 install --help
 ```
 
@@ -887,8 +903,27 @@ $Env:PLAYWRIGHT_FIREFOX_DOWNLOAD_HOST="http://203.0.113.3"
 pwsh bin/Debug/netX/playwright.ps1 install
 ```
 
+### Download Node.js from artifact repository
+* langs: csharp
+
+`PLAYWRIGHT_DOWNLOAD_HOST` also applies to the Node.js driver. To download it from a different location, set the `PLAYWRIGHT_NODEJS_DOWNLOAD_HOST` env variable, which takes precedence over `PLAYWRIGHT_DOWNLOAD_HOST`.
+
+```bash tab=bash-bash lang=csharp
+PLAYWRIGHT_NODEJS_DOWNLOAD_HOST=http://198.51.100.5 pwsh bin/Debug/netX/playwright.ps1 install
+```
+
+```batch tab=bash-batch lang=csharp
+set PLAYWRIGHT_NODEJS_DOWNLOAD_HOST=http://198.51.100.5
+pwsh bin/Debug/netX/playwright.ps1 install
+```
+
+```powershell tab=bash-powershell lang=csharp
+$Env:PLAYWRIGHT_NODEJS_DOWNLOAD_HOST="http://198.51.100.5"
+pwsh bin/Debug/netX/playwright.ps1 install
+```
+
 ## Using a pre-installed Node.js
-* langs: python, java, csharp
+* langs: python, java
 By default, Playwright uses its bundled Node.js runtime for operations such as browser installation and script execution. If you want Playwright to use a pre-installed Node.js binary instead of the bundled runtime, you can specify it using the `PLAYWRIGHT_NODEJS_PATH` environment variable. This can be useful in environments where you need to use a specific version of Node.js or where the bundled runtime is not compatible.
 
 ```bash tab=bash-bash lang=js
@@ -935,6 +970,11 @@ mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="in
 $Env:PLAYWRIGHT_NODEJS_PATH="C:\Program Files\nodejs\node.exe"
 mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="install"
 ```
+
+## Using a pre-installed Node.js
+* langs: csharp
+
+By default, Playwright uses the Node.js driver that the [`install` command](#install-driver-and-browsers) downloads. If you want Playwright to use a pre-installed Node.js binary instead, you can specify it using the `PLAYWRIGHT_NODEJS_PATH` environment variable, both when you install browsers and when you run Playwright. The `install` command does not download the driver then.
 
 ```bash tab=bash-bash lang=csharp
 PLAYWRIGHT_NODEJS_PATH="/usr/local/bin/node" pwsh bin/Debug/netX/playwright.ps1 install
