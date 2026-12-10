@@ -429,6 +429,12 @@ await Expect(Page
     .ToBeVisibleAsync();
 ```
 
+:::note[Regular expressions use JavaScript syntax]
+* langs: python, java, csharp
+
+Playwright evaluates the pattern with the [JavaScript regular expression engine](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions), in all locators and assertions that accept a regular expression. Write patterns that have the same meaning in JavaScript. For example, `\d` matches only the ASCII digits `0-9`, and `\A` and `\Z` match the letters `A` and `Z`, not the start and the end of the text. Use `[0-9]`, `^` and `$` instead. Only the ignore case, multiline and dot-all flags are supported.
+:::
+
 :::note
 Matching by text always normalizes whitespace, even with exact match. For example, it turns multiple spaces into one, turns line breaks into spaces and ignores leading and trailing whitespace.
 :::
