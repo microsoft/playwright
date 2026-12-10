@@ -48,16 +48,6 @@ test('alert dialog', { annotation: { type: 'issue', description: 'https://github
   });
 
   expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
-    isError: true,
-    error: `Error: Tool "browser_navigate" does not handle the modal state.`,
-    code: undefined,
-    modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
-  });
-
-  expect(await client.callTool({
     name: 'browser_handle_dialog',
     arguments: {
       accept: true,
@@ -65,6 +55,24 @@ test('alert dialog', { annotation: { type: 'issue', description: 'https://github
   })).toHaveResponse({
     modalState: undefined,
     page: expect.stringContaining(`- Page Title: Title`),
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'button' },
+  })).toHaveResponse({
+    modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  })).toHaveResponse({
+    isError: undefined,
+    code: `await page.goto('${server.HELLO_WORLD}');`,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+    snapshot: expect.stringContaining(`Hello, world!`),
   });
 });
 

@@ -415,6 +415,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async navigate(url: string) {
     await this._initializedPromise;
 
+    for (let state = this._modalStates.find(state => state.type === 'dialog'); state; state = this._modalStates.find(state => state.type === 'dialog'))
+      await state.dialog.dismiss();
+
     this._clearCollectedArtifacts();
 
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
