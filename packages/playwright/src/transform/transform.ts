@@ -386,8 +386,9 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
   return (...args) => {
     const oldPrepareStackTrace = Error.prepareStackTrace;
     const oldStackTraceLimit = Error.stackTraceLimit;
-    Error.prepareStackTrace = bunHasZeroBasedColumns ? bunCallerLocation : nodeCallerLocation;
-    Error.stackTraceLimit = 2;
+    Error.prepareStackTrace = callerLocation;
+    // Bun can omit tail-called callbacks, leaving native frames before the JavaScript caller.
+    Error.stackTraceLimit = 'Bun' in globalThis ? Infinity : 2;
     const obj: { stack: Location } = {} as any;
     let location: Location;
     try {
@@ -401,8 +402,18 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
   };
 }
 
-function nodeCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
-  const frame = sourceMapSupport.wrapCallSite(stackFrames[1] as any) as NodeJS.CallSite;
+function callerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
+  const caller = stackFrames.slice(1).find(frame => !frame.isNative())!;
+  if (bunHasZeroBasedColumns) {
+    // Older Bun versions do not apply source maps of .js files, and use 0-based columns.
+    const position = sourceMapSupport.mapSourcePosition({ source: caller.getFileName()!, line: caller.getLineNumber()!, column: caller.getColumnNumber()! });
+    return {
+      file: position.source,
+      line: position.line,
+      column: position.column + 1,
+    };
+  }
+  const frame = sourceMapSupport.wrapCallSite(caller as any) as NodeJS.CallSite;
   const fileName = frame.getFileName();
   // Node error stacks for modules use file:// urls instead of paths.
   const file = (fileName && fileName.startsWith('file://')) ? url.fileURLToPath(fileName) : fileName;
@@ -416,17 +427,6 @@ function nodeCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
 declare const Bun: { version: string, semver: { order(a: string, b: string): number } };
 // Bun's CallSite columns were 0-based before 1.4.4; since then they match V8.
 const bunHasZeroBasedColumns = 'Bun' in globalThis && Bun.semver.order(Bun.version, '1.4.4') < 0;
-
-function bunCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
-  const frame = stackFrames[1];
-  // Bun's CallSite.getColumnNumber() is 0-based, and Bun does not apply source maps of .js files.
-  const position = sourceMapSupport.mapSourcePosition({ source: frame.getFileName()!, line: frame.getLineNumber()!, column: frame.getColumnNumber()! });
-  return {
-    file: position.source,
-    line: position.line,
-    column: position.column + 1,
-  };
-}
 
 function isRelativeSpecifier(specifier: string) {
   return specifier === '.' || specifier === '..' || specifier.startsWith('./') || specifier.startsWith('../');
