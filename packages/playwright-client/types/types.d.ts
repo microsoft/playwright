@@ -17529,7 +17529,7 @@ export interface BrowserType<Unused = {}> {
    * The default browser context is accessible via
    * [browser.contexts()](https://playwright.dev/docs/api/class-browser#browser-contexts).
    *
-   * **NOTE** Connecting over the Chrome DevTools Protocol is only supported for Chromium-based browsers.
+   * **NOTE** This method works only with browsers that support the Chrome DevTools Protocol (CDP).
    *
    * **NOTE** This connection is significantly lower fidelity than the Playwright protocol connection via
    * [browserType.connect(endpoint[, options])](https://playwright.dev/docs/api/class-browsertype#browser-type-connect).
@@ -17580,7 +17580,7 @@ export interface BrowserType<Unused = {}> {
    * The default browser context is accessible via
    * [browser.contexts()](https://playwright.dev/docs/api/class-browser#browser-contexts).
    *
-   * **NOTE** Connecting over the Chrome DevTools Protocol is only supported for Chromium-based browsers.
+   * **NOTE** This method works only with browsers that support the Chrome DevTools Protocol (CDP).
    *
    * **NOTE** This connection is significantly lower fidelity than the Playwright protocol connection via
    * [browserType.connect(endpoint[, options])](https://playwright.dev/docs/api/class-browsertype#browser-type-connect).
@@ -17635,7 +17635,7 @@ export interface BrowserType<Unused = {}> {
    * The default browser context is accessible via
    * [browser.contexts()](https://playwright.dev/docs/api/class-browser#browser-contexts).
    *
-   * **NOTE** Connecting over the Chrome DevTools Protocol is only supported for Chromium-based browsers.
+   * **NOTE** This method works only with browsers that support the Chrome DevTools Protocol (CDP).
    *
    * **NOTE** This connection is significantly lower fidelity than the Playwright protocol connection via
    * [browserType.connect(endpoint[, options])](https://playwright.dev/docs/api/class-browsertype#browser-type-connect).
