@@ -403,6 +403,7 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
 }
 
 function callerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
+  // All captured frames can be native when the JavaScript caller is beyond the stack trace limit.
   const caller = stackFrames.slice(1).find(frame => !frame.isNative()) ?? stackFrames[1];
   if (bunHasZeroBasedColumns) {
     // Older Bun versions do not apply source maps of .js files, and use 0-based columns.
