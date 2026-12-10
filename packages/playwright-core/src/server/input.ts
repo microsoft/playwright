@@ -294,7 +294,6 @@ export class Mouse {
           await progress.wait(delay);
       }
     } else {
-      progress.setAllowConcurrentOrNestedRaces(true);
       const promises = [];
       const movePromise = this.move(progress, x, y, { forClick: true, steps });
       if (steps !== undefined && steps > 1)
@@ -306,7 +305,6 @@ export class Mouse {
         promises.push(this.up(progress, { ...options, clickCount: cc }));
       }
       await Promise.all(promises);
-      progress.setAllowConcurrentOrNestedRaces(false);
     }
   }
 
