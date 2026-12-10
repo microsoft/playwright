@@ -1217,7 +1217,7 @@ Used for messages that reference a specific permission name
        */
       disableReason?: string;
     }
-    export type WebInstallIssueReason = "ManifestParsingOrNetworkError"|"StartUrlInvalid"|"ManifestMissingNameOrShortName"|"ManifestMissingId"|"NoManifest";
+    export type WebInstallIssueReason = "ManifestParsingOrNetworkError"|"StartUrlInvalid"|"ManifestMissingNameOrShortName"|"ManifestMissingId"|"NoManifest"|"ManifestNetworkError"|"ManifestParsingError"|"ManifestInvalidContentType"|"ManifestRedirectNotAllowed";
     /**
      * This issue reports a failure involving a web app manifest used by a Web
 Install operation.
@@ -1274,11 +1274,33 @@ having DOM content likely to be occluded by that inset.
       frameId: Page.FrameId;
     }
     /**
+     * Represents the reason a set of WebMCP script tools was rejected.
+     */
+    export type WebMCPToolRejectionReason = "Unspecified"|"Security"|"Throttling"|"Quality"|"ScanPending";
+    /**
+     * Details for issues about WebMCP script tools that were rejected and not
+exposed to an agent.
+     */
+    export interface WebMCPToolRejectionIssueDetails {
+      /**
+       * Reason why the tool set was rejected.
+       */
+      reason: WebMCPToolRejectionReason;
+      /**
+       * Names of the rejected tools.
+       */
+      toolNames: string[];
+      /**
+       * The frame that declared the rejected tools.
+       */
+      frameId: Page.FrameId;
+    }
+    /**
      * A unique identifier for the type of issue. Each type may use one of the
 optional fields in InspectorIssueDetails to convey more specific
 information about the kind of issue.
      */
-    export type InspectorIssueCode = "CookieIssue"|"MixedContentIssue"|"BlockedByResponseIssue"|"HeavyAdIssue"|"ContentSecurityPolicyIssue"|"SharedArrayBufferIssue"|"CorsIssue"|"QuirksModeIssue"|"PartitioningBlobURLIssue"|"NavigatorUserAgentIssue"|"GenericIssue"|"DeprecationIssue"|"ClientHintIssue"|"FederatedAuthRequestIssue"|"BounceTrackingIssue"|"CookieDeprecationMetadataIssue"|"StylesheetLoadingIssue"|"FederatedAuthUserInfoRequestIssue"|"PropertyRuleIssue"|"SharedDictionaryIssue"|"ElementAccessibilityIssue"|"SRIMessageSignatureIssue"|"UnencodedDigestIssue"|"ConnectionAllowlistIssue"|"UserReidentificationIssue"|"PermissionElementIssue"|"PerformanceIssue"|"SelectivePermissionsInterventionIssue"|"EmailVerificationRequestIssue"|"LazyLoadImageIssue"|"WebInstallIssue"|"ViewportFitCoverMissingSafeAreaInsetTopIssue";
+    export type InspectorIssueCode = "CookieIssue"|"MixedContentIssue"|"BlockedByResponseIssue"|"HeavyAdIssue"|"ContentSecurityPolicyIssue"|"SharedArrayBufferIssue"|"CorsIssue"|"QuirksModeIssue"|"PartitioningBlobURLIssue"|"NavigatorUserAgentIssue"|"GenericIssue"|"DeprecationIssue"|"ClientHintIssue"|"FederatedAuthRequestIssue"|"BounceTrackingIssue"|"CookieDeprecationMetadataIssue"|"StylesheetLoadingIssue"|"FederatedAuthUserInfoRequestIssue"|"PropertyRuleIssue"|"SharedDictionaryIssue"|"ElementAccessibilityIssue"|"SRIMessageSignatureIssue"|"UnencodedDigestIssue"|"ConnectionAllowlistIssue"|"UserReidentificationIssue"|"PermissionElementIssue"|"PerformanceIssue"|"SelectivePermissionsInterventionIssue"|"EmailVerificationRequestIssue"|"LazyLoadImageIssue"|"WebInstallIssue"|"ViewportFitCoverMissingSafeAreaInsetTopIssue"|"WebMCPToolRejectionIssue";
     /**
      * This struct holds a list of optional fields with additional information
 specific to the kind of issue. When adding a new issue code, please also
@@ -1317,6 +1339,7 @@ add a new optional field to this type.
       lazyLoadImageIssueDetails?: LazyLoadImageIssueDetails;
       webInstallIssueDetails?: WebInstallIssueDetails;
       viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
+      webMCPToolRejectionIssueDetails?: WebMCPToolRejectionIssueDetails;
     }
     /**
      * A unique id for a DevTools inspector issue. Allows other entities (e.g.
@@ -7423,7 +7446,7 @@ Deprecated, use Emulation.setDevicePostureOverride.
       /**
        * Scrollbar type. Default: `default`.
        */
-      scrollbarType?: "overlay"|"default";
+      scrollbarType?: "overlay"|"classic"|"default";
       /**
        * If set to true, enables screen orientation lock emulation, which
 intercepts screen.orientation.lock() calls from the page and reports
@@ -11962,7 +11985,7 @@ details; this boolean is true if that value is populated.
      * A fetch result for a device bound session creation or refresh.
 LINT.IfChange(DeviceBoundSessionFetchResult)
      */
-    export type DeviceBoundSessionFetchResult = "Success"|"SigningKeyGenerationError"|"AttestationKeyGenerationError"|"SigningError"|"TransientSigningError"|"ServerRequestedTermination"|"InvalidSessionId"|"InvalidChallenge"|"TooManyChallenges"|"InvalidFetcherUrl"|"InvalidRefreshUrl"|"TransientHttpError"|"ScopeOriginSameSiteMismatch"|"RefreshUrlSameSiteMismatch"|"MismatchedSessionId"|"MissingScope"|"NoCredentials"|"SubdomainRegistrationWellKnownUnavailable"|"SubdomainRegistrationUnauthorized"|"SubdomainRegistrationWellKnownMalformed"|"SessionProviderWellKnownUnavailable"|"RelyingPartyWellKnownUnavailable"|"FederatedKeyThumbprintMismatch"|"InvalidFederatedSessionUrl"|"InvalidFederatedKey"|"TooManyRelyingOriginLabels"|"BoundCookieSetForbidden"|"NetError"|"ProxyError"|"EmptySessionConfig"|"InvalidCredentialsConfig"|"InvalidCredentialsType"|"InvalidCredentialsEmptyName"|"InvalidCredentialsCookie"|"PersistentHttpError"|"RegistrationAttemptedChallenge"|"InvalidScopeOrigin"|"ScopeOriginContainsPath"|"RefreshInitiatorNotString"|"RefreshInitiatorInvalidHostPattern"|"InvalidScopeSpecification"|"MissingScopeSpecificationType"|"EmptyScopeSpecificationDomain"|"EmptyScopeSpecificationPath"|"InvalidScopeSpecificationType"|"InvalidScopeIncludeSite"|"MissingScopeIncludeSite"|"FederatedNotAuthorizedByProvider"|"FederatedNotAuthorizedByRelyingParty"|"SessionProviderWellKnownMalformed"|"SessionProviderWellKnownHasProviderOrigin"|"RelyingPartyWellKnownMalformed"|"RelyingPartyWellKnownHasRelyingOrigins"|"InvalidFederatedSessionProviderSessionMissing"|"InvalidFederatedSessionWrongProviderOrigin"|"InvalidCredentialsCookieCreationTime"|"InvalidCredentialsCookieName"|"InvalidCredentialsCookieParsing"|"InvalidCredentialsCookieUnpermittedAttribute"|"InvalidCredentialsCookieInvalidDomain"|"InvalidCredentialsCookiePrefix"|"InvalidScopeRulePath"|"InvalidScopeRuleHostPattern"|"ScopeRuleOriginScopedHostPatternMismatch"|"ScopeRuleSiteScopedHostPatternMismatch"|"SigningQuotaExceeded"|"InvalidConfigJson"|"InvalidFederatedSessionProviderFailedToRestoreKey"|"FailedToUnwrapKey"|"SessionDeletedDuringRefresh"|"CrossOriginRegistrationSiteNotIncluded"|"InvalidPreProvisionedKeyInitiatorMissing"|"PreProvisionedKeyAccessNotGranted"|"PreProvisionedKeyNotFound"|"AttestationCertificationError"|"AttestationSigningError"|"FederatedRegistrationRedirected"|"CrossSiteRefreshSessionConfig";
+    export type DeviceBoundSessionFetchResult = "Success"|"SigningKeyGenerationError"|"AttestationKeyGenerationError"|"SigningError"|"TransientSigningError"|"ServerRequestedTermination"|"InvalidSessionId"|"InvalidChallenge"|"TooManyChallenges"|"InvalidFetcherUrl"|"InvalidRefreshUrl"|"TransientHttpError"|"ScopeOriginSameSiteMismatch"|"RefreshUrlSameSiteMismatch"|"MismatchedSessionId"|"MissingScope"|"NoCredentials"|"SubdomainRegistrationWellKnownUnavailable"|"SubdomainRegistrationUnauthorized"|"SubdomainRegistrationWellKnownMalformed"|"SessionProviderWellKnownUnavailable"|"RelyingPartyWellKnownUnavailable"|"FederatedKeyThumbprintMismatch"|"InvalidFederatedSessionUrl"|"InvalidFederatedKey"|"TooManyRelyingOriginLabels"|"BoundCookieSetForbidden"|"NetError"|"ProxyError"|"EmptySessionConfig"|"InvalidCredentialsConfig"|"InvalidCredentialsType"|"InvalidCredentialsEmptyName"|"InvalidCredentialsCookie"|"PersistentHttpError"|"RegistrationAttemptedChallenge"|"InvalidScopeOrigin"|"ScopeOriginContainsPath"|"RefreshInitiatorNotString"|"RefreshInitiatorInvalidHostPattern"|"InvalidScopeSpecification"|"MissingScopeSpecificationType"|"EmptyScopeSpecificationDomain"|"EmptyScopeSpecificationPath"|"InvalidScopeSpecificationType"|"InvalidScopeIncludeSite"|"MissingScopeIncludeSite"|"FederatedNotAuthorizedByProvider"|"FederatedNotAuthorizedByRelyingParty"|"SessionProviderWellKnownMalformed"|"SessionProviderWellKnownHasProviderOrigin"|"RelyingPartyWellKnownMalformed"|"RelyingPartyWellKnownHasRelyingOrigins"|"InvalidFederatedSessionProviderSessionMissing"|"InvalidFederatedSessionWrongProviderOrigin"|"InvalidCredentialsCookieCreationTime"|"InvalidCredentialsCookieName"|"InvalidCredentialsCookieParsing"|"InvalidCredentialsCookieUnpermittedAttribute"|"InvalidCredentialsCookieInvalidDomain"|"InvalidCredentialsCookiePrefix"|"InvalidScopeRulePath"|"InvalidScopeRuleHostPattern"|"ScopeRuleOriginScopedHostPatternMismatch"|"ScopeRuleSiteScopedHostPatternMismatch"|"SigningQuotaExceeded"|"InvalidConfigJson"|"InvalidFederatedSessionProviderFailedToRestoreKey"|"FailedToUnwrapKey"|"SessionDeletedDuringRefresh"|"CrossOriginRegistrationSiteNotIncluded"|"PreProvisionedKeyAccessNotGranted"|"PreProvisionedKeyNotFound"|"AttestationCertificationError"|"AttestationSigningError"|"FederatedRegistrationRedirected"|"CrossSiteRefreshSessionConfig";
     /**
      * Details about a failed device bound session network request.
      */
@@ -12978,6 +13001,10 @@ conditions can be configured by leaving the urlPattern for the conditions empty.
 also applied for throttling of p2p connections.
        */
       matchedNetworkConditions: NetworkConditions[];
+      /**
+       * True to block P2P/WebRTC traffic (e.g. ICE/STUN/TURN).
+       */
+      blockP2P?: boolean;
     }
     export type emulateNetworkConditionsByRuleReturnValue = {
       /**
@@ -14621,7 +14648,7 @@ supported yet.
 in services/network/public/cpp/permissions_policy/permissions_policy_features.json5.
 LINT.IfChange(PermissionsPolicyFeature)
      */
-    export type PermissionsPolicyFeature = "accelerometer"|"all-screens-capture"|"ambient-light-sensor"|"aria-notify"|"autofill"|"autoplay"|"bluetooth"|"camera"|"captured-surface-control"|"ch-dpr"|"ch-device-memory"|"ch-downlink"|"ch-ect"|"ch-prefers-color-scheme"|"ch-prefers-reduced-motion"|"ch-prefers-reduced-transparency"|"ch-rtt"|"ch-save-data"|"ch-ua"|"ch-ua-arch"|"ch-ua-bitness"|"ch-ua-high-entropy-values"|"ch-ua-platform"|"ch-ua-model"|"ch-ua-mobile"|"ch-ua-form-factors"|"ch-ua-full-version"|"ch-ua-full-version-list"|"ch-ua-platform-version"|"ch-ua-wow64"|"ch-viewport-height"|"ch-viewport-width"|"ch-width"|"clipboard-read"|"clipboard-write"|"compute-pressure"|"controlled-frame"|"cross-origin-isolated"|"deferred-fetch"|"deferred-fetch-minimal"|"device-attributes"|"digital-credentials-create"|"digital-credentials-get"|"direct-sockets"|"direct-sockets-multicast"|"display-capture"|"document-domain"|"encrypted-media"|"execution-while-out-of-viewport"|"execution-while-not-rendered"|"focus-without-user-activation"|"fullscreen"|"frobulate"|"gamepad"|"geolocation"|"gyroscope"|"haptics"|"hid"|"identity-credentials-get"|"idle-detection"|"keyboard-map"|"language-detector"|"language-model"|"local-fonts"|"local-network"|"local-network-access"|"loopback-network"|"magnetometer"|"manual-text"|"media-playback-while-not-visible"|"microphone"|"midi"|"on-device-speech-recognition"|"otp-credentials"|"payment"|"picture-in-picture"|"private-state-token-issuance"|"private-state-token-redemption"|"publickey-credentials-create"|"publickey-credentials-get"|"publickey-credentials-remote-client-data-json"|"rewriter"|"screen-wake-lock"|"semantic-embedder"|"serial"|"smart-card"|"speaker-selection"|"storage-access"|"sub-apps"|"summarizer"|"sync-xhr"|"tools"|"translator"|"unbounded-element"|"unload"|"usb"|"usb-unrestricted"|"vertical-scroll"|"web-app-installation"|"webnn"|"web-printing"|"web-share"|"window-management"|"writer"|"xr-spatial-tracking";
+    export type PermissionsPolicyFeature = "accelerometer"|"all-screens-capture"|"ambient-light-sensor"|"aria-notify"|"autofill"|"autoplay"|"bluetooth"|"camera"|"captured-surface-control"|"ch-dpr"|"ch-device-memory"|"ch-downlink"|"ch-ect"|"ch-prefers-color-scheme"|"ch-prefers-reduced-motion"|"ch-prefers-reduced-transparency"|"ch-rtt"|"ch-save-data"|"ch-ua"|"ch-ua-arch"|"ch-ua-bitness"|"ch-ua-high-entropy-values"|"ch-ua-platform"|"ch-ua-model"|"ch-ua-mobile"|"ch-ua-form-factors"|"ch-ua-full-version"|"ch-ua-full-version-list"|"ch-ua-platform-version"|"ch-ua-wow64"|"ch-viewport-height"|"ch-viewport-width"|"ch-width"|"clipboard-read"|"clipboard-write"|"compute-pressure"|"controlled-frame"|"cross-origin-isolated"|"cross-origin-storage"|"deferred-fetch"|"deferred-fetch-minimal"|"device-attributes"|"digital-credentials-create"|"digital-credentials-get"|"direct-sockets"|"direct-sockets-multicast"|"display-capture"|"document-domain"|"encrypted-media"|"execution-while-out-of-viewport"|"execution-while-not-rendered"|"focus-without-user-activation"|"fullscreen"|"frobulate"|"gamepad"|"geolocation"|"gyroscope"|"haptics"|"hid"|"identity-credentials-get"|"idle-detection"|"keyboard-map"|"language-detector"|"language-model"|"local-fonts"|"local-network"|"local-network-access"|"loopback-network"|"magnetometer"|"manual-text"|"media-playback-while-not-visible"|"microphone"|"midi"|"on-device-speech-recognition"|"otp-credentials"|"payment"|"picture-in-picture"|"private-state-token-issuance"|"private-state-token-redemption"|"publickey-credentials-create"|"publickey-credentials-get"|"publickey-credentials-remote-client-data-json"|"rewriter"|"screen-wake-lock"|"semantic-embedder"|"serial"|"smart-card"|"speaker-selection"|"storage-access"|"sub-apps"|"summarizer"|"sync-xhr"|"tools"|"translator"|"unbounded-element"|"unload"|"usb"|"usb-unrestricted"|"vertical-scroll"|"web-app-installation"|"webnn"|"web-printing"|"web-share"|"window-management"|"writer"|"xr-spatial-tracking";
     /**
      * Reason for a permissions policy feature to be disabled.
      */
@@ -15315,6 +15342,18 @@ dependent on the reason:
        * Input node id. Only present for file choosers opened via an `<input type="file">` element.
        */
       backendNodeId?: DOM.BackendNodeId;
+      /**
+       * File chooser dialog type. Only present when intercepted in the browser
+via `Page.setInterceptFileChooserDialog` with `mode`.
+       */
+      type?: "openFile"|"saveFile"|"directory";
+      /**
+       * Identifier for this file chooser request, to be passed back to
+`Page.handleFileChooser`. Only present when intercepted in the browser
+via `Page.setInterceptFileChooserDialog` with `mode: "handle"` (and no
+session on the target uses `mode: "cancel"`).
+       */
+      requestId?: string;
     }
     /**
      * Fired when frame has been attached to its parent.
@@ -15972,9 +16011,10 @@ script). Only sent if frame is labelled as an ad and ids are available.
     }
     /**
      * Returns the words that the frame's document added to its spell check custom
-dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted.
-Page script cannot read the dictionary back; this lets developers inspect
-it.
+dictionary with `document.spellCheckCustomDictionary.addWords()`, sorted,
+in the form the browser stores them, which can differ from the strings the
+page supplied (e.g. normalized). Page script cannot read the dictionary
+back; this lets developers inspect it.
      */
     export type getSpellCheckCustomDictionaryParameters = {
       frameId: FrameId;
@@ -16757,13 +16797,70 @@ Instead, a protocol event `Page.fileChooserOpened` is emitted.
     export type setInterceptFileChooserDialogParameters = {
       enabled: boolean;
       /**
-       * If true, cancels the dialog by emitting relevant events (if any)
-in addition to not showing it if the interception is enabled
-(default: false).
+       * Deprecated: use `mode: "cancel"` instead. If true, cancels the dialog
+by emitting relevant events (if any) in addition to not showing it if
+the interception is enabled (default: false). Cannot be specified
+together with `mode`.
        */
       cancel?: boolean;
+      /**
+       * Intercepts file chooser requests in the browser process instead of the
+renderer, allowing both `<input type="file">` and File System Access
+pickers (`showOpenFilePicker`, `showSaveFilePicker`,
+`showDirectoryPicker`) to be intercepted. `Page.fileChooserOpened` omits
+`backendNodeId` when `mode` is specified.
+- `handle`: emits `Page.fileChooserOpened` with `requestId` and waits
+  for `Page.handleFileChooser` to accept or cancel the dialog.
+- `cancel`: emits `Page.fileChooserOpened` without `requestId` and
+  cancels the dialog immediately.
+When omitted, falls back to legacy renderer-side interception. When
+multiple sessions on the same target specify `mode`,
+`Page.fileChooserOpened` is broadcast to all of them; if any session
+uses `mode: "cancel"`, `Page.fileChooserOpened` is emitted without
+`requestId` and the dialog is canceled immediately; otherwise the first
+`Page.handleFileChooser` response wins and the chooser is canceled once
+all participating sessions disable interception, call `Page.disable`, or
+disconnect. Mixing `mode` with legacy interception across different
+sessions on the same target is rejected with an error. If another
+intercepted chooser opens while one is pending, the earlier pending
+chooser is canceled (concurrent `<input type="file">` requests are
+instead rejected before interception). `mode: "handle"` requires local
+file access permissions. Ignored when `enabled` is false.
+       */
+      mode?: "handle"|"cancel";
     }
     export type setInterceptFileChooserDialogReturnValue = {
+    }
+    /**
+     * Accepts or cancels a file chooser dialog that was intercepted via
+`Page.setInterceptFileChooserDialog` with `mode: "handle"`. When
+`action` is `accept` for a directory picker, the follow-up directory
+confirmation prompt is also accepted. Restricted-directory dialogs and
+permission requests made later by the page are not affected.
+     */
+    export type handleFileChooserParameters = {
+      /**
+       * Identifier from `Page.fileChooserOpened` for the file chooser request
+to handle.
+       */
+      requestId: string;
+      /**
+       * Action to take: 'accept' to select `paths` (canceling the dialog if the
+paths cannot be selected for the requested dialog type) or 'cancel' to
+dismiss the dialog.
+       */
+      action: "accept"|"cancel";
+      /**
+       * Non-empty array of absolute file or directory paths to select when
+action is 'accept'. The paths must not contain '.' or '..' components
+or null characters. On Windows, their components must not end with a
+dot or a space, a colon is only allowed in the drive letter, and the
+Win32 file and device namespace prefixes are not allowed. Required for
+`accept` and ignored for `cancel`.
+       */
+      paths?: string[];
+    }
+    export type handleFileChooserReturnValue = {
     }
     /**
      * Enable/disable prerendering manually.
@@ -24088,6 +24185,7 @@ Error was thrown.
     "Page.generateTestReport": Page.generateTestReportParameters;
     "Page.waitForDebugger": Page.waitForDebuggerParameters;
     "Page.setInterceptFileChooserDialog": Page.setInterceptFileChooserDialogParameters;
+    "Page.handleFileChooser": Page.handleFileChooserParameters;
     "Page.setPrerenderingAllowed": Page.setPrerenderingAllowedParameters;
     "Page.getAnnotatedPageContent": Page.getAnnotatedPageContentParameters;
     "Page.setInputVisualization": Page.setInputVisualizationParameters;
@@ -24770,6 +24868,7 @@ Error was thrown.
     "Page.generateTestReport": Page.generateTestReportReturnValue;
     "Page.waitForDebugger": Page.waitForDebuggerReturnValue;
     "Page.setInterceptFileChooserDialog": Page.setInterceptFileChooserDialogReturnValue;
+    "Page.handleFileChooser": Page.handleFileChooserReturnValue;
     "Page.setPrerenderingAllowed": Page.setPrerenderingAllowedReturnValue;
     "Page.getAnnotatedPageContent": Page.getAnnotatedPageContentReturnValue;
     "Page.setInputVisualization": Page.setInputVisualizationReturnValue;
