@@ -2832,6 +2832,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-188` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | should work with ip6 and port as the host |
 | `FE-189` | `library/global-fetch-cookie.spec.ts` | should read two-digit expires years 0-69 as 2000-2069 |
 | `FE-190` | `library/browsercontext-fetch.spec.ts` | should read expires date without a time zone as UTC |
+| `FE-191` | `library/global-fetch-cookie.spec.ts` | should send cookies with longer paths first |
+| `FE-192` | `library/browsercontext-fetch.spec.ts` | should send browser context cookies with longer paths first |
 
 ### FF — Firefox
 

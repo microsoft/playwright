@@ -292,6 +292,9 @@ export abstract class APIRequestContext extends SdkObject {
     if (getHeader(headers, 'cookie') !== undefined)
       return;
     const cookies = await this.cookies(progress, [url.toString()]);
+    // https://datatracker.ietf.org/doc/html/rfc6265#section-5.4: cookies with longer paths go first.
+    // Servers often read only the first cookie of a name, so the order changes which value they see.
+    cookies.sort((a, b) => b.path.length - a.path.length);
     if (cookies.length) {
       const valueArray = cookies.map(serializeCookieNameValue);
       setHeader(headers, 'cookie', valueArray.join('; '));
