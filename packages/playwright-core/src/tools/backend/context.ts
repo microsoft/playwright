@@ -121,8 +121,8 @@ const kMaxWebSocketFrames = 200;
 const kMaxWebSocketFrameBytes = 200 * 1024 * 1024;
 
 type WebSocketQueueItem = {
-  entry: WebSocketEntry;
-  frame: WebSocketFrameEntry;
+  entry: WebSocketEntry | undefined;
+  frame: WebSocketFrameEntry | undefined;
   byteLength: number;
   evicted: boolean;
 };
@@ -214,7 +214,7 @@ export class Context {
 
     const byteLength = typeof payload === 'string' ? Buffer.byteLength(payload, 'utf8') : payload.length;
     if (byteLength > kMaxWebSocketFrameBytes) {
-      entry.droppedFrames++;
+      entry.droppedOversizedFrames++;
       return;
     }
 
@@ -226,7 +226,7 @@ export class Context {
 
     while (this._wsFrameTotalBytes + byteLength > kMaxWebSocketFrameBytes && this._wsFrameHead < this._wsFrameQueue.length) {
       const item = this._wsFrameQueue[this._wsFrameHead++];
-      if (item.evicted)
+      if (item.evicted || !item.entry || !item.frame)
         continue;
       item.evicted = true;
       this._wsFrameTotalBytes -= item.byteLength;
@@ -238,6 +238,8 @@ export class Context {
           item.entry.frames.splice(idx, 1);
       }
       item.entry.droppedFrames++;
+      item.entry = undefined;
+      item.frame = undefined;
     }
 
     const frame: WebSocketFrameEntry = { direction, wallTime: Date.now(), payload };
@@ -247,10 +249,7 @@ export class Context {
     this._wsFrameItems.set(frame, queueItem);
     this._wsFrameTotalBytes += byteLength;
 
-    if (this._wsFrameHead > 1024 && this._wsFrameHead * 2 >= this._wsFrameQueue.length) {
-      this._wsFrameQueue = this._wsFrameQueue.slice(this._wsFrameHead);
-      this._wsFrameHead = 0;
-    }
+    this._compactWebSocketFrameQueue();
   }
 
   releaseWebSocketFrames(entry: WebSocketEntry) {
@@ -259,6 +258,17 @@ export class Context {
     entry.frames.length = 0;
     if (this._wsFrameTotalBytes === 0) {
       this._wsFrameQueue.length = 0;
+      this._wsFrameHead = 0;
+    } else {
+      this._compactWebSocketFrameQueue();
+    }
+  }
+
+  private _compactWebSocketFrameQueue() {
+    while (this._wsFrameHead < this._wsFrameQueue.length && this._wsFrameQueue[this._wsFrameHead].evicted)
+      this._wsFrameHead++;
+    if (this._wsFrameHead > 1024 && this._wsFrameHead * 2 >= this._wsFrameQueue.length) {
+      this._wsFrameQueue = this._wsFrameQueue.slice(this._wsFrameHead);
       this._wsFrameHead = 0;
     }
   }
@@ -269,6 +279,8 @@ export class Context {
       return;
     item.evicted = true;
     this._wsFrameTotalBytes -= item.byteLength;
+    item.entry = undefined;
+    item.frame = undefined;
   }
 
   drainPendingUnhandledRejections(): unknown[] {

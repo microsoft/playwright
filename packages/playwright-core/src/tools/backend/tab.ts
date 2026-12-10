@@ -88,6 +88,7 @@ export type WebSocketEntry = {
   wallTime: number;
   frames: WebSocketFrameEntry[];
   droppedFrames: number;
+  droppedOversizedFrames: number;
   sentCount: number;
   receivedCount: number;
   closed: boolean;
@@ -318,6 +319,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       wallTime: Date.now(),
       frames: [],
       droppedFrames: 0,
+      droppedOversizedFrames: 0,
       sentCount: 0,
       receivedCount: 0,
       closed: webSocket.isClosed(),
@@ -431,6 +433,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _onClose() {
     this._clearCollectedArtifacts();
+    void this.dispose();
     this._onPageClose(this);
   }
 
@@ -603,6 +606,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         continue;
       }
       entry.droppedFrames = 0;
+      entry.droppedOversizedFrames = 0;
       entry.sentCount = 0;
       entry.receivedCount = 0;
       kept.push(entry);

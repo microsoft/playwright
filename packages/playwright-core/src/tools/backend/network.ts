@@ -200,16 +200,19 @@ function escapeControlCharacters(text: string): string {
 }
 
 async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
+  const notes: string[] = [];
+  if (entry.droppedFrames > 0)
+    notes.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped${entry.frames.length ? ` (showing latest ${entry.frames.length})` : ''}.`);
+  if (entry.droppedOversizedFrames > 0)
+    notes.push(`Note: ${entry.droppedOversizedFrames} oversized frame${entry.droppedOversizedFrames === 1 ? '' : 's'} dropped.`);
+
   if (!entry.frames.length) {
-    const message = entry.droppedFrames > 0
-      ? `Note: ${entry.droppedFrames} frame${entry.droppedFrames === 1 ? '' : 's'} dropped due to size limit.`
-      : 'No frames captured.';
-    await response.addResult('WebSocket frames', message, { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
+    await response.addResult('WebSocket frames', notes.length ? notes.join('\n') : 'No frames captured.', { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
     return;
   }
   const lines: string[] = [];
-  if (entry.droppedFrames > 0)
-    lines.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped (showing latest ${entry.frames.length}).`, '');
+  if (notes.length)
+    lines.push(...notes, '');
   for (const frame of entry.frames) {
     const relativeTime = Math.max(0, frame.wallTime - entry.wallTime);
     const direction = frame.direction === 'sent' ? 'SENT' : 'RECEIVED';

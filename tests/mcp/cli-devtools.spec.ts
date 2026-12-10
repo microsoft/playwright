@@ -310,7 +310,7 @@ test('requests --clear keeps open WebSocket connections and resets frames and co
   server.setContent('/', `
     <script>
       window.__wsReady = new Promise(resolve => {
-        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws?kind=open`)});
         window.__ws = ws;
         ws.onopen = () => ws.send('before-clear');
         ws.onmessage = () => resolve();
@@ -322,11 +322,23 @@ test('requests --clear keeps open WebSocket connections and resets frames and co
   await cli('eval', '() => window.__wsReady');
   await cli('eval', `async () => { await fetch('/api/data'); }`);
 
+  server.onceWebSocketConnection(ws => ws.close());
+  await cli('eval', `() => new Promise(resolve => {
+    const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws?kind=closed`)});
+    ws.onclose = () => resolve();
+  })`);
+
+  await expect.poll(async () => {
+    const { output } = await cli('requests', '--static');
+    return output;
+  }).toContain('kind=closed => [CLOSED]');
+
   await cli('requests', '--clear');
 
   const { output: clearedList } = await cli('requests', '--static');
   expect(clearedList).not.toContain('/api/data');
-  const clearedWs = clearedList.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\]$/m);
+  expect(clearedList).not.toContain('kind=closed');
+  const clearedWs = clearedList.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws\?kind=open => \[OPEN\]$/m);
   expect(clearedWs).not.toBeNull();
 
   const { output: clearedFrames } = await cli('websocket-frames', clearedWs![1]);
@@ -338,7 +350,7 @@ test('requests --clear keeps open WebSocket connections and resets frames and co
   })`);
 
   const { output: afterList } = await cli('requests', '--static');
-  expect(afterList).toMatch(/^\d+\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 1 received\)$/m);
+  expect(afterList).toMatch(/^\d+\. \[WS\] ws:\/\/[^ ]+\/ws\?kind=open => \[OPEN\] \(1 sent, 1 received\)$/m);
   const { output: afterFrames } = await cli('websocket-frames', clearedWs![1]);
   expect(afterFrames).not.toContain('before-clear');
   expect(afterFrames).toContain('[SENT] after-clear');
