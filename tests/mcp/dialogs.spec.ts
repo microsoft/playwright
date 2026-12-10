@@ -188,6 +188,27 @@ test('browser_navigate with an open file chooser', { annotation: { type: 'issue'
   });
 });
 
+test('file chooser is dropped when the page navigates', async ({ client, server }) => {
+  server.setContent('/', `<title>Title</title><input type="file" onclick="setTimeout(() => location.href = '/hello-world', 500)" />`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'input' },
+  })).toHaveResponse({
+    modalState: `- [File chooser]: can be handled by browser_file_upload`,
+  });
+
+  await expect.poll(() => client.callTool({ name: 'browser_snapshot' })).toHaveResponse({
+    isError: undefined,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+  });
+});
+
 test('two alert dialogs', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>
