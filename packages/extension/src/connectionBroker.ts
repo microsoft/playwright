@@ -99,7 +99,7 @@ export class ConnectionBroker {
         await this._registry.releaseAll(session);
         throw new Error('Client disconnected');
       }
-      session.didInitialize();
+      session.didInitialize(tabs[0]?.windowId);
       // A connection that fails leaves the tabs that the user picked.
       session.closesTabs = options.closeTabsOnDisconnect;
       await this._show(tabs, connectTabId, options.background);

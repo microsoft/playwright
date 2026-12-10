@@ -48,6 +48,7 @@ export class ClientSession {
   private _targets = new Map<number, Target>();
   private _autoAttach = false;
   private _lastSessionId = 0;
+  private _windowId: number | undefined;
   private _didInitialize!: () => void;
   // The client gets no response before its first tabs are known.
   private _initialized = new Promise<void>(resolve => this._didInitialize = resolve);
@@ -69,7 +70,8 @@ export class ClientSession {
     this._channel.close(reason);
   }
 
-  didInitialize(): void {
+  didInitialize(windowId: number | undefined): void {
+    this._windowId = windowId;
     this._didInitialize();
   }
 
@@ -146,7 +148,10 @@ export class ClientSession {
   }
 
   private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
-    const tab = await chrome.tabs.create({ url, active: !this.options.background && !background });
+    const windows = await chrome.windows.getAll();
+    const windowId = windows.find(window => window.id === this._windowId)?.id;
+    const tab = await chrome.tabs.create({ url, windowId, active: !this.options.background && !background });
+    this._windowId = tab.windowId;
     if (this._channel.closed)
       throw new Error('Client disconnected');
     // The response announces the tab to the client.

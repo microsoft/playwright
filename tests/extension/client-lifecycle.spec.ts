@@ -252,17 +252,32 @@ test('client that the user disconnected connects again from the same process', {
   ]);
 });
 
-test('client that lost all its tabs stays connected and opens a new tab', async ({ user, connect }) => {
+test('client that lost all its tabs stays connected and opens a new tab', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
   await user.openTab('Alpha');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
   const client = await connect('worker', { tabs: ['Alpha'] });
+  const windowId = await user.chrome(async (chrome, tabOf) => (await tabOf('Alpha')).windowId);
 
   await user.closeTab('Alpha');
   await expect.poll(user.groups).toEqual([]);
   expect(await user.connectedClients()).toEqual(['worker']);
 
+  await user.chrome(async (chrome, tabOf) => chrome.windows.update((await tabOf('Other')).windowId, { focused: true }));
   await client.openTab('Beta');
   expect(await client.tabs()).toEqual(['Beta']);
   await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Beta'] }]);
+  expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Beta')).windowId)).toBe(windowId);
+
+  // When the original window closes, the client can use the remaining window.
+  await user.chrome(async (chrome, tabOf, windowId: number) => chrome.windows.remove(windowId), windowId);
+  await expect.poll(user.groups).toEqual([]);
+  await client.openTab('Gamma');
+  expect(await client.tabs()).toEqual(['Gamma']);
+  const remainingWindowId = await user.chrome(async (chrome, tabOf) => (await tabOf('Other')).windowId);
+  expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Gamma')).windowId)).toBe(remainingWindowId);
 });
 
 test('client that takes a group with only a chrome:// tab connects with no tabs and opens a new tab', async ({ user, connect }) => {
