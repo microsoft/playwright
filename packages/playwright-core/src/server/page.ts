@@ -590,10 +590,8 @@ export class Page extends SdkObject<PageEventMap> {
           }
         });
         try {
-          progress.setAllowConcurrentOrNestedRaces(true);
           await progress.race(this.openScope.race(promise));
         } finally {
-          progress.setAllowConcurrentOrNestedRaces(false);
           --this._locatorHandlerRunningCounter;
         }
         progress.log(`  interception handler has finished, continuing`);
@@ -1169,7 +1167,6 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
 
   // Only fetch child snapshots for iframes that were actually rendered (not filtered by depth).
   const renderedIframeRefs = snapshot.iframeRefs.filter(ref => ref in snapshot.iframeDepths);
-  progress.setAllowConcurrentOrNestedRaces(true);
   const childSnapshotPromises = renderedIframeRefs.map(async ref => {
     const childDepth = options.depth ? options.depth - snapshot.iframeDepths[ref] - 1 : undefined;
     // Non-strict, because child frameset documents have multiple "frameset" elements.
@@ -1181,7 +1178,6 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
     }
   });
   const childSnapshots = await Promise.all(childSnapshotPromises);
-  progress.setAllowConcurrentOrNestedRaces(false);
 
   const mergeIframeChildren = (node: AriaNodeJSON | string) => {
     if (typeof node === 'string')
