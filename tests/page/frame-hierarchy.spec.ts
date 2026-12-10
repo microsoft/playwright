@@ -49,7 +49,7 @@ it('FR-024 should handle nested frames @smoke', async ({ page, server, isAndroid
   ]);
 });
 
-it('FR-025 should send events when frames are manipulated dynamically', async ({ page, server }) => {
+it('FR-025 should send events when frames are manipulated dynamically', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44668' } }, async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   // validate frameattached events
   const attachedFrames = [];
@@ -75,6 +75,56 @@ it('FR-025 should send events when frames are manipulated dynamically', async ({
   await detachFrame(page, 'frame1');
   expect(detachedFrames.length).toBe(1);
   expect(detachedFrames[0].isDetached()).toBe(true);
+
+  server.setRoute('/signup', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`
+      <label>Work email<input></label>
+      <script async src="${server.CROSS_PROCESS_PREFIX}/widget.js"></script>
+    `);
+  });
+  server.setRedirect('/widget.js', '/widget-script.js');
+  server.setRoute('/widget-script.js', (req, res) => {
+    res.setHeader('Content-Type', 'text/javascript');
+    res.end(`
+      let iframe;
+      let remaining = 6;
+      function attach() {
+        iframe = document.createElement('iframe');
+        iframe.sandbox = 'allow-scripts';
+        iframe.onload = () => {
+          if (!iframe.hasAttribute('src'))
+            iframe.src = '${server.CROSS_PROCESS_PREFIX}/widget-frame.html';
+        };
+        document.body.appendChild(iframe);
+      }
+      addEventListener('message', event => {
+        if (event.source !== iframe.contentWindow || event.data !== 'ready')
+          return;
+        iframe.remove();
+        if (--remaining)
+          attach();
+        else
+          document.body.dataset.widgetDone = 'true';
+      });
+      setTimeout(attach, 0);
+    `);
+  });
+  server.setRoute('/widget-frame.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`
+      <iframe src="/empty.html"></iframe>
+      <script>
+        parent.postMessage('ready', '*');
+        location.href = '/frames/two-frames.html';
+      </script>
+    `);
+  });
+  await page.goto(server.PREFIX + '/signup');
+  await page.getByLabel('Work email').fill('user@example.com');
+  await expect(page.locator('body')).toHaveAttribute('data-widget-done', 'true');
+  await expect(page.getByLabel('Work email')).toHaveValue('user@example.com');
+  expect(page.frames()).toEqual([page.mainFrame()]);
 });
 
 it('FR-026 should send "framenavigated" when navigating on anchor URLs', async ({ page, server }) => {
