@@ -46,10 +46,17 @@ export class SerializedFS {
   private _error: Error | undefined;
   private _operations: SerializedFSOperation[] = [];
   private _operationsDone: ManualPromise<void>;
+  private _aborted = false;
 
   constructor() {
     this._operationsDone = new ManualPromise();
     this._operationsDone.resolve();  // No operations scheduled yet.
+  }
+
+  abort() {
+    this._aborted = true;
+    this._buffers.clear();
+    this._operations = [];
   }
 
   mkdir(dir: string) {
@@ -62,6 +69,8 @@ export class SerializedFS {
   }
 
   appendFile(file: string, text: string, flush?: boolean) {
+    if (this._aborted)
+      return;
     if (!this._buffers.has(file))
       this._buffers.set(file, []);
     const buffer = this._buffers.get(file)!;
@@ -115,6 +124,8 @@ export class SerializedFS {
 
   // This method serializes all writes to the trace.
   private _appendOperation(op: SerializedFSOperation): void {
+    if (this._aborted)
+      return;
     const last = this._operations[this._operations.length - 1];
     if (last?.op === 'appendFile' && op.op === 'appendFile' && last.file === op.file
         && last.content.length < APPEND_CHUNK_SIZE) {

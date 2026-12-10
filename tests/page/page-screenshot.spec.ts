@@ -1044,12 +1044,14 @@ it.describe('page screenshot animations', () => {
       waitUntil: 'domcontentloaded', // 'load' will not happen if webfont is pending
     });
 
+    // A screenshot that is taken before the font starts to load does not wait for it.
+    const fontRequest = await fontRequestPromise;
+
     // Make sure screenshot times out while webfont is stalled.
     const error = await page.screenshot({ timeout: 200, }).catch(e => e);
     expect(error.message).toContain('waiting for fonts to load...');
     expect(error.message).toContain('Timeout 200ms exceeded');
 
-    const fontRequest = await fontRequestPromise;
     server.serveFile(fontRequest.request, fontRequest.response);
     const iconsScreenshot = await page.screenshot();
     expect(iconsScreenshot).toMatchSnapshot('screenshot-web-font.png', {
