@@ -7,6 +7,13 @@ title: "Playwright MCP"
 
 The Playwright MCP server provides browser automation capabilities through the [Model Context Protocol](https://modelcontextprotocol.io), enabling LLMs to interact with web pages using structured accessibility snapshots. It works with VS Code, Cursor, Windsurf, Claude Desktop, and any other MCP client — no vision models required.
 
+This guide covers the essentials. See the [Playwright MCP documentation](https://playwright.dev/mcp/introduction) for the complete reference.
+
+### Playwright MCP vs `playwright-cli`
+
+- **MCP** is best for specialized agentic loops that benefit from persistent state and iterative reasoning over page structure, such as exploratory automation or long-running autonomous workflows.
+- **`playwright-cli`** is best for **coding agents** (Claude Code, GitHub Copilot, etc.) that favor token-efficient, skill-based workflows. See the [coding agents guide](./getting-started-cli.md).
+
 ## Prerequisites
 
 Before you begin, make sure you have the following installed:
@@ -60,9 +67,15 @@ claude mcp add playwright npx @playwright/mcp@latest
 
 Follow the MCP install [guide](https://modelcontextprotocol.io/quickstart/user) and use the standard config above.
 
+#### Codex
+
+```bash
+codex mcp add playwright npx "@playwright/mcp@latest"
+```
+
 #### Other clients
 
-The standard configuration works with most MCP clients, including Windsurf, Cline, Goose, Kiro, Codex, Copilot CLI, and others. Consult your client's MCP documentation for where to place the config.
+The standard configuration works with most MCP clients, including Windsurf, Cline, Copilot CLI, Gemini CLI, Goose, Kiro, opencode, and others. See the [instructions for each client](https://github.com/microsoft/playwright-mcp#getting-started), or consult your client's MCP documentation for where to place the config.
 
 ### First interaction
 
@@ -90,16 +103,29 @@ Playwright MCP operates on the page's accessibility tree, not pixels. When a too
 
 The LLM reads this snapshot and uses `ref=e5` to type into the textbox or `ref=e10` to check the checkbox.
 
+Each snapshot has a revision name such as `r1`. When an action changes the page only a little, the response also lists the changes since the previous revision, so the LLM does not need to compare two snapshots:
+
+```txt
+  - listitem:
+-   - checkbox "Toggle Todo" [ref=e10]
++   - checkbox "Toggle Todo" [checked] [ref=e10]
+```
+
+On a large page, the `browser_find` tool searches the snapshot for text or a regular expression and returns only the matching nodes with their refs.
+
 ### Interacting with pages
 
 Playwright MCP provides tools for all common browser interactions:
 
--   **Navigation**: Open URLs, go back/forward, reload pages.
+-   **Navigation**: Open URLs and go back in history.
 -   **Clicking and typing**: Click elements, type text, fill forms, select dropdowns.
 -   **Screenshots**: Capture the current page or specific elements for visual verification.
 -   **Keyboard and mouse**: Press keys, hover, drag and drop.
+-   **Files**: Upload files through a file chooser, or drop files and data onto an element.
 -   **Dialogs**: Accept or dismiss browser dialogs.
 -   **Tabs**: Create, close, and switch between browser tabs.
+-   **Waiting**: Wait for text to appear or disappear.
+-   **Emulation**: Resize the window, switch between the light and dark color scheme and other media features.
 
 ### Running Playwright code
 
@@ -113,25 +139,45 @@ async (page) => {
 }
 ```
 
-### Network monitoring and mocking
+### Network and console
 
-Inspect network traffic and mock API responses:
+Inspect what the page does while the assistant works with it:
 
--   **View network requests**: List all requests made since page load.
--   **Mock routes**: Set up URL pattern matching to return custom responses.
+-   **View network requests**: List the requests of the page and of its service workers since page load, then look at the headers and body of a single request.
 -   **Console messages**: Access browser console output for debugging.
 
-### Storage state
+### Capabilities
 
-Save and restore browser state including cookies and localStorage:
+The tools above are always available. Other groups of tools are opt-in. Enable them with the `--caps` option:
 
--   **Save state**: Persist authentication and session data to a file.
--   **Restore state**: Load previously saved state into a new session.
--   **Cookie management**: List, get, set, and delete individual cookies.
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--caps=network,storage"
+      ]
+    }
+  }
+}
+```
+
+| Capability | Tools                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `network`  | Mock, abort or modify requests that match a URL pattern, and simulate offline mode              |
+| `storage`  | Save and restore the storage state; read and change cookies, localStorage and sessionStorage    |
+| `devtools` | Record traces and videos, record user actions as code, highlight elements, ask the user to annotate the page |
+| `testing`  | Generate locators and verify that elements, text and values are present                         |
+| `vision`   | Click, move and drag the mouse by coordinates, for elements that are not in the snapshot        |
+| `pdf`      | Save the page as PDF                                                                            |
+
+See the [capabilities reference](https://playwright.dev/mcp/capabilities) for the list of tools in each group.
 
 ### WebMCP tools
 
-Pages can register their own tools for agents through the experimental [WebMCP](https://webmachinelearning.github.io/webmcp/) API. The tools of the current tab are offered as MCP tools named `webmcp_<tool>`.
+Pages can register their own tools for agents through the experimental [WebMCP](https://webmachinelearning.github.io/webmcp/) API. The tools of the current tab are offered as MCP tools named `webmcp_<tool>`. Pass `--no-webmcp` to turn this off.
 
 Tool names, descriptions, schemas and results are provided by the page, so treat them as untrusted input.
 
@@ -176,13 +222,43 @@ Choose which browser to use:
 
 Supported values: `chrome`, `firefox`, `webkit`, `msedge`.
 
+To emulate a device, pass `--device="iPhone 15"`, or `--mobile` for a generic mobile device (Pixel 10 in Chromium, iPhone 17 in WebKit). Mobile pages are usually lighter, so snapshots are smaller and cost fewer tokens.
+
 ### User profile
 
 Playwright MCP supports three profile modes:
 
 -   **Persistent (default)**: Login state and cookies are preserved between sessions. The profile is stored in `ms-playwright/mcp-{channel}-{workspace-hash}` in your platform's cache directory, so different projects get separate profiles automatically. Override with `--user-data-dir`.
 -   **Isolated**: Each session starts fresh. Pass `--isolated` to enable. You can load initial state with `--storage-state`.
--   **Browser extension**: Connect to your existing browser tabs with the [Playwright Extension](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md). Pass `--extension` to enable.
+-   **Browser extension**: Connect to your existing browser tabs. Pass `--extension` to enable, see [below](#connecting-to-your-browser).
+
+:::note
+A persistent profile can be used by one browser at a time. To run several MCP clients in the same workspace in parallel, start the additional clients with `--isolated` or with their own `--user-data-dir`.
+:::
+
+### Connecting to your browser
+
+Install the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) in Chrome or Edge and pass `--extension` to work with your own tabs and logged-in sessions instead of a new browser:
+
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--extension"
+      ]
+    }
+  }
+}
+```
+
+On the first tool call, the browser opens a page where you approve the connection and select the tabs that the client can control. The client reaches only these tabs and the tabs it opens. They form a tab group, which you can name and color with `--session-name` and `--session-color`.
+
+The extension connects to the default browser profile. Pass `--profile-dir-name="Profile 2"` to connect to another one. See the [extension guide](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md) for tab ownership, approving connections with a token, and working in the background.
+
+Without the extension, `--cdp-endpoint` attaches to a browser that is already running. It takes a CDP endpoint URL, or `remote-debugging://chrome` for Chrome with remote debugging enabled.
 
 ### Idle timeout
 
@@ -208,6 +284,17 @@ When no tool call has completed for that long, the browser is closed, headed or 
 -   With `--cdp-endpoint` or `--extension`, the browser is not owned by the server, so there is no default timeout, and an explicit one only disconnects from it, leaving its pages open. With `--extension`, the next tool call goes through the connect flow again.
 -   With `--shared-browser-context`, the timer spans all clients: a client that is idle while others keep working keeps its tabs and state, and the shared browser is closed only once every client has been idle for the timeout.
 
+### Initial page state
+
+To prepare each page before the assistant uses it, pass `--init-script` with a JavaScript file that is evaluated in every page before the page's own scripts, or `--init-page` with a TypeScript file that receives the Playwright page object:
+
+```js generic title="init-page.ts"
+export default async ({ page }) => {
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation({ latitude: 37.7749, longitude: -122.4194 });
+};
+```
+
 ### Configuration file
 
 For advanced configuration, use a JSON config file:
@@ -216,7 +303,7 @@ For advanced configuration, use a JSON config file:
 npx @playwright/mcp@latest --config path/to/config.json
 ```
 
-The config file supports browser options, context options, network rules, timeouts, and more. See the [Playwright MCP repository](https://github.com/microsoft/playwright-mcp/blob/main/config.d.ts) for the full schema.
+The config file supports browser options, context options, network rules, timeouts, and more. See the [Playwright MCP repository](https://github.com/microsoft/playwright-mcp/blob/main/config.d.ts) for the full schema, and the [configuration reference](https://playwright.dev/mcp/configuration/options) for all command-line options and their environment variables.
 
 ### Standalone server
 
@@ -240,6 +327,27 @@ Then point your MCP client to the HTTP endpoint:
 }
 ```
 
+The server listens on localhost. Pass `--host 0.0.0.0` to listen on all interfaces, and list the host names that clients use to reach the server in `--allowed-hosts`.
+
+### Docker
+
+The `mcr.microsoft.com/playwright/mcp` image runs the server with headless Chromium:
+
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--init", "--pull=always", "mcr.microsoft.com/playwright/mcp"]
+    }
+  }
+}
+```
+
+## Security
+
+Playwright MCP is not a security boundary. Options such as `--allowed-origins`, `--blocked-origins` and `--secrets`, and the file access that is limited to the workspace by default, guard against mistakes of the LLM, not against a deliberate attack. Rely on the permissions of your MCP client, and see [MCP Security Best Practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) for guidance on securing your deployment.
+
 ## Quick Reference
 
 | Action                    | How to do it                                                  |
@@ -250,12 +358,15 @@ Then point your MCP client to the HTTP endpoint:
 | **Fill a form**           | Ask: "Fill in the email field with test@example.com"          |
 | **Take a screenshot**     | Ask: "Take a screenshot of the page"                          |
 | **Run Playwright code**   | Ask: "Run this Playwright code: ..."                          |
-| **Mock an API**           | Ask: "Mock the /api/users endpoint to return ..."             |
+| **Mock an API**           | Pass `--caps=network`, then ask: "Mock the /api/users endpoint to return ..." |
 | **Use headed mode**       | Default. Pass `--headless` to disable                         |
 | **Choose a browser**      | Pass `--browser=firefox` in args                              |
+| **Emulate a mobile device** | Pass `--mobile` in args                                     |
+| **Use your own browser**  | Pass `--extension` in args                                    |
 
 ## What's Next
 
+-   [Explore the full Playwright MCP documentation](https://playwright.dev/mcp/introduction)
+-   [Use `playwright-cli` with coding agents](./getting-started-cli.md)
 -   [Write tests using web-first assertions, page fixtures, and locators](./writing-tests.md)
--   [Run your tests on CI](./ci-intro.md)
 -   [Learn more about the Trace Viewer](./trace-viewer.md)
