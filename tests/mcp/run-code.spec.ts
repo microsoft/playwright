@@ -145,7 +145,7 @@ test('browser_run_code_unsafe no-require', async ({ client, server }) => {
   });
 });
 
-test('browser_run_code_unsafe return value', async ({ client, server }) => {
+test('browser_run_code_unsafe return value', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44660' } }, async ({ client, server }) => {
   server.setContent('/', `
     <button onclick="console.log('Submit')">Submit</button>
   `, 'text/html');
@@ -169,6 +169,52 @@ test('browser_run_code_unsafe return value', async ({ client, server }) => {
 
   const content = await consoleEntries(response);
   expect(content).toContain('[LOG] Submit');
+
+  expect(await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async (page) => {
+        await page.evaluate(() => {
+          window.executionCount = (window.executionCount || 0) + 1;
+        });
+        const result = {
+          bigint: 10n,
+          map: new Map([['a', 1]]),
+          set: new Set([1, 2]),
+          regexp: /ab+c/i,
+          numbers: [NaN, Infinity, -Infinity, -0],
+          missing: undefined,
+        };
+        result.self = result;
+        return result;
+      }`,
+    },
+  })).toHaveResponse({
+    result: `<ref *1> {
+  bigint: 10n,
+  map: Map(1) {
+    'a' => 1
+  },
+  set: Set(2) {
+    1,
+    2
+  },
+  regexp: /ab+c/i,
+  numbers: [
+    NaN,
+    Infinity,
+    -Infinity,
+    -0
+  ],
+  missing: undefined,
+  self: [Circular *1]
+}`,
+    isError: undefined,
+  });
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: '() => window.executionCount' },
+  })).toHaveResponse({ result: '1' });
 });
 
 test('browser_run_code_unsafe route handler exception keeps server alive', async ({ client, server }) => {
