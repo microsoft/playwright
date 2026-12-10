@@ -239,22 +239,38 @@ it('HA-013 should include cookies', async ({ contextFactory, server }, testInfo)
   ]);
 });
 
-it('HA-014 should include set-cookies', async ({ contextFactory, server }, testInfo) => {
-  const { page, getLog } = await pageWithHar(contextFactory, testInfo);
+it('HA-014 should include set-cookies', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44682' },
+}, async ({ childProcess, browserName, launchOptions, headless, channel, server }, testInfo) => {
+  const harPath = testInfo.outputPath('test.har');
   server.setRoute('/empty.html', (req, res) => {
     res.setHeader('Set-Cookie', [
       'name1=value1; HttpOnly',
       'name2="value2"',
       'name3=value4; Path=/; Domain=example.com; Max-Age=1500',
+      'name4=value4; Expires=Tue, 01 Jan 2030 00:00:00',
     ]);
     res.end();
   });
-  await page.goto(server.EMPTY_PAGE);
-  const log = await getLog();
+  const child = childProcess({
+    command: ['node', '--input-type=module', '-e', `
+      import { ${browserName} } from 'playwright-core';
+      const browser = await ${browserName}.launch(${JSON.stringify({ ...launchOptions, headless, channel })});
+      const context = await browser.newContext({ recordHar: { path: ${JSON.stringify(harPath)} } });
+      const page = await context.newPage();
+      await page.goto(${JSON.stringify(server.EMPTY_PAGE)});
+      await context.close();
+      await browser.close();
+    `],
+    env: { TZ: 'Asia/Kolkata' },
+  });
+  await child.cleanExit();
+  const log = JSON.parse(fs.readFileSync(harPath, 'utf8')).log as Log;
   const cookies = log.entries[0].response.cookies;
   expect(cookies[0]).toEqual({ name: 'name1', value: 'value1', httpOnly: true });
   expect(cookies[1]).toEqual({ name: 'name2', value: '"value2"' });
   expect(new Date(cookies[2].expires!).valueOf()).toBeGreaterThan(Date.now());
+  expect(cookies[3]).toEqual({ name: 'name4', value: 'value4', expires: '2030-01-01T00:00:00.000Z' });
 });
 
 it('HA-015 should include set-cookies without equals sign as nameless', {
@@ -286,7 +302,7 @@ it('HA-017 should skip invalid Expires', async ({ contextFactory, server }, test
   const { page, getLog } = await pageWithHar(contextFactory, testInfo);
   server.setRoute('/empty.html', (req, res) => {
     res.setHeader('Set-Cookie', [
-      'name=value;Expires=Sat Sep 14 01:02:27 CET 2024',
+      'name=value;Expires=Sat Sep 32 01:02:27 CET 2024',
     ]);
     res.end();
   });

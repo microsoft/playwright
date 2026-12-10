@@ -133,7 +133,7 @@ export function serializeCookieNameValue(cookie: { name: string, value: string }
 }
 
 // https://datatracker.ietf.org/doc/html/rfc6265#section-5.1.1
-function parseCookieDate(value: string): number {
+export function parseCookieDate(value: string): number {
   let time: [number, number, number] | undefined;
   let day: number | undefined;
   let month: number | undefined;
