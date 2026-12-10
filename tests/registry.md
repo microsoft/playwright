@@ -4224,6 +4224,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `PO-028` | `library/popup.spec.ts` | should not throw when click closes popup |
 | `PO-029` | `library/popup.spec.ts` | should load subresources of an about:blank popup when the opener has routes |
 | `PO-030` | `page/page-event-popup.spec.ts` | should finish loading after opening a popup while a cross-site iframe is loading |
+| `PO-031` | `library/popup.spec.ts` | should not throw when keyup closes popup |
+| `PO-032` | `library/popup.spec.ts` | should not throw when {Enter, Space} clicks a button that closes popup *(2 copies)* |
+| `PO-033` | `library/popup.spec.ts` | should throw when the first click of dblclick closes popup |
 
 ### PR — Proxy
 
