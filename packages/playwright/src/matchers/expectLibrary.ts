@@ -45,7 +45,6 @@ import {
   getLabelPrinter,
   matcherErrorMessage,
   matcherHint,
-  printDiffOrStringify,
   printExpected,
   printReceived,
   printWithType,
@@ -158,8 +157,118 @@ function fnNameFor(func: () => unknown) {
   return matches ? matches[1] : '<anonymous>';
 }
 
+const MAX_PRINTED_TYPED_ARRAY_LENGTH = 100;
+
+class TruncatedTypedArray {
+  readonly $$typeof = Symbol.for('jest.asymmetricMatcher');
+  readonly text: string;
+  readonly _source: any;
+
+  constructor(array: any, start: number) {
+    this._source = array;
+    const end = Math.min(array.length, start + MAX_PRINTED_TYPED_ARRAY_LENGTH);
+    const items = Array.from(array.subarray(start, end), item => typeof item === 'bigint' ? `${item}n` : String(item));
+    if (start > 0)
+      items.unshift(`… ${start} items`);
+    if (end < array.length)
+      items.push(`… ${array.length - end} more items`);
+    this.text = `${array.constructor.name} [${items.join(', ')}]`;
+  }
+
+  asymmetricMatch() {
+    return false;
+  }
+
+  toString() {
+    return 'TruncatedTypedArray';
+  }
+
+  toAsymmetricMatcher() {
+    return this.text;
+  }
+}
+
+function isTypedArray(value: unknown): boolean {
+  return ArrayBuffer.isView(value) && !(value instanceof DataView);
+}
+
+// Returns the index of the first item to print, or undefined when jest-diff prints the array well.
+// The result is the same when |value| and |other| are swapped.
+function truncatedTypedArrayStart(value: any, other: any): number | undefined {
+  if (!isTypedArray(other))
+    return value.length > MAX_PRINTED_TYPED_ARRAY_LENGTH ? 0 : undefined;
+  if (value.length <= MAX_PRINTED_TYPED_ARRAY_LENGTH && other.length <= MAX_PRINTED_TYPED_ARRAY_LENGTH)
+    return undefined;
+  const commonLength = Math.min(value.length, other.length);
+  let firstDifference = commonLength;
+  let differences = Math.abs(value.length - other.length);
+  for (let i = commonLength - 1; i >= 0; i--) {
+    if (!Object.is(value[i], other[i])) {
+      firstDifference = i;
+      ++differences;
+    }
+  }
+  // jest-diff hides the lines that are equal, a small number of differences prints well.
+  return differences > MAX_PRINTED_TYPED_ARRAY_LENGTH ? firstDifference : undefined;
+}
+
+// jest-diff prints every item of a typed array that has no equal line on the other side.
+// Replaces such arrays with a short placeholder. Mutates |value|, which must be a copy.
+function truncateTypedArrays(value: any, other: any, visited: Set<unknown>): any {
+  if (isTypedArray(value)) {
+    const start = truncatedTypedArrayStart(value, other instanceof TruncatedTypedArray ? other._source : other);
+    return start === undefined ? value : new TruncatedTypedArray(value, start);
+  }
+  if (typeof value !== 'object' || value === null || visited.has(value))
+    return value;
+  if (Array.isArray(value)) {
+    visited.add(value);
+    const otherArray = Array.isArray(other) ? other : [];
+    for (let i = 0; i < value.length; i++)
+      value[i] = truncateTypedArrays(value[i], otherArray[i], visited);
+  } else if (value.constructor === Map) {
+    visited.add(value);
+    const otherMap = other?.constructor === Map ? other : new Map();
+    for (const [key, item] of value)
+      value.set(key, truncateTypedArrays(item, otherMap.get(key), visited));
+  } else if (Object.prototype.toString.call(value) === '[object Object]' && !(value instanceof TruncatedTypedArray)) {
+    visited.add(value);
+    const otherObject = typeof other === 'object' && other !== null ? other : {};
+    for (const key of Object.keys(value))
+      value[key] = truncateTypedArrays(value[key], otherObject[key], visited);
+  }
+  return value;
+}
+
+function containsTruncatedTypedArray(value: any, visited: Set<unknown>): boolean {
+  if (value instanceof TruncatedTypedArray)
+    return true;
+  if (typeof value !== 'object' || value === null || visited.has(value))
+    return false;
+  visited.add(value);
+  if (Array.isArray(value))
+    return value.some(item => containsTruncatedTypedArray(item, visited));
+  if (value.constructor === Map)
+    return [...value.values()].some(item => containsTruncatedTypedArray(item, visited));
+  if (Object.prototype.toString.call(value) === '[object Object]')
+    return Object.keys(value).some(key => containsTruncatedTypedArray(value[key], visited));
+  return false;
+}
+
+function printDiffOrStringify(expected: unknown, received: unknown, expectedLabel: string, receivedLabel: string, expand: boolean): string {
+  if (typeof expected === 'object' && expected !== null && typeof received === 'object' && received !== null) {
+    const replaced = matcherUtils.replaceMatchedToAsymmetricMatcher(expected, received, [], []);
+    const truncatedExpected = truncateTypedArrays(replaced.replacedExpected, replaced.replacedReceived, new Set());
+    const truncatedReceived = truncateTypedArrays(replaced.replacedReceived, truncatedExpected, new Set());
+    if (containsTruncatedTypedArray(truncatedExpected, new Set()) || containsTruncatedTypedArray(truncatedReceived, new Set()))
+      return matcherUtils.printDiffOrStringify(truncatedExpected, truncatedReceived, expectedLabel, receivedLabel, expand);
+  }
+  return matcherUtils.printDiffOrStringify(expected, received, expectedLabel, receivedLabel, expand);
+}
+
 export const utils = Object.freeze({
   ...matcherUtils,
+  printDiffOrStringify,
   iterableEquality,
   subsetEquality,
 });
