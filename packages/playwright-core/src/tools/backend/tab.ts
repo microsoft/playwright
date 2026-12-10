@@ -172,6 +172,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
           clearedBy: { tool: uploadFile.schema.name, skill: 'upload' }
         });
       }),
+      eventsHelper.addEventListener(p, 'framenavigated', frame => {
+        if (frame === p.mainFrame())
+          this._modalStates = [];
+      }),
       eventsHelper.addEventListener(p, 'dialog', dialog => this._dialogShown(dialog)),
       eventsHelper.addEventListener(p, 'dialogclosed', dialog => this._dialogClosed(dialog)),
       eventsHelper.addEventListener(p, 'download', download => {
@@ -433,7 +437,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
     let modalStates: ModalState[];
     try {
-      modalStates = await this.raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstNewModalState(async () => {
         await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
       });
       abortDownloadEvent();
