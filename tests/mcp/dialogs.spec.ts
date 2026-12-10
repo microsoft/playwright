@@ -16,7 +16,7 @@
 
 import { test, expect } from './fixtures';
 
-test('alert dialog', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44653' } }, async ({ client, server }) => {
+test('alert dialog', async ({ client, server }) => {
   server.setContent('/', `<title>Title</title><button onclick="alert('Alert')">Button</button>`, 'text/html');
   expect(await client.callTool({
     name: 'browser_navigate',
@@ -55,24 +55,6 @@ test('alert dialog', { annotation: { type: 'issue', description: 'https://github
   })).toHaveResponse({
     modalState: undefined,
     page: expect.stringContaining(`- Page Title: Title`),
-  });
-
-  expect(await client.callTool({
-    name: 'browser_click',
-    arguments: { target: 'button' },
-  })).toHaveResponse({
-    modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
-  });
-
-  expect(await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
-  })).toHaveResponse({
-    isError: undefined,
-    code: `await page.goto('${server.HELLO_WORLD}');`,
-    modalState: undefined,
-    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
-    snapshot: expect.stringContaining(`Hello, world!`),
   });
 });
 
@@ -149,6 +131,60 @@ test('browser_handle_dialog while a file chooser is open', async ({ client, serv
     arguments: { function: `() => document.title` },
   })).toHaveResponse({
     result: `"Title"`,
+  });
+});
+
+test('browser_navigate with an open alert dialog', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44653' } }, async ({ client, server, mcpBrowser }) => {
+  test.fixme(mcpBrowser === 'webkit', 'WebKit does not navigate while the dialog is open');
+
+  server.setContent('/', `<title>Title</title><button onclick="alert('Alert')">Button</button>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'button' },
+  })).toHaveResponse({
+    modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  })).toHaveResponse({
+    isError: undefined,
+    code: `await page.goto('${server.HELLO_WORLD}');`,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+    snapshot: expect.stringContaining(`Hello, world!`),
+  });
+});
+
+test('browser_navigate with an open file chooser', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44653' } }, async ({ client, server }) => {
+  server.setContent('/', `<title>Title</title><input type="file" />`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'input' },
+  })).toHaveResponse({
+    modalState: `- [File chooser]: can be handled by browser_file_upload`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  })).toHaveResponse({
+    isError: undefined,
+    code: `await page.goto('${server.HELLO_WORLD}');`,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+    snapshot: expect.stringContaining(`Hello, world!`),
   });
 });
 

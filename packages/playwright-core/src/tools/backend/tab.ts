@@ -415,15 +415,13 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async navigate(url: string) {
     await this._initializedPromise;
 
-    for (let state = this._modalStates.find(state => state.type === 'dialog'); state; state = this._modalStates.find(state => state.type === 'dialog'))
-      await state.dialog.dismiss();
-
     this._clearCollectedArtifacts();
+    this._modalStates = this._modalStates.filter(state => state.type !== 'fileChooser');
 
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
     let modalStates: ModalState[];
     try {
-      modalStates = await this.raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstNewModalState(async () => {
         await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
       });
       abortDownloadEvent();
