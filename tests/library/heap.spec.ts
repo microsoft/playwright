@@ -337,6 +337,16 @@ test('LE-015 should not leak pages with web sockets while tracing', async ({ con
     const webSocket = await webSocketPromise;
     if (!webSocket.isClosed())
       await webSocket.waitForEvent('close');
+
+    // This web socket is still open when the page closes.
+    const openWebSocketPromise = page.waitForEvent('websocket');
+    await page.evaluate(port => {
+      const ws = new WebSocket(`ws://localhost:${port}/ws`);
+      (window as any).openWebSocket = ws;
+      return new Promise<void>(f => ws.addEventListener('open', () => f()));
+    }, server.PORT);
+    const openWebSocket = await openWebSocketPromise;
+    expect(openWebSocket.isClosed()).toBe(false);
     pages.push(page);
   }
 

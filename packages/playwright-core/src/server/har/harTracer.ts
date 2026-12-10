@@ -549,6 +549,7 @@ export class HarTracer {
         if (this._started)
           this._delegate.onEntryFinished(harEntry);
       }),
+      eventsHelper.addEventListener(page, Page.Events.Close, () => this._disposeEventListeners(eventListeners)),
     ];
     this._eventListeners.push(...eventListeners);
 
