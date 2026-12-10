@@ -140,6 +140,8 @@ it('BU-009 should support dismissing the dialog multiple times', async ({ page, 
   ]);
 
   await dialog.dismiss();
+  // Chromium ignores a close request that arrives before the previous beforeunload finished. Make a renderer round-trip.
+  await page.evaluate('1');
 
   const [dialog2] = await Promise.all([
     page.waitForEvent('dialog'),
