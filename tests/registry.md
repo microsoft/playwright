@@ -3510,6 +3510,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LE-012` | `library/heap.spec.ts` | should collect stale handles |
 | `LE-013` | `library/heap.spec.ts` | should collect frames |
 | `LE-014` | `library/heap.spec.ts` | cycle handles |
+| `LE-015` | `library/heap.spec.ts` | should not leak pages while recording har |
 
 ### LG — Logger
 

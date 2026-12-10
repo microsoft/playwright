@@ -220,6 +220,16 @@ test('LE-010 should not leak dispatchers after closing page', async ({ context, 
   expect(await queryObjectCount(clientClass.Response)).toBe(0);
 });
 
+test('LE-015 should not leak pages while recording har', async ({ contextFactory, server }, testInfo) => {
+  const context = await contextFactory({ recordHar: { path: testInfo.outputPath('test.har') } });
+  for (let i = 0; i < 5; ++i) {
+    const page = await context.newPage();
+    await page.goto(server.PREFIX + '/title.html');
+    await page.close();
+  }
+  expect(await queryObjectCount(coreServer.Page)).toBe(0);
+});
+
 test('LE-011 should not leak workers', async ({ page }) => {
   const before = await queryObjectCount(coreServer.Worker);
   for (let i = 0; i < 5; ++i) {

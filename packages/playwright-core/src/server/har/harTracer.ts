@@ -73,6 +73,7 @@ export class HarTracer {
   private _options: HarTracerOptions;
   private _pageEntries: har.Page[] = [];
   private _eventListeners: RegisteredListener[] = [];
+  private _pageListeners = new Map<Page, RegisteredListener>();
   private _started = false;
   private _entrySymbol: symbol;
   private _pageEntrySymbol: symbol;
@@ -111,6 +112,7 @@ export class HarTracer {
     if (this._context instanceof BrowserContext) {
       this._eventListeners.push(
           eventsHelper.addEventListener(this._context, BrowserContext.Events.Page, (page: Page) => this._createPageEntryIfNeeded(page)),
+          eventsHelper.addEventListener(this._context, BrowserContext.Events.PageClosed, (page: Page) => this._onPageClosed(page)),
           eventsHelper.addEventListener(this._context, BrowserContext.Events.Request, (request: network.Request) => this._onRequest(request)),
           eventsHelper.addEventListener(this._context, BrowserContext.Events.RequestFinished, ({ request, response }) => this._onRequestFinished(request, response).catch(() => {})),
           eventsHelper.addEventListener(this._context, BrowserContext.Events.RequestFailed, request => this._onRequestFailed(request)),
@@ -160,17 +162,27 @@ export class HarTracer {
       };
       (pageEntry as any)[startedDateSymbol] = date;
 
-      this._eventListeners.push(eventsHelper.addEventListener(page.mainFrame(), Frame.Events.AddLifecycle, (event: LifecycleEvent) => {
-        if (event === 'load')
-          this._onLoad(page, pageEntry!);
-        if (event === 'domcontentloaded')
-          this._onDOMContentLoaded(page, pageEntry!);
-      }));
+      if (!page.isClosed()) {
+        this._pageListeners.set(page, eventsHelper.addEventListener(page.mainFrame(), Frame.Events.AddLifecycle, (event: LifecycleEvent) => {
+          if (event === 'load')
+            this._onLoad(page, pageEntry!);
+          if (event === 'domcontentloaded')
+            this._onDOMContentLoaded(page, pageEntry!);
+        }));
+      }
 
       (page as any)[this._pageEntrySymbol] = pageEntry;
       this._pageEntries.push(pageEntry);
     }
     return pageEntry;
+  }
+
+  private _onPageClosed(page: Page) {
+    const listener = this._pageListeners.get(page);
+    if (!listener)
+      return;
+    eventsHelper.removeEventListeners([listener]);
+    this._pageListeners.delete(page);
   }
 
   private _onDOMContentLoaded(page: Page, pageEntry: har.Page) {
@@ -690,8 +702,10 @@ export class HarTracer {
           pageEntry.pageTimings.onLoad = -1;
       }
     }
-    for (const page of context?.pages() || [])
+    eventsHelper.removeEventListeners([...this._pageListeners.values()]);
+    for (const page of this._pageListeners.keys())
       delete (page as any)[this._pageEntrySymbol];
+    this._pageListeners.clear();
     this._pageEntries = [];
     return log;
   }
