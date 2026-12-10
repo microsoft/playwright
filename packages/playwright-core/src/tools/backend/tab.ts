@@ -75,10 +75,19 @@ type RequestLogEntry = {
 
 type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
+export type WebSocketFrameEntry = {
+  direction: 'sent' | 'received';
+  wallTime: number;
+  payload: string | Buffer;
+};
+
 export type WebSocketEntry = {
   kind: 'websocket';
   index: number;
   url: string;
+  wallTime: number;
+  frames: WebSocketFrameEntry[];
+  droppedFrames: number;
   sentCount: number;
   receivedCount: number;
   closed: boolean;
@@ -193,8 +202,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async dispose() {
     await disposeAll(this._disposables);
     for (const entry of this._requests) {
-      if (entry.kind === 'websocket')
+      if (entry.kind === 'websocket') {
+        this.context.releaseWebSocketFrames(entry);
         entry.dispose();
+      }
     }
     this._consoleLog.stop();
   }
@@ -304,14 +315,17 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       kind: 'websocket',
       index: ++this._lastRequestIndex,
       url: webSocket.url(),
+      wallTime: Date.now(),
+      frames: [],
+      droppedFrames: 0,
       sentCount: 0,
       receivedCount: 0,
       closed: webSocket.isClosed(),
       dispose: () => {},
     };
     const disposables = [
-      eventsHelper.addEventListener(webSocket, 'framesent', () => { entry.sentCount++; }),
-      eventsHelper.addEventListener(webSocket, 'framereceived', () => { entry.receivedCount++; }),
+      eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => this.context.recordWebSocketFrame(entry, 'sent', payload)),
+      eventsHelper.addEventListener(webSocket, 'framereceived', ({ payload }) => this.context.recordWebSocketFrame(entry, 'received', payload)),
       eventsHelper.addEventListener(webSocket, 'socketerror', error => { entry.error = error; }),
       eventsHelper.addEventListener(webSocket, 'close', () => {
         entry.closed = true;
@@ -335,8 +349,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     if (earlierRequestCount > kMaxEarlierNavigationRequests) {
       const removed = this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
       for (const entry of removed) {
-        if (entry.kind === 'websocket')
+        if (entry.kind === 'websocket') {
+          this.context.releaseWebSocketFrames(entry);
           entry.dispose();
+        }
       }
     }
     this._navigationRequestIndex = this._lastRequestIndex;
@@ -577,7 +593,21 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async clearRequests() {
     await this._initializedPromise;
-    this._requests = this._requests.filter(entry => entry.kind === 'websocket' && !entry.closed);
+    const kept: NetworkEntry[] = [];
+    for (const entry of this._requests) {
+      if (entry.kind !== 'websocket')
+        continue;
+      this.context.releaseWebSocketFrames(entry);
+      if (entry.closed) {
+        entry.dispose();
+        continue;
+      }
+      entry.droppedFrames = 0;
+      entry.sentCount = 0;
+      entry.receivedCount = 0;
+      kept.push(entry);
+    }
+    this._requests = kept;
   }
 
   async captureSnapshot(root: playwright.Locator | undefined, depth: number | undefined, boxes: boolean | undefined, relativeTo: string | undefined, ariaFormat: 'none' | 'text' | 'json' = 'text', updateWebMCP: boolean = false): Promise<TabSnapshot> {

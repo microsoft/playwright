@@ -37,6 +37,7 @@ import type { SessionLog } from './sessionLog';
 import type { Disposable } from '@isomorphic/disposable';
 import type { ToolCapability } from './tool';
 import type { WebMCPToolDefinition } from './webmcp';
+import type { WebSocketEntry, WebSocketFrameEntry } from './tab';
 
 const testDebug = debug('pw:mcp:test');
 
@@ -116,6 +117,15 @@ export type TraceInfo = { name: string, isolatedContext?: string };
 
 // Actions are paced by this delay when the cursor is shown, giving it time to travel.
 const kCursorDuration = 800;
+const kMaxWebSocketFrames = 200;
+const kMaxWebSocketFrameBytes = 200 * 1024 * 1024;
+
+type WebSocketQueueItem = {
+  entry: WebSocketEntry;
+  frame: WebSocketFrameEntry;
+  byteLength: number;
+  evicted: boolean;
+};
 
 export class Context {
   readonly config: ContextConfig;
@@ -149,6 +159,10 @@ export class Context {
 
   private _webmcpToolsSignature = '';
   private _redactUrlParamsRegex: RegExp | undefined;
+  private _wsFrameQueue: WebSocketQueueItem[] = [];
+  private _wsFrameHead = 0;
+  private _wsFrameTotalBytes = 0;
+  private _wsFrameItems = new WeakMap<WebSocketFrameEntry, WebSocketQueueItem>();
 
   private _pendingUnhandledRejections: unknown[] = [];
   private _unhandledRejectionListeners = new Set<(reason: unknown) => void>();
@@ -187,6 +201,74 @@ export class Context {
     this._setCurrentTab(undefined);
     await Promise.all([...this._browserContexts].filter(([isolatedContext]) => isolatedContext).map(([, browserContext]) => browserContext.then(c => c.close()).catch(() => {})));
     this._browserContexts.clear();
+    this._wsFrameQueue.length = 0;
+    this._wsFrameHead = 0;
+    this._wsFrameTotalBytes = 0;
+  }
+
+  recordWebSocketFrame(entry: WebSocketEntry, direction: 'sent' | 'received', payload: string | Buffer) {
+    if (direction === 'sent')
+      entry.sentCount++;
+    else
+      entry.receivedCount++;
+
+    const byteLength = typeof payload === 'string' ? Buffer.byteLength(payload, 'utf8') : payload.length;
+    if (byteLength > kMaxWebSocketFrameBytes) {
+      entry.droppedFrames++;
+      return;
+    }
+
+    while (entry.frames.length >= kMaxWebSocketFrames) {
+      const oldest = entry.frames.shift()!;
+      this._evictWebSocketFrame(oldest);
+      entry.droppedFrames++;
+    }
+
+    while (this._wsFrameTotalBytes + byteLength > kMaxWebSocketFrameBytes && this._wsFrameHead < this._wsFrameQueue.length) {
+      const item = this._wsFrameQueue[this._wsFrameHead++];
+      if (item.evicted)
+        continue;
+      item.evicted = true;
+      this._wsFrameTotalBytes -= item.byteLength;
+      if (item.entry.frames[0] === item.frame) {
+        item.entry.frames.shift();
+      } else {
+        const idx = item.entry.frames.indexOf(item.frame);
+        if (idx !== -1)
+          item.entry.frames.splice(idx, 1);
+      }
+      item.entry.droppedFrames++;
+    }
+
+    const frame: WebSocketFrameEntry = { direction, wallTime: Date.now(), payload };
+    const queueItem: WebSocketQueueItem = { entry, frame, byteLength, evicted: false };
+    entry.frames.push(frame);
+    this._wsFrameQueue.push(queueItem);
+    this._wsFrameItems.set(frame, queueItem);
+    this._wsFrameTotalBytes += byteLength;
+
+    if (this._wsFrameHead > 1024 && this._wsFrameHead * 2 >= this._wsFrameQueue.length) {
+      this._wsFrameQueue = this._wsFrameQueue.slice(this._wsFrameHead);
+      this._wsFrameHead = 0;
+    }
+  }
+
+  releaseWebSocketFrames(entry: WebSocketEntry) {
+    for (const frame of entry.frames)
+      this._evictWebSocketFrame(frame);
+    entry.frames.length = 0;
+    if (this._wsFrameTotalBytes === 0) {
+      this._wsFrameQueue.length = 0;
+      this._wsFrameHead = 0;
+    }
+  }
+
+  private _evictWebSocketFrame(frame: WebSocketFrameEntry) {
+    const item = this._wsFrameItems.get(frame);
+    if (!item || item.evicted)
+      return;
+    item.evicted = true;
+    this._wsFrameTotalBytes -= item.byteLength;
   }
 
   drainPendingUnhandledRejections(): unknown[] {

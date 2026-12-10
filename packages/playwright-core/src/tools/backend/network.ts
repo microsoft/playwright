@@ -70,7 +70,7 @@ const requests = defineTabTool({
   },
 });
 
-const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body'] as const;
+const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body', 'websocket-frames'] as const;
 type RequestPart = typeof REQUEST_PARTS[number];
 
 const request = defineTabTool({
@@ -97,10 +97,19 @@ const request = defineTabTool({
     }
     if (entry.kind === 'websocket') {
       if (params.part) {
-        response.addError(`Part "${params.part}" is not available for WebSocket connections.`);
+        if (params.part !== 'websocket-frames') {
+          const hint = tab.context.config.skillMode ? `use \`websocket-frames ${entry.index}\`` : 'use part="websocket-frames"';
+          response.addError(`Part "${params.part}" is not available for WebSocket connections; ${hint}.`);
+          return;
+        }
+        await renderWebSocketFrames(entry, response, params.filename);
         return;
       }
-      await response.addResult('Request', renderWebSocketDetails(entry), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
+      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
+      return;
+    }
+    if (params.part === 'websocket-frames') {
+      response.addError('Part "websocket-frames" is only available for WebSocket connections.');
       return;
     }
     if (params.part) {
@@ -164,7 +173,7 @@ function renderWebSocketLine(entry: WebSocketEntry): string {
   return line;
 }
 
-function renderWebSocketDetails(entry: WebSocketEntry): string {
+function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean): string {
   const lines: string[] = [];
   lines.push(`#${entry.index} [WS] ${truncateDataUrl(entry.url)}`);
   lines.push('');
@@ -173,7 +182,43 @@ function renderWebSocketDetails(entry: WebSocketEntry): string {
   lines.push('    type:      websocket');
   lines.push(`    sent:      ${entry.sentCount}`);
   lines.push(`    received:  ${entry.receivedCount}`);
+  if (entry.sentCount || entry.receivedCount)
+    lines.push('', partHint(skillMode, 'websocket-frames', entry.index));
   return lines.join('\n');
+}
+
+function escapeControlCharacters(text: string): string {
+  return text.replace(/[\x00-\x1f\x7f]/g, ch => {
+    if (ch === '\n')
+      return '\\n';
+    if (ch === '\r')
+      return '\\r';
+    if (ch === '\t')
+      return '\\t';
+    return `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`;
+  });
+}
+
+async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
+  if (!entry.frames.length) {
+    const message = entry.droppedFrames > 0
+      ? `Note: ${entry.droppedFrames} frame${entry.droppedFrames === 1 ? '' : 's'} dropped due to size limit.`
+      : 'No frames captured.';
+    await response.addResult('WebSocket frames', message, { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
+    return;
+  }
+  const lines: string[] = [];
+  if (entry.droppedFrames > 0)
+    lines.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped (showing latest ${entry.frames.length}).`, '');
+  for (const frame of entry.frames) {
+    const relativeTime = Math.max(0, frame.wallTime - entry.wallTime);
+    const direction = frame.direction === 'sent' ? 'SENT' : 'RECEIVED';
+    const payload = typeof frame.payload === 'string'
+      ? escapeControlCharacters(frame.payload)
+      : (frame.payload.length ? `<binary ${frame.payload.length} bytes> ${frame.payload.toString('base64')}` : '<binary 0 bytes>');
+    lines.push(`[+${relativeTime}ms] [${direction}] ${payload}`);
+  }
+  await response.addResult('WebSocket frames', lines.join('\n'), { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
 }
 
 function renderRequestDetails(index: number, request: playwright.Request, skillMode: boolean): string {
@@ -212,8 +257,8 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   return lines.join('\n');
 }
 
-function partHint(skillMode: boolean, part: 'request-body' | 'response-body', index: number): string {
-  const subject = part === 'request-body' ? 'request body' : 'response body';
+function partHint(skillMode: boolean, part: 'request-body' | 'response-body' | 'websocket-frames', index: number): string {
+  const subject = part === 'request-body' ? 'request body' : part === 'response-body' ? 'response body' : 'WebSocket frames';
   return skillMode
     ? `Run \`${part} ${index}\` to read the ${subject}.`
     : `Call browser_network_request with part="${part}" to read the ${subject}.`;
