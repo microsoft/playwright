@@ -1068,6 +1068,32 @@ export interface Page {
   on(event: 'download', listener: (download: Download) => any): this;
 
   /**
+   * Emitted when a listener of an event of this page fails with an error, or when a handler that was added with
+   * [page.route(url, handler[, options])](https://playwright.dev/docs/api/class-page#page-route) fails with an error.
+   * Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of the context are emitted on the context, see
+   * [browserContext.on('error')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-error).
+   *
+   * ```js
+   * page.on('error', error => {
+   *   console.log(`Handler failed: ${error.message}`);
+   * });
+   *
+   * await page.route('**\/api/**', async route => {
+   *   // An error here goes to the 'error' listener, and the request is aborted.
+   *   const response = await route.fetch();
+   *   await route.fulfill({ response });
+   * });
+   * ```
+   *
+   */
+  on(event: 'error', listener: (error: Error) => any): this;
+
+  /**
    * Emitted when a file chooser is supposed to appear, such as after clicking the  `<input type=file>`. Playwright can
    * respond to it via setting the input files using
    * [fileChooser.setFiles(files[, options])](https://playwright.dev/docs/api/class-filechooser#file-chooser-set-files)
@@ -1234,6 +1260,11 @@ export interface Page {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
+  once(event: 'error', listener: (error: Error) => any): this;
+
+  /**
+   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
+   */
   once(event: 'filechooser', listener: (fileChooser: FileChooser) => any): this;
 
   /**
@@ -1382,6 +1413,32 @@ export interface Page {
    * passed [Download](https://playwright.dev/docs/api/class-download) instance.
    */
   addListener(event: 'download', listener: (download: Download) => any): this;
+
+  /**
+   * Emitted when a listener of an event of this page fails with an error, or when a handler that was added with
+   * [page.route(url, handler[, options])](https://playwright.dev/docs/api/class-page#page-route) fails with an error.
+   * Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of the context are emitted on the context, see
+   * [browserContext.on('error')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-error).
+   *
+   * ```js
+   * page.on('error', error => {
+   *   console.log(`Handler failed: ${error.message}`);
+   * });
+   *
+   * await page.route('**\/api/**', async route => {
+   *   // An error here goes to the 'error' listener, and the request is aborted.
+   *   const response = await route.fetch();
+   *   await route.fulfill({ response });
+   * });
+   * ```
+   *
+   */
+  addListener(event: 'error', listener: (error: Error) => any): this;
 
   /**
    * Emitted when a file chooser is supposed to appear, such as after clicking the  `<input type=file>`. Playwright can
@@ -1550,6 +1607,11 @@ export interface Page {
   /**
    * Removes an event listener added by `on` or `addListener`.
    */
+  removeListener(event: 'error', listener: (error: Error) => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
   removeListener(event: 'filechooser', listener: (fileChooser: FileChooser) => any): this;
 
   /**
@@ -1646,6 +1708,11 @@ export interface Page {
    * Removes an event listener added by `on` or `addListener`.
    */
   off(event: 'download', listener: (download: Download) => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  off(event: 'error', listener: (error: Error) => any): this;
 
   /**
    * Removes an event listener added by `on` or `addListener`.
@@ -1798,6 +1865,32 @@ export interface Page {
    * passed [Download](https://playwright.dev/docs/api/class-download) instance.
    */
   prependListener(event: 'download', listener: (download: Download) => any): this;
+
+  /**
+   * Emitted when a listener of an event of this page fails with an error, or when a handler that was added with
+   * [page.route(url, handler[, options])](https://playwright.dev/docs/api/class-page#page-route) fails with an error.
+   * Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of the context are emitted on the context, see
+   * [browserContext.on('error')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-error).
+   *
+   * ```js
+   * page.on('error', error => {
+   *   console.log(`Handler failed: ${error.message}`);
+   * });
+   *
+   * await page.route('**\/api/**', async route => {
+   *   // An error here goes to the 'error' listener, and the request is aborted.
+   *   const response = await route.fetch();
+   *   await route.fulfill({ response });
+   * });
+   * ```
+   *
+   */
+  prependListener(event: 'error', listener: (error: Error) => any): this;
 
   /**
    * Emitted when a file chooser is supposed to appear, such as after clicking the  `<input type=file>`. Playwright can
@@ -5419,6 +5512,32 @@ export interface Page {
    * passed [Download](https://playwright.dev/docs/api/class-download) instance.
    */
   waitForEvent(event: 'download', optionsOrPredicate?: { predicate?: (download: Download) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((download: Download) => boolean | Promise<boolean>)): Promise<Download>;
+
+  /**
+   * Emitted when a listener of an event of this page fails with an error, or when a handler that was added with
+   * [page.route(url, handler[, options])](https://playwright.dev/docs/api/class-page#page-route) fails with an error.
+   * Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of the context are emitted on the context, see
+   * [browserContext.on('error')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-error).
+   *
+   * ```js
+   * page.on('error', error => {
+   *   console.log(`Handler failed: ${error.message}`);
+   * });
+   *
+   * await page.route('**\/api/**', async route => {
+   *   // An error here goes to the 'error' listener, and the request is aborted.
+   *   const response = await route.fetch();
+   *   await route.fulfill({ response });
+   * });
+   * ```
+   *
+   */
+  waitForEvent(event: 'error', optionsOrPredicate?: { predicate?: (error: Error) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((error: Error) => boolean | Promise<boolean>)): Promise<Error>;
 
   /**
    * Emitted when a file chooser is supposed to appear, such as after clicking the  `<input type=file>`. Playwright can
@@ -9391,6 +9510,19 @@ export interface BrowserContext {
   on(event: 'download', listener: (download: Download) => any): this;
 
   /**
+   * Emitted when a listener of an event of this context fails with an error, or when a handler that was added with
+   * [browserContext.route(url, handler[, options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-route)
+   * fails with an error. Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of a page are emitted on that page, see
+   * [page.on('error')](https://playwright.dev/docs/api/class-page#page-event-error).
+   */
+  on(event: 'error', listener: (error: Error) => any): this;
+
+  /**
    * Emitted when a frame is attached in any page belonging to this context. See also
    * [page.on('frameattached')](https://playwright.dev/docs/api/class-page#page-event-frame-attached) to receive events
    * about a specific page.
@@ -9540,6 +9672,11 @@ export interface BrowserContext {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
+  once(event: 'error', listener: (error: Error) => any): this;
+
+  /**
+   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
+   */
   once(event: 'frameattached', listener: (frame: Frame) => any): this;
 
   /**
@@ -9669,6 +9806,19 @@ export interface BrowserContext {
    * events about a specific page.
    */
   addListener(event: 'download', listener: (download: Download) => any): this;
+
+  /**
+   * Emitted when a listener of an event of this context fails with an error, or when a handler that was added with
+   * [browserContext.route(url, handler[, options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-route)
+   * fails with an error. Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of a page are emitted on that page, see
+   * [page.on('error')](https://playwright.dev/docs/api/class-page#page-event-error).
+   */
+  addListener(event: 'error', listener: (error: Error) => any): this;
 
   /**
    * Emitted when a frame is attached in any page belonging to this context. See also
@@ -9820,6 +9970,11 @@ export interface BrowserContext {
   /**
    * Removes an event listener added by `on` or `addListener`.
    */
+  removeListener(event: 'error', listener: (error: Error) => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
   removeListener(event: 'frameattached', listener: (frame: Frame) => any): this;
 
   /**
@@ -9906,6 +10061,11 @@ export interface BrowserContext {
    * Removes an event listener added by `on` or `addListener`.
    */
   off(event: 'download', listener: (download: Download) => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  off(event: 'error', listener: (error: Error) => any): this;
 
   /**
    * Removes an event listener added by `on` or `addListener`.
@@ -10039,6 +10199,19 @@ export interface BrowserContext {
    * events about a specific page.
    */
   prependListener(event: 'download', listener: (download: Download) => any): this;
+
+  /**
+   * Emitted when a listener of an event of this context fails with an error, or when a handler that was added with
+   * [browserContext.route(url, handler[, options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-route)
+   * fails with an error. Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of a page are emitted on that page, see
+   * [page.on('error')](https://playwright.dev/docs/api/class-page#page-event-error).
+   */
+  prependListener(event: 'error', listener: (error: Error) => any): this;
 
   /**
    * Emitted when a frame is attached in any page belonging to this context. See also
@@ -10946,6 +11119,19 @@ export interface BrowserContext {
    * events about a specific page.
    */
   waitForEvent(event: 'download', optionsOrPredicate?: { predicate?: (download: Download) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((download: Download) => boolean | Promise<boolean>)): Promise<Download>;
+
+  /**
+   * Emitted when a listener of an event of this context fails with an error, or when a handler that was added with
+   * [browserContext.route(url, handler[, options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-route)
+   * fails with an error. Errors from async listeners and handlers are included.
+   *
+   * When a route handler fails before it completes the request, the request is aborted.
+   *
+   * When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+   * listeners and route handlers of a page are emitted on that page, see
+   * [page.on('error')](https://playwright.dev/docs/api/class-page#page-event-error).
+   */
+  waitForEvent(event: 'error', optionsOrPredicate?: { predicate?: (error: Error) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((error: Error) => boolean | Promise<boolean>)): Promise<Error>;
 
   /**
    * Emitted when a frame is attached in any page belonging to this context. See also

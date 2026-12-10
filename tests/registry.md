@@ -4583,6 +4583,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-200` | `library/unroute-behavior.spec.ts` | should not continue requests in flight (page) |
 | `RO-201` | `library/unroute-behavior.spec.ts` | should not continue requests in flight (context) |
 | `RO-202` | `page/page-route.spec.ts` | should continue a request reported while interception was disabled |
+| `RO-203` | `page/page-route.spec.ts` | should emit error and abort the request when the handler fails |
+| `RO-204` | `page/page-route.spec.ts` | should not abort the request when the handler fails after it fulfilled the route |
+| `RO-205` | `page/page-route.spec.ts` | should run the next handler when the handler fails after fallback |
+| `RO-206` | `library/browsercontext-route.spec.ts` | should emit error on the context when the context handler fails |
 
 ### SC — Screencast
 

@@ -254,7 +254,7 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
         continue;
       if (routeHandler.willExpire())
         this._routes.splice(index, 1);
-      const handled = await routeHandler.handle(route);
+      const handled = await routeHandler.handle(route, this);
       // unrouteAll() replaces _routes and updates interception after waiting for handlers.
       if (routeHandlers === this._routes && !this._routes.length)
         this._disableInterception().catch(() => {});

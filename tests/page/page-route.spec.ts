@@ -1222,3 +1222,48 @@ it('RO-202 should continue a request reported while interception was disabled', 
   await page.route('**/never-requested', handler);
   expect(await bodyPromise).toBe('{"foo": "bar"}\n');
 });
+
+it('RO-203 should emit error and abort the request when the handler fails', async ({ page, server }) => {
+  let reachedServer = false;
+  server.setRoute('/blocked', (req, res) => {
+    reachedServer = true;
+    res.end('from server');
+  });
+  const errors: Error[] = [];
+  page.on('error', error => errors.push(error));
+  await page.route('**/blocked', async () => {
+    throw new Error('handler failed');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const result = await page.evaluate(() => fetch('/blocked').then(() => 'fetched', () => 'failed'));
+  expect(result).toBe('failed');
+  expect(errors.map(error => error.message)).toEqual(['handler failed']);
+  expect(reachedServer).toBe(false);
+});
+
+it('RO-204 should not abort the request when the handler fails after it fulfilled the route', async ({ page, server }) => {
+  const errors: Error[] = [];
+  page.on('error', error => errors.push(error));
+  await page.route('**/data', async route => {
+    await route.fulfill({ body: 'mocked' });
+    throw new Error('handler failed');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const text = await page.evaluate(() => fetch('/data').then(response => response.text()));
+  expect(text).toBe('mocked');
+  await expect.poll(() => errors.map(error => error.message)).toEqual(['handler failed']);
+});
+
+it('RO-205 should run the next handler when the handler fails after fallback', async ({ page, server }) => {
+  const errors: Error[] = [];
+  page.on('error', error => errors.push(error));
+  await page.route('**/data', route => route.fulfill({ body: 'from the next handler' }));
+  await page.route('**/data', async route => {
+    await route.fallback();
+    throw new Error('handler failed');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const text = await page.evaluate(() => fetch('/data').then(response => response.text()));
+  expect(text).toBe('from the next handler');
+  expect(errors.map(error => error.message)).toEqual(['handler failed']);
+});
