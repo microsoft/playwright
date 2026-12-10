@@ -132,6 +132,57 @@ export function serializeCookieNameValue(cookie: { name: string, value: string }
   return cookie.name ? `${cookie.name}=${cookie.value}` : cookie.value;
 }
 
+const cookieDateDelimiterRegex = /[\x09\x20-\x2F\x3B-\x40\x5B-\x60\x7B-\x7E]+/;
+const cookieDateMonths = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+// https://datatracker.ietf.org/doc/html/rfc6265#section-5.1.1
+// Returns milliseconds since the epoch, or undefined when the value is not a cookie date.
+// Do not use Date.parse(): it reads a date without a time zone as local time, and it reads
+// the two-digit years 50-69 as 1950-1969.
+function parseCookieDate(value: string): number | undefined {
+  let time: number[] | undefined;
+  let dayOfMonth: number | undefined;
+  let month: number | undefined;
+  let year: number | undefined;
+  for (const token of value.split(cookieDateDelimiterRegex)) {
+    if (!token)
+      continue;
+    const timeMatch = time === undefined ? /^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\D|$)/.exec(token) : null;
+    if (timeMatch) {
+      time = [+timeMatch[1], +timeMatch[2], +timeMatch[3]];
+      continue;
+    }
+    const dayOfMonthMatch = dayOfMonth === undefined ? /^(\d{1,2})(?:\D|$)/.exec(token) : null;
+    if (dayOfMonthMatch) {
+      dayOfMonth = +dayOfMonthMatch[1];
+      continue;
+    }
+    const monthIndex = month === undefined ? cookieDateMonths.indexOf(token.substring(0, 3).toLowerCase()) : -1;
+    if (monthIndex !== -1) {
+      month = monthIndex;
+      continue;
+    }
+    const yearMatch = year === undefined ? /^(\d{2,4})(?:\D|$)/.exec(token) : null;
+    if (yearMatch)
+      year = +yearMatch[1];
+  }
+  if (time === undefined || dayOfMonth === undefined || month === undefined || year === undefined)
+    return undefined;
+  if (year >= 70 && year <= 99)
+    year += 1900;
+  else if (year >= 0 && year <= 69)
+    year += 2000;
+  const [hour, minute, second] = time;
+  // Unlike the RFC, accept years before 1601, as browsers do: such a cookie is expired.
+  if (dayOfMonth < 1 || dayOfMonth > 31 || hour > 23 || minute > 59 || second > 59)
+    return undefined;
+  const date = new Date(Date.UTC(year, month, dayOfMonth, hour, minute, second));
+  // Reject dates that do not exist, such as 31 Feb.
+  if (date.getUTCDate() !== dayOfMonth)
+    return undefined;
+  return date.getTime();
+}
+
 export function parseRawCookie(header: string): RawCookie | null {
   const [nameValue, ...attributes] = header.split(';');
   const cookie: RawCookie = parseCookieNameValue(nameValue);
@@ -156,9 +207,9 @@ export function parseRawCookie(header: string): RawCookie | null {
   for (const [name, value] of pairs) {
     switch (name.toLowerCase()) {
       case 'expires':
-        const expiresMs = (+new Date(value));
+        const expiresMs = parseCookieDate(value);
         // https://datatracker.ietf.org/doc/html/rfc6265#section-5.2.1
-        if (isFinite(expiresMs)) {
+        if (expiresMs !== undefined) {
           if (expiresMs <= 0)
             cookie.expires = 0;
           else
