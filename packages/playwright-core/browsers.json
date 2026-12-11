@@ -24,7 +24,7 @@
     },
     {
       "name": "webkit",
-      "revision": "2405",
+      "revision": "2410",
       "installByDefault": true,
       "revisionOverrides": {
         "mac14": "2251",
