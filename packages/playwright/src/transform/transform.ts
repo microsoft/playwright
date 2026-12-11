@@ -332,8 +332,14 @@ export function installTransformIfNeeded() {
 
   // Transpilation in `bun` is not necessary, and trying to register a hook would cause issues.
   // https://github.com/oven-sh/bun/issues/8222#issuecomment-3665364677
-  if ('Bun' in globalThis)
+  if ('Bun' in globalThis) {
+    // Bun does not apply source maps of .js files. Map locations in Node mode, without the global stack trace hook.
+    const prepareStackTrace = Error.prepareStackTrace;
+    sourceMapSupport.install({ environment: 'node', handleUncaughtExceptions: false });
+    Error.prepareStackTrace = prepareStackTrace;
+    sourceMapSupportInstalled = true;
     return;
+  }
 
   registerESMLoader();
   cc.installSourceMapSupport();
