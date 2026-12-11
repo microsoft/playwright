@@ -1556,7 +1556,7 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await expect(page.locator('.test-case-annotation')).toHaveText('repeatEachIndex: 2');
     });
 
-    test('should group similar / loop steps', async ({ runInlineTest, showReport, page }) => {
+    test('should group similar / loop steps', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44671' } }, async ({ runInlineTest, showReport, page }) => {
       test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10098' });
       const result = await runInlineTest({
         'a.spec.js': `
@@ -1566,6 +1566,11 @@ for (const useIntermediateMergeReport of [true, false] as const) {
               expect(1).toBe(1);
             for (let i = 0; i < 20; ++i)
               expect(2).toEqual(2);
+            for (const reason of [undefined, '', '', 'first reason', 'second reason', undefined, undefined, 'same reason', 'same reason']) {
+              await test.step('capture', async step => {
+                step.skip(reason !== undefined, reason);
+              });
+            }
           });
         `
       }, { 'reporter': 'dot,html' }, { PLAYWRIGHT_HTML_OPEN: 'never' });
@@ -1577,6 +1582,18 @@ for (const useIntermediateMergeReport of [true, false] as const) {
         /Expect "toBe".*10/,
         /Expect "toEqual".*20/,
       ]);
+      const steps = page.locator('.step-title-container').filter({ hasText: /^capture/ });
+      await expect(steps.locator('.step-title-text > span:first-child')).toHaveText([
+        'capture',
+        'capture (skipped)',
+        'capture (skipped)',
+        'capture (skipped: first reason)',
+        'capture (skipped: second reason)',
+        'capture',
+        'capture (skipped: same reason)',
+        'capture (skipped: same reason)',
+      ]);
+      await expect(steps.locator('.test-result-counter')).toHaveText(['2']);
     });
 
     test('show custom fixture titles', async ({ runInlineTest, showReport, page }) => {
