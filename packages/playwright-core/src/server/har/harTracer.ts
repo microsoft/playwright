@@ -27,7 +27,7 @@ import { isTextualMimeType } from '@isomorphic/mimeType';
 import { urlMatches } from '@isomorphic/urlMatch';
 import { getPlaywrightVersion } from '../userAgent';
 import { BrowserContext } from '../browserContext';
-import { parseCookieNameValue } from '../cookieStore';
+import { parseCookieDate, parseCookieNameValue } from '../cookieStore';
 import { APIRequestContext } from '../fetch';
 import { Frame } from '../frames';
 import { helper } from '../helper';
@@ -801,7 +801,7 @@ function parseCookie(c: string): har.Cookie {
         cookie.domain = value;
         break;
       case 'expires':
-        cookie.expires = safeDateToISOString(value);
+        cookie.expires = safeDateToISOString(parseCookieDate(value));
         break;
       case 'httponly':
         cookie.httpOnly = true;

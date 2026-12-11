@@ -446,6 +446,18 @@ it('FE-079 should remove cookie with expires far in the past', async ({ request,
   expect(serverRequest.headers.cookie).toBeFalsy();
 });
 
+it('FE-189 should read two-digit expires years 0-69 as 2000-2069', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44682' },
+}, async ({ request, server }) => {
+  server.setRoute('/setcookie.html', (req, res) => {
+    res.setHeader('Set-Cookie', ['a=v; expires=Thu, 21 Oct 60 07:28:00 GMT', 'b=v; expires=Thu, 21 Oct 99 07:28:00 GMT']);
+    res.end();
+  });
+  await request.get(`${server.PREFIX}/setcookie.html`);
+  const { cookies } = await request.storageState();
+  expect(cookies.map(c => [c.name, c.expires])).toEqual([['a', Date.UTC(2060, 9, 21, 7, 28, 0) / 1000]]);
+});
+
 it('FE-080 should store cookie from Set-Cookie header even if it contains equal signs', async ({ request, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/11612' });
 
