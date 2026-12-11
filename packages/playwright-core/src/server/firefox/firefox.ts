@@ -71,6 +71,10 @@ export class Firefox extends BrowserType {
       throw new Error(`Cannot launch Firefox with relative home directory. Did you set ${os.platform() === 'win32' ? 'USERPROFILE' : 'HOME'} to a relative path?`);
     env = {
       'MOZ_DISABLE_SAFE_MODE_KEY': '1',
+      // Turn off Remote Settings: no polling, no sync, no startup bundle, no sync attachments.
+      // See https://github.com/microsoft/playwright/issues/29601.
+      'MOZ_REMOTE_SETTINGS_DISABLED': '1',
+      'MOZ_REMOTE_SETTINGS_DEVTOOLS': '1',
       ...env,
     };
     if (os.platform() === 'linux') {
