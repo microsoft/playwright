@@ -15,9 +15,18 @@
  */
 import { browserTest as it, expect } from '../config/browserTest';
 
-it('WO-027 should allow service workers by default', async ({ page, server }) => {
+it('WO-027 should allow service workers by default', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44703' },
+}, async ({ page, server, browserName }) => {
   await page.goto(server.PREFIX + '/serviceworkers/empty/sw.html');
   await expect(page.evaluate(() => window['registrationPromise'])).resolves.toBeTruthy();
+  if (browserName === 'webkit') {
+    expect(await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      return 'PushManager' in window ? registration.pushManager.getSubscription() : null;
+    })).toBe(null);
+    expect(await page.evaluate(() => document.readyState)).toBe('complete');
+  }
 });
 
 for (const [mode, workerResponse] of Object.entries({

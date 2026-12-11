@@ -47,6 +47,9 @@ it('CA-030 Safari Desktop', async ({ browser, browserName, platform, httpsServer
   // flag bridges the gap, hence the override.
   expected.fontdisplay = false;
 
+  // Push API requires embedder support; enabling it through the inspector crashes WebContent.
+  expected.pushmanager = false;
+
   delete expected.webglextensions;
   delete actual.webglextensions;
   expected.audio = !!expected.audio;
