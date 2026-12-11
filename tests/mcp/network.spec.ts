@@ -452,8 +452,7 @@ test('browser_network_request does not hang on open SSE stream', { annotation: {
   activeStreamRes?.end();
 });
 
-test('browser_network_request reads the body of a finished SSE stream', async ({ client, server, mcpBrowser }) => {
-  test.skip(mcpBrowser === 'webkit', 'WebKit does not keep the EventSource response body');
+test('browser_network_request reads the body of a finished SSE stream', async ({ client, server }) => {
   server.setRoute('/sse-closed', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     res.end('data: done\n\n');
@@ -462,7 +461,7 @@ test('browser_network_request reads the body of a finished SSE stream', async ({
     <script>
       window.__sseClosed = new Promise(resolve => {
         const es = new EventSource('/sse-closed');
-        es.onmessage = () => { es.close(); resolve(); };
+        es.onerror = () => { es.close(); resolve(); };
       });
     </script>
   `, 'text/html');
