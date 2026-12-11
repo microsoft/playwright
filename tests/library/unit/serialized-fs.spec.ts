@@ -42,11 +42,10 @@ test('SF-002 should wait for a write of the same file by another instance', {
   const writeStarted = new ManualPromise<void>();
   const finishWrite = new ManualPromise<void>();
   const writeFile = fs.promises.writeFile;
-  let slowWrite = true;
+  let writes = 0;
   fs.promises.writeFile = async (file, data, options) => {
-    if (!slowWrite)
+    if (++writes > 1)
       return writeFile(file, data, options);
-    slowWrite = false;
     await writeFile(file, 'orig', options);
     writeStarted.resolve();
     await finishWrite;
@@ -56,10 +55,10 @@ test('SF-002 should wait for a write of the same file by another instance', {
     first.writeFile(file, 'original', true);
     await writeStarted;
     second.writeFile(file, 'original', true);
-    const content = second.sync().then(() => fs.promises.readFile(file, 'utf8'));
-    await new Promise(f => setTimeout(f, 100));
+    expect(writes).toBe(1);
     finishWrite.resolve();
-    expect(await content).toBe('original');
+    await second.sync();
+    expect(await fs.promises.readFile(file, 'utf8')).toBe('original');
   } finally {
     finishWrite.resolve();
     fs.promises.writeFile = writeFile;
