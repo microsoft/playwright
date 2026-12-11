@@ -17,13 +17,16 @@
 import { test, expect } from './playwright-test-fixtures';
 
 test('should decorate', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44065' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44065' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44700' },
+  ],
 }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
       test('passes', () => {
-        const pom = new POM();
+        const pom = new Home();
         expect(pom.id).toBe('decorated');
         expect(pom.secret()).toBe('decorated');
         pom.greet();
@@ -43,7 +46,11 @@ test('should decorate', {
         return () => 'decorated';
       }
 
-      class POM {
+      const decorators = { loggedMethod };
+
+      abstract class POM {
+        abstract readonly path: string;
+
         @initializedField
         id!: string;
 
@@ -54,10 +61,14 @@ test('should decorate', {
           return this.#secret;
         }
 
-        @loggedMethod
+        @decorators.loggedMethod
         greet() {
           console.log('%% Hello, world!');
         }
+      }
+
+      class Home extends POM {
+        readonly path = '/';
       }
     `
   });
