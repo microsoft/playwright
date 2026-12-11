@@ -103,7 +103,7 @@ dotnet add package Microsoft.Playwright.Xunit.v3
 dotnet build
 ```
 
-1. Install required browsers. This example uses `net8.0`, if you are using a different version of .NET you will need to adjust the command and change `net8.0` to your version.
+1. Install [required browsers and the Node.js driver](./browsers.md#install-driver-and-browsers). This example uses `net8.0`, if you are using a different version of .NET you will need to adjust the command and change `net8.0` to your version.
 
 ```bash
 pwsh bin/Debug/net8.0/playwright.ps1 install

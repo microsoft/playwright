@@ -20,7 +20,7 @@ cd PlaywrightDemo
 dotnet add package Microsoft.Playwright
 # Build the project
 dotnet build
-# Install required browsers - replace netX with actual output folder name, e.g. net8.0.
+# Install required browsers and the Node.js driver - replace netX with actual output folder name, e.g. net8.0.
 pwsh bin/Debug/netX/playwright.ps1 install
 
 # If the pwsh command does not work (throws TypeNotFound), make sure to use an up-to-date version of PowerShell.
@@ -76,21 +76,28 @@ await page.GotoAsync("https://playwright.dev/dotnet");
 await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Get started" })).ToBeVisibleAsync();
 ```
 
-## Bundle drivers for different platforms
+## Driver and Node.js
 
-Playwright by default does bundle only the driver for the .NET publish target runtime. If you want to bundle for additional platforms, you can
-override this behavior by using either `all`, `none` or `linux`, `win`, `osx` in your project file.
+Playwright talks to a driver that runs on Node.js. The build copies the driver to the `.playwright` folder of the output directory. The driver is the same for every platform.
 
-```xml
-<PropertyGroup>
-  <PlaywrightPlatform>all</PlaywrightPlatform>
-</PropertyGroup>
+The `Microsoft.Playwright` package does not include Node.js. The [`install` command](./browsers.md#install-driver-and-browsers) downloads the Node.js binary for the platform that it runs on, together with the browsers. When you publish your application and run it on another machine, run the command on that machine too.
+
+```bash
+pwsh playwright.ps1 install
 ```
 
-or:
+To download only Node.js, for example when your application uses a browser that is already on the machine, pass `driver`:
+
+```bash
+pwsh playwright.ps1 install driver
+```
+
+To run the driver with a Node.js that is already on the machine, set the [`PLAYWRIGHT_NODEJS_PATH`](./browsers.md#using-a-pre-installed-nodejs) environment variable.
+
+Earlier versions of the package included Node.js for every platform, and the `PlaywrightPlatform` property selected the platforms to copy to the output directory. The property now has only one use: `none` keeps the driver out of the output directory.
 
 ```xml
 <PropertyGroup>
-  <PlaywrightPlatform>osx;linux</PlaywrightPlatform>
+  <PlaywrightPlatform>none</PlaywrightPlatform>
 </PropertyGroup>
 ```
