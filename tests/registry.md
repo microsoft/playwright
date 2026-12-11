@@ -4805,6 +4805,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | ID | File | Title |
 |---|---|---|
 | `SF-001` | `library/unit/serialized-fs.spec.ts` | should skip only existing files |
+| `SF-002` | `library/unit/serialized-fs.spec.ts` | should wait for a write of the same file by another instance |
 
 ### SI — Signals
 

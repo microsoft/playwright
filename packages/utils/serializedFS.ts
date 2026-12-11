@@ -41,6 +41,8 @@ type SerializedFSOperation = {
 // merged content keeps any single op below V8's ~512MB max string length.
 const APPEND_CHUNK_SIZE = 64 * 1024;
 
+const pendingWrites = new Map<string, Promise<void>>();
+
 export class SerializedFS {
   private _buffers = new Map<string, string[]>(); // Should never be accessed from within appendOperation.
   private _error: Error | undefined;
@@ -163,14 +165,22 @@ export class SerializedFS {
         return;
       }
       case 'writeFile': {
-        // Note: 'wx' flag only writes when the file does not exist.
-        // See https://nodejs.org/api/fs.html#file-system-flags.
-        // This way tracing never have to write the same resource twice.
         if (op.skipIfExists) {
-          await fs.promises.writeFile(op.file, op.content, { flag: 'wx' }).catch(error => {
+          // Another instance may be writing the same file, wait for the complete file.
+          const pendingWrite = pendingWrites.get(op.file);
+          if (pendingWrite) {
+            await pendingWrite;
+            return;
+          }
+          // Note: 'wx' flag only writes when the file does not exist.
+          // See https://nodejs.org/api/fs.html#file-system-flags.
+          // This way tracing never have to write the same resource twice.
+          const write = fs.promises.writeFile(op.file, op.content, { flag: 'wx' }).catch(error => {
             if (error.code !== 'EEXIST')
               throw error;
-          });
+          }).finally(() => pendingWrites.delete(op.file));
+          pendingWrites.set(op.file, write);
+          await write;
         } else {
           await fs.promises.writeFile(op.file, op.content);
         }
