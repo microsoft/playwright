@@ -2830,6 +2830,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-186` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | get should work on request fixture |
 | `FE-187` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | https post should work with ignoreHTTPSErrors option |
 | `FE-188` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | should work with ip6 and port as the host |
+| `FE-189` | `library/global-fetch-cookie.spec.ts` | should read two-digit expires years 0-69 as 2000-2069 |
+| `FE-190` | `library/browsercontext-fetch.spec.ts` | should read expires date without a time zone as UTC |
 
 ### FF — Firefox
 
@@ -3186,6 +3188,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-113` | `library/har.spec.ts` | should store binary content with a textual mime type as base64 |
 | `HA-114` | `library/browsercontext-har.spec.ts` | should reject a malformed har.zip |
 | `HA-115` | `library/har.spec.ts` | tracing.startHar › should wait for response bodies added while flushing |
+| `HA-116` | `library/har.spec.ts` | should read two-digit Expires year in set-cookies |
 
 ### HE — Headful
 

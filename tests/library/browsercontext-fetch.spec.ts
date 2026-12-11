@@ -443,6 +443,27 @@ it('FE-111 should preserve cookie order from Set-Cookie header', async ({ contex
   expect(request.headers.cookie).toEqual('cookie.0=foo; cookie.1=bar');
 });
 
+it('FE-190 should read expires date without a time zone as UTC', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44682' },
+}, async ({ startRemoteServer, browserType, server }) => {
+  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
+  tomorrow.setUTCMilliseconds(0);
+  const utcDate = tomorrow.toUTCString();
+  const asctimeDate = `${utcDate.slice(0, 3)} ${utcDate.slice(8, 11)} ${utcDate.slice(5, 7)} ${utcDate.slice(17, 25)} ${utcDate.slice(12, 16)}`;
+  server.setRoute('/setcookie.html', (req, res) => {
+    res.setHeader('Set-Cookie', [`nozone=v; expires=${utcDate.replace(' GMT', '')}`, `asctime=v; expires=${asctimeDate}`]);
+    res.end();
+  });
+  // The server must not be in UTC, otherwise the local time is the same as UTC.
+  const remoteServer = await startRemoteServer('run-server', { env: { TZ: 'Asia/Kolkata' } });
+  const browser = await browserType.connect(remoteServer.wsEndpoint());
+  const context = await browser.newContext();
+  await context.request.get(server.PREFIX + '/setcookie.html');
+  const cookies = await context.cookies();
+  expect(new Map(cookies.map(c => [c.name, c.expires]))).toEqual(new Map([['nozone', +tomorrow / 1000], ['asctime', +tomorrow / 1000]]));
+  await browser.close();
+});
+
 it('FE-112 should support cookie with empty value', async ({ context, page, server }) => {
   server.setRoute('/setcookie.html', (req, res) => {
     res.setHeader('Set-Cookie', ['first=']);
