@@ -646,6 +646,14 @@ export namespace Protocol {
        * Whether the property is able to be inherited.
        */
       inherited?: boolean;
+      /**
+       * Whether the property's value can contain a <color>.
+       */
+      isColorAware?: boolean;
+      /**
+       * Whether the property's value can contain a <easing-function>.
+       */
+      isEasingAware?: boolean;
     }
     export interface CSSComputedStyleProperty {
       /**
@@ -1097,6 +1105,10 @@ export namespace Protocol {
        * Supported property metainfo.
        */
       cssProperties: CSSPropertyInfo[];
+      /**
+       * Supported <color> values.
+       */
+      colors: string[];
     }
     /**
      * Returns all supported system font family names.
@@ -1149,7 +1161,7 @@ export namespace Protocol {
      * Unique shader program identifier.
      */
     export type ProgramId = string;
-    export type ColorSpace = "srgb"|"srgb-linear"|"display-p3"|"display-p3-linear";
+    export type ColorSpace = "srgb"|"srgb-linear"|"display-p3"|"display-p3-linear"|"rec2100-hlg"|"rec2100-pq"|"rec2100-linear";
     /**
      * The type of rendering context backing the canvas element.
      */
@@ -4586,6 +4598,10 @@ might return multiple quads for inline nodes.
       width: number;
       height: number;
     }
+    /**
+     * Format of an encoded image.
+     */
+    export type ImageFormat = "png"|"jpeg"|"webp";
     
     
   }
@@ -5497,7 +5513,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
   }
   
   /**
-   * Memory domain exposes page memory tracking.
+   * Memory domain exposes page memory tracking. On a frame target, the values cover the whole process that hosts the frame, and every target in one process reports the same numbers.
    */
   export namespace Memory {
     export interface Event {
@@ -5519,7 +5535,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     }
     
     /**
-     * Memory pressure was encountered.
+     * Memory pressure was encountered. On a frame target, this is pressure in the whole process that hosts the frame.
      */
     export type memoryPressurePayload = {
       timestamp: number;
@@ -6562,10 +6578,6 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
      */
     export type CoordinateSystem = "Viewport"|"Page";
     /**
-     * Image format used to encode a captured snapshot.
-     */
-    export type ImageFormat = "png"|"jpeg"|"webp";
-    /**
      * Same-Site policy of a cookie.
      */
     export type CookieSameSitePolicy = "None"|"Lax"|"Strict";
@@ -6726,17 +6738,23 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
       left: number;
     }
     
+    /**
+     * Fired when a frame has dispatched its DOMContentLoaded event.
+     */
     export type domContentEventFiredPayload = {
       timestamp: number;
       /**
-       * Id of the frame that has fired DOMContentLoaded event.
+       * Id of the frame that has dispatched the DOMContentLoaded event.
        */
       frameId: Network.FrameId;
     }
+    /**
+     * Fired when a frame has dispatched its load event.
+     */
     export type loadEventFiredPayload = {
       timestamp: number;
       /**
-       * Id of the frame that has fired load event.
+       * Id of the frame that has dispatched the load event.
        */
       frameId: Network.FrameId;
     }
@@ -6750,15 +6768,15 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
       frame: Frame;
     }
     /**
-     * Fired when frame has been attached to its parent.
+     * Fired when a frame has been created and attached to its parent, before a load commits in it.
      */
     export type frameAttachedPayload = {
       /**
-       * Id of the frame that has been detached.
+       * Id of the frame that has been attached.
        */
       frameId: Network.FrameId;
       /**
-       * Parent frame id if non-root.
+       * Id of the parent frame. The main frame has none.
        */
       parentFrameId?: Network.FrameId;
     }
@@ -6772,17 +6790,21 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
       frameId: Network.FrameId;
     }
     /**
-     * Fired when same-document navigation happens, e.g. due to history API usage or anchor navigation.
+     * Fired when a frame has changed its URL without loading a new document, for example through the History API, the Navigation API or a fragment navigation.
      */
     export type navigatedWithinDocumentPayload = {
       /**
-       * Id of the frame.
+       * Id of the frame that has navigated.
        */
       frameId: Network.FrameId;
       /**
-       * Frame's new url.
+       * The new URL of the frame.
        */
       url: string;
+      /**
+       * Base URL that the document of the frame uses for URL completion after the navigation.
+       */
+      baseURL?: string;
     }
     /**
      * Fired when the default value of a user preference changes at the system level.
@@ -6992,7 +7014,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     }
     export type setBootstrapScriptParameters = {
       /**
-       * If `source` is provided (and not empty), it will be injected into all future global objects as soon as they're created. Omitting `source` will stop this from happening.
+       * If `source` is provided (and not empty), it will be injected into all future page and sub-frame global objects before their scripts run. Omitting `source` will stop this from happening.
        */
       source?: string;
     }
@@ -7164,17 +7186,21 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
        */
       omitDeviceScaleFactor?: boolean;
       /**
-       * Image format of the resulting snapshot. Defaults to "png".
+       * Number of image pixels for each CSS pixel. Must be greater than 0. Defaults to the device scale factor.
        */
-      format?: ImageFormat;
+      scale?: number;
       /**
-       * Compression quality from 0 to 100 (ignored for the "png" format). For "jpeg" it defaults to 80. For "webp", omitting the quality or setting it to 100 produces a lossless image; any other value uses lossy compression at that quality.
+       * Image format of the snapshot. Defaults to <code>png</code>. It is an error if the port cannot encode the format.
+       */
+      format?: GenericTypes.ImageFormat;
+      /**
+       * Compression quality from 0 to 100. Ignored for <code>png</code>. Defaults to 80 for <code>jpeg</code>. For <code>webp</code>, 100 (the default) gives a lossless image and any other value gives a lossy image.
        */
       quality?: number;
     }
     export type snapshotRectReturnValue = {
       /**
-       * Base64-encoded image data.
+       * Base64-encoded image data in the requested format.
        */
       dataURL: string;
     }
@@ -8248,6 +8274,15 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
       context: ExecutionContextDescription;
     }
     /**
+     * Issued when an execution context's window proxy is destroyed, for example when an isolated world is cleared.
+     */
+    export type executionContextDestroyedPayload = {
+      /**
+       * Id of the destroyed context.
+       */
+      executionContextId: ExecutionContextId;
+    }
+    /**
      * Issued when new execution context is created.
      */
     export type bindingCalledPayload = {
@@ -9181,7 +9216,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     /**
      * Timeline record type.
      */
-    export type EventType = "EventDispatch"|"ScheduleStyleRecalculation"|"RecalculateStyles"|"InvalidateLayout"|"ScheduleLayout"|"Layout"|"Paint"|"Composite"|"RenderingFrame"|"TimerInstall"|"TimerRemove"|"TimerFire"|"EvaluateScript"|"TimeStamp"|"Time"|"TimeEnd"|"FunctionCall"|"ProbeSample"|"ConsoleProfile"|"RequestAnimationFrame"|"CancelAnimationFrame"|"FireAnimationFrame"|"ObserverCallback"|"FirstContentfulPaint"|"LargestContentfulPaint"|"Screenshot";
+    export type EventType = "EventDispatch"|"ScheduleStyleRecalculation"|"RecalculateStyles"|"InvalidateLayout"|"ScheduleLayout"|"Layout"|"Paint"|"Composite"|"RenderingFrame"|"TimerInstall"|"TimerRemove"|"TimerFire"|"EvaluateScript"|"TimeStamp"|"Time"|"TimeEnd"|"PerformanceMark"|"PerformanceMeasure"|"FunctionCall"|"ProbeSample"|"ConsoleProfile"|"RequestAnimationFrame"|"CancelAnimationFrame"|"FireAnimationFrame"|"ObserverCallback"|"FirstContentfulPaint"|"LargestContentfulPaint"|"Screenshot";
     /**
      * Instrument types.
      */
@@ -9258,6 +9293,10 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
        * Samples JavaScript stack traces up to <code>maxCallStackDepth</code>, defaults to 5.
        */
       maxCallStackDepth?: number;
+      /**
+       * Object group used to retain wrapped <code>performance.measure()</code> <code>detail</code> values for this recording, released by the frontend when the recording is discarded.
+       */
+      objectGroup?: string;
     }
     export type startReturnValue = {
     }
@@ -9323,6 +9362,14 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     export type disableParameters = {
     }
     export type disableReturnValue = {
+    }
+    export type setBootstrapScriptParameters = {
+      /**
+       * If `source` is provided (and not empty), it will be injected into all future dedicated worker global objects before their scripts run. Omitting `source` will stop this from happening.
+       */
+      source?: string;
+    }
+    export type setBootstrapScriptReturnValue = {
     }
     /**
      * Sent after the frontend has sent all initialization messages and can resume this worker. This command is required to allow execution in the worker.
@@ -9462,6 +9509,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     "Playwright.downloadFilenameSuggested": Playwright.downloadFilenameSuggestedPayload;
     "Playwright.downloadFinished": Playwright.downloadFinishedPayload;
     "Runtime.executionContextCreated": Runtime.executionContextCreatedPayload;
+    "Runtime.executionContextDestroyed": Runtime.executionContextDestroyedPayload;
     "Runtime.bindingCalled": Runtime.bindingCalledPayload;
     "Screencast.screencastFrame": Screencast.screencastFramePayload;
     "ScriptProfiler.trackingStart": ScriptProfiler.trackingStartPayload;
@@ -9596,6 +9644,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     ["Playwright.downloadFilenameSuggested"]: [Playwright.downloadFilenameSuggestedPayload];
     ["Playwright.downloadFinished"]: [Playwright.downloadFinishedPayload];
     ["Runtime.executionContextCreated"]: [Runtime.executionContextCreatedPayload];
+    ["Runtime.executionContextDestroyed"]: [Runtime.executionContextDestroyedPayload];
     ["Runtime.bindingCalled"]: [Runtime.bindingCalledPayload];
     ["Screencast.screencastFrame"]: [Screencast.screencastFramePayload];
     ["ScriptProfiler.trackingStart"]: [ScriptProfiler.trackingStartPayload];
@@ -9924,6 +9973,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     "Timeline.setInstruments": Timeline.setInstrumentsParameters;
     "Worker.enable": Worker.enableParameters;
     "Worker.disable": Worker.disableParameters;
+    "Worker.setBootstrapScript": Worker.setBootstrapScriptParameters;
     "Worker.initialized": Worker.initializedParameters;
     "Worker.sendMessageToWorker": Worker.sendMessageToWorkerParameters;
   }
@@ -10237,6 +10287,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     "Timeline.setInstruments": Timeline.setInstrumentsReturnValue;
     "Worker.enable": Worker.enableReturnValue;
     "Worker.disable": Worker.disableReturnValue;
+    "Worker.setBootstrapScript": Worker.setBootstrapScriptReturnValue;
     "Worker.initialized": Worker.initializedReturnValue;
     "Worker.sendMessageToWorker": Worker.sendMessageToWorkerReturnValue;
   }
