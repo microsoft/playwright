@@ -34,19 +34,19 @@ const PagePaperFormats: { [key: string]: { width: number, height: number }} = {
   a6: { width: 4.13, height: 5.83 },
 };
 
-const unitToPixels: { [key: string]: number } = {
-  'px': 1,
-  'in': 96,
-  'cm': 37.8,
-  'mm': 3.78
+const unitToCentimeters: { [key: string]: number } = {
+  'px': 2.54 / 96,
+  'in': 2.54,
+  'cm': 1,
+  'mm': 0.1
 };
 
-function convertPrintParameterToInches(text: string | undefined): number | undefined {
+function convertPrintParameterToCentimeters(text: string | undefined): number | undefined {
   if (text === undefined)
     return undefined;
   let unit = text.substring(text.length - 2).toLowerCase();
   let valueText = '';
-  if (unitToPixels.hasOwnProperty(unit)) {
+  if (unitToCentimeters.hasOwnProperty(unit)) {
     valueText = text.substring(0, text.length - 2);
   } else {
     // In case of unknown unit try to parse the whole parameter as number of pixels.
@@ -56,8 +56,7 @@ function convertPrintParameterToInches(text: string | undefined): number | undef
   }
   const value = Number(valueText);
   assert(!isNaN(value), 'Failed to parse parameter value: ' + text);
-  const pixels = value * unitToPixels[unit];
-  return pixels / 96;
+  return value * unitToCentimeters[unit];
 }
 
 export class BidiPDF {
@@ -76,26 +75,26 @@ export class BidiPDF {
       margin = {},
     } = options;
 
-    let paperWidth = 8.5;
-    let paperHeight = 11;
+    let paperWidth = 21.59;
+    let paperHeight = 27.94;
     if (options.format) {
       const format = PagePaperFormats[options.format.toLowerCase()];
       assert(format, 'Unknown paper format: ' + options.format);
       paperWidth = format.width;
       paperHeight = format.height;
     } else {
-      paperWidth = convertPrintParameterToInches(options.width) || paperWidth;
-      paperHeight = convertPrintParameterToInches(options.height) || paperHeight;
+      paperWidth = convertPrintParameterToCentimeters(options.width) || paperWidth;
+      paperHeight = convertPrintParameterToCentimeters(options.height) || paperHeight;
     }
 
     const { data } = await this._session.send('browsingContext.print', {
       context: this._session.sessionId,
       background: printBackground,
       margin: {
-        bottom: convertPrintParameterToInches(margin.bottom) || 0,
-        left: convertPrintParameterToInches(margin.left) || 0,
-        right: convertPrintParameterToInches(margin.right) || 0,
-        top: convertPrintParameterToInches(margin.top) || 0
+        bottom: convertPrintParameterToCentimeters(margin.bottom) || 0,
+        left: convertPrintParameterToCentimeters(margin.left) || 0,
+        right: convertPrintParameterToCentimeters(margin.right) || 0,
+        top: convertPrintParameterToCentimeters(margin.top) || 0
       },
       orientation: landscape ? 'landscape' : 'portrait',
       page: {
