@@ -223,6 +223,30 @@ test('should allow using import', async ({ runInlineTest }) => {
   expect(exitCode).toBe(0);
 });
 
+test('should not send XMLHttpRequests when imported with DOM globals', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44697' },
+}, async ({ writeFiles, childProcess }) => {
+  const baseDir = await writeFiles({
+    'script.mjs': `
+      globalThis.window = {};
+      globalThis.XMLHttpRequest = class {
+        open(method, url, async) {
+          console.log('XHR', method, url, async);
+        }
+        send() {}
+      };
+      await import('@playwright/test');
+    `,
+  });
+  const script = childProcess({
+    command: [process.env.PW_BUN ? 'bun' : 'node', 'script.mjs'],
+    cwd: baseDir,
+  });
+  await script.exited;
+  expect(script.output).toBe('');
+  expect(await script.exitCode).toBe(0);
+});
+
 test('should load esm when package.json has type module', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.js': `

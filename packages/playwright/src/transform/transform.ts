@@ -323,6 +323,7 @@ export async function requireOrImport(file: string) {
 }
 
 let transformInstalled = false;
+let sourceMapSupportInstalled = false;
 
 export function installTransformIfNeeded() {
   if (transformInstalled)
@@ -336,6 +337,7 @@ export function installTransformIfNeeded() {
 
   registerESMLoader();
   cc.installSourceMapSupport();
+  sourceMapSupportInstalled = true;
 
   // Async ESM loader ony covers "import", so install CJS hooks to cover "require".
   if (loaderChannel) {
@@ -402,7 +404,7 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
 }
 
 function nodeCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
-  const frame = sourceMapSupport.wrapCallSite(stackFrames[1] as any) as NodeJS.CallSite;
+  const frame = sourceMapSupportInstalled ? sourceMapSupport.wrapCallSite(stackFrames[1] as any) as NodeJS.CallSite : stackFrames[1];
   const fileName = frame.getFileName();
   // Node error stacks for modules use file:// urls instead of paths.
   const file = (fileName && fileName.startsWith('file://')) ? url.fileURLToPath(fileName) : fileName;
@@ -420,7 +422,9 @@ const bunHasZeroBasedColumns = 'Bun' in globalThis && Bun.semver.order(Bun.versi
 function bunCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
   const frame = stackFrames[1];
   // Bun's CallSite.getColumnNumber() is 0-based, and Bun does not apply source maps of .js files.
-  const position = sourceMapSupport.mapSourcePosition({ source: frame.getFileName()!, line: frame.getLineNumber()!, column: frame.getColumnNumber()! });
+  let position = { source: frame.getFileName()!, line: frame.getLineNumber()!, column: frame.getColumnNumber()! };
+  if (sourceMapSupportInstalled)
+    position = sourceMapSupport.mapSourcePosition(position);
   return {
     file: position.source,
     line: position.line,
