@@ -455,7 +455,7 @@ it('FE-190 should read expires date without a time zone as UTC', {
     res.end();
   });
   // The server must not be in UTC, otherwise the local time is the same as UTC.
-  const remoteServer = await startRemoteServer('run-server', { env: { TZ: 'Asia/Kolkata' } });
+  const remoteServer = await startRemoteServer('launchServer', { env: { TZ: 'Asia/Kolkata' } });
   const browser = await browserType.connect(remoteServer.wsEndpoint());
   const context = await browser.newContext();
   await context.request.get(server.PREFIX + '/setcookie.html');
