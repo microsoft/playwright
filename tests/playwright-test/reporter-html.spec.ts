@@ -1566,7 +1566,7 @@ for (const useIntermediateMergeReport of [true, false] as const) {
               expect(1).toBe(1);
             for (let i = 0; i < 20; ++i)
               expect(2).toEqual(2);
-            for (const reason of [undefined, '', 'first reason', 'second reason', undefined, undefined, 'same reason', 'same reason']) {
+            for (const reason of [undefined, '', '', 'first reason', 'second reason', undefined, undefined, 'same reason', 'same reason']) {
               await test.step('capture', async step => {
                 step.skip(reason !== undefined, reason);
               });
@@ -1586,13 +1586,14 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await expect(steps.locator('.step-title-text > span:first-child')).toHaveText([
         'capture',
         'capture (skipped)',
+        'capture (skipped)',
         'capture (skipped: first reason)',
         'capture (skipped: second reason)',
         'capture',
         'capture (skipped: same reason)',
+        'capture (skipped: same reason)',
       ]);
-      await expect(steps.nth(4).locator('.test-result-counter')).toHaveText('2');
-      await expect(steps.nth(5).locator('.test-result-counter')).toHaveText('2');
+      await expect(steps.locator('.test-result-counter')).toHaveText(['2']);
     });
 
     test('show custom fixture titles', async ({ runInlineTest, showReport, page }) => {
