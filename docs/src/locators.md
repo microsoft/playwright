@@ -437,6 +437,12 @@ Matching by text always normalizes whitespace, even with exact match. For exampl
 We recommend using text locators to find non interactive elements like `div`, `span`, `p`, etc. For interactive elements like `button`, `a`, `input`, etc. use [role locators](#locate-by-role).
 :::
 
+:::note[Regular expressions use JavaScript syntax]
+* langs: python, java, csharp
+
+Playwright evaluates the pattern with the [JavaScript regular expression engine](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions), in all locators and assertions that accept a regular expression. Write patterns that have the same meaning in JavaScript. For example, `\d` matches only the ASCII digits `0-9`, and `\A` and `\Z` match the letters `A` and `Z`, not the start and the end of the text. Use `[0-9]`, `^` and `$` instead. Only the ignore case, multiline and dot-all flags are supported.
+:::
+
 You can also [filter by text](#filter-by-text) which can be useful when trying to find a particular item in a list.
 
 ### Locate by alt text
