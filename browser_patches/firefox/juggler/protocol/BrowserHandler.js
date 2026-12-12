@@ -251,10 +251,6 @@ export class BrowserHandler {
     await this._targetRegistry.browserContextForId(browserContextId).applySetting('javaScriptDisabled', nullToUndefined(javaScriptDisabled));
   }
 
-  async ['Browser.setIsolatedWorldExtendedPrincipal']({browserContextId, extendedPrincipal}) {
-    await this._targetRegistry.browserContextForId(browserContextId).applySetting('isolatedWorldExtendedPrincipal', extendedPrincipal);
-  }
-
   async ['Browser.setLocaleOverride']({browserContextId, locale}) {
     await this._targetRegistry.browserContextForId(browserContextId).setLanguageOverride(nullToUndefined(locale));
   }
