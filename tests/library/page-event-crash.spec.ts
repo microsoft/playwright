@@ -40,12 +40,22 @@ test.beforeEach(({ platform, browserName, channel }) => {
 });
 
 test('ER-014 should emit crash event when page crashes', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44094' },
-}, async ({ page, crash }) => {
-  await page.setContent(`<div>This page should crash</div>`);
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44094' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44709' },
+  ],
+}, async ({ page, crash, browserName, toImpl }) => {
+  await page.setContent(`<div>This page should crash</div><iframe></iframe>`);
+  const frameId = toImpl(page.frames()[1])._id;
   crash();
   const crashedPage = await new Promise(f => page.on('crash', f));
   expect(crashedPage).toBe(page);
+  if (browserName === 'chromium') {
+    // A renderer can still send lifecycle events after the frame tree was disposed.
+    toImpl(page).delegate._mainFrameSession._client.emit('Page.lifecycleEvent', {
+      frameId, loaderId: '', name: 'load', timestamp: 0,
+    });
+  }
 });
 
 test('ER-015 should throw on any action after page crashes', async ({ page, crash, server, browserName }) => {
