@@ -99,6 +99,8 @@ Tests that can run in the same worker also stay together, as they do in the defa
 
 Project dependencies still apply: Playwright applies the order separately to each set of projects that run at the same time. A test that waits for a [lock](../test-parallel.md#test-locks) or for the [`property: TestProject.workers`] limit does not hold back the tests after it.
 
+The start order applies to the first run of each test. Playwright starts retries according to [`property: TestConfig.retryStrategy`], so retries can start in an order that is different from the list.
+
 The start order does not change the order of tests in the [Suite], so built-in sharding and the reports that follow the suite order, such as the JSON report, stay the same. The `--shuffle` command line option takes precedence over the start order.
 
 This method can only be called once, during [`method: Reporter.preprocess`], and can also order the tests of setup and teardown projects.

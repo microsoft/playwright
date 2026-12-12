@@ -839,6 +839,10 @@ export interface TestRun {
    * [testProject.workers](https://playwright.dev/docs/api/class-testproject#test-project-workers) limit does not hold
    * back the tests after it.
    *
+   * The start order applies to the first run of each test. Playwright starts retries according to
+   * [testConfig.retryStrategy](https://playwright.dev/docs/api/class-testconfig#test-config-retry-strategy), so retries
+   * can start in an order that is different from the list.
+   *
    * The start order does not change the order of tests in the [Suite](https://playwright.dev/docs/api/class-suite), so
    * built-in sharding and the reports that follow the suite order, such as the JSON report, stay the same. The
    * `--shuffle` command line option takes precedence over the start order.
