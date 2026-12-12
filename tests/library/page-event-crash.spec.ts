@@ -40,12 +40,41 @@ test.beforeEach(({ platform, browserName, channel }) => {
 });
 
 test('ER-014 should emit crash event when page crashes', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44094' },
-}, async ({ page, crash }) => {
-  await page.setContent(`<div>This page should crash</div>`);
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44094' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44709' },
+  ],
+}, async ({ page, crash, browserName, toImpl }) => {
+  await page.setContent(`<div>This page should crash</div><iframe></iframe>`);
+  const frameId = toImpl(page.frames()[1])._id;
   crash();
   const crashedPage = await new Promise(f => page.on('crash', f));
   expect(crashedPage).toBe(page);
+  if (browserName === 'chromium') {
+    // A renderer can still send lifecycle events after the frame tree was disposed.
+    toImpl(page).delegate._mainFrameSession._client.emit('Page.lifecycleEvent', {
+      frameId, loaderId: '', name: 'load', timestamp: 0,
+    });
+  }
+});
+
+test('ER-023 should report navigation after a crash', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44709' },
+}, async ({ page, crash, server, browserName, headless }) => {
+  test.skip(browserName !== 'chromium' || headless, 'Crashed tabs can recover in headed Chromium.');
+
+  await page.goto(server.EMPTY_PAGE);
+  const popupPromise = page.waitForEvent('popup');
+  await page.evaluate(url => window.open(url), server.CROSS_PROCESS_PREFIX + '/empty.html');
+  const popup = await popupPromise;
+  await popup.waitForLoadState();
+  crash();
+  await page.waitForEvent('crash');
+
+  const navigatedPromise = page.waitForEvent('framenavigated');
+  await popup.evaluate(url => window.opener.location.href = url, server.PREFIX + '/one-style.html');
+  expect(await navigatedPromise).toBe(page.mainFrame());
+  expect(page.url()).toBe(server.PREFIX + '/one-style.html');
 });
 
 test('ER-015 should throw on any action after page crashes', async ({ page, crash, server, browserName }) => {
