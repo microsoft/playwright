@@ -3514,6 +3514,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LE-013` | `library/heap.spec.ts` | should collect frames |
 | `LE-014` | `library/heap.spec.ts` | cycle handles |
 | `LE-015` | `library/heap.spec.ts` | should not leak pages with web sockets while tracing |
+| `LE-016` | `page/page-leaks.spec.ts` | setInputFiles should not leak |
 
 ### LG — Logger
 

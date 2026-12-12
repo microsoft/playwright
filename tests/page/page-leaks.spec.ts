@@ -187,3 +187,27 @@ test('LE-004 waitFor should not leak', async ({ page, mode, toImpl }) => {
   expect(leakedJSHandles()).toBeFalsy();
   await checkWeakRefs(toImpl(page), 2, 25);
 });
+
+test('LE-016 setInputFiles should not leak', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44708' },
+}, async ({ page, mode, toImpl, asset }) => {
+  test.skip(mode !== 'default');
+
+  await page.setContent('<div id="inputs"></div>');
+  for (let i = 0; i < 25; ++i) {
+    await page.evaluate(() => {
+      const element = document.createElement('input');
+      element.type = 'file';
+      document.getElementById('inputs').appendChild(element);
+    });
+    await page.locator('#inputs > input').last().setInputFiles(asset('file-to-upload.txt'));
+  }
+
+  await weakRefObjects(toImpl(page), 'input');
+  await page.evaluate(() => {
+    document.getElementById('inputs').textContent = '';
+  });
+
+  expect(leakedJSHandles()).toBeFalsy();
+  await checkWeakRefs(toImpl(page), 0, 25);
+});

@@ -22,6 +22,7 @@ import mime from 'mime';
 import { isUnderTest } from '@utils/debug';
 import * as js from './javascript';
 import { prepareFilesForUpload } from './fileUploadUtils';
+import { raceUncancellableOperationWithCleanup } from './progress';
 import * as rawInjectedScriptSource from '../generated/injectedScriptSource';
 
 import type * as frames from './frames';
@@ -757,7 +758,7 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
   async _setInputFiles(progress: Progress, items: InputFilesItems, box?: types.Rect): Promise<'error:notconnected' | 'done'> {
     const { filePayloads, localPaths, localDirectory } = items;
     const multiple = filePayloads && filePayloads.length > 1 || localPaths && localPaths.length > 1;
-    const result = await progress.race(this._evaluateHandleInUtility(([injected, node, { multiple, directoryUpload }]): Element | undefined => {
+    const result = await raceUncancellableOperationWithCleanup(progress, () => this._evaluateHandleInUtility(([injected, node, { multiple, directoryUpload }]): Element | undefined => {
       const element = injected.retarget(node, 'follow-label');
       if (!element)
         return;
@@ -771,33 +772,42 @@ export class ElementHandle<T extends Node = Node> extends js.JSHandle<T> {
       if (!directoryUpload && inputElement.webkitdirectory)
         throw injected.createStacklessError('[webkitdirectory] input requires passing a path to a directory');
       return inputElement;
-    }, { multiple, directoryUpload: !!localDirectory }));
-    if (result === 'error:notconnected' || !result.asElement())
+    }, { multiple, directoryUpload: !!localDirectory }), result => {
+      if (result !== 'error:notconnected')
+        result.dispose();
+    });
+    if (result === 'error:notconnected')
       return 'error:notconnected';
-    const retargeted = result.asElement() as ElementHandle<HTMLInputElement>;
-    await this.instrumentation.onBeforeInputAction(progress, this, undefined, box);
-    if (localPaths || localDirectory) {
-      const localPathsOrDirectory = localDirectory ? [localDirectory] : localPaths!;
-      await progress.race(Promise.all((localPathsOrDirectory).map(localPath => (
-        fs.promises.access(localPath, fs.constants.F_OK)
-      ))));
-      // Browsers traverse the given directory asynchronously and we want to ensure all files are uploaded.
-      // Install the listener on the input itself before setting the files, so that the event is not missed.
-      const inputEvent = localDirectory ? await progress.race(retargeted.evaluateHandle(node => ({
-        promise: new Promise<void>(fulfill => node.addEventListener('input', () => fulfill(), { once: true })),
-      })).catch(() => undefined)) : undefined;
-      try {
-        await this._page.delegate.setInputFilePaths(progress, retargeted, localPathsOrDirectory);
-        if (inputEvent)
-          await progress.race(inputEvent.evaluate(event => event.promise).catch(() => {}));
-      } finally {
-        inputEvent?.dispose();
+    try {
+      if (!result.asElement())
+        return 'error:notconnected';
+      const retargeted = result.asElement() as ElementHandle<HTMLInputElement>;
+      await this.instrumentation.onBeforeInputAction(progress, this, undefined, box);
+      if (localPaths || localDirectory) {
+        const localPathsOrDirectory = localDirectory ? [localDirectory] : localPaths!;
+        await progress.race(Promise.all((localPathsOrDirectory).map(localPath => (
+          fs.promises.access(localPath, fs.constants.F_OK)
+        ))));
+        // Browsers traverse the given directory asynchronously and we want to ensure all files are uploaded.
+        // Install the listener on the input itself before setting the files, so that the event is not missed.
+        const inputEvent = localDirectory ? await raceUncancellableOperationWithCleanup(progress, () => retargeted.evaluateHandle(node => ({
+          promise: new Promise<void>(fulfill => node.addEventListener('input', () => fulfill(), { once: true })),
+        })).catch(() => undefined), handle => handle?.dispose()) : undefined;
+        try {
+          await this._page.delegate.setInputFilePaths(progress, retargeted, localPathsOrDirectory);
+          if (inputEvent)
+            await progress.race(inputEvent.evaluate(event => event.promise).catch(() => {}));
+        } finally {
+          inputEvent?.dispose();
+        }
+      } else {
+        await progress.race(retargeted.evaluateInUtility(([injected, node, files]) =>
+          injected.setInputFiles(node, files), filePayloads!));
       }
-    } else {
-      await progress.race(retargeted.evaluateInUtility(([injected, node, files]) =>
-        injected.setInputFiles(node, files), filePayloads!));
+      return 'done';
+    } finally {
+      result.dispose();
     }
-    return 'done';
   }
 
   async focus(progress: Progress): Promise<void> {
