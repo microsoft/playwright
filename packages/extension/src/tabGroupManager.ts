@@ -27,7 +27,7 @@ const STORAGE_KEY = 'clientGroups';
 
 type RecordedGroup = { groupId: number, closeTabs: boolean };
 
-class ClientTabGroup {
+export class ClientTabGroup {
   readonly color: GroupColor;
   groupId: number | undefined;
   private _title: string | undefined;
@@ -55,6 +55,18 @@ class ClientTabGroup {
   async adopt(groupId: number): Promise<void> {
     this.groupId = groupId;
     await this._applyStyle(this._title);
+  }
+
+  async windowId(): Promise<number | undefined> {
+    await pendingGroupChanges;
+    if (this.groupId === undefined)
+      return;
+    // The group can disappear before its removal event reaches us.
+    const group = await chrome.tabGroups.get(this.groupId).catch(error => {
+      if (!error.message.includes('No group with id:'))
+        throw error;
+    });
+    return group?.windowId;
   }
 
   private async _applyStyle(title: string | undefined): Promise<void> {
@@ -92,7 +104,8 @@ export class TabGroupManager {
     const color = (options.color ?? this._firstFreeColor()) as GroupColor;
     if (!CLIENT_COLORS.includes(color))
       throw new Error(`Unsupported tab group color "${color}". Use one of: ${CLIENT_COLORS.join(', ')}.`);
-    this._groups.set(session, new ClientTabGroup(options.title, `Playwright · ${session.options.clientName}`, color));
+    session.tabGroup = new ClientTabGroup(options.title, `Playwright · ${session.options.clientName}`, color);
+    this._groups.set(session, session.tabGroup);
   }
 
   async adopt(groupId: number, session: ClientSession): Promise<void> {

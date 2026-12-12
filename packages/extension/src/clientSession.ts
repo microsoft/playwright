@@ -19,6 +19,7 @@ import { checkCdpMethod } from './cdpPolicy';
 
 import type { ClientChannel } from './channel';
 import type { OwnedTab } from './ownedTab';
+import type { ClientTabGroup } from './tabGroupManager';
 import type { TabRegistry } from './tabRegistry';
 import type { SessionOptions } from './types';
 
@@ -42,6 +43,7 @@ type Target = {
 // This class is the only one that sends the commands of a client to Chrome, for all protocol versions.
 export class ClientSession {
   readonly options: SessionOptions;
+  tabGroup: ClientTabGroup | undefined;
   private _channel: ClientChannel;
   private _registry: TabRegistry;
   private _attachableTabIds = new Set<number>();
@@ -146,7 +148,14 @@ export class ClientSession {
   }
 
   private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
-    const tab = await chrome.tabs.create({ url, active: !this.options.background && !background });
+    const properties = { url, active: !this.options.background && !background };
+    const windowId = await this.tabGroup?.windowId();
+    // The window can close before Chrome makes the tab.
+    const tab = await chrome.tabs.create({ ...properties, windowId }).catch(error => {
+      if (windowId === undefined || !error.message.includes('No window with id:'))
+        throw error;
+      return chrome.tabs.create(properties);
+    });
     if (this._channel.closed)
       throw new Error('Client disconnected');
     // The response announces the tab to the client.
