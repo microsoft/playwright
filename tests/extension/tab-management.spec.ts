@@ -15,14 +15,25 @@
  */
 import { test, expect } from './harness';
 
-test('client opens a new tab', async ({ connect }) => {
+test('client opens a new tab in its group window', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
   const client = await connect('worker');
   await client.navigate('Alpha');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
+  const windowId = await user.chrome(async (chrome, tabOf) => {
+    await chrome.windows.update((await tabOf('Other')).windowId, { focused: true });
+    chrome.tabs.onCreated.addListener((tab: { windowId: number }) => (globalThis as any).__createdWindowId = tab.windowId);
+    return (await tabOf('Alpha')).windowId;
+  });
 
   await client.openTab('Beta');
   expect(await client.tabs()).toEqual(['Alpha', 'Beta']);
   expect(await client.currentTab()).toBe('Beta');
   expect(await client.snapshot()).toContain('- generic [active] [ref=e1]: Page Beta');
+  expect(await user.chrome(async () => (globalThis as any).__createdWindowId)).toBe(windowId);
+  expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Beta')).windowId)).toBe(windowId);
 });
 
 test('client selects a tab', async ({ connect }) => {

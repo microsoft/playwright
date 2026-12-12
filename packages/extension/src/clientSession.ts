@@ -19,6 +19,7 @@ import { checkCdpMethod } from './cdpPolicy';
 
 import type { ClientChannel } from './channel';
 import type { OwnedTab } from './ownedTab';
+import type { TabGroupManager } from './tabGroupManager';
 import type { TabRegistry } from './tabRegistry';
 import type { SessionOptions } from './types';
 
@@ -44,11 +45,11 @@ export class ClientSession {
   readonly options: SessionOptions;
   private _channel: ClientChannel;
   private _registry: TabRegistry;
+  private _groups: TabGroupManager;
   private _attachableTabIds = new Set<number>();
   private _targets = new Map<number, Target>();
   private _autoAttach = false;
   private _lastSessionId = 0;
-  private _windowId: number | undefined;
   private _didInitialize!: () => void;
   // The client gets no response before its first tabs are known.
   private _initialized = new Promise<void>(resolve => this._didInitialize = resolve);
@@ -58,10 +59,11 @@ export class ClientSession {
 
   onClose?: () => void;
 
-  constructor(channel: ClientChannel, registry: TabRegistry, options: SessionOptions) {
+  constructor(channel: ClientChannel, registry: TabRegistry, groups: TabGroupManager, options: SessionOptions) {
     this.options = options;
     this._channel = channel;
     this._registry = registry;
+    this._groups = groups;
     this._channel.onMessage = message => void this._handleMessage(message);
     this._channel.onClose = () => this.onClose?.();
   }
@@ -70,8 +72,7 @@ export class ClientSession {
     this._channel.close(reason);
   }
 
-  didInitialize(windowId: number | undefined): void {
-    this._windowId = windowId;
+  didInitialize(): void {
     this._didInitialize();
   }
 
@@ -82,8 +83,7 @@ export class ClientSession {
   }
 
   // The client lost the tab, the tab closed, or Chrome detached the debugger.
-  tabDetached(tabId: number, closedInWindowId?: number): void {
-    this._windowId = closedInWindowId ?? this._windowId;
+  tabDetached(tabId: number): void {
     this._attachableTabIds.delete(tabId);
     const target = this._targets.get(tabId);
     if (!target)
@@ -150,10 +150,13 @@ export class ClientSession {
 
   private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
     const properties = { url, active: !this.options.background && !background };
-    const windowId = await this._currentWindowId();
+    const windowId = await this._groups.windowId(this);
     // The window can close before Chrome makes the tab.
-    const tab = await chrome.tabs.create({ ...properties, windowId }).catch(() => chrome.tabs.create(properties));
-    this._windowId = tab.windowId;
+    const tab = await chrome.tabs.create({ ...properties, windowId }).catch(error => {
+      if (windowId === undefined || !error.message.includes('No window with id:'))
+        throw error;
+      return chrome.tabs.create(properties);
+    });
     if (this._channel.closed)
       throw new Error('Client disconnected');
     // The response announces the tab to the client.
@@ -161,13 +164,6 @@ export class ClientSession {
     this._attachableTabIds.add(tab.id!);
     const target = await this._attach(tab.id!);
     return { targetId: target.targetInfo.targetId };
-  }
-
-  // New tabs open next to the tabs of the client. A client with no tabs uses the window of its last tab.
-  private async _currentWindowId(): Promise<number | undefined> {
-    const [tabId] = this._registry.tabIdsOf(this);
-    const tab = tabId === undefined ? undefined : await chrome.tabs.get(tabId).catch(() => undefined);
-    return tab?.windowId ?? this._windowId;
   }
 
   private async _closeTarget(targetId: string | undefined): Promise<{ success: boolean }> {

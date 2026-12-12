@@ -29,7 +29,7 @@ export class TabRegistry {
 
   constructor(listeners: ChromeListeners) {
     listeners.add(chrome.tabs.onCreated, tab => this._onTabCreated(tab));
-    listeners.add(chrome.tabs.onRemoved, (tabId, removeInfo) => this._onTabRemoved(tabId, removeInfo.windowId));
+    listeners.add(chrome.tabs.onRemoved, tabId => this._onTabRemoved(tabId));
     listeners.add(chrome.tabs.onUpdated, (tabId, changeInfo, tab) => {
       if (changeInfo.url !== undefined)
         this._tabs.get(tabId)?.didNavigate(tab);
@@ -111,13 +111,13 @@ export class TabRegistry {
       this.claim(tab, opener);
   }
 
-  private _onTabRemoved(tabId: number, windowId: number): void {
+  private _onTabRemoved(tabId: number): void {
     this._reservedTabIds.delete(tabId);
     const tab = this._tabs.get(tabId);
     if (!tab)
       return;
     this._tabs.delete(tabId);
-    tab.session.tabDetached(tabId, windowId);
+    tab.session.tabDetached(tabId);
     void tab.dispose();
   }
 }

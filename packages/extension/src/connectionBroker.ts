@@ -77,7 +77,7 @@ export class ConnectionBroker {
       throw error;
     });
     // A version 3 client speaks CDP. For a version 2 client, a layer changes its chrome.* protocol into CDP.
-    const session = new ClientSession(options.protocolVersion === 2 ? new ProtocolV2Channel(channel) : channel, this._registry, options);
+    const session = new ClientSession(options.protocolVersion === 2 ? new ProtocolV2Channel(channel) : channel, this._registry, this._groups, options);
     const sessionId = ++this._lastSessionId;
     this._sessions.set(sessionId, session);
     this._didChangeActivity();
@@ -99,7 +99,7 @@ export class ConnectionBroker {
         await this._registry.releaseAll(session);
         throw new Error('Client disconnected');
       }
-      session.didInitialize(tabs[0]?.windowId);
+      session.didInitialize();
       // A connection that fails leaves the tabs that the user picked.
       session.closesTabs = options.closeTabsOnDisconnect;
       await this._show(tabs, connectTabId, options.background);

@@ -95,6 +95,19 @@ export class TabGroupManager {
     this._groups.set(session, new ClientTabGroup(options.title, `Playwright · ${session.options.clientName}`, color));
   }
 
+  async windowId(session: ClientSession): Promise<number | undefined> {
+    await pendingGroupChanges;
+    const groupId = this._groups.get(session)?.groupId;
+    if (groupId === undefined)
+      return;
+    // The group can disappear before its removal event reaches us.
+    const group = await chrome.tabGroups.get(groupId).catch(error => {
+      if (!error.message.includes('No group with id:'))
+        throw error;
+    });
+    return group?.windowId;
+  }
+
   async adopt(groupId: number, session: ClientSession): Promise<void> {
     const group = this._groups.get(session);
     if (!group)
