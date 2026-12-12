@@ -739,8 +739,8 @@ class FrameSession {
 
   private _eventBelongsToStaleFrame(frameId: string)  {
     const frame = this._page.frameManager.frame(frameId);
-    // Subtree may be already gone because some ancestor navigation destroyed the oopif.
-    if (!frame)
+    // The subtree may be gone, or the page may have disposed its frames after a crash.
+    if (!frame || frame._detachedScope.isClosed())
       return true;
     // When frame goes remote, parent process may still send some events
     // related to the local frame before it sends frameDetached.
