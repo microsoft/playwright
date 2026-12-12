@@ -25,14 +25,14 @@ import { removeFolders } from '@utils/fileUtils';
 
 import { Dispatcher  } from './dispatcher';
 import { collectProjectsAndTestFiles, createRootSuite, loadFileSuites, loadGlobalHook, loadTestList } from './loadUtils';
-import { buildDependentProjects, buildProjectsClosure, buildTeardownToSetupsMap, filterProjects } from './projectUtils';
+import { ProjectEnvironment } from './projectEnvironment';
+import { buildDependentProjects, buildTeardownToSetupsMap, filterProjects } from './projectUtils';
 import { applySuggestedRebaselines, clearSuggestedRebaselines } from './rebase';
 import { TaskRunner } from './taskRunner';
 import { detectChangedTestFiles } from './vcs';
 import { cc, config as commonConfig, FullConfigInternal, suiteUtils, test as testNs } from '../common';
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
-import { webServerPluginsForProject } from '../plugins/webServerPlugin';
 
 import type { TestGroup } from '../runner/testGroups';
 import type { EnvByProjectId } from './dispatcher';
@@ -51,6 +51,8 @@ type ProjectWithTestGroups = {
 
 type Phase = {
   dispatcher: Dispatcher,
+  // Teardown phases keep running after maxFailures, so that cleanup is not skipped.
+  ignoreMaxFailures: boolean,
   projects: ProjectWithTestGroups[]
 };
 
@@ -91,6 +93,8 @@ export class TestRun {
   projectSuites: Map<commonConfig.FullProjectInternal, testNs.Suite[]> = new Map();
   topLevelProjects: commonConfig.FullProjectInternal[] = [];
   hasWorkerErrors = false;
+  // Errors in project web servers, setup scripts and teardown scripts.
+  hasProjectErrors = false;
   failedTestCount = 0;
   testCountBeforeSharding = 0;
   readonly loadFileFilters: Matcher[] = [];
@@ -117,7 +121,7 @@ export class TestRun {
   result(): 'failed' | 'passed' {
     const hasFailedTests = this.rootSuite?.allTests().some(test => !test.ok());
     const hasFlakyTests = this.rootSuite?.allTests().some(test => test.outcome() === 'flaky');
-    return this.hasWorkerErrors || this.reporter.hasReporterErrors() || this.hasReachedMaxFailures() || hasFailedTests || (this.config.config.failOnFlakyTests && hasFlakyTests) ? 'failed' : 'passed';
+    return this.hasWorkerErrors || this.hasProjectErrors || this.reporter.hasReporterErrors() || this.hasReachedMaxFailures() || hasFailedTests || (this.config.config.failOnFlakyTests && hasFlakyTests) ? 'failed' : 'passed';
   }
 }
 
@@ -160,7 +164,6 @@ export function createGlobalSetupTasks(config: FullConfigInternal) {
     ...createPluginSetupTasks(config),
     ...config.globalTeardowns.map(file => createGlobalTeardownTask(file, config)).reverse(),
     ...config.globalSetups.map(file => createGlobalSetupTask(file, config)),
-    ...createProjectWebServerSetupTasks(config),
   ];
 }
 
@@ -170,26 +173,6 @@ export function createRunTestsTasks(config: FullConfigInternal) {
     createReportBeginTask(),
     createRunTestsTask(),
   ];
-}
-
-function createProjectWebServerSetupTasks(config: FullConfigInternal): Task<TestRun>[] {
-  return config.projects.flatMap(project => webServerPluginsForProject(project.project).map(plugin => {
-    let started = false;
-    return {
-      title: 'project web server setup',
-      setup: async ({ filteredProjects, reporter }) => {
-        const projects = buildProjectsClosure(filteredProjects);
-        if (!projects.has(project))
-          return;
-        started = true;
-        await plugin.setup?.(config.config, config.configDir, reporter);
-      },
-      teardown: async () => {
-        if (started)
-          await plugin.teardown?.();
-      },
-    };
-  }));
 }
 
 export function createClearCacheTask(config: FullConfigInternal): Task<TestRun> {
@@ -428,7 +411,7 @@ function createPhasesTask(): Task<TestRun> {
           if (!projects.length)
             continue;
           let testGroupsInPhase = 0;
-          const phase: Phase = { dispatcher: new Dispatcher(testRun, { ignoreMaxFailures }), projects: [] };
+          const phase: Phase = { dispatcher: new Dispatcher(testRun, { ignoreMaxFailures }), ignoreMaxFailures, projects: [] };
           testRun.phases.push(phase);
           for (const project of projects) {
             const projectSuite = projectToSuite.get(project)!;
@@ -449,18 +432,39 @@ function createPhasesTask(): Task<TestRun> {
 }
 
 function createRunTestsTask(): Task<TestRun> {
+  // Projects that are set up now, in the order of their setup.
+  const environments = new Map<commonConfig.FullProjectInternal, ProjectEnvironment>();
+  let isStopped = false;
+
   return {
     title: 'test suite',
     setup: async testRun => {
       const successfulProjects = new Set<commonConfig.FullProjectInternal>();
       const extraEnvByProjectId: EnvByProjectId = new Map();
-      const teardownToSetups = buildTeardownToSetupsMap(testRun.phases.map(phase => phase.projects.map(p => p.project)).flat());
+      const allProjects = testRun.phases.map(phase => phase.projects.map(p => p.project)).flat();
+      const teardownToSetups = buildTeardownToSetupsMap(allProjects);
 
-      for (const { dispatcher, projects } of testRun.phases) {
+      // A project stays set up while the projects that depend on it and its teardown project run.
+      // Record the last phase that needs each project.
+      const phaseByProject = new Map<commonConfig.FullProjectInternal, number>();
+      for (const [phaseIndex, phase] of testRun.phases.entries()) {
+        for (const { project } of phase.projects)
+          phaseByProject.set(project, phaseIndex);
+      }
+      const lastPhaseByProject = new Map<commonConfig.FullProjectInternal, number>();
+      for (const project of allProjects) {
+        const users = buildDependentProjects([project], allProjects);
+        lastPhaseByProject.set(project, Math.max(...[...users].map(user => phaseByProject.get(user)!)));
+      }
+
+      for (const [phaseIndex, { dispatcher, ignoreMaxFailures, projects }] of testRun.phases.entries()) {
         // Each phase contains dispatcher and a set of test groups.
         // We don't want to run the test groups belonging to the projects
         // that depend on the projects that failed previously.
         const phaseTestGroups: TestGroup[] = [];
+        const projectsWithEnvironment = new Set<commonConfig.FullProjectInternal>();
+        // Tests do not start after max failures, so there is nothing to set up.
+        const isStoppedByMaxFailures = !ignoreMaxFailures && testRun.hasReachedMaxFailures();
         for (const { project, testGroups } of projects) {
           // Inherit extra environment variables from dependencies.
           let extraEnv: Record<string, string | undefined> = {};
@@ -471,9 +475,26 @@ function createRunTestsTask(): Task<TestRun> {
           extraEnvByProjectId.set(project.id, extraEnv);
 
           const hasFailedDeps = project.deps.some(p => !successfulProjects.has(p));
-          if (!hasFailedDeps)
-            phaseTestGroups.push(...testGroups);
+          if (hasFailedDeps || isStoppedByMaxFailures)
+            continue;
+
+          // Start web servers and run setup scripts of the project before its tests.
+          if (isStopped)
+            return;
+          const environment = new ProjectEnvironment(testRun, project);
+          environments.set(project, environment);
+          if (!await environment.setup()) {
+            // Stop what did start. The project and the projects that depend on it do not run.
+            await environment.teardown();
+            environments.delete(project);
+            continue;
+          }
+          projectsWithEnvironment.add(project);
+          phaseTestGroups.push(...testGroups);
         }
+
+        if (isStopped)
+          return;
 
         if (testRun.config.configCLIOverrides.shuffle)
           shuffleTestGroups(phaseTestGroups, testRun.config.configCLIOverrides.shuffle);
@@ -491,16 +512,29 @@ function createRunTestsTask(): Task<TestRun> {
         // projects failed.
         if (!testRun.hasWorkerErrors) {
           for (const { project, projectSuite } of projects) {
-            const hasFailedDeps = project.deps.some(p => !successfulProjects.has(p));
-            if (!hasFailedDeps && !projectSuite.allTests().some(test => !test.ok()))
+            if (projectsWithEnvironment.has(project) && !projectSuite.allTests().some(test => !test.ok()))
               successfulProjects.add(project);
           }
+        }
+
+        // Run teardown scripts and stop web servers of the projects that nothing else needs.
+        // The project that was set up last goes first.
+        for (const [project, environment] of [...environments].reverse()) {
+          if (lastPhaseByProject.get(project) !== phaseIndex)
+            continue;
+          await environment.teardown();
+          environments.delete(project);
         }
       }
     },
     teardown: async ({ phases }) => {
-      for (const { dispatcher } of phases.reverse())
+      // The setup above is still in progress when the test run is stopped,
+      // do not let it start more projects.
+      isStopped = true;
+      for (const { dispatcher } of [...phases].reverse())
         await dispatcher.stop();
+      for (const environment of [...environments.values()].reverse())
+        await environment.teardown();
     },
   };
 }

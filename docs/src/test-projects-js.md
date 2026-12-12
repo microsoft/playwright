@@ -222,6 +222,51 @@ All test filtering options, such as `--grep`/`--grep-invert`, `--shard`, filteri
 
 You can pass `--no-deps` command line option to ignore all dependencies and teardowns. Only your directly selected projects will run.
 
+## Setup and teardown scripts
+
+A project can run a script before its tests and a script after them. Set [`property: TestProject.setupScript`] and [`property: TestProject.teardownScript`] to the paths of the files. Each file must export a single function that takes the [FullConfig] and the [FullProject].
+
+```js title="playwright.config.ts"
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  projects: [
+    {
+      name: 'backend',
+      testMatch: '**/*.setup.ts',
+      webServer: {
+        command: 'npm run start',
+        url: 'http://localhost:3000',
+      },
+      setupScript: './seed-database.ts',
+      teardownScript: './clean-database.ts',
+    },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['backend'],
+    },
+  ],
+});
+```
+
+```js title="seed-database.ts"
+import type { FullConfig, FullProject } from '@playwright/test';
+
+export default async function setup(config: FullConfig, project: FullProject) {
+  // The web server of the project is up at this point.
+  await fetch('http://localhost:3000/api/seed', { method: 'POST' });
+}
+```
+
+Running order:
+1. The web server of the 'backend' project starts, then `seed-database.ts` runs.
+1. Tests in the 'backend' project run.
+1. Tests in the 'chromium' project run. They can use the web server and the data of the 'backend' project.
+1. `clean-database.ts` runs, then the web server of the 'backend' project stops.
+
+The scripts and the web servers of a project only run when the project takes part in the test run. Unlike setup and teardown projects, the scripts run in the test runner process and are not shown in the report, same as [`property: TestConfig.globalSetup`].
+
 ## Custom project parameters
 
 Projects can be also used to parametrize tests with your custom configuration - take a look at [this separate guide](./test-parameterize.md#parameterized-projects).

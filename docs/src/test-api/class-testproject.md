@@ -4,7 +4,7 @@
 
 Playwright Test supports running multiple test projects at the same time. This is useful for running tests in multiple configurations. For example, consider running tests against multiple browsers. This type describes format of a project in the configuration file, to access resolved configuration parameters at run time use [FullProject].
 
-`TestProject` encapsulates configuration specific to a single project. Projects are configured in [`property: TestConfig.projects`] specified in the [configuration file](../test-configuration.md). Note that all properties of [TestProject] are available in the top-level [TestConfig], in which case they are shared between all projects. The exception is [`property: TestProject.webServer`]: top-level servers are started separately, for the whole run.
+`TestProject` encapsulates configuration specific to a single project. Projects are configured in [`property: TestConfig.projects`] specified in the [configuration file](../test-configuration.md). Note that all properties of [TestProject] are available in the top-level [TestConfig], in which case they are shared between all projects. The exception is [`property: TestProject.webServer`]: top-level servers are started separately, for the whole run. [`property: TestProject.setupScript`] and [`property: TestProject.teardownScript`] are available in a project only, the whole run has [`property: TestConfig.globalSetup`] and [`property: TestConfig.globalTeardown`] instead.
 
 Here is an example configuration that runs every test in Chromium, Firefox and WebKit, both Desktop and Mobile versions.
 
@@ -286,6 +286,62 @@ Use [`method: Test.describe.configure`] to change the number of retries for a sp
 Use [`property: TestConfig.retries`] to change this option for all projects.
 
 
+## property: TestProject.setupScript
+* since: v1.66
+- type: ?<[string]|[Array]<[string]>>
+
+Path to the project setup file. This file will be required and run before the tests of this project. It must export a single function that takes a [FullConfig] argument and a [FullProject] argument. Pass an array of paths to specify multiple project setup files.
+
+The function can return another function. Playwright Test calls the returned function when it tears down the project, before the files from [`property: TestProject.teardownScript`].
+
+**Details**
+
+Project setup and teardown run around the tests of the project and of all projects that depend on it, in this order:
+1. Projects from [`property: TestProject.dependencies`] finish.
+1. Servers from [`property: TestProject.webServer`] start.
+1. Files from [`property: TestProject.setupScript`] run.
+1. Tests of this project run. Then tests of the projects that depend on this project run. Then tests of the [`property: TestProject.teardown`] project run.
+1. Functions returned from the setup files run. Then files from [`property: TestProject.teardownScript`] run.
+1. Servers from [`property: TestProject.webServer`] stop.
+
+Setup files run in the test runner process, same as [`property: TestConfig.globalSetup`]. Environment variables that a setup file sets in `process.env` are available in the tests that start after it.
+
+Setup files run only for the projects that take part in the test run: the projects that have tests to run, their dependencies and their teardown projects. Listing tests does not run them.
+
+When a server does not start or a setup file throws, the test run fails. Tests of this project and of the projects that depend on it do not run.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  projects: [
+    {
+      name: 'database',
+      testMatch: /database\/.*\.spec\.ts/,
+      setupScript: './database.setup.ts',
+      teardownScript: './database.teardown.ts',
+    },
+    {
+      name: 'smoke',
+      testMatch: /smoke\/.*\.spec\.ts/,
+    },
+  ],
+});
+```
+
+```js title="database.setup.ts"
+import type { FullConfig, FullProject } from '@playwright/test';
+
+export default async function setup(config: FullConfig, project: FullProject) {
+  console.log(`creating a database for the "${project.name}" project...`);
+  process.env.DATABASE_URL = 'postgres://localhost:5432/test';
+}
+```
+
+Running `npx playwright test --project=smoke` does not create the database.
+
 ## property: TestProject.teardown
 * since: v1.34
 - type: ?<[string]>
@@ -329,6 +385,38 @@ export default defineConfig({
     },
   ],
 });
+```
+
+## property: TestProject.teardownScript
+* since: v1.66
+- type: ?<[string]|[Array]<[string]>>
+
+Path to the project teardown file. This file will be required and run after this project and all projects that depend on it have finished, including the [`property: TestProject.teardown`] project. It must export a single function that takes a [FullConfig] argument and a [FullProject] argument. Pass an array of paths to specify multiple project teardown files.
+
+Teardown files run before the servers from [`property: TestProject.webServer`] stop. They run when the servers of the project did start, even when a file from [`property: TestProject.setupScript`] or a test failed. See [`property: TestProject.setupScript`] for the full order.
+
+**Usage**
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  projects: [
+    {
+      name: 'database',
+      setupScript: './database.setup.ts',
+      teardownScript: './database.teardown.ts',
+    },
+  ],
+});
+```
+
+```js title="database.teardown.ts"
+import type { FullConfig, FullProject } from '@playwright/test';
+
+export default async function teardown(config: FullConfig, project: FullProject) {
+  console.log(`deleting the database of the "${project.name}" project...`);
+}
 ```
 
 ## property: TestProject.testDir
@@ -440,11 +528,16 @@ Launch a development web server (or multiple) for this project. Accepts the same
 [`property: TestConfig.webServer`].
 
 Project servers are added to the top-level servers, not inherited from them or used to replace them.
-They start after `globalSetup` and stop before its returned teardown function and `globalTeardown`.
-In the command line, project selection controls which servers start, including servers for
-dependencies and teardown projects. Test filters and sharding do not affect server startup.
-Listing tests does not start project servers. In UI mode and VS Code, all project servers start
-with global setup and stay alive across test runs until global teardown or configuration reload.
+
+Project servers start right before the tests of the project, after the projects from
+[`property: TestProject.dependencies`] have finished and before [`property: TestProject.setupScript`] runs.
+They stop when this project and all projects that depend on it have finished, including the
+[`property: TestProject.teardown`] project, and after [`property: TestProject.teardownScript`] has run.
+Tests in the dependent projects can use the servers of their dependencies.
+
+Servers start only for the projects that take part in the test run: the projects that have tests to run,
+their dependencies and their teardown projects. Listing tests does not start project servers.
+In UI mode and VS Code, project servers start and stop with each test run.
 
 [`property: FullProject.webServer`] exposes these settings as an array, including in `globalSetup`.
 Project servers are not available during `globalSetup` or `globalTeardown`.

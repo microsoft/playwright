@@ -30,7 +30,7 @@ import { cc, config as commonConfig, FullConfigInternal, suiteUtils, test as tes
 import type { RawSourceMap } from 'source-map';
 import type { TestRun } from './tasks';
 import type { TestGroup } from './testGroups';
-import type { FullConfig, Reporter, TestError } from '../../types/testReporter';
+import type { FullConfig, FullProject, Reporter, TestError } from '../../types/testReporter';
 import type { Matcher, TestCaseFilter } from '../util';
 
 export async function collectProjectsAndTestFiles(testRun: TestRun, doNotRunTestsOutsideProjectFilter: boolean) {
@@ -329,6 +329,10 @@ async function requireOrImportDefaultFunction(file: string, expectConstructor: b
 }
 
 export function loadGlobalHook(config: FullConfigInternal, file: string): Promise<(config: FullConfig) => any> {
+  return requireOrImportDefaultFunction(path.resolve(config.config.rootDir, file), false);
+}
+
+export function loadProjectHook(config: FullConfigInternal, file: string): Promise<(config: FullConfig, project: FullProject) => any> {
   return requireOrImportDefaultFunction(path.resolve(config.config.rootDir, file), false);
 }
 

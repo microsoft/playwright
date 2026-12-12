@@ -72,8 +72,8 @@ export class FullConfigInternal {
     this.captureGitInfo = userConfig.captureGitInfo;
     this.retryStrategy = takeFirst(userConfig.retryStrategy, 'immediate');
 
-    this.globalSetups = (Array.isArray(userConfig.globalSetup) ? userConfig.globalSetup : [userConfig.globalSetup]).map(s => resolveScript(s, configDir)).filter(script => script !== undefined);
-    this.globalTeardowns = (Array.isArray(userConfig.globalTeardown) ? userConfig.globalTeardown : [userConfig.globalTeardown]).map(s => resolveScript(s, configDir)).filter(script => script !== undefined);
+    this.globalSetups = resolveScripts(userConfig.globalSetup, configDir);
+    this.globalTeardowns = resolveScripts(userConfig.globalTeardown, configDir);
 
     // Make sure we reuse same metadata instance between FullConfigInternal instances,
     // so that plugins such as gitCommitInfoPlugin can populate metadata once.
@@ -133,7 +133,8 @@ export class FullConfigInternal {
     }
 
     // When no projects are defined, do not use config.workers as a hard limit for project.workers.
-    const projectConfigs = configCLIOverrides.projects || userConfig.projects || [{ ...userConfig, workers: undefined, webServer: undefined }];
+    // Top-level web servers start separately. Setup and teardown scripts are supported in projects only.
+    const projectConfigs = configCLIOverrides.projects || userConfig.projects || [{ ...userConfig, workers: undefined, webServer: undefined, setupScript: undefined, teardownScript: undefined }];
     this.projects = projectConfigs.map(p => new FullProjectInternal(configDir, userConfig, this, p, this.configCLIOverrides, packageJsonDir));
     resolveProjectDependencies(this.projects);
     this._assignUniqueProjectIds(this.projects);
@@ -167,6 +168,8 @@ export class FullProjectInternal {
   readonly snapshotPathTemplate: string | undefined;
   readonly retries: RetriesEntry[];
   readonly default: boolean;
+  readonly setupScripts: string[];
+  readonly teardownScripts: string[];
   id = '';
   deps: FullProjectInternal[] = [];
   teardown: FullProjectInternal | undefined;
@@ -223,6 +226,8 @@ export class FullProjectInternal {
     if (configCLIOverrides.debug && this.project.workers)
       this.project.workers = 1;
     this.default = projectConfig.default ?? true;
+    this.setupScripts = resolveScripts(projectConfig.setupScript, configDir);
+    this.teardownScripts = resolveScripts(projectConfig.teardownScript, configDir);
   }
 }
 
@@ -309,6 +314,10 @@ export const builtInReporters = ['list', 'line', 'dot', 'failures', 'json', 'jun
 export type BuiltInReporter = typeof builtInReporters[number];
 
 export type ContextReuseMode = 'none' | 'when-possible';
+
+function resolveScripts(ids: string | string[] | undefined, rootDir: string): string[] {
+  return (Array.isArray(ids) ? ids : [ids]).map(id => resolveScript(id, rootDir)).filter(script => script !== undefined);
+}
 
 function resolveScript(id: string | undefined, rootDir: string): string | undefined {
   if (!id)
