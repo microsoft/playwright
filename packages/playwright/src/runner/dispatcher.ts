@@ -31,9 +31,25 @@ import type { RegisteredListener } from '@utils/eventsHelper';
 import type { ProcessExitData } from './processHost';
 import type { TestRun } from './tasks';
 import type { TestGroup } from './testGroups';
+import type { config as commonConfig } from '../common';
 import type { TestError, TestResult, TestStep } from '../../types/testReporter';
 
-export type EnvByProjectId = Map<string, Record<string, string | undefined>>;
+export type Env = Record<string, string | undefined>;
+
+type ProjectRun = {
+  // Environment variables for the workers of this project.
+  env: Env;
+  // Teardown projects keep running after maxFailures, so that cleanup is not skipped.
+  ignoreMaxFailures: boolean;
+  // The largest number of workers that run this project at the same time, if limited.
+  workerLimit: number | undefined;
+  // The number of jobs of this project that are queued or running.
+  jobCount: number;
+  // Resolves when the project has no more jobs and all its workers have exited.
+  finished: ManualPromise<void>;
+  producedEnv: Env;
+  hasWorkerErrors: boolean;
+};
 
 const exclusiveLock = '-exclusive-';
 
@@ -41,25 +57,16 @@ export class Dispatcher {
   // Worker slot is claimed when it has jobDispatcher assigned.
   private _workerSlots: { worker?: WorkerHost, jobDispatcher?: JobDispatcher }[] = [];
   private _queue: TestGroup[] = [];
-  private _workerLimitPerProjectId = new Map<string, number>();
   private _queuedOrRunningHashCount = new Map<string, number>();
-  private _finished = new ManualPromise<void>();
-  private _isStopped = true;
-  // Teardown phases keep running after maxFailures, so that cleanup is not skipped.
-  private _ignoreMaxFailures: boolean;
+  private _isStopped = false;
+  private _projectRuns = new Map<string, ProjectRun>();
 
   private _testRun: TestRun;
 
-  private _extraEnvByProjectId: EnvByProjectId = new Map();
-  private _producedEnvByProjectId: EnvByProjectId = new Map();
-
-  constructor(testRun: TestRun, options: { ignoreMaxFailures?: boolean } = {}) {
+  constructor(testRun: TestRun) {
     this._testRun = testRun;
-    this._ignoreMaxFailures = !!options.ignoreMaxFailures;
-    for (const project of testRun.config.projects) {
-      if (project.project.workers)
-        this._workerLimitPerProjectId.set(project.id, project.project.workers);
-    }
+    for (let i = 0; i < testRun.config.config.workers; i++)
+      this._workerSlots.push({});
   }
 
   private _heldLocks(): Set<string> {
@@ -85,11 +92,11 @@ export class Dispatcher {
         continue;
       if (job.locks.some(lock => heldLocks.has(lock)))
         continue;
-      const projectIdWorkerLimit = this._workerLimitPerProjectId.get(job.projectId);
-      if (!projectIdWorkerLimit)
+      const workerLimit = this._projectRuns.get(job.projectId)!.workerLimit;
+      if (!workerLimit)
         return index;
       const runningWorkersWithSameProjectId = this._workerSlots.filter(w => w.jobDispatcher?.job.projectId === job.projectId).length;
-      if (runningWorkersWithSameProjectId < projectIdWorkerLimit)
+      if (runningWorkersWithSameProjectId < workerLimit)
         return index;
     }
     return -1;
@@ -124,7 +131,7 @@ export class Dispatcher {
 
     // 3. Claim both the job and the worker slot.
     this._queue.splice(jobIndex, 1);
-    const jobDispatcher = new JobDispatcher(job, this._testRun, this._ignoreMaxFailures ? undefined : () => this.stop().catch(() => {}));
+    const jobDispatcher = new JobDispatcher(job, this._testRun, this._projectRuns.get(job.projectId)!, () => this._stopAfterMaxFailures());
     this._workerSlots[workerIndex].jobDispatcher = jobDispatcher;
 
     // 4. Run the job. This is the only async operation.
@@ -133,8 +140,8 @@ export class Dispatcher {
       // 5. Release the worker slot.
       this._workerSlots[workerIndex].jobDispatcher = undefined;
 
-      // 6. Check whether we are done or should schedule other jobs.
-      this._checkFinished();
+      // 6. Check whether the project is done and schedule other jobs.
+      this._onJobFinishedOrRemoved(job);
       this._scheduleJobs();
     });
     return true;
@@ -153,7 +160,7 @@ export class Dispatcher {
     if (worker && (worker.hash() !== job.workerHash || worker.didSendStop())) {
       await worker.stop();
       worker = undefined;
-      if (this._isStopped) // Check stopped signal after async hop.
+      if (this._isProjectStopped(job.projectId)) // Check stopped signal after async hop.
         return;
     }
 
@@ -164,7 +171,7 @@ export class Dispatcher {
       this._workerSlots[index].worker = worker;
       worker.on('exit', () => this._workerSlots[index].worker = undefined);
       startError = await worker.start();
-      if (this._isStopped) // Check stopped signal after async hop.
+      if (this._isProjectStopped(job.projectId)) // Check stopped signal after async hop.
         return;
     }
 
@@ -184,31 +191,16 @@ export class Dispatcher {
       void worker.stop();
 
     // 5. Possibly queue new jobs with leftover tests and/or retries.
-    if (!this._isStopped) {
+    if (!this._isProjectStopped(job.projectId)) {
       if (result.remainingJob) {
         this._queue.unshift(result.remainingJob);
-        this._updateCounterForWorkerHash(result.remainingJob.workerHash, +1);
+        this._onJobQueued(result.remainingJob);
       }
       if (result.deferredRetriesJob) {
         this._queue.push(result.deferredRetriesJob);
-        this._updateCounterForWorkerHash(result.deferredRetriesJob.workerHash, +1);
+        this._onJobQueued(result.deferredRetriesJob);
       }
     }
-  }
-
-  private _checkFinished() {
-    if (this._finished.isDone())
-      return;
-
-    // Check that we have no more work to do.
-    if (this._queue.length && !this._isStopped)
-      return;
-
-    // Make sure all workers have finished the current job.
-    if (this._workerSlots.some(w => !!w.jobDispatcher))
-      return;
-
-    this._finished.resolve();
   }
 
   private _isWorkerRedundant(worker: WorkerHost) {
@@ -224,34 +216,68 @@ export class Dispatcher {
     this._queuedOrRunningHashCount.set(hash, delta + (this._queuedOrRunningHashCount.get(hash) || 0));
   }
 
-  async run(testGroups: TestGroup[], extraEnvByProjectId: EnvByProjectId) {
-    this._extraEnvByProjectId = extraEnvByProjectId;
-    this._queue = testGroups;
-    for (const group of testGroups)
-      this._updateCounterForWorkerHash(group.workerHash, +1);
-    this._isStopped = false;
-    this._workerSlots = [];
-    // 0. Stop right away if we have reached max failures.
-    if (!this._ignoreMaxFailures && this._testRun.hasReachedMaxFailures())
-      void this.stop();
-    // 1. Allocate workers.
-    for (let i = 0; i < this._testRun.config.config.workers; i++)
-      this._workerSlots.push({});
-    // 2. Schedule enough jobs.
+  private _isProjectStopped(projectId: string) {
+    return this._isStopped || (!this._projectRuns.get(projectId)!.ignoreMaxFailures && this._testRun.hasReachedMaxFailures());
+  }
+
+  private _onJobQueued(job: TestGroup) {
+    this._updateCounterForWorkerHash(job.workerHash, +1);
+    this._projectRuns.get(job.projectId)!.jobCount++;
+  }
+
+  private _onJobFinishedOrRemoved(job: TestGroup) {
+    const projectRun = this._projectRuns.get(job.projectId)!;
+    if (--projectRun.jobCount)
+      return;
+    // The project finishes after all its workers exit. At this point worker fixtures
+    // are torn down and environment variables are collected.
+    const workers = this._workerSlots.map(slot => slot.worker).filter(worker => worker?.projectId() === job.projectId);
+    void Promise.all(workers.map(worker => worker!.stop())).then(() => projectRun.finished.resolve());
+  }
+
+  private _removeJobsOfStoppedProjects() {
+    this._queue = this._queue.filter(job => {
+      if (!this._isProjectStopped(job.projectId))
+        return true;
+      this._updateCounterForWorkerHash(job.workerHash, -1);
+      this._onJobFinishedOrRemoved(job);
+      return false;
+    });
+  }
+
+  private _stopAfterMaxFailures() {
+    // Only projects that ignore maxFailures keep running.
+    this._removeJobsOfStoppedProjects();
+    for (const { worker } of this._workerSlots) {
+      if (worker && this._isProjectStopped(worker.projectId()))
+        void worker.stop();
+    }
+  }
+
+  // Runs the test groups of a single project. Any number of projects can run at the same time,
+  // and they share the workers. Resolves when the project has no more jobs and all its workers have exited.
+  async runProject(project: commonConfig.FullProjectInternal, testGroups: TestGroup[], options: { env: Env, ignoreMaxFailures: boolean }): Promise<{ producedEnv: Env, hasWorkerErrors: boolean }> {
+    const projectRun: ProjectRun = { ...options, workerLimit: project.project.workers, jobCount: 0, finished: new ManualPromise<void>(), producedEnv: {}, hasWorkerErrors: false };
+    this._projectRuns.set(project.id, projectRun);
+    if (!testGroups.length || this._isProjectStopped(project.id))
+      return projectRun;
+    for (const group of testGroups) {
+      this._queue.push(group);
+      this._onJobQueued(group);
+    }
     this._scheduleJobs();
-    this._checkFinished();
-    // 3. More jobs are scheduled when the worker becomes free.
-    // 4. Wait for all jobs to finish.
-    await this._finished;
+    await projectRun.finished;
+    return projectRun;
   }
 
   _createWorker(testGroup: TestGroup, parallelIndex: number, loaderData: ipc.SerializedConfig) {
     const project = this._testRun.config.projects.find(p => p.id === testGroup.projectId)!;
+    const projectRun = this._projectRuns.get(testGroup.projectId)!;
     const pauseAtEnd = this._testRun.topLevelProjects.includes(project) && !!this._testRun.options.pauseAtEnd;
     const worker = new WorkerHost(testGroup, {
       parallelIndex,
       config: loaderData,
-      extraEnv: this._extraEnvByProjectId.get(testGroup.projectId) || {},
+      extraEnv: projectRun.env,
       outputDir: project.project.outputDir,
       pauseOnError: !!this._testRun.options.pauseOnError,
       pauseAtEnd,
@@ -281,6 +307,7 @@ export class Dispatcher {
     });
     worker.on('teardownErrors', (params: ipc.TeardownErrorsPayload) => {
       this._testRun.hasWorkerErrors = true;
+      projectRun.hasWorkerErrors = true;
       const workerInfo = {
         config: this._testRun.config.config,
         project: project.project,
@@ -292,25 +319,22 @@ export class Dispatcher {
     });
     worker.on('processError', (error: TestError) => {
       this._testRun.hasWorkerErrors = true;
+      projectRun.hasWorkerErrors = true;
       this._testRun.reporter.onError?.(error);
     });
     worker.on('exit', () => {
-      const producedEnv = this._producedEnvByProjectId.get(testGroup.projectId) || {};
-      this._producedEnvByProjectId.set(testGroup.projectId, { ...producedEnv, ...worker.producedEnv() });
+      projectRun.producedEnv = { ...projectRun.producedEnv, ...worker.producedEnv() };
     });
     return worker;
-  }
-
-  producedEnvByProjectId() {
-    return this._producedEnvByProjectId;
   }
 
   async stop() {
     if (this._isStopped)
       return;
     this._isStopped = true;
+    // Projects finish when they have no more jobs.
+    this._removeJobsOfStoppedProjects();
     await Promise.all(this._workerSlots.map(({ worker }) => worker?.stop()));
-    this._checkFinished();
   }
 }
 
@@ -319,8 +343,8 @@ class JobDispatcher {
 
   readonly job: TestGroup;
   private _testRun: TestRun;
-  // Missing callback means that maxFailures should be ignored, e.g. in teardown phases.
-  private _onMaxFailuresReached?: () => void;
+  private _projectRun: ProjectRun;
+  private _onMaxFailuresReached: () => void;
   private _listeners: RegisteredListener[] = [];
   private _failedTests = new Set<testNs.TestCase>();
   private _failedWithNonRetriableError = new Set<testNs.TestCase|testNs.Suite>();
@@ -330,15 +354,16 @@ class JobDispatcher {
   private _workerIndex = 0;
   private _currentlyRunning: { test: testNs.TestCase, result: TestResult } | undefined;
 
-  constructor(job: TestGroup, testRun: TestRun, onMaxFailuresReached?: () => void) {
+  constructor(job: TestGroup, testRun: TestRun, projectRun: ProjectRun, onMaxFailuresReached: () => void) {
     this.job = job;
     this._testRun = testRun;
+    this._projectRun = projectRun;
     this._onMaxFailuresReached = onMaxFailuresReached;
     this._remainingByTestId = new Map(this.job.tests.map(e => [e.id, e]));
   }
 
   private _isStoppedByMaxFailures() {
-    return !!this._onMaxFailuresReached && this._testRun.hasReachedMaxFailures();
+    return !this._projectRun.ignoreMaxFailures && this._testRun.hasReachedMaxFailures();
   }
 
   private _onTestBegin(params: ipc.TestBeginPayload) {
@@ -501,6 +526,7 @@ class JobDispatcher {
       // We had fatal errors after all tests have passed - most likely in some teardown.
       // Let's just fail the test run.
       this._testRun.hasWorkerErrors = true;
+      this._projectRun.hasWorkerErrors = true;
       for (const error of errors)
         this._testRun.reporter.onError?.(error);
     }
@@ -698,12 +724,12 @@ class JobDispatcher {
     if (result.status !== test.expectedStatus)
       test.retries = computeRetries(test._retries, result.errors);
     this._testRun.reporter.onTestEnd?.(test, result);
-    const hadMaxFailures = this._isStoppedByMaxFailures();
+    const hadMaxFailures = this._testRun.hasReachedMaxFailures();
     // Test is considered failing after the last retry.
     if (test.outcome() === 'unexpected' && test.results.length > test.retries)
       ++this._testRun.failedTestCount;
-    if (!hadMaxFailures && this._isStoppedByMaxFailures()) {
-      this._onMaxFailuresReached?.();
+    if (!hadMaxFailures && this._testRun.hasReachedMaxFailures()) {
+      this._onMaxFailuresReached();
       this._testRun.reporter.onError?.({ message: colors.red(`Testing stopped early after ${this._testRun.config.config.maxFailures} maximum allowed failures.`) });
     }
   }
