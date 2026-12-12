@@ -430,6 +430,14 @@ await Expect(Page
 ```
 
 :::note
+* langs: python
+
+Playwright evaluates Python regular expression patterns with JavaScript's regular expression engine.
+For example, `\d` matches only ASCII digits in a Playwright locator, while Python's `re` module
+also matches Unicode decimal digits by default. Use `[0-9]` to match ASCII digits in both engines.
+:::
+
+:::note
 Matching by text always normalizes whitespace, even with exact match. For example, it turns multiple spaces into one, turns line breaks into spaces and ignores leading and trailing whitespace.
 :::
 
