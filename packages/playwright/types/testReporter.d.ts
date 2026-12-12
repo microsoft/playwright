@@ -230,10 +230,11 @@ export interface Reporter {
   /**
    * Called after the configuration has been resolved and before
    * [reporter.onBegin(config, suite)](https://playwright.dev/docs/api/class-reporter#reporter-on-begin). Allows a
-   * reporter to mark individual tests as skipped, excluded, fixed or failing.
+   * reporter to mark individual tests as skipped, excluded, fixed or failing, and to set the order in which tests
+   * start.
    * @param params The suite reflects `--project`, `--grep`/`--grep-invert` and `.only` filtering, so it only contains tests that
    * match the current invocation. Setup and dependency projects are readonly and cannot be changed through
-   * [TestRun](https://playwright.dev/docs/api/class-testrun).
+   * [TestRun](https://playwright.dev/docs/api/class-testrun), except for the start order of their tests.
    *
    * The suite ignores the `--shard` argument: it always contains the full, un-sharded corpus. Playwright applies its
    * built-in sharding after
@@ -252,7 +253,7 @@ export interface Reporter {
     suite: Suite;
 
     /**
-     * Control which tests will run and their expected status.
+     * Control which tests will run, their expected status and the order they start in.
      */
     testRun: TestRun;
   }): Promise<void>;
@@ -751,10 +752,10 @@ export interface TestResult {
 }
 
 /**
- * Controls which tests will run and their expected status, and provides information about suite execution modes. A
- * [TestRun](https://playwright.dev/docs/api/class-testrun) is available during
+ * Controls which tests will run, their expected status and the order they start in, and provides information about
+ * suite execution modes. A [TestRun](https://playwright.dev/docs/api/class-testrun) is available during
  * [reporter.preprocess(params)](https://playwright.dev/docs/api/class-reporter#reporter-preprocess). Setup and
- * teardown projects cannot be changed.
+ * teardown projects cannot be changed, except for the start order of their tests.
  */
 export interface TestRun {
   /**
@@ -813,6 +814,41 @@ export interface TestRun {
    * [testRun.exclude(test)](https://playwright.dev/docs/api/class-testrun#test-run-exclude) on out-of-shard tests.
    */
   skipSharding(): void;
+
+  /**
+   * Sets the order in which Playwright starts the tests. Playwright starts the tests from the list first, in the order
+   * of the list, and then all other tests in the default order. Tests that run as one group, and tests that can run in
+   * the same worker, stay together as described below.
+   *
+   * Some tests start as one group, at the position of the first of them in the list, and keep their declared order.
+   * Examples are the tests of a file that is not in [parallel mode](https://playwright.dev/docs/test-parallel), the tests of a serial suite,
+   * and the tests of one file in parallel mode that have `beforeAll` or `afterAll` hooks, which Playwright splits into
+   * at most [testConfig.workers](https://playwright.dev/docs/api/class-testconfig#test-config-workers) groups.
+   *
+   * Tests that can run in the same worker also stay together, as they do in the default order. These are the tests of
+   * one project that have the same worker fixtures and the same
+   * [testCase.repeatEachIndex](https://playwright.dev/docs/api/class-testcase#test-case-repeat-each-index). All of them
+   * start at the position of the first of them in the list: first the tests from the list, in the order of the list,
+   * and then the other tests, in the default order. As a result, a list that changes between projects, worker fixtures
+   * or repetitions many times does not make Playwright start a new worker at each change. The number of workers that
+   * Playwright starts can still be different from the number in the default order, for example with more than one
+   * worker or when a test fails.
+   *
+   * Project dependencies still apply: Playwright applies the order separately to each set of projects that run at the
+   * same time. A test that waits for a [lock](https://playwright.dev/docs/test-parallel#test-locks) or for the
+   * [testProject.workers](https://playwright.dev/docs/api/class-testproject#test-project-workers) limit does not hold
+   * back the tests after it.
+   *
+   * The start order does not change the order of tests in the [Suite](https://playwright.dev/docs/api/class-suite), so
+   * built-in sharding and the reports that follow the suite order, such as the JSON report, stay the same. The
+   * `--shuffle` command line option takes precedence over the start order.
+   *
+   * This method can only be called once, during
+   * [reporter.preprocess(params)](https://playwright.dev/docs/api/class-reporter#reporter-preprocess), and can also
+   * order the tests of setup and teardown projects.
+   * @param tests Tests in the order to start them. A test that is in the list more than once starts at its first position.
+   */
+  startOrder(tests: ReadonlyArray<TestCase>): void;
 }
 
 /**

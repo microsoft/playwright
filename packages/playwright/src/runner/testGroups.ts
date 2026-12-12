@@ -148,6 +148,23 @@ export function shuffleTestGroups(testGroups: TestGroup[], seed: string) {
   testGroups.sort((a, b) => keys.get(a)!.localeCompare(keys.get(b)!));
 }
 
+export function sortTestGroups(testGroups: TestGroup[], startPositions: Map<test.TestCase, number>) {
+  // A group starts at the position of its first listed test. Groups without listed tests go last.
+  // Groups that can share a worker stay together, at the position of the first listed test among them,
+  // so that the list does not make workers restart each time it changes between worker hashes.
+  const groupPositions = new Map<TestGroup, number>();
+  const workerPositions = new Map<string, number>();
+  for (const group of testGroups) {
+    let position = startPositions.size;
+    for (const test of group.tests)
+      position = Math.min(position, startPositions.get(test) ?? position);
+    groupPositions.set(group, position);
+    workerPositions.set(group.workerHash, Math.min(position, workerPositions.get(group.workerHash) ?? position));
+  }
+  // The sort is stable, and the groups of one worker hash are next to each other in the default order.
+  testGroups.sort((a, b) => workerPositions.get(a.workerHash)! - workerPositions.get(b.workerHash)! || groupPositions.get(a)! - groupPositions.get(b)!);
+}
+
 export function filterForShard(shard: { total: number, current: number }, weights: number[] | undefined, testGroups: TestGroup[]): Set<TestGroup> {
   weights ??= Array.from({ length: shard.total }, () => 1);
   if (weights.length !== shard.total)

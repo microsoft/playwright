@@ -2,7 +2,7 @@
 * since: v1.62
 * langs: js
 
-Controls which tests will run and their expected status, and provides information about suite execution modes. A [TestRun] is available during [`method: Reporter.preprocess`]. Setup and teardown projects cannot be changed.
+Controls which tests will run, their expected status and the order they start in, and provides information about suite execution modes. A [TestRun] is available during [`method: Reporter.preprocess`]. Setup and teardown projects cannot be changed, except for the start order of their tests.
 
 ## method: TestRun.exclude
 * since: v1.62
@@ -87,3 +87,24 @@ Optional explanation surfaced as the annotation description.
 * since: v1.62
 
 Disables Playwright's built-in shard filter for this run, leaving sharding to the reporter. Reporters typically implement their own sharding by calling [`method: TestRun.exclude`] on out-of-shard tests.
+
+## method: TestRun.startOrder
+* since: v1.66
+
+Sets the order in which Playwright starts the tests. Playwright starts the tests from the list first, in the order of the list, and then all other tests in the default order. Tests that run as one group, and tests that can run in the same worker, stay together as described below.
+
+Some tests start as one group, at the position of the first of them in the list, and keep their declared order. Examples are the tests of a file that is not in [parallel mode](../test-parallel.md), the tests of a serial suite, and the tests of one file in parallel mode that have `beforeAll` or `afterAll` hooks, which Playwright splits into at most [`property: TestConfig.workers`] groups.
+
+Tests that can run in the same worker also stay together, as they do in the default order. These are the tests of one project that have the same worker fixtures and the same [`property: TestCase.repeatEachIndex`]. All of them start at the position of the first of them in the list: first the tests from the list, in the order of the list, and then the other tests, in the default order. As a result, a list that changes between projects, worker fixtures or repetitions many times does not make Playwright start a new worker at each change. The number of workers that Playwright starts can still be different from the number in the default order, for example with more than one worker or when a test fails.
+
+Project dependencies still apply: Playwright applies the order separately to each set of projects that run at the same time. A test that waits for a [lock](../test-parallel.md#test-locks) or for the [`property: TestProject.workers`] limit does not hold back the tests after it.
+
+The start order does not change the order of tests in the [Suite], so built-in sharding and the reports that follow the suite order, such as the JSON report, stay the same. The `--shuffle` command line option takes precedence over the start order.
+
+This method can only be called once, during [`method: Reporter.preprocess`], and can also order the tests of setup and teardown projects.
+
+### param: TestRun.startOrder.tests
+* since: v1.66
+- `tests` <[Array]<[TestCase]>>
+
+Tests in the order to start them. A test that is in the list more than once starts at its first position.
