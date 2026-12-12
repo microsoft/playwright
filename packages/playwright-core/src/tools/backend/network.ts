@@ -24,6 +24,7 @@ import { truncateDataUrl } from '@isomorphic/stringUtils';
 
 import { defineTool, defineTabTool } from './tool';
 
+import type { WebSocketEntry } from './tab';
 import type { Response as ToolResponse } from './response';
 import type * as playwright from '../../..';
 
@@ -33,7 +34,7 @@ const requests = defineTabTool({
   schema: {
     name: 'browser_network_requests',
     title: 'List network requests',
-    description: 'Returns a numbered list of network requests of the page and of its service workers since loading the page. Use browser_network_request with the number to get full details.',
+    description: 'Returns a numbered list of network requests and WebSocket connections of the page and of its service workers since loading the page. Use browser_network_request with the number to get full details.',
     inputSchema: z.object({
       static: z.boolean().default(false).describe('Whether to include successful static resources like images, fonts, scripts, etc. Defaults to false.'),
       filter: z.string().optional().refine(v => !v || isRegexString(v), { message: 'Invalid regular expression' }).describe('Only return requests whose URL matches this regexp (e.g. "/api/.*user").'),
@@ -48,17 +49,18 @@ const requests = defineTabTool({
     const filter = params.filter ? new RegExp(params.filter) : undefined;
     const lines: string[] = [];
     let hiddenStaticCount = 0;
-    for (const { index, request } of entries) {
-      if (!params.static && !isFetch(request) && isSuccessfulResponse(request)) {
+    for (const entry of entries) {
+      const url = entry.kind === 'websocket' ? entry.url : entry.request.url();
+      if (entry.kind === 'http' && !params.static && !isFetch(entry.request) && isSuccessfulResponse(entry.request)) {
         hiddenStaticCount++;
         continue;
       }
       if (filter) {
         filter.lastIndex = 0;
-        if (!filter.test(request.url()))
+        if (!filter.test(url))
           continue;
       }
-      lines.push(`${index}. ${renderRequestLine(request)}`);
+      lines.push(`${entry.index}. ${entry.kind === 'websocket' ? renderWebSocketLine(entry) : renderRequestLine(entry.request)}`);
     }
     if (hiddenStaticCount > 0) {
       const optionName = tab.context.config.skillMode ? '--static' : '"static"';
@@ -68,7 +70,7 @@ const requests = defineTabTool({
   },
 });
 
-const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body'] as const;
+const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body', 'websocket-frames'] as const;
 type RequestPart = typeof REQUEST_PARTS[number];
 
 const request = defineTabTool({
@@ -77,7 +79,7 @@ const request = defineTabTool({
   schema: {
     name: 'browser_network_request',
     title: 'Show network request details',
-    description: 'Returns full details (headers and body) of a single network request, or a single part if `part` is set. Use the number from browser_network_requests.',
+    description: 'Returns full details (headers and body, or WebSocket metadata) of a single network request, or a single part if `part` is set. Use the number from browser_network_requests.',
     inputSchema: z.object({
       index: z.number().int().min(1).describe('1-based index of the request, as printed by browser_network_requests.'),
       part: z.enum(REQUEST_PARTS).optional().describe('Return only this part of the request. Omit to return full details.'),
@@ -87,17 +89,34 @@ const request = defineTabTool({
   },
 
   handle: async (tab, params, response) => {
-    const request = await tab.request(params.index);
-    if (!request) {
+    const entry = await tab.request(params.index);
+    if (!entry) {
       const hint = tab.context.config.skillMode ? 'Run requests to see available numbers.' : 'Use browser_network_requests to see available indexes.';
       response.addError(`Request #${params.index} not found. ${hint}`);
       return;
     }
-    if (params.part) {
-      await renderRequestPart(request, params.part, response, params.filename);
+    if (entry.kind === 'websocket') {
+      if (params.part) {
+        if (params.part !== 'websocket-frames') {
+          const hint = tab.context.config.skillMode ? `use \`websocket-frames ${entry.index}\`` : 'use part="websocket-frames"';
+          response.addError(`Part "${params.part}" is not available for WebSocket connections; ${hint}.`);
+          return;
+        }
+        await renderWebSocketFrames(entry, response, params.filename);
+        return;
+      }
+      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
       return;
     }
-    await response.addResult('Request', renderRequestDetails(params.index, request, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
+    if (params.part === 'websocket-frames') {
+      response.addError('Part "websocket-frames" is only available for WebSocket connections.');
+      return;
+    }
+    if (params.part) {
+      await renderRequestPart(entry.request, params.part, response, params.filename);
+      return;
+    }
+    await response.addResult('Request', renderRequestDetails(params.index, entry.request, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
   },
 });
 
@@ -139,6 +158,72 @@ export function renderRequestLine(request: playwright.Request): string {
   return line;
 }
 
+function webSocketStatus(entry: WebSocketEntry): string {
+  if (entry.error)
+    return `[ERROR] ${entry.error}`;
+  if (entry.closed)
+    return '[CLOSED]';
+  return '[OPEN]';
+}
+
+function renderWebSocketLine(entry: WebSocketEntry): string {
+  let line = `[WS] ${truncateDataUrl(entry.url)} => ${webSocketStatus(entry)}`;
+  if (entry.sentCount || entry.receivedCount)
+    line += ` (${entry.sentCount} sent, ${entry.receivedCount} received)`;
+  return line;
+}
+
+function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean): string {
+  const lines: string[] = [];
+  lines.push(`#${entry.index} [WS] ${truncateDataUrl(entry.url)}`);
+  lines.push('');
+  lines.push('  General');
+  lines.push(`    status:    ${webSocketStatus(entry)}`);
+  lines.push('    type:      websocket');
+  lines.push(`    sent:      ${entry.sentCount}`);
+  lines.push(`    received:  ${entry.receivedCount}`);
+  if (entry.sentCount || entry.receivedCount)
+    lines.push('', partHint(skillMode, 'websocket-frames', entry.index));
+  return lines.join('\n');
+}
+
+function escapeControlCharacters(text: string): string {
+  return text.replace(/[\x00-\x1f\x7f]/g, ch => {
+    if (ch === '\n')
+      return '\\n';
+    if (ch === '\r')
+      return '\\r';
+    if (ch === '\t')
+      return '\\t';
+    return `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`;
+  });
+}
+
+async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
+  const notes: string[] = [];
+  if (entry.droppedFrames > 0)
+    notes.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped${entry.frames.length ? ` (showing latest ${entry.frames.length})` : ''}.`);
+  if (entry.droppedOversizedFrames > 0)
+    notes.push(`Note: ${entry.droppedOversizedFrames} oversized frame${entry.droppedOversizedFrames === 1 ? '' : 's'} dropped.`);
+
+  if (!entry.frames.length) {
+    await response.addResult('WebSocket frames', notes.length ? notes.join('\n') : 'No frames captured.', { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
+    return;
+  }
+  const lines: string[] = [];
+  if (notes.length)
+    lines.push(...notes, '');
+  for (const frame of entry.frames) {
+    const relativeTime = Math.max(0, frame.wallTime - entry.wallTime);
+    const direction = frame.direction === 'sent' ? 'SENT' : 'RECEIVED';
+    const payload = typeof frame.payload === 'string'
+      ? escapeControlCharacters(frame.payload)
+      : (frame.payload.length ? `<binary ${frame.payload.length} bytes> ${frame.payload.toString('base64')}` : '<binary 0 bytes>');
+    lines.push(`[+${relativeTime}ms] [${direction}] ${payload}`);
+  }
+  await response.addResult('WebSocket frames', lines.join('\n'), { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
+}
+
 function renderRequestDetails(index: number, request: playwright.Request, skillMode: boolean): string {
   const httpResponse = request.existingResponse();
   const responseHeaders = httpResponse?.headers();
@@ -175,8 +260,8 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   return lines.join('\n');
 }
 
-function partHint(skillMode: boolean, part: 'request-body' | 'response-body', index: number): string {
-  const subject = part === 'request-body' ? 'request body' : 'response body';
+function partHint(skillMode: boolean, part: 'request-body' | 'response-body' | 'websocket-frames', index: number): string {
+  const subject = part === 'request-body' ? 'request body' : part === 'response-body' ? 'response body' : 'WebSocket frames';
   return skillMode
     ? `Run \`${part} ${index}\` to read the ${subject}.`
     : `Call browser_network_request with part="${part}" to read the ${subject}.`;

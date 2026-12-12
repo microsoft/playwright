@@ -77,10 +77,34 @@ type RequestLogEntry = {
 
 type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
-type RequestEntry = {
+export type WebSocketFrameEntry = {
+  direction: 'sent' | 'received';
+  wallTime: number;
+  payload: string | Buffer;
+};
+
+export type WebSocketEntry = {
+  kind: 'websocket';
+  index: number;
+  url: string;
+  wallTime: number;
+  frames: WebSocketFrameEntry[];
+  droppedFrames: number;
+  droppedOversizedFrames: number;
+  sentCount: number;
+  receivedCount: number;
+  closed: boolean;
+  error?: string;
+  dispose: () => void;
+};
+
+export type HttpRequestEntry = {
+  kind: 'http';
   index: number;
   request: playwright.Request;
 };
+
+export type NetworkEntry = HttpRequestEntry | WebSocketEntry;
 
 type ServiceWorkerMessageEntry = {
   index: number;
@@ -127,7 +151,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   readonly isolatedContext: string | undefined;
   private _lastHeader: TabHeader = { title: 'about:blank', url: 'about:blank', current: false, crashed: false, console: { total: 0, warnings: 0, errors: 0 } };
   private _downloads: Download[] = [];
-  private _requests: RequestEntry[] = [];
+  private _requests: NetworkEntry[] = [];
   private _lastRequestIndex = 0;
   private _navigationRequestIndex = 0;
   private _serviceWorkerMessages: ServiceWorkerMessageEntry[] = [];
@@ -162,6 +186,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       eventsHelper.addEventListener(p, 'request', request => this._handleRequest(request)),
       eventsHelper.addEventListener(p, 'response', response => this._handleResponse(response)),
       eventsHelper.addEventListener(p, 'requestfailed', request => this._handleRequestFailed(request)),
+      eventsHelper.addEventListener(p, 'websocket', webSocket => this._handleWebSocket(webSocket)),
       eventsHelper.addEventListener(p, 'close', () => this._onClose()),
       eventsHelper.addEventListener(p, 'crash', () => { this.crashed = true; }),
       eventsHelper.addEventListener(p, 'filechooser', chooser => {
@@ -194,6 +219,12 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async dispose() {
     await disposeAll(this._disposables);
+    for (const entry of this._requests) {
+      if (entry.kind === 'websocket') {
+        this.context.releaseWebSocketFrames(entry);
+        entry.dispose();
+      }
+    }
     this._consoleLog.stop();
   }
 
@@ -294,13 +325,55 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   }
 
   private _addRequest(request: playwright.Request) {
-    this._requests.push({ index: ++this._lastRequestIndex, request });
+    this._requests.push({ kind: 'http', index: ++this._lastRequestIndex, request });
+  }
+
+  private _handleWebSocket(webSocket: playwright.WebSocket) {
+    const entry: WebSocketEntry = {
+      kind: 'websocket',
+      index: ++this._lastRequestIndex,
+      url: webSocket.url(),
+      wallTime: Date.now(),
+      frames: [],
+      droppedFrames: 0,
+      droppedOversizedFrames: 0,
+      sentCount: 0,
+      receivedCount: 0,
+      closed: webSocket.isClosed(),
+      dispose: () => {},
+    };
+    const disposables = [
+      eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => this.context.recordWebSocketFrame(entry, 'sent', payload)),
+      eventsHelper.addEventListener(webSocket, 'framereceived', ({ payload }) => this.context.recordWebSocketFrame(entry, 'received', payload)),
+      eventsHelper.addEventListener(webSocket, 'socketerror', error => { entry.error = error; }),
+      eventsHelper.addEventListener(webSocket, 'close', () => {
+        entry.closed = true;
+        entry.dispose();
+      }),
+    ];
+    let disposed = false;
+    entry.dispose = () => {
+      if (disposed)
+        return;
+      disposed = true;
+      void disposeAll(disposables);
+    };
+    if (entry.closed)
+      entry.dispose();
+    this._requests.push(entry);
   }
 
   private _markRequestsNavigation() {
     const earlierRequestCount = this._requests.length;
-    if (earlierRequestCount > kMaxEarlierNavigationRequests)
-      this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
+    if (earlierRequestCount > kMaxEarlierNavigationRequests) {
+      const removed = this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
+      for (const entry of removed) {
+        if (entry.kind === 'websocket') {
+          this.context.releaseWebSocketFrames(entry);
+          entry.dispose();
+        }
+      }
+    }
     this._navigationRequestIndex = this._lastRequestIndex;
   }
 
@@ -377,6 +450,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _onClose() {
     this._clearCollectedArtifacts();
+    void this.dispose();
     this._onPageClose(this);
   }
 
@@ -525,21 +599,36 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     ]);
   }
 
-  async requests(all?: boolean): Promise<RequestEntry[]> {
+  async requests(all?: boolean): Promise<NetworkEntry[]> {
     await this._initializedPromise;
     if (all)
       return this._requests;
     return this._requests.filter(entry => entry.index > this._navigationRequestIndex);
   }
 
-  async request(index: number): Promise<playwright.Request | undefined> {
+  async request(index: number): Promise<NetworkEntry | undefined> {
     await this._initializedPromise;
-    return this._requests.find(entry => entry.index === index)?.request;
+    return this._requests.find(entry => entry.index === index);
   }
 
   async clearRequests() {
     await this._initializedPromise;
-    this._requests.length = 0;
+    const kept: NetworkEntry[] = [];
+    for (const entry of this._requests) {
+      if (entry.kind !== 'websocket')
+        continue;
+      this.context.releaseWebSocketFrames(entry);
+      if (entry.closed) {
+        entry.dispose();
+        continue;
+      }
+      entry.droppedFrames = 0;
+      entry.droppedOversizedFrames = 0;
+      entry.sentCount = 0;
+      entry.receivedCount = 0;
+      kept.push(entry);
+    }
+    this._requests = kept;
   }
 
   async captureSnapshot(root: playwright.Locator | undefined, depth: number | undefined, boxes: boolean | undefined, relativeTo: string | undefined, ariaFormat: 'none' | 'text' | 'json' = 'text', updateWebMCP: boolean = false): Promise<TabSnapshot> {
