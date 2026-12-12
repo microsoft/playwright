@@ -21,6 +21,7 @@ import * as z from 'zod';
 import { ManualPromise } from '@isomorphic/manualPromise';
 
 import { defineTabTool } from './tool';
+import { inspectValue, isJSONValue } from './utils';
 
 const exposedGlobals = [
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask',
@@ -56,7 +57,7 @@ const runCode = defineTabTool({
     } else {
       response.addCode(`await (${code})(page);`);
     }
-    const __end__ = new ManualPromise<void>();
+    const __end__ = new ManualPromise<unknown>();
     const context: any = {
       page: tab.page,
       __end__,
@@ -64,6 +65,7 @@ const runCode = defineTabTool({
     for (const name of exposedGlobals)
       context[name] = globalThis[name as keyof typeof globalThis];
     vm.createContext(context);
+    const objectPrototype: object = vm.runInContext('Object.prototype', context);
     // User-installed callbacks (e.g. page.route handlers) can throw
     // asynchronously while __fn__ awaits an operation that depends on them
     // (e.g. a page.evaluate awaiting a fetch the route never fulfills).
@@ -82,7 +84,7 @@ const runCode = defineTabTool({
         const snippet = '(async () => {\n' +
             '  try {\n' +
             '    const result = await __fn__(page);\n' +
-            '    __end__.resolve(JSON.stringify(result));\n' +
+            '    __end__.resolve(result);\n' +
             '  } catch (e) {\n' +
             '    __end__.reject(e);\n' +
             '  }\n' +
@@ -90,8 +92,8 @@ const runCode = defineTabTool({
         const iifePromise = vm.runInContext(snippet, context) as Promise<void>;
         await Promise.race([iifePromise, __end__]);
         const result = await __end__;
-        if (typeof result === 'string')
-          response.addTextResult(result);
+        if (result !== undefined)
+          response.addTextResult(isJSONValue(result, objectPrototype) ? JSON.stringify(result) : inspectValue(result));
       });
     } finally {
       unsubscribe();

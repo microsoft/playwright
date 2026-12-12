@@ -14,8 +14,35 @@
  * limitations under the License.
  */
 
+import { inspect } from 'util';
+
 import type * as playwright from '../../..';
 import type { Tab } from './tab';
+
+export function isJSONValue(value: unknown, objectPrototype: object = Object.prototype, seen = new Set<object>()): boolean {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return true;
+  if (typeof value === 'number')
+    return Number.isFinite(value) && !Object.is(value, -0);
+  if (typeof value !== 'object' || seen.has(value))
+    return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== objectPrototype)
+    return false;
+  seen.add(value);
+  return Object.values(value).every(item => isJSONValue(item, objectPrototype, seen));
+}
+
+export function inspectValue(value: unknown): string {
+  return inspect(value, {
+    depth: null,
+    maxArrayLength: null,
+    maxStringLength: null,
+    compact: false,
+    colors: false,
+    customInspect: false,
+  });
+}
 
 export async function waitForCompletion<R>(tab: Tab, callback: () => Promise<R>): Promise<R> {
   const settleMs = tab.context.config.timeouts?.settle ?? 500;

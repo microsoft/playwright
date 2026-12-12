@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-import { inspect } from 'util';
-
 import * as z from 'zod';
 import { escapeWithQuotes } from '@isomorphic/stringUtils';
 
 import { defineTabTool } from './tool';
 import { optionalElementSchema } from './snapshot';
+import { inspectValue, isJSONValue } from './utils';
 
 import type { Tab } from './tab';
 
@@ -80,14 +79,7 @@ const evaluate = defineTabTool({
           throw new Error('Evaluation result cannot be represented as JSON.');
         ext = 'json';
       } else {
-        text = inspect(evalResult.result, {
-          depth: null,
-          maxArrayLength: null,
-          maxStringLength: null,
-          compact: false,
-          colors: false,
-          customInspect: false,
-        });
+        text = inspectValue(evalResult.result);
       }
       await response.addResult('Evaluation result', text, { prefix: 'result', ext, suggestedFilename: params.filename });
     }).catch(e => {
@@ -95,19 +87,6 @@ const evaluate = defineTabTool({
     });
   },
 });
-
-function isJSONValue(value: unknown, seen = new Set<object>()): boolean {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean')
-    return true;
-  if (typeof value === 'number')
-    return Number.isFinite(value) && !Object.is(value, -0);
-  if (typeof value !== 'object' || seen.has(value))
-    return false;
-  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype)
-    return false;
-  seen.add(value);
-  return Object.values(value).every(item => isJSONValue(item, seen));
-}
 
 export default [
   evaluate,
