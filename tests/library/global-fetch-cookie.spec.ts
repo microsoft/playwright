@@ -66,7 +66,7 @@ it('FE-055 addCookies should add cookies to the cookie jar', async ({ request, s
     server.waitForRequest('/input/button.html'),
     request.get(`${server.PREFIX}/input/button.html`)
   ]);
-  expect(serverRequest.headers.cookie).toBe('a=b; c=d');
+  expect(serverRequest.headers.cookie).toBe('c=d; a=b');
   const state = await request.storageState();
   expect(state.cookies).toEqual([
     { name: 'a', value: 'b', domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' },
@@ -238,6 +238,21 @@ it('FE-066 should filter outgoing cookies by path', async ({ request, server }) 
     request.get(`${server.PREFIX}/input/button.html`)
   ]);
   expect(serverRequest.headers.cookie).toBe('b=v; c=v');
+});
+
+it('FE-191 should send cookies with longer paths first', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44683' },
+}, async ({ request, server }) => {
+  server.setRoute('/setcookie.html', (req, res) => {
+    res.setHeader('Set-Cookie', ['sid=site; path=/', 'sid=input; path=/input', 'theme=dark; path=/', 'sid=subfolder; path=/input/subfolder']);
+    res.end();
+  });
+  await request.get(`${server.PREFIX}/setcookie.html`);
+  const [serverRequest] = await Promise.all([
+    server.waitForRequest('/input/subfolder/page.html'),
+    request.get(`${server.PREFIX}/input/subfolder/page.html`)
+  ]);
+  expect(serverRequest.headers.cookie).toBe('sid=subfolder; sid=input; sid=site; theme=dark');
 });
 
 it('FE-067 should filter outgoing cookies by domain', async ({ request, server }) => {
@@ -689,7 +704,7 @@ it('FE-085 should send cookies from storage state', async ({ playwright, server 
     server.waitForRequest('/first/second/third/not_found.html'),
     request.get(`http://www.a.b.one.com:${server.PORT}/first/second/third/not_found.html`, {  __testHookLookup } as any)
   ]);
-  expect(serverRequest.headers.cookie).toBe('c=d; e=f');
+  expect(serverRequest.headers.cookie).toBe('e=f; c=d');
 });
 
 it('FE-086 storage state should round-trip through file', async ({ playwright, server }, testInfo) => {
