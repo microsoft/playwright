@@ -75,10 +75,6 @@ export class ClientSession {
     this._didInitialize();
   }
 
-  tabMoved(windowId: number): void {
-    this._windowId = windowId;
-  }
-
   tabClaimed(tab: chrome.tabs.Tab): void {
     this._attachableTabIds.add(tab.id!);
     if (this._autoAttach)
@@ -86,7 +82,8 @@ export class ClientSession {
   }
 
   // The client lost the tab, the tab closed, or Chrome detached the debugger.
-  tabDetached(tabId: number): void {
+  tabDetached(tabId: number, closedInWindowId?: number): void {
+    this._windowId = closedInWindowId ?? this._windowId;
     this._attachableTabIds.delete(tabId);
     const target = this._targets.get(tabId);
     if (!target)
@@ -152,16 +149,10 @@ export class ClientSession {
   }
 
   private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
-    const windowId = this._windowId;
     const properties = { url, active: !this.options.background && !background };
-    let tab: chrome.tabs.Tab;
-    try {
-      tab = await chrome.tabs.create({ ...properties, windowId });
-    } catch (error: any) {
-      if (windowId === undefined || !error.message?.includes(`No window with id: ${windowId}`))
-        throw error;
-      tab = await chrome.tabs.create(properties);
-    }
+    const windowId = await this._currentWindowId();
+    // The window can close before Chrome makes the tab.
+    const tab = await chrome.tabs.create({ ...properties, windowId }).catch(() => chrome.tabs.create(properties));
     this._windowId = tab.windowId;
     if (this._channel.closed)
       throw new Error('Client disconnected');
@@ -170,6 +161,13 @@ export class ClientSession {
     this._attachableTabIds.add(tab.id!);
     const target = await this._attach(tab.id!);
     return { targetId: target.targetInfo.targetId };
+  }
+
+  // New tabs open next to the tabs of the client. A client with no tabs uses the window of its last tab.
+  private async _currentWindowId(): Promise<number | undefined> {
+    const [tabId] = this._registry.tabIdsOf(this);
+    const tab = tabId === undefined ? undefined : await chrome.tabs.get(tabId).catch(() => undefined);
+    return tab?.windowId ?? this._windowId;
   }
 
   private async _closeTarget(targetId: string | undefined): Promise<{ success: boolean }> {

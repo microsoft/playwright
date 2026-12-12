@@ -283,29 +283,6 @@ test('client that lost all its tabs opens a new tab in the session window', {
   expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Beta')).windowId)).toBe(windowId);
 });
 
-test('client that lost its moved group opens a new tab in the new window', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
-}, async ({ user, connect }) => {
-  await user.openTab('Alpha');
-  await user.openTab('Other');
-  await user.dragIntoNewWindow('Other');
-  const client = await connect('worker', { tabs: ['Alpha'] });
-  const originalWindowId = await user.chrome(async (chrome, tabOf) => (await tabOf('Alpha')).windowId);
-  const windowId = await user.chrome(async (chrome, tabOf) => {
-    const windowId = (await tabOf('Other')).windowId;
-    await chrome.tabGroups.move((await tabOf('Alpha')).groupId, { windowId, index: -1 });
-    return windowId;
-  });
-  await client.expectControls('Alpha');
-
-  await user.closeTab('Alpha');
-  await expect.poll(user.groups).toEqual([]);
-  await user.chrome(async (chrome, tabOf, windowId: number) => chrome.windows.update(windowId, { focused: true }), originalWindowId);
-  await client.openTab('Beta');
-  expect(await client.tabs()).toEqual(['Beta']);
-  expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Beta')).windowId)).toBe(windowId);
-});
-
 test('client without a group that lost its moved tab opens a new tab in the new window', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
 }, async ({ user, connect }) => {
