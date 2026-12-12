@@ -36,6 +36,73 @@ test('should not expand huge arrays', async ({ runInlineTest }) => {
   expect(result.output.length).toBeLessThan(100000);
 });
 
+test('should not print all items of a typed array without a counterpart', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44654' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'expect-test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('binary file names', () => {
+        expect({ 'actual.jpg': new Uint8Array(100000).fill(7) }).toStrictEqual({
+          'expected.jpg': expect.any(Uint8Array),
+        });
+      });
+    `
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.output.length).toBeLessThan(10000);
+  const output = stripAnsi(result.output);
+  expect(output).toContain(`-   "expected.jpg": Any<Uint8Array>,`);
+  expect(output).toContain(`+   "actual.jpg": Uint8Array [7, 7, 7,`);
+  expect(output).toContain(`7, … 99900 more items],`);
+});
+
+test('should print the diff of two typed arrays', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'expect-test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('binary content', () => {
+        const actual = new Uint8Array(100000);
+        actual[500] = 2;
+        expect({ data: actual }).toEqual({ data: new Uint8Array(100000) });
+      });
+    `
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.output.length).toBeLessThan(10000);
+  const output = stripAnsi(result.output);
+  expect(output).toContain(`-     0,`);
+  expect(output).toContain(`+     2,`);
+  expect(output).not.toContain(`more items`);
+});
+
+test('should not print all items of two typed arrays with many differences', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44654' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'expect-test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('nested', () => {
+        const actual = new Uint8Array(100000);
+        actual.fill(2, 500);
+        expect({ data: actual }).toEqual({ data: new Uint8Array(100000) });
+      });
+      test('top level', () => {
+        expect(new Uint8Array(100000).fill(2)).toEqual(new Uint8Array(100000));
+      });
+    `
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(2);
+  expect(result.output.length).toBeLessThan(20000);
+  const output = stripAnsi(result.output);
+  expect(output).toContain(`-   "data": Uint8Array [… 500 items, 0, 0,`);
+  expect(output).toContain(`+   "data": Uint8Array [… 500 items, 2, 2,`);
+  expect(output).toContain(`2, … 99400 more items],`);
+  expect(output).toContain(`Expected: Uint8Array [0, 0,`);
+  expect(output).toContain(`Received: Uint8Array [2, 2,`);
+});
+
 test('should include custom expect message', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'expect-test.spec.ts': `
