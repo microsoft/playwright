@@ -863,50 +863,6 @@ index 7f3e2e0360b5fb16265f5581faf3a5ee30f7b94a..1526518228eb91a7f367f658c221229d
    // Control thread on which the public API is called.
    const nsCOMPtr<nsISerialEventTarget> mControlThread;
    // Set in StartCapture.
-diff --git a/dom/script/ScriptSettings.cpp b/dom/script/ScriptSettings.cpp
-index d1cf4b188f3f344a2c96718cfe385e80e6501a6a..dba6adb997b8919e5d8b464818cd832d01de0c54 100644
---- a/dom/script/ScriptSettings.cpp
-+++ b/dom/script/ScriptSettings.cpp
-@@ -146,6 +146,30 @@ ScriptSettingsStackEntry::~ScriptSettingsStackEntry() {
-   MOZ_ASSERT_IF(mGlobalObject, mGlobalObject->HasJSGlobal());
- }
- 
-+static nsIGlobalObject* UnwrapSandboxGlobal(nsIGlobalObject* global) {
-+  if (!global)
-+    return global;
-+  JSObject* globalObject = global->GetGlobalJSObject();
-+  if (!globalObject)
-+    return global;
-+  JSContext* cx = nsContentUtils::GetCurrentJSContext();
-+  if (!cx)
-+    return global;
-+  JS::Rooted<JSObject*> proto(cx);
-+  JS::RootedObject rootedGlobal(cx, globalObject);
-+  if (!JS_GetPrototype(cx, rootedGlobal, &proto))
-+    return global;
-+  if (!proto || !xpc::IsSandboxPrototypeProxy(proto))
-+    return global;
-+  // If this is a sandbox associated with a DOMWindow via a
-+  // sandboxPrototype, use that DOMWindow. This supports GreaseMonkey
-+  // and JetPack content scripts.
-+  proto = js::CheckedUnwrapDynamic(proto, cx, /* stopAtWindowProxy = */ false);
-+  if (!proto)
-+    return global;
-+  return xpc::WindowGlobalOrNull(proto);
-+}
-+
- // If the entry or incumbent global ends up being something that the subject
- // principal doesn't subsume, we don't want to use it. This never happens on
- // the web, but can happen with asymmetric privilege relationships (i.e.
-@@ -173,7 +197,7 @@ static nsIGlobalObject* ClampToSubject(nsIGlobalObject* aGlobalOrNull) {
-   NS_ENSURE_TRUE(globalPrin, GetCurrentGlobal());
-   if (!nsContentUtils::SubjectPrincipalOrSystemIfNativeCaller()
-            ->SubsumesConsideringDomain(globalPrin)) {
--    return GetCurrentGlobal();
-+    return UnwrapSandboxGlobal(GetCurrentGlobal());
-   }
- 
-   return aGlobalOrNull;
 diff --git a/dom/security/nsCSPUtils.cpp b/dom/security/nsCSPUtils.cpp
 index 0dc11352abe770b7858f13cdb508e8699a913296..a6c6bbe46e0ccd5b789bdd30a145a209d3468d5a 100644
 --- a/dom/security/nsCSPUtils.cpp
@@ -1232,29 +1188,6 @@ index 30ca5460270a85687a4ebdd1188719b5c64ac47b..049725c879da947e0f48ec3d949e460d
  #ifdef ENABLE_WEBDRIVER
    nsCOMPtr<nsIMarionette> marionette = do_GetService(NS_MARIONETTE_CONTRACTID);
    if (marionette) {
-diff --git a/services/settings/Utils.sys.mjs b/services/settings/Utils.sys.mjs
-index 2da52f9719f7c5a662ff5248a5d5906697601c2f..74173f6bcfa1955aec907f86b6fa92a0de5de3f1 100644
---- a/services/settings/Utils.sys.mjs
-+++ b/services/settings/Utils.sys.mjs
-@@ -108,7 +108,7 @@ function _isUndefined(value) {
- 
- export var Utils = {
-   get SERVER_URL() {
--    return lazy.allowServerURL
-+    return true || lazy.allowServerURL
-       ? // eslint-disable-next-line mozilla/valid-lazy
-         lazy.gServerURL
-       : AppConstants.REMOTE_SETTINGS_SERVER_URLS[0];
-@@ -122,6 +122,9 @@ export var Utils = {
-   log,
- 
-   get shouldSkipRemoteActivity() {
-+    // Playwright does not set Cu.isInAutomation, hence we just return true
-+    // here in order to disable the remote activity.
-+    return true;
-     if (REMOTE_ACTIVITY_DISABLED) {
-       return true;
-     }
 diff --git a/startupcache/StartupCache.cpp b/startupcache/StartupCache.cpp
 index 33c6f93f292f335bfed6a73dffc818e27dd3a4d4..68b2c8330d9b2aa4315e018e3e136f8f5324da60 100644
 --- a/startupcache/StartupCache.cpp
@@ -1286,40 +1219,17 @@ index 8c646556c5340fe397abb3350eab6b7b9080ae8f..b9e86f16027a93fd14241171eb8afe64
      const unsigned long CHROME_CENTER_SCREEN          = 1 << 27;
  
 diff --git a/toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs b/toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs
-index bdb9813ade742d43c1612de039e29b94f315eac7..2d467d5d5b74cce182fb22fcd82a88376b5b5893 100644
+index bdb9813ade742d43c1612de039e29b94f315eac7..fb5757cdaef75b81cad9dd7942369ebd30994447 100644
 --- a/toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs
 +++ b/toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs
-@@ -123,7 +123,9 @@ EnterprisePoliciesManager.prototype = {
-       Services.prefs.clearUserPref(PREF_POLICIES_APPLIED);
-     }
- 
--    let provider = this._buildProvider();
-+    // --- Playwright begin ---
-+    let provider = new PlaywrightPoliciesProvider();
-+    // --- Playwright end ---
- 
-     if (provider.failed) {
-       if (previouslyApplied) {
-@@ -872,6 +874,19 @@ class JSONPoliciesProvider extends PoliciesProvider {
-   }
- }
- 
-+class PlaywrightPoliciesProvider extends JSONPoliciesProvider {
-+  _getConfigurationFile() {
-+    let prefPath = Services.prefs.getStringPref(PREF_ALTERNATE_PATH, "");
-+    if (!prefPath)
-+      return null;
-+
-+    dump(`Playwright: loading enterprise policies from ${prefPath}\n`);
-+    let configFile = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-+    configFile.initWithPath(prefPath);
-+    return configFile;
-+  }
-+}
-+
- class WindowsGPOPoliciesProvider extends PoliciesProvider {
-   constructor() {
-     super();
+@@ -812,7 +812,6 @@ class JSONPoliciesProvider extends PoliciesProvider {
+     // work as expected.
+     if (
+       alternatePath &&
+-      (Cu.isInAutomation || AppConstants.NIGHTLY_BUILD) &&
+       (!configFile || !configFile.exists())
+     ) {
+       if (alternatePath.startsWith(MAGIC_TEST_ROOT_PREFIX)) {
 diff --git a/toolkit/components/startup/nsAppStartup.cpp b/toolkit/components/startup/nsAppStartup.cpp
 index 7d1c1f902a6ed1c8ece9677ab789ed74f9a8d7e7..5c817c30f0b4452e7eac58825974b01ceeb3591f 100644
 --- a/toolkit/components/startup/nsAppStartup.cpp
@@ -1354,19 +1264,6 @@ index ade74ea01ff42e731c887cad8d121034b3d44ff6..4725a220b27feb89ded670398debb70f
  }
  
  /**
-diff --git a/toolkit/mozapps/update/UpdateService.sys.mjs b/toolkit/mozapps/update/UpdateService.sys.mjs
-index 309e931f7e151a29d2939729c313be76cd18af0f..63489afa01a33582b83d783bccd59d3e3f0081fd 100644
---- a/toolkit/mozapps/update/UpdateService.sys.mjs
-+++ b/toolkit/mozapps/update/UpdateService.sys.mjs
-@@ -4062,6 +4062,8 @@ export class UpdateService {
-   }
- 
-   get disabledForTesting() {
-+    /* playwright */
-+    return true;
-     return lazy.UpdateServiceStub.updateDisabledForTesting;
-   }
- 
 diff --git a/toolkit/toolkit.mozbuild b/toolkit/toolkit.mozbuild
 index 2a7187af1eebbb86542e415eb5cf093e728cd07a..7b3ffc40869f81b1772d3ff17070fb72c0de1777 100644
 --- a/toolkit/toolkit.mozbuild
@@ -1431,189 +1328,6 @@ index e25ac2b962b128a943579060d45a740cdd088701..73c1b3bd07fd301d2fa4c3743287b689
                // This is a very cut-down version of
                // nsDocumentViewer::LoadComplete that doesn't do various things
                // that are not relevant here because this wasn't an actual
-diff --git a/uriloader/exthandler/nsExternalHelperAppService.cpp b/uriloader/exthandler/nsExternalHelperAppService.cpp
-index bef88472986925e74b39afbc573fa0768e253e55..3e7abbb96df2d6123ee67d7c9929e6fe6fb1e0a5 100644
---- a/uriloader/exthandler/nsExternalHelperAppService.cpp
-+++ b/uriloader/exthandler/nsExternalHelperAppService.cpp
-@@ -116,6 +116,7 @@
- 
- #include "mozilla/Components.h"
- #include "mozilla/ClearOnShutdown.h"
-+#include "mozilla/ErrorNames.h"
- #include "mozilla/Preferences.h"
- #include "mozilla/ipc/URIUtils.h"
- 
-@@ -891,6 +892,12 @@ NS_IMETHODIMP nsExternalHelperAppService::ApplyDecodingForExtension(
-   return NS_OK;
- }
- 
-+NS_IMETHODIMP nsExternalHelperAppService::SetDownloadInterceptor(
-+    nsIDownloadInterceptor* interceptor) {
-+  mInterceptor = interceptor;
-+  return NS_OK;
-+}
-+
- nsresult nsExternalHelperAppService::GetFileTokenForPath(
-     const char16_t* aPlatformAppPath, nsIFile** aFile) {
-   nsDependentString platformAppPath(aPlatformAppPath);
-@@ -1576,7 +1583,12 @@ nsresult nsExternalAppHandler::SetUpTempFile(nsIChannel* aChannel) {
-   // Strip off the ".part" from mTempLeafName
-   mTempLeafName.Truncate(mTempLeafName.Length() - std::size(".part") + 1);
- 
-+  return CreateSaverForTempFile();
-+}
-+
-+nsresult nsExternalAppHandler::CreateSaverForTempFile() {
-   MOZ_ASSERT(!mSaver, "Output file initialization called more than once!");
-+  nsresult rv;
-   mSaver =
-       do_CreateInstance(NS_BACKGROUNDFILESAVERSTREAMLISTENER_CONTRACTID, &rv);
-   NS_ENSURE_SUCCESS(rv, rv);
-@@ -1760,7 +1772,36 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
-     return NS_OK;
-   }
- 
--  rv = SetUpTempFile(aChannel);
-+  bool isIntercepted = false;
-+  nsCOMPtr<nsIDownloadInterceptor> interceptor = mExtProtSvc->mInterceptor;
-+  if (interceptor) {
-+    nsCOMPtr<nsIFile> fileToUse;
-+    rv = interceptor->InterceptDownloadRequest(this, request, mBrowsingContext, getter_AddRefs(fileToUse), &isIntercepted);
-+    if (!NS_SUCCEEDED(rv)) {
-+      LOG(("    failed to call nsIDowloadInterceptor.interceptDownloadRequest"));
-+      return rv;
-+    }
-+    if (isIntercepted) {
-+      LOG(("    request interceped by nsIDowloadInterceptor"));
-+      if (fileToUse) {
-+        mTempFile = fileToUse;
-+        rv = mTempFile->GetLeafName(mTempLeafName);
-+        NS_ENSURE_SUCCESS(rv, rv);
-+      } else {
-+        Cancel(NS_BINDING_ABORTED);
-+        return NS_OK;
-+      }
-+    }
-+  }
-+
-+  // Temp file is the final destination when download is intercepted. In that
-+  // case we only need to create saver (and not create transfer later). Not creating
-+  // mTransfer also cuts off all downloads handling logic in the js compoenents and
-+  // browser UI.
-+  if (isIntercepted)
-+    rv = CreateSaverForTempFile();
-+  else
-+    rv = SetUpTempFile(aChannel);
-   if (NS_FAILED(rv)) {
-     nsresult transferError = rv;
- 
-@@ -1822,6 +1863,9 @@ NS_IMETHODIMP nsExternalAppHandler::OnStartRequest(nsIRequest* request) {
- 
-   bool alwaysAsk = true;
-   mMimeInfo->GetAlwaysAskBeforeHandling(&alwaysAsk);
-+  if (isIntercepted) {
-+    return NS_OK;
-+  }
-   if (alwaysAsk) {
-     // But we *don't* ask if this mimeInfo didn't come from
-     // our user configuration datastore and the user has said
-@@ -2348,6 +2392,15 @@ nsExternalAppHandler::OnSaveComplete(nsIBackgroundFileSaver* aSaver,
-     NotifyTransfer(aStatus);
-   }
- 
-+  if (!mCanceled) {
-+    nsCOMPtr<nsIDownloadInterceptor> interceptor = mExtProtSvc->mInterceptor;
-+    if (interceptor) {
-+      nsCString noError;
-+      nsresult rv = interceptor->OnDownloadComplete(this, noError);
-+      MOZ_ASSERT(NS_SUCCEEDED(rv), "Failed to call nsIDowloadInterceptor.OnDownloadComplete");
-+    }
-+  }
-+
-   return NS_OK;
- }
- 
-@@ -2832,6 +2885,14 @@ NS_IMETHODIMP nsExternalAppHandler::Cancel(nsresult aReason) {
-     }
-   }
- 
-+  nsCOMPtr<nsIDownloadInterceptor> interceptor = mExtProtSvc->mInterceptor;
-+  if (interceptor) {
-+    nsCString errorName;
-+    GetErrorName(aReason, errorName);
-+    nsresult rv = interceptor->OnDownloadComplete(this, errorName);
-+    MOZ_ASSERT(NS_SUCCEEDED(rv), "Failed notify nsIDowloadInterceptor about cancel");
-+  }
-+
-   // Break our reference cycle with the helper app dialog (set up in
-   // OnStartRequest)
-   mDialog = nullptr;
-diff --git a/uriloader/exthandler/nsExternalHelperAppService.h b/uriloader/exthandler/nsExternalHelperAppService.h
-index 4da2bc3a1164bdd91c7ab78aca5fc09fe9b70b8a..a5029acfb5a669b573142b1a0ce7b172ed417972 100644
---- a/uriloader/exthandler/nsExternalHelperAppService.h
-+++ b/uriloader/exthandler/nsExternalHelperAppService.h
-@@ -309,6 +309,8 @@ class nsExternalHelperAppService : public nsIExternalHelperAppService,
-       mozilla::dom::BrowsingContext* aContentContext, bool aForceSave,
-       nsIInterfaceRequestor* aWindowContext,
-       nsIStreamListener** aStreamListener);
-+
-+  nsCOMPtr<nsIDownloadInterceptor> mInterceptor;
- };
- 
- /**
-@@ -507,6 +509,9 @@ class nsExternalAppHandler final : public nsIStreamListener,
-    * Upon successful return, both mTempFile and mSaver will be valid.
-    */
-   nsresult SetUpTempFile(nsIChannel* aChannel);
-+
-+  nsresult CreateSaverForTempFile();
-+
-   /**
-    * When we download a helper app, we are going to retarget all load
-    * notifications into our own docloader and load group instead of
-diff --git a/uriloader/exthandler/nsIExternalHelperAppService.idl b/uriloader/exthandler/nsIExternalHelperAppService.idl
-index f5c40986adad5a9354d1ef1b86e058c83064a7f6..99708fe18ddb939334a9f830ca809b77e8e146bd 100644
---- a/uriloader/exthandler/nsIExternalHelperAppService.idl
-+++ b/uriloader/exthandler/nsIExternalHelperAppService.idl
-@@ -5,8 +5,11 @@
- 
- #include "nsICancelable.idl"
- 
-+webidl BrowsingContext;
-+interface nsIHelperAppLauncher;
- interface nsIURI;
- interface nsIChannel;
-+interface nsIRequest;
- interface nsIStreamListener;
- interface nsIFile;
- interface nsIMIMEInfo;
-@@ -14,6 +17,17 @@ interface nsIWebProgressListener2;
- interface nsIInterfaceRequestor;
- webidl BrowsingContext;
- 
-+/**
-+ * Interceptor interface used by Juggler.
-+ */
-+[scriptable, uuid(9a20e9b0-75d0-11ea-bc55-0242ac130003)]
-+interface nsIDownloadInterceptor : nsISupports
-+{
-+  boolean interceptDownloadRequest(in nsIHelperAppLauncher aHandler, in nsIRequest aRequest, in BrowsingContext aBrowsingContext, out nsIFile file);
-+
-+  void onDownloadComplete(in nsIHelperAppLauncher aHandler, in ACString aErrorName);
-+};
-+
- /**
-  * The external helper app service is used for finding and launching
-  * platform specific external applications for a given mime content type.
-@@ -86,6 +100,8 @@ interface nsIExternalHelperAppService : nsISupports
-    * `DownloadIntegration.sys.mjs`, which is implemented on all platforms.
-    */
-   nsIFile getPreferredDownloadsDirectory();
-+
-+  void setDownloadInterceptor(in nsIDownloadInterceptor interceptor);
- };
- 
- /**
 diff --git a/widget/InProcessCompositorWidget.cpp b/widget/InProcessCompositorWidget.cpp
 index 777157e17e0db442262b1a9522b0b1b39058789a..54c4dde2ee4847e79b07fffe3ec57a34d86ee468 100644
 --- a/widget/InProcessCompositorWidget.cpp
