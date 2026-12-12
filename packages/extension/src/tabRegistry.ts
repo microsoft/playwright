@@ -30,6 +30,12 @@ export class TabRegistry {
   constructor(listeners: ChromeListeners) {
     listeners.add(chrome.tabs.onCreated, tab => this._onTabCreated(tab));
     listeners.add(chrome.tabs.onRemoved, tabId => this._onTabRemoved(tabId));
+    listeners.add(chrome.tabs.onAttached, (tabId, info) => {
+      const session = this.ownerOf(tabId);
+      // Grouped sessions follow their group, not a tab dragged out of it.
+      if (session && !session.options.tabGroup)
+        session.tabMoved(info.newWindowId);
+    });
     listeners.add(chrome.tabs.onUpdated, (tabId, changeInfo, tab) => {
       if (changeInfo.url !== undefined)
         this._tabs.get(tabId)?.didNavigate(tab);

@@ -223,10 +223,13 @@ test('last tab dragged out of the group of a client, and dragged into its next g
   expect(await user.groups()).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
 });
 
-test('tab dragged into a new window leaves its client', async ({ user, connect }) => {
+test('tab dragged into a new window leaves its client', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
   await user.openTab('Alpha');
   await user.openTab('Beta');
   const first = await connect('first', { tabs: ['Alpha', 'Beta'] });
+  const windowId = await user.chrome(async (chrome, tabOf) => (await tabOf('Alpha')).windowId);
 
   await user.dragIntoNewWindow('Beta');
   await expect.poll(first.tabs).toEqual(['Alpha']);
@@ -239,4 +242,9 @@ test('tab dragged into a new window leaves its client', async ({ user, connect }
     { title: 'Playwright · first', color: 'green', tabs: ['Alpha'] },
     { title: 'Playwright · second', color: 'blue', tabs: ['Beta'] },
   ]);
+
+  await user.closeTab('Alpha');
+  await first.openTab('Gamma');
+  expect(await first.tabs()).toEqual(['Gamma']);
+  expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Gamma')).windowId)).toBe(windowId);
 });

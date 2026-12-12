@@ -75,6 +75,10 @@ export class ClientSession {
     this._didInitialize();
   }
 
+  tabMoved(windowId: number): void {
+    this._windowId = windowId;
+  }
+
   tabClaimed(tab: chrome.tabs.Tab): void {
     this._attachableTabIds.add(tab.id!);
     if (this._autoAttach)
@@ -148,9 +152,16 @@ export class ClientSession {
   }
 
   private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
-    const windows = await chrome.windows.getAll();
-    const windowId = windows.find(window => window.id === this._windowId)?.id;
-    const tab = await chrome.tabs.create({ url, windowId, active: !this.options.background && !background });
+    const windowId = this._windowId;
+    const properties = { url, active: !this.options.background && !background };
+    let tab: chrome.tabs.Tab;
+    try {
+      tab = await chrome.tabs.create({ ...properties, windowId });
+    } catch (error: any) {
+      if (windowId === undefined || !error.message?.includes(`No window with id: ${windowId}`))
+        throw error;
+      tab = await chrome.tabs.create(properties);
+    }
     this._windowId = tab.windowId;
     if (this._channel.closed)
       throw new Error('Client disconnected');

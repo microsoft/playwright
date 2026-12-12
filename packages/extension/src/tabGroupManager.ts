@@ -76,9 +76,14 @@ export class TabGroupManager {
       if (changeInfo.groupId !== undefined)
         void this._onTabChangedGroup(tab);
     });
-    listeners.add(chrome.tabGroups.onRemoved, removed => {
+    listeners.add(chrome.tabGroups.onRemoved, async removed => {
       const session = this._sessionOfGroup(removed.id);
       if (!session)
+        return;
+      // Moving a group between windows removes and recreates it with the same id.
+      if ((await chrome.tabGroups.query({})).some(group => group.id === removed.id))
+        return;
+      if (this._groups.get(session)?.groupId !== removed.id)
         return;
       this._groups.get(session)!.groupId = undefined;
       void this._recordClientGroups();
@@ -139,7 +144,16 @@ export class TabGroupManager {
     const tabId = tab.id!;
     // A change that the manager made itself gives the same owner for the tab and for its group.
     await pendingGroupChanges;
+    // A window move can temporarily leave the tab without its group.
+    const currentTab = await chrome.tabs.get(tabId).catch((error: Error) => {
+      if (!error.message.includes(`No tab with id: ${tabId}`))
+        throw error;
+    });
+    if (!currentTab)
+      return;
+    tab = currentTab;
     const groupOwner = this._sessionOfGroup(tab.groupId);
+    groupOwner?.tabMoved(tab.windowId);
     const owner = this._registry.ownerOf(tabId);
     if (groupOwner === owner)
       return;
