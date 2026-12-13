@@ -103,7 +103,10 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     this._idleTimer?.poke();
     const json = !!rawArguments._meta?.json;
     const context = this._context!;
-    const formatError = (message: string): mcpServer.CallToolResult => {
+    const formatError = (rawMessage: string): mcpServer.CallToolResult => {
+      // Thrown errors bypass Response.serialize(), so redact here as well.
+      // Redact before JSON.stringify so escaping cannot defeat the match.
+      const message = context.redactSecrets(rawMessage);
       const text = json ? JSON.stringify({ isError: true, error: message }, null, 2) : `### Error\n${message}`;
       return {
         content: [{ type: 'text' as const, text: context.config.skillMode ? terminalSafeText(text, json) : text }],

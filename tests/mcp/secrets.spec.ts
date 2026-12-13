@@ -241,3 +241,32 @@ test('redacts url parameter values', { annotation: [
   expect(networkLog).toContain(`[GET] ${server.PREFIX}/app?code=<redacted>&state=s1 => [200] OK`);
   expect(networkLog).not.toContain('abc123');
 });
+
+test('secrets are redacted in thrown tool errors', async ({ startClient, server }) => {
+  const secretsFile = test.info().outputPath('secrets.env');
+  await fs.promises.writeFile(secretsFile, 'X-PASSWORD=password123');
+
+  const { client } = await startClient({
+    args: ['--secrets', secretsFile],
+  });
+
+  server.setContent('/', `<input value="password123">`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  const response = await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async (page) => {
+        throw new Error('value: ' + await page.locator('input').inputValue());
+      }`,
+    },
+  });
+  expect(response).toHaveResponse({
+    error: expect.stringContaining('value: <secret>X-PASSWORD</secret>'),
+    isError: true,
+  });
+  expect(JSON.stringify(response)).not.toContain('password123');
+});
