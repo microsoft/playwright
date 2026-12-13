@@ -631,12 +631,13 @@ function jsonEscape(text: string): string {
 // Base64 encodes each group of 3 bytes as 4 characters. Inside a longer value, such as Basic auth
 // "user:password", the groups at the ends of the secret also hold bytes of the text around it.
 // So match only the secret bytes that fill whole groups, for each of the 3 places a group can start.
+// Skip parts shorter than 6 bytes (8 characters): those match other base64 data by chance.
 function base64Variants(value: string): string[] {
   const secret = Buffer.from(value);
   const variants = [secret.toString('base64')];
   for (const skippedBytes of [0, 1, 2]) {
     const wholeGroupBytes = Math.floor((secret.length - skippedBytes) / 3) * 3;
-    if (wholeGroupBytes > 0)
+    if (wholeGroupBytes >= 6)
       variants.push(secret.subarray(skippedBytes, skippedBytes + wholeGroupBytes).toString('base64'));
   }
   return variants;
