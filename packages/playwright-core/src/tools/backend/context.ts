@@ -595,24 +595,15 @@ export class Context {
 function secretVariants(value: string): string[] {
   const encoded = [
     value,
-    encodeURIComponentSafe(value),
+    encodeURIComponent(value),
     new URLSearchParams({ v: value }).toString().slice('v='.length),
     // Text content as serialized by browsers (innerHTML) escapes & < >; escapeHTML covers & < only.
     escapeHTML(value),
     escapeHTMLAttribute(value),
-  ].filter(variant => !!variant) as string[];
+  ];
   // Tool results often JSON-encode page data, e.g. browser_evaluate returning innerHTML.
   // JSON forms go first: escaping only adds characters, so they can contain the other forms.
   return [...encoded.map(variant => JSON.stringify(variant).slice(1, -1)), ...encoded];
-}
-
-function encodeURIComponentSafe(value: string): string | undefined {
-  try {
-    return encodeURIComponent(value);
-  } catch {
-    // Lone surrogates cannot be percent-encoded.
-    return undefined;
-  }
 }
 
 function originOrHostGlob(originOrHost: string) {
