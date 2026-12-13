@@ -132,6 +132,21 @@ it('MO-020 should scroll when nobody is listening', async ({ page, server }) => 
   await page.waitForFunction('window.scrollY === 100');
 });
 
+it('should preserve animation frame IDs when scrolling with the wheel', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44714' },
+}, async ({ page, browserName }) => {
+  it.skip(browserName !== 'firefox');
+
+  await page.setContent(`<div style="height: 5000px;"></div>`);
+  await page.mouse.move(50, 60);
+
+  const before = await page.evaluate(() => requestAnimationFrame(() => {}));
+  await page.mouse.wheel(0, 100);
+  const after = await page.evaluate(() => requestAnimationFrame(() => {}));
+
+  expect(after).toBe(before + 1);
+});
+
 it('MO-021 should set the modifiers', async ({ page }) => {
   await page.setContent(`<div style="width: 5000px; height: 5000px;"></div>`);
   await page.mouse.move(50, 60);

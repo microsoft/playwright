@@ -16,7 +16,6 @@
  */
 
 import type * as input from '../input';
-import type { Page } from '../page';
 import type { Progress } from '../progress';
 import type * as types from '../types';
 import type { FFSession } from './ffConnection';
@@ -119,7 +118,6 @@ export class RawKeyboardImpl implements input.RawKeyboard {
 
 export class RawMouseImpl implements input.RawMouse {
   private _client: FFSession;
-  private _page?: Page;
 
   constructor(client: FFSession) {
     this._client = client;
@@ -161,8 +159,6 @@ export class RawMouseImpl implements input.RawMouse {
   }
 
   async wheel(progress: Progress, x: number, y: number, buttons: Set<types.MouseButton>, modifiers: Set<types.KeyboardModifier>, deltaX: number, deltaY: number): Promise<void> {
-    // Wheel events hit the compositor first, so wait one frame for it to be synced.
-    await this._page!.mainFrame().evaluateExpression(progress, `new Promise(requestAnimationFrame)`, { world: 'utility' });
     await progress.race(this._client.send('Page.dispatchWheelEvent', {
       deltaX,
       deltaY,
@@ -171,10 +167,6 @@ export class RawMouseImpl implements input.RawMouse {
       deltaZ: 0,
       modifiers: toModifiersMask(modifiers)
     }));
-  }
-
-  setPage(page: Page) {
-    this._page = page;
   }
 }
 
