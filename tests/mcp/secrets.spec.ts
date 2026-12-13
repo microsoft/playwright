@@ -250,7 +250,7 @@ test('secrets are redacted when HTML-escaped', async ({ startClient, server }) =
     args: ['--secrets', secretsFile],
   });
 
-  server.setContent('/', `<div>p&lt;a&amp;s&#34;s&#x27;w&gt;</div>`, 'text/html');
+  server.setContent('/', `<div title="p&lt;a&amp;s&#34;s&#x27;w&gt;">p&lt;a&amp;s&#34;s&#x27;w&gt;</div>`, 'text/html');
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
@@ -261,7 +261,7 @@ test('secrets are redacted when HTML-escaped', async ({ startClient, server }) =
     arguments: { function: `() => document.body.innerHTML` },
   });
   expect(response).toHaveResponse({
-    result: expect.stringContaining('<div><secret>X-PASSWORD</secret></div>'),
+    result: expect.stringContaining('<div title=\\"<secret>X-PASSWORD</secret>\\"><secret>X-PASSWORD</secret></div>'),
   });
 });
 

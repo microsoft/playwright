@@ -150,6 +150,8 @@ export class Context {
 
   private _webmcpToolsSignature = '';
   private _redactUrlParamsRegex: RegExp | undefined;
+  private _secretNames = new Map<string, string>();
+  private _secretsRegex: RegExp | undefined;
 
   private _pendingUnhandledRejections: unknown[] = [];
   private _unhandledRejectionListeners = new Set<(reason: unknown) => void>();
@@ -171,6 +173,18 @@ export class Context {
     // The value ends where a URL would end inside markdown, YAML or JSON.
     if (redactUrlParams?.length)
       this._redactUrlParamsRegex = new RegExp(`([?&#](?:${redactUrlParams.map(escapeRegExp).join('|')})=)[^&#\\s"'<>()\\[\\]\`\\\\]+`, 'gi');
+    
+    for (const [secretName, secretValue] of Object.entries(this.config.secrets ?? {})) {
+      for (const variant of secretValue ? secretVariants(secretValue) : []) {
+        if (!this._secretNames.has(variant))
+          this._secretNames.set(variant, secretName);
+      }
+    }
+    // One alternation of literal strings, so each output is scanned once however many forms there are.
+    // Longest first, so a form that contains another one (e.g. its JSON-escaped copy) is replaced whole.
+    if (this._secretNames.size)
+      this._secretsRegex = new RegExp([...this._secretNames.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|'), 'g');
+    
     testDebug('create context');
     process.on('unhandledRejection', this._onUnhandledRejection);
   }
@@ -578,12 +592,8 @@ export class Context {
   }
 
   redactSecrets(text: string): string {
-    for (const [secretName, secretValue] of Object.entries(this.config.secrets ?? {})) {
-      if (!secretValue)
-        continue;
-      for (const variant of secretVariants(secretValue))
-        text = text.replaceAll(variant, `<secret>${secretName}</secret>`);
-    }
+    if (this._secretsRegex)
+      text = text.replace(this._secretsRegex, variant => `<secret>${this._secretNames.get(variant)}</secret>`);
     if (this._redactUrlParamsRegex)
       text = text.replace(this._redactUrlParamsRegex, '$1<redacted>');
     return text;
@@ -600,10 +610,26 @@ function secretVariants(value: string): string[] {
     // Text content as serialized by browsers (innerHTML) only escapes & < >.
     escapeHTML(value),
     escapeHTMLAttribute(value),
+    // Browsers leave ' unescaped in attribute values (outerHTML), unlike server templates.
+    escapeHTMLAttribute(value).replaceAll('&#39;', '\''),
+    ...base64Variants(value),
   ];
   // Tool results often JSON-encode page data, e.g. browser_evaluate returning innerHTML.
-  // JSON forms go first: escaping only adds characters, so they can contain the other forms.
   return [...encoded.map(variant => JSON.stringify(variant).slice(1, -1)), ...encoded];
+}
+
+// Base64 encodes each group of 3 bytes as 4 characters. Inside a longer value, such as Basic auth
+// "user:password", the groups at the ends of the secret also hold bytes of the text around it.
+// So match only the secret bytes that fill whole groups, for each of the 3 places a group can start.
+function base64Variants(value: string): string[] {
+  const secret = Buffer.from(value);
+  const variants = [secret.toString('base64')];
+  for (const skippedBytes of [0, 1, 2]) {
+    const wholeGroupBytes = Math.floor((secret.length - skippedBytes) / 3) * 3;
+    if (wholeGroupBytes > 0)
+      variants.push(secret.subarray(skippedBytes, skippedBytes + wholeGroupBytes).toString('base64'));
+  }
+  return variants;
 }
 
 function originOrHostGlob(originOrHost: string) {
