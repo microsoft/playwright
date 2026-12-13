@@ -545,3 +545,14 @@ it('BC-031 should create two pages in parallel in various contexts', {
   ]);
   await context3.close();
 });
+
+it('BC-090 close() should settle pending newPage()', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44628' },
+}, async ({ contextFactory, browserName }) => {
+  it.fixme(browserName === 'firefox', 'https://github.com/microsoft/playwright/issues/44628');
+  const context = await contextFactory();
+  const pagePromise = context.newPage();
+  const rejection = expect(pagePromise).rejects.toThrow(kTargetClosedErrorMessage);
+  await context.close();
+  await rejection;
+});

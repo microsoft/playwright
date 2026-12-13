@@ -238,8 +238,10 @@ export class Page extends SdkObject<PageEventMap> {
     if (error) {
       // Initialization error could have happened because of
       // context/browser closure. Just ignore the page.
-      if (this.browserContext.isClosingOrClosed())
+      if (this.browserContext.isClosingOrClosed()) {
+        this._initializedPromise.resolve(error);
         return;
+      }
       this.frameManager.createDummyMainFrameIfNeeded();
     }
     this._initialized = error || this;
