@@ -244,13 +244,13 @@ test('redacts url parameter values', { annotation: [
 
 test('secrets are redacted when HTML-escaped', async ({ startClient, server }) => {
   const secretsFile = test.info().outputPath('secrets.env');
-  await fs.promises.writeFile(secretsFile, `X-PASSWORD=p<a&s"s'w`);
+  await fs.promises.writeFile(secretsFile, `X-PASSWORD=p<a&s"s'w>`);
 
   const { client } = await startClient({
     args: ['--secrets', secretsFile],
   });
 
-  server.setContent('/', `<div>p&lt;a&amp;s&#34;s&#x27;w</div>`, 'text/html');
+  server.setContent('/', `<div>p&lt;a&amp;s&#34;s&#x27;w&gt;</div>`, 'text/html');
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },

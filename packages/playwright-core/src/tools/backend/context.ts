@@ -597,7 +597,7 @@ function secretVariants(value: string): string[] {
     value,
     encodeURIComponent(value),
     new URLSearchParams({ v: value }).toString().slice('v='.length),
-    // Text content as serialized by browsers (innerHTML) escapes & < >; escapeHTML covers & < only.
+    // Text content as serialized by browsers (innerHTML) only escapes & < >.
     escapeHTML(value),
     escapeHTMLAttribute(value),
   ];

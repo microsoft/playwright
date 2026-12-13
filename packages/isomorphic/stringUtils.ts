@@ -159,7 +159,7 @@ export function escapeHTMLAttribute(s: string): string {
   return s.replace(/[&<>"']/ug, char => (escaped as any)[char]);
 }
 export function escapeHTML(s: string): string {
-  return s.replace(/[&<]/ug, char => (escaped as any)[char]);
+  return s.replace(/[&<>]/ug, char => (escaped as any)[char]);
 }
 
 // All trace-controlled data goes through this class, so escaping and name checks live in one place.
