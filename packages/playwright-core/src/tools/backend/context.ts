@@ -117,6 +117,9 @@ export type TraceInfo = { name: string, isolatedContext?: string };
 // Actions are paced by this delay when the cursor is shown, giving it time to travel.
 const kCursorDuration = 800;
 
+const kMaxTrackedOutputFiles = 10000;
+const _outputFiles = new Set<string>();
+
 export class Context {
   readonly config: ContextConfig;
   readonly sessionLog: SessionLog | undefined;
@@ -146,7 +149,6 @@ export class Context {
     traces: (TraceInfo & { browserContext: playwrightTypes.BrowserContext })[];
   } | undefined;
   private _disposables: Disposable[] = [];
-  private _outputFiles = new Set<string>();
 
   private _webmcpToolsSignature = '';
   private _redactUrlParamsRegex: RegExp | undefined;
@@ -275,13 +277,20 @@ export class Context {
   async outputFile(template: FilenameTemplate, options: { origin: 'code' | 'llm' }): Promise<string> {
     const baseName = template.suggestedFilename || `${template.prefix}-${(template.date ?? new Date()).toISOString().replace(/[:.]/g, '-')}${template.ext ? '.' + template.ext : ''}`;
     const resolvedFile = await outputFile(this.options, baseName, options);
-    if (!template.ordinal)
+    if (!template.ordinal && template.suggestedFilename)
       return resolvedFile;
+    if (resolvedFile === path.resolve(outputDir(this.options)) || resolvedFile === path.resolve(this.options.cwd))
+      throw new Error(`Invalid output filename: ${baseName}`);
     const { dir, name, ext } = path.parse(resolvedFile);
     let fileName = resolvedFile;
-    for (let ordinal = 1; this._outputFiles.has(fileName) || fs.existsSync(fileName); ++ordinal)
+    for (let ordinal = 1; _outputFiles.has(fileName) || fs.existsSync(fileName); ++ordinal)
       fileName = path.join(dir, `${name}-${ordinal}${ext}`);
-    this._outputFiles.add(fileName);
+    _outputFiles.add(fileName);
+    if (_outputFiles.size > kMaxTrackedOutputFiles) {
+      const oldest = _outputFiles.values().next().value;
+      if (oldest !== undefined)
+        _outputFiles.delete(oldest);
+    }
     return fileName;
   }
 

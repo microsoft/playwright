@@ -16,6 +16,7 @@
 
 import fs from 'fs';
 import http from 'http';
+import path from 'path';
 
 import { ChildProcess, spawn } from 'child_process';
 import { chromium } from 'playwright';
@@ -224,6 +225,47 @@ test('http transport browser lifecycle (isolated, concurrent clients)', { annota
     'close context': 3,
     'close browser': 1,
   });
+});
+
+test('http transport isolated concurrent clients get unique snapshot files', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44720' } }, async ({ serverEndpoint, server }, testInfo) => {
+  const clientCount = 6;
+  const rounds = 5;
+  for (let i = 0; i < clientCount; i++)
+    server.setContent(`/client-${i}`, `<title>Client ${i}</title><button>Button ${i}</button>`, 'text/html');
+
+  const { url } = await serverEndpoint({ args: ['--isolated'] });
+  const clients = await Promise.all(Array.from({ length: clientCount }, async () => {
+    const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(transport);
+    return { transport, client };
+  }));
+
+  const snapshotFiles: string[] = [];
+  try {
+    for (let round = 0; round < rounds; round++) {
+      const results = await Promise.all(clients.map(({ client }, i) => client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: `${server.PREFIX}/client-${i}` },
+      })));
+      for (let i = 0; i < results.length; i++) {
+        const text = (results[i].content as { type: string, text: string }[]).map(c => c.text).join('\n');
+        const match = text.match(/\[Snapshot\]\(([^)]+)\)/);
+        expect(match).toBeTruthy();
+        const filePath = path.resolve(testInfo.outputPath(), match![1]);
+        snapshotFiles.push(filePath);
+        const fileContent = await fs.promises.readFile(filePath, 'utf8');
+        expect(fileContent).toContain(`Button ${i}`);
+      }
+    }
+  } finally {
+    await Promise.all(clients.map(async ({ transport, client }) => {
+      await transport.terminateSession();
+      await client.close();
+    }));
+  }
+
+  expect(new Set(snapshotFiles).size).toBe(clientCount * rounds);
 });
 
 test('http transport isolated multiclient relaunches a crashed shared browser', async ({ serverEndpoint, server }, testInfo) => {
