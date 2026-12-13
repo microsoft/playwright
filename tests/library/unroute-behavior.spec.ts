@@ -339,3 +339,67 @@ it('RO-201 should not continue requests in flight (context)', { annotation: { ty
   const [, bodies] = await Promise.all([context.unrouteAll({ behavior: 'wait' }), fetchPromise]);
   expect(bodies).toEqual(['mocked', 'mocked']);
 });
+
+it('RO-207 unrouteAll should not wait if route call fails after unrouteAll starts (page)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44723' } }, async ({ page, server }) => {
+  const routeStarted = new ManualPromise<void>();
+  const unrouteStarted = new ManualPromise<void>();
+  const handlerDone = new ManualPromise<void>();
+  await page.route('**/*', async route => {
+    routeStarted.resolve();
+    await unrouteStarted;
+    await expect(route.continue({ url: 'file:///tmp/foo' })).rejects.toThrow('New URL must have same protocol as overridden URL');
+    handlerDone.resolve();
+  });
+  page.goto(server.EMPTY_PAGE).catch(() => {});
+  await routeStarted;
+  // Start unrouteAll before the route call fails so stop('wait') is already waiting.
+  const unroutePromise = page.unrouteAll({ behavior: 'wait' });
+  unrouteStarted.resolve();
+  await unroutePromise;
+  await handlerDone;
+});
+
+it('RO-208 unrouteAll should not wait if route call fails after unrouteAll starts (context)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44723' } }, async ({ page, context, server }) => {
+  const routeStarted = new ManualPromise<void>();
+  const unrouteStarted = new ManualPromise<void>();
+  const handlerDone = new ManualPromise<void>();
+  await context.route('**/*', async route => {
+    routeStarted.resolve();
+    await unrouteStarted;
+    await expect(route.continue({ url: 'file:///tmp/foo' })).rejects.toThrow('New URL must have same protocol as overridden URL');
+    handlerDone.resolve();
+  });
+  page.goto(server.EMPTY_PAGE).catch(() => {});
+  await routeStarted;
+  // Start unrouteAll before the route call fails so stop('wait') is already waiting.
+  const unroutePromise = context.unrouteAll({ behavior: 'wait' });
+  unrouteStarted.resolve();
+  await unroutePromise;
+  await handlerDone;
+});
+
+it('RO-209 unrouteAll should wait for fallback handler when previous handler had a late route failure', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44723' } }, async ({ page, server }, testInfo) => {
+  const secondHandlerStarted = new ManualPromise<void>();
+  const allowSecondHandler = new ManualPromise<void>();
+  const firstError = new ManualPromise<Error>();
+  await page.route('**/*', async route => {
+    secondHandlerStarted.resolve();
+    await allowSecondHandler;
+    await route.fulfill({ body: 'from second handler' });
+  });
+  await page.route('**/*', async route => {
+    void route.fulfill({ path: testInfo.outputPath('nonexistent') }).catch(e => firstError.resolve(e));
+    await route.fallback();
+  });
+  const navigationPromise = page.goto(server.EMPTY_PAGE);
+  await secondHandlerStarted;
+  let didUnroute = false;
+  const unroutePromise = page.unrouteAll({ behavior: 'wait' }).then(() => didUnroute = true);
+  expect((await firstError).message).toContain('ENOENT');
+  await new Promise(f => setTimeout(f, 100));
+  expect(didUnroute).toBe(false);
+  allowSecondHandler.resolve();
+  await unroutePromise;
+  expect(didUnroute).toBe(true);
+  expect(await (await navigationPromise)?.text()).toBe('from second handler');
+});

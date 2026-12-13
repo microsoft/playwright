@@ -4594,6 +4594,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-204` | `page/page-route.spec.ts` | should not abort the request when the handler fails after it fulfilled the route |
 | `RO-205` | `page/page-route.spec.ts` | should run the next handler when the handler fails after fallback |
 | `RO-206` | `library/browsercontext-route.spec.ts` | should emit error on the context when the context handler fails |
+| `RO-207` | `library/unroute-behavior.spec.ts` | unrouteAll should not wait if route call fails after unrouteAll starts (page) |
+| `RO-208` | `library/unroute-behavior.spec.ts` | unrouteAll should not wait if route call fails after unrouteAll starts (context) |
+| `RO-209` | `library/unroute-behavior.spec.ts` | unrouteAll should wait for fallback handler when previous handler had a late route failure |
 
 ### SC — Screencast
 

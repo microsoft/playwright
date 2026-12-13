@@ -317,8 +317,8 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
 
 export class Route extends ChannelOwner<channels.RouteChannel> implements api.Route {
   private _handlingPromise: ManualPromise<boolean> | null = null;
+  private _didThrowPromise: ManualPromise<void> | null = null;
   _context!: BrowserContext;
-  _didThrow: boolean = false;
 
   static from(route: channels.RouteChannel): Route {
     return (route as any)._object;
@@ -339,9 +339,10 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
     return await this.request()._targetClosedScope().safeRace(promise);
   }
 
-  async _startHandling(): Promise<boolean> {
+  _startHandling(): { handledPromise: Promise<boolean>, didThrowPromise: Promise<void> } {
     this._handlingPromise = new ManualPromise();
-    return await this._handlingPromise;
+    this._didThrowPromise = new ManualPromise();
+    return { handledPromise: this._handlingPromise, didThrowPromise: this._didThrowPromise };
   }
 
   async fallback(options: FallbackOverrides = {}) {
@@ -375,11 +376,12 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
 
   private async _handleRoute(callback: () => Promise<void>) {
     this._checkNotHandled();
+    const didThrowPromise = this._didThrowPromise!;
     try {
       await callback();
       this._reportHandled(true);
     } catch (e) {
-      this._didThrow = true;
+      didThrowPromise.resolve();
       throw e;
     }
   }
@@ -460,6 +462,7 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
   _reportHandled(done: boolean) {
     const chain = this._handlingPromise!;
     this._handlingPromise = null;
+    this._didThrowPromise = null;
     chain.resolve(done);
   }
 
@@ -852,7 +855,7 @@ export class RouteHandler {
   readonly url: URLMatch;
   readonly handler: RouteHandlerCallback;
   private _ignoreException: boolean = false;
-  private _activeInvocations: Set<{ complete: Promise<void>, route: Route }> = new Set();
+  private _activeInvocations: Set<{ complete: Promise<void>, didThrowPromise: Promise<void> }> = new Set();
   private _savedZone: Zone;
 
   constructor(baseURL: string | undefined, url: URLMatch, handler: RouteHandlerCallback, times: number = Number.MAX_SAFE_INTEGER) {
@@ -892,9 +895,9 @@ export class RouteHandler {
   }
 
   private async _handleImpl(route: Route, owner: EventEmitter): Promise<boolean> {
-    const handlerInvocation = { complete: new ManualPromise(), route } ;
+    const { handledPromise, didThrowPromise } = route._startHandling();
+    const handlerInvocation = { complete: new ManualPromise(), didThrowPromise };
     this._activeInvocations.add(handlerInvocation);
-    const handledPromise = route._startHandling();
     try {
       return await this._handleInternal(route, handledPromise);
     } catch (e) {
@@ -929,11 +932,7 @@ export class RouteHandler {
     if (behavior === 'ignoreErrors') {
       this._ignoreException = true;
     } else {
-      const promises = [];
-      for (const activation of this._activeInvocations) {
-        if (!activation.route._didThrow)
-          promises.push(activation.complete);
-      }
+      const promises = [...this._activeInvocations].map(activation => Promise.race([activation.complete, activation.didThrowPromise]));
       await Promise.all(promises);
     }
   }
