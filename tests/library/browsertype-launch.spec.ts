@@ -15,6 +15,10 @@
  * limitations under the License.
  */
 
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
 import { playwrightTest as it, expect } from '../config/browserTest';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { kTargetClosedErrorMessage } from '../config/errors';
@@ -73,6 +77,42 @@ it('BT-011 should reject if executable path is invalid', async ({ browserType, m
   let waitError: Error | undefined;
   await browserType.launch({ executablePath: 'random-invalid-path' }).catch(e => waitError = e);
   expect(waitError!.message).toContain('Failed to launch');
+});
+
+it('should not leave temporary directories when executable is missing', async ({ browserName, browserType }) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'playwright-test-tmpdir-'));
+  const originalTmpDir = process.env.TMPDIR;
+  process.env.TMPDIR = tmpDir;
+  try {
+    let waitError: Error | undefined;
+    await browserType.launch({ executablePath: path.join(tmpDir, 'missing-executable') }).catch(e => waitError = e);
+    expect(waitError!.message).toContain('Failed to launch');
+    expect(fs.readdirSync(tmpDir)).toEqual([]);
+  } finally {
+    if (originalTmpDir === undefined)
+      delete process.env.TMPDIR;
+    else
+      process.env.TMPDIR = originalTmpDir;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+it('should not leave temporary directories when launch arguments are invalid', async ({ browserType }) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'playwright-test-tmpdir-'));
+  const originalTmpDir = process.env.TMPDIR;
+  process.env.TMPDIR = tmpDir;
+  try {
+    let waitError: Error | undefined;
+    await browserType.launch({ args: ['--remote-debugging-pipe'] }).catch(e => waitError = e);
+    expect(waitError!.message).toContain('Playwright manages remote debugging');
+    expect(fs.readdirSync(tmpDir)).toEqual([]);
+  } finally {
+    if (originalTmpDir === undefined)
+      delete process.env.TMPDIR;
+    else
+      process.env.TMPDIR = originalTmpDir;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 it('BT-012 should handle timeout', async ({ browserType, mode }) => {
