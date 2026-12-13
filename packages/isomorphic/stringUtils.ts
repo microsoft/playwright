@@ -155,7 +155,7 @@ export function escapeRegExp(s: string) {
 }
 
 const escaped = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' };
-function escapeHTMLAttribute(s: string): string {
+export function escapeHTMLAttribute(s: string): string {
   return s.replace(/[&<>"']/ug, char => (escaped as any)[char]);
 }
 export function escapeHTML(s: string): string {

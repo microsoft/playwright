@@ -241,3 +241,51 @@ test('redacts url parameter values', { annotation: [
   expect(networkLog).toContain(`[GET] ${server.PREFIX}/app?code=<redacted>&state=s1 => [200] OK`);
   expect(networkLog).not.toContain('abc123');
 });
+
+test('secrets are redacted when HTML-escaped', async ({ startClient, server }) => {
+  const secretsFile = test.info().outputPath('secrets.env');
+  await fs.promises.writeFile(secretsFile, `X-PASSWORD=p<a&s"s'w`);
+
+  const { client } = await startClient({
+    args: ['--secrets', secretsFile],
+  });
+
+  server.setContent('/', `<div>p&lt;a&amp;s&#34;s&#x27;w</div>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  const response = await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => document.body.innerHTML` },
+  });
+  expect(response).toHaveResponse({
+    result: expect.stringContaining('<div><secret>X-PASSWORD</secret></div>'),
+  });
+});
+
+test('secrets are redacted when URL-encoded', async ({ startClient, server }) => {
+  const secretsFile = test.info().outputPath('secrets.env');
+  await fs.promises.writeFile(secretsFile, 'X-EMAIL=user+tag@example.com\nX-PASSWORD=pass word!');
+
+  const { client } = await startClient({
+    args: ['--secrets', secretsFile],
+  });
+
+  // encodeURIComponent for the email; form encoding ('+' for space) for the password.
+  const query = `email=${encodeURIComponent('user+tag@example.com')}&password=${new URLSearchParams({ p: 'pass word!' }).toString().slice(2)}`;
+  server.setContent(`/login?${query}`, `<title>Login</title>`, 'text/html');
+
+  const response = await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: `${server.PREFIX}/login?${query}` },
+  });
+  expect(response).toHaveResponse({
+    page: `- Page URL: ${server.PREFIX}/login?email=<secret>X-EMAIL</secret>&password=<secret>X-PASSWORD</secret>
+- Page Title: Login`,
+  });
+  const text = JSON.stringify(response);
+  expect(text).not.toContain('example.com');
+  expect(text).not.toContain('pass+word');
+});

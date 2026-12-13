@@ -19,7 +19,7 @@ import os from 'os';
 import path from 'path';
 
 import debug from 'debug';
-import { escapeRegExp, escapeWithQuotes } from '@isomorphic/stringUtils';
+import { escapeHTML, escapeHTMLAttribute, escapeRegExp, escapeWithQuotes } from '@isomorphic/stringUtils';
 import { urlMatches } from '@isomorphic/urlMatch';
 import { disposeAll } from '@isomorphic/disposable';
 import { eventsHelper } from '@utils/eventsHelper';
@@ -581,11 +581,37 @@ export class Context {
     for (const [secretName, secretValue] of Object.entries(this.config.secrets ?? {})) {
       if (!secretValue)
         continue;
-      text = text.replaceAll(secretValue, `<secret>${secretName}</secret>`);
+      for (const variant of secretVariants(secretValue))
+        text = text.replaceAll(variant, `<secret>${secretName}</secret>`);
     }
     if (this._redactUrlParamsRegex)
       text = text.replace(this._redactUrlParamsRegex, '$1<redacted>');
     return text;
+  }
+}
+
+// Secrets can reach tool output encoded by the page or by the server, so match
+// the common encodings as well as the raw value.
+function secretVariants(value: string): string[] {
+  const encoded = [
+    value,
+    encodeURIComponentSafe(value),
+    new URLSearchParams({ v: value }).toString().slice('v='.length),
+    // Text content as serialized by browsers (innerHTML) escapes & < >; escapeHTML covers & < only.
+    escapeHTML(value),
+    escapeHTMLAttribute(value),
+  ].filter(variant => !!variant) as string[];
+  // Tool results often JSON-encode page data, e.g. browser_evaluate returning innerHTML.
+  // JSON forms go first: escaping only adds characters, so they can contain the other forms.
+  return [...encoded.map(variant => JSON.stringify(variant).slice(1, -1)), ...encoded];
+}
+
+function encodeURIComponentSafe(value: string): string | undefined {
+  try {
+    return encodeURIComponent(value);
+  } catch {
+    // Lone surrogates cannot be percent-encoded.
+    return undefined;
   }
 }
 
