@@ -183,6 +183,21 @@ it('AU-012 should work with correct credentials and matching origin case insensi
   await context.close();
 });
 
+it('should match origin with explicit default port', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44693' } }, async ({ browser, server }) => {
+  // Send requests for a site on the default port 80 to the test server through a proxy.
+  server.setAuth('/empty.html', 'user', 'pass');
+  for (const origin of ['http://playwright-test.example', 'http://playwright-test.example:80']) {
+    const context = await browser.newContext({
+      proxy: { server: `localhost:${server.PORT}` },
+      httpCredentials: { username: 'user', password: 'pass', origin },
+    });
+    const page = await context.newPage();
+    const response = await page.goto('http://playwright-test.example/empty.html');
+    expect(response!.status(), origin).toBe(200);
+    await context.close();
+  }
+});
+
 it('AU-013 should fail with correct credentials and mismatching scheme', async ({ browser, server, failsOn401 }) => {
   server.setAuth('/empty.html', 'user', 'pass');
   const context = await browser.newContext({

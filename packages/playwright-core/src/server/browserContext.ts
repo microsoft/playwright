@@ -776,7 +776,7 @@ export function validateBrowserContextOptions(options: types.BrowserContextOptio
 
 export function findMatchingHttpCredentials(credentials: HttpCredentials[] | undefined, url: string): HttpCredentials | undefined {
   const origin = new URL(url).origin.toLowerCase();
-  return credentials?.find(c => !c.origin || c.origin.toLowerCase() === origin);
+  return credentials?.find(c => !c.origin || new URL(c.origin).origin.toLowerCase() === origin);
 }
 
 // Storage state files from the older versions encode arrays, objects, maps and sets
