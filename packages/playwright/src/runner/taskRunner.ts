@@ -19,7 +19,7 @@ import debug from 'debug';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { monotonicTime } from '@isomorphic/time';
 
-import { SigIntWatcher } from './sigIntWatcher';
+import { SignalWatcher } from './signalWatcher';
 import { serializeError } from '../util';
 
 import type { FullResult, TestError } from '../../types/testReporter';
@@ -52,7 +52,7 @@ export class TaskRunner<Context> {
   }
 
   async runDeferCleanup(context: Context, deadline: number, cancelPromise = new ManualPromise<void>()): Promise<{ status: FullResult['status'], cleanup: () => Promise<FullResult['status']> }> {
-    const sigintWatcher = new SigIntWatcher();
+    const signalWatcher = new SignalWatcher();
     const timeoutWatcher = new TimeoutWatcher(deadline);
     const teardownRunner = new TaskRunner<Context>(this._reporter, this._globalTimeoutForError);
     teardownRunner._isTearDown = true;
@@ -89,18 +89,18 @@ export class TaskRunner<Context> {
     await Promise.race([
       taskLoop(),
       cancelPromise,
-      sigintWatcher.promise(),
+      signalWatcher.promise(),
       timeoutWatcher.promise,
     ]);
 
-    sigintWatcher.disarm();
+    signalWatcher.disarm();
     timeoutWatcher.disarm();
 
     // Prevent subsequent tasks from running.
     this._interrupted = true;
 
     let status: FullResult['status'] = 'passed';
-    if (sigintWatcher.hadSignal() || cancelPromise?.isDone()) {
+    if (signalWatcher.hadSignal() || cancelPromise?.isDone()) {
       status = 'interrupted';
     } else if (timeoutWatcher.timedOut()) {
       this._reporter.onError?.({ message: colors.red(`Timed out waiting ${this._globalTimeoutForError / 1000}s for the ${currentTaskName} to run`) });

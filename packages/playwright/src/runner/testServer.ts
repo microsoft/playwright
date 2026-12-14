@@ -26,7 +26,7 @@ import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
 
 import { configLoader, ipc } from '../common';
 import ListReporter from '../reporters/list';
-import { SigIntWatcher } from './sigIntWatcher';
+import { SignalWatcher } from './signalWatcher';
 import { TestRunner, TestRunnerEvent } from './testRunner';
 import UIModeReporter from './uiModeReporter';
 import { loadReporter } from './loadUtils';
@@ -348,17 +348,17 @@ export async function runTestServer(configFile: string | undefined, configCLIOve
 async function innerRunTestServer(configLocation: ConfigLocation, configCLIOverrides: ipc.ConfigCLIOverrides, openUI: (testServer: TestServer, cancelPromise: ManualPromise<void>) => Promise<void>): Promise<reporterTypes.FullResult['status']> {
   const testServer = new TestServer(configLocation, configCLIOverrides);
   const cancelPromise = new ManualPromise<void>();
-  const sigintWatcher = new SigIntWatcher();
+  const signalWatcher = new SignalWatcher();
   process.stdin.on('close', () => gracefullyProcessExitDoNotHang(0));
-  void sigintWatcher.promise().then(() => cancelPromise.resolve());
+  void signalWatcher.promise().then(() => cancelPromise.resolve());
   try {
     await openUI(testServer, cancelPromise);
     await cancelPromise;
   } finally {
     await testServer.stop();
-    sigintWatcher.disarm();
+    signalWatcher.disarm();
   }
-  return sigintWatcher.hadSignal() ? 'interrupted' : 'passed';
+  return signalWatcher.hadSignal() ? 'interrupted' : 'passed';
 }
 
 type StdioPayload = {

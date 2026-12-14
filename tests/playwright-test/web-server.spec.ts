@@ -904,6 +904,38 @@ test('should forward stdout when set to "pipe" before server is ready', async ({
   expect(result.output).not.toContain('Timed out waiting 3000ms');
 });
 
+for (const signal of ['SIGTERM', 'SIGHUP'] as const) {
+  test(`should stop the web server when the runner receives ${signal}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44738' },
+  }, async ({ interactWithTestRunner }, { workerIndex }) => {
+    test.skip(process.platform === 'win32', 'POSIX signals are not supported on Windows');
+    const port = workerIndex * 2 + 10500;
+    const url = `http://localhost:${port}/hello`;
+    const testProcess = await interactWithTestRunner({
+      'playwright.config.ts': `
+        export default {
+          webServer: {
+            command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+            url: '${url}',
+          },
+        };
+      `,
+      'test.spec.ts': `
+        import { test } from '@playwright/test';
+        test('interrupted', async () => {
+          console.log('%%TEST-STARTED%%');
+          await new Promise(() => {});
+        });
+      `,
+    });
+    await testProcess.waitForOutput('%%TEST-STARTED%%');
+    testProcess.process.kill(signal);
+    const { exitCode } = await testProcess.exited;
+    await expect(fetch(url)).rejects.toThrow();
+    expect(exitCode).toBe(130);
+  });
+}
+
 test.describe('gracefulShutdown option', () => {
   test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
 
