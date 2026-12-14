@@ -311,6 +311,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-172` | `library/role-utils.spec.ts` | option and optgroup should use label attribute |
 | `AR-173` | `page/page-aria-snapshot.spec.ts` | should snapshot option and optgroup with label attribute |
 | `AR-174` | `page/page-aria-snapshot-ai.spec.ts` | should shorten links without changing their targets in ai mode |
+| `AR-175` | `page/to-match-aria-snapshot.spec.ts` | should match placeholder |
+| `AR-176` | `page/to-match-aria-snapshot.spec.ts` | should report unknown property |
 
 ### AT — Add script and style tags
 
