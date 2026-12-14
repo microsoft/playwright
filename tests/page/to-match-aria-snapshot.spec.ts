@@ -637,7 +637,7 @@ Call log:
   }
 });
 
-test('AR-130 should report error in YAML keys', async ({ page }) => {
+test('AR-130 should report error in YAML keys', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44767' } }, async ({ page }) => {
   await page.setContent(`<h1>title</h1>`);
 
   {
@@ -774,6 +774,13 @@ heading invalid
 Call log:
   - Expect "toMatchAriaSnapshot" with timeout 10000ms
 `);
+  }
+
+  {
+    await expect(expect(page).toMatchAriaSnapshot(`
+      - heading "title":
+        - /ulr: https://example.com
+    `)).rejects.toThrow('Unknown property "/ulr"');
   }
 });
 

@@ -737,7 +737,7 @@ it('AR-034 should not show unhidden children of aria-hidden elements', { annotat
   expect(await page.locator('body').ariaSnapshot()).toBe('');
 });
 
-it('AR-035 should snapshot placeholder when different from the name', async ({ page }) => {
+it('AR-035 should snapshot placeholder when different from the name', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44767' } }, async ({ page }) => {
   await page.setContent(`
     <input placeholder="Placeholder">
   `);
@@ -748,10 +748,13 @@ it('AR-035 should snapshot placeholder when different from the name', async ({ p
   await page.setContent(`
     <input placeholder="Placeholder" aria-label="Label">
   `);
-  expect(await page.locator('body').ariaSnapshot()).toContainYaml(`
+  await checkAndMatchSnapshot(page.locator('body'), `
     - textbox "Label":
       - /placeholder: Placeholder
   `);
+  const snapshot = await page.locator('body').ariaSnapshot();
+  await page.locator('input').evaluate(input => input.setAttribute('placeholder', 'Changed'));
+  await expect(page.locator('body')).not.toMatchAriaSnapshot(snapshot, { timeout: 1 });
 });
 
 it('AR-036 match values both against regex and string', async ({ page }) => {

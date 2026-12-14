@@ -428,6 +428,8 @@ function matchesNode(node: aria.AriaNode | string, template: aria.AriaTemplateNo
     return false;
   if (!matchesTextValue(node.props.url, template.props?.url))
     return false;
+  if (!matchesTextValue(node.props.placeholder, template.props?.placeholder))
+    return false;
 
   // Proceed based on the container mode.
   if (template.containerMode === 'contain')

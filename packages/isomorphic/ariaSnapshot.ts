@@ -224,6 +224,13 @@ export function parseAriaSnapshot(yaml: YamlLibrary, text: string, options: Pars
 
       // - /url: "about:blank"
       if (key.value.startsWith('/')) {
+        if (key.value !== '/url' && key.value !== '/placeholder') {
+          errors.push({
+            message: `Unknown property "${key.value}", expected "/url", "/placeholder" or "/children"`,
+            range: convertRange(key.range!),
+          });
+          continue;
+        }
         const valueIsString = value instanceof yaml.Scalar && typeof value.value === 'string';
         if (!valueIsString) {
           errors.push({
