@@ -40,7 +40,7 @@ export function configsFromIniFile(filePath: string): Map<string, Config> {
 function iniEntriesToConfig(entries: Record<string, any>): Config {
   const config: Record<string, any> = {};
   for (const [targetPath, rawValue] of Object.entries(entries)) {
-    const type = longhandTypes[targetPath];
+    const type = longhandTypes[targetPath] ?? longhandTypes[`${targetPath.substring(0, targetPath.lastIndexOf('.'))}.*`];
     const value = type ? coerceToType(rawValue, type) : coerceIniValue(rawValue);
     setNestedValue(config, targetPath, value);
   }
@@ -106,8 +106,10 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.isolated': 'boolean',
   'browser.userDataDir': 'string',
   'browser.cdpEndpoint': 'string',
+  'browser.cdpHeaders.*': 'string',
   'browser.cdpTimeout': 'number',
   'browser.remoteEndpoint': 'string',
+  'browser.remoteEndpoint.headers.*': 'string',
   'browser.initPage': 'string[]',
   'browser.initScript': 'string[]',
 
@@ -115,6 +117,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.launchOptions.channel': 'string',
   'browser.launchOptions.headless': 'boolean',
   'browser.launchOptions.executablePath': 'string',
+  'browser.launchOptions.env.*': 'string',
   'browser.launchOptions.chromiumSandbox': 'boolean',
   'browser.launchOptions.args': 'string[]',
   'browser.launchOptions.downloadsPath': 'string',
@@ -136,6 +139,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.contextOptions.colorScheme': 'string',
   'browser.contextOptions.contrast': 'string',
   'browser.contextOptions.deviceScaleFactor': 'number',
+  'browser.contextOptions.extraHTTPHeaders.*': 'string',
   'browser.contextOptions.forcedColors': 'string',
   'browser.contextOptions.hasTouch': 'boolean',
   'browser.contextOptions.ignoreHTTPSErrors': 'boolean',
@@ -165,6 +169,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'capabilities': 'string[]',
   'redactUrlParams': 'string[]',
   'saveSession': 'boolean',
+  'secrets.*': 'string',
   'saveVideo': 'size',
   'sharedBrowserContext': 'boolean',
   'outputDir': 'string',

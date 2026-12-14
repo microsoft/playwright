@@ -355,6 +355,34 @@ test.describe('merge order', () => {
     expect(config.browser.isolated).toBe(true);
   });
 
+  test('INI config preserves string map values', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44719' },
+  }, async ({}, testInfo) => {
+    const configFile = testInfo.outputPath('config.ini');
+    await fs.promises.writeFile(configFile, `
+      secrets.PIN = "0123"
+      secrets.ZERO = 0
+      secrets.ENABLED = false
+      browser.contextOptions.extraHTTPHeaders.X-Id = 42
+      browser.cdpHeaders.X-Token = "007"
+      browser.launchOptions.env.FOO = 1e3
+      browser.remoteEndpoint.headers.X-Remote = 42
+      timeouts.action = 12345
+      browser.contextOptions.javaScriptEnabled = false
+    `);
+    const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv);
+    expect(config).toMatchObject({
+      secrets: { PIN: '0123', ZERO: '0', ENABLED: 'false' },
+      browser: {
+        contextOptions: { extraHTTPHeaders: { 'X-Id': '42' }, javaScriptEnabled: false },
+        cdpHeaders: { 'X-Token': '007' },
+        launchOptions: { env: { FOO: '1e3' } },
+        remoteEndpoint: { headers: { 'X-Remote': '42' } },
+      },
+      timeouts: { action: 12345 },
+    });
+  });
+
   test('config file paths resolve against the config dir, cli and env paths against cwd', {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1836' },
   }, async ({}, testInfo) => {
