@@ -123,7 +123,7 @@ export namespace Protocol {
       timestamp: number;
     }
     /**
-     * Fired for each phase of Web Animation.
+     * Fired for each phase of Web Animation. When Site Isolation is enabled, only frame targets fire this event, each for the animations in its own frame.
      */
     export type trackingUpdatePayload = {
       timestamp: number;
@@ -185,7 +185,7 @@ export namespace Protocol {
       object: Runtime.RemoteObject;
     }
     /**
-     * Start tracking animations. This will produce a `trackingStart` event.
+     * Start tracking animations. This will produce a `trackingStart` event. When Site Isolation is enabled, a page target's tracking produces no `trackingUpdate` events, and each frame target tracks the animations in its own frame.
      */
     export type startTrackingParameters = {
     }
@@ -849,7 +849,7 @@ export namespace Protocol {
      */
     export type mediaQueryResultChangedPayload = void;
     /**
-     * Fired whenever a stylesheet is changed as a result of the client operation.
+     * Fired whenever a stylesheet is changed as a result of the client operation, or by the page through CSSOM. For page changes, it is fired once until the client reads the stylesheet's text or rules again.
      */
     export type styleSheetChangedPayload = {
       styleSheetId: StyleSheetId;
@@ -3069,7 +3069,7 @@ export namespace Protocol {
        */
       selectorString: string;
       /**
-       * Identifier of the frame which will be searched using the selector.  If not provided, the main frame will be used.
+       * Identifier of the frame which will be searched using the selector. If not provided, the main frame is used for a page target, or the target's own frame for a frame target. A frame target accepts only its own frame.
        */
       frameId?: string;
       /**
@@ -3347,6 +3347,13 @@ export namespace Protocol {
       nodeId: NodeId;
     }
     export type setInspectedNodeReturnValue = {
+    }
+    /**
+     * Makes $0 (see Command Line API for more details) evaluate to null, as it does for a node that the evaluating context cannot access, unless $0 was last set through another target that shares it.
+     */
+    export type clearInspectedNodeParameters = {
+    }
+    export type clearInspectedNodeReturnValue = {
     }
     /**
      * Controls whether any DOM commands work for nodes inside a UserAgent shadow tree.
@@ -9765,6 +9772,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     "DOM.markUndoableState": DOM.markUndoableStateParameters;
     "DOM.focus": DOM.focusParameters;
     "DOM.setInspectedNode": DOM.setInspectedNodeParameters;
+    "DOM.clearInspectedNode": DOM.clearInspectedNodeParameters;
     "DOM.setAllowEditingUserAgentShadowTrees": DOM.setAllowEditingUserAgentShadowTreesParameters;
     "DOM.getMediaStats": DOM.getMediaStatsParameters;
     "DOM.describeNode": DOM.describeNodeParameters;
@@ -10079,6 +10087,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     "DOM.markUndoableState": DOM.markUndoableStateReturnValue;
     "DOM.focus": DOM.focusReturnValue;
     "DOM.setInspectedNode": DOM.setInspectedNodeReturnValue;
+    "DOM.clearInspectedNode": DOM.clearInspectedNodeReturnValue;
     "DOM.setAllowEditingUserAgentShadowTrees": DOM.setAllowEditingUserAgentShadowTreesReturnValue;
     "DOM.getMediaStats": DOM.getMediaStatsReturnValue;
     "DOM.describeNode": DOM.describeNodeReturnValue;
