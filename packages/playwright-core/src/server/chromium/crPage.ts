@@ -296,12 +296,10 @@ export class CRPage implements PageDelegate {
     const { visualViewport, contentSize, cssContentSize } = await progress.race(this._mainFrameSession._client.send('Page.getLayoutMetrics'));
     if (!documentRect) {
       documentRect = {
-        x: visualViewport.pageX + viewportRect!.x,
-        y: visualViewport.pageY + viewportRect!.y,
-        ...helper.enclosingIntSize({
-          width: viewportRect!.width / visualViewport.scale,
-          height: viewportRect!.height / visualViewport.scale,
-        })
+        x: visualViewport.pageX + viewportRect!.x / visualViewport.scale,
+        y: visualViewport.pageY + viewportRect!.y / visualViewport.scale,
+        width: viewportRect!.width / visualViewport.scale,
+        height: viewportRect!.height / visualViewport.scale,
       };
     }
     // When taking screenshots with documentRect (based on the page content, not viewport),
