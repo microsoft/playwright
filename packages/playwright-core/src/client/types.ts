@@ -95,9 +95,10 @@ type LaunchOverrides = {
   env?: NodeJS.ProcessEnv;
   logger?: Logger;
   firefoxUserPrefs?: { [key: string]: string | number | boolean };
+  webkitSettings?: { [key: string]: string | number | boolean };
 } & TimeoutOptions;
 
-export type LaunchOptions = Omit<channels.BrowserTypeLaunchOptions, 'ignoreAllDefaultArgs' | 'ignoreDefaultArgs' | 'env' | 'firefoxUserPrefs'> & LaunchOverrides;
+export type LaunchOptions = Omit<channels.BrowserTypeLaunchOptions, 'ignoreAllDefaultArgs' | 'ignoreDefaultArgs' | 'env' | 'firefoxUserPrefs' | 'webkitSettings'> & LaunchOverrides;
 export type LaunchPersistentContextOptions = Omit<LaunchOptions & BrowserContextOptions, 'storageState'>;
 
 export type ConnectOptions = {

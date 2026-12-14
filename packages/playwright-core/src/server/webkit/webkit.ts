@@ -123,6 +123,16 @@ export class WebKit extends BrowserType {
       webkitArguments.push('--disable-accelerated-compositing');
     if (headless)
       webkitArguments.push('--headless');
+    const settings = options.webkitSettings;
+    if (settings !== undefined) {
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings))
+        throw new Error('webkitSettings must be an object');
+      for (const [name, value] of Object.entries(settings)) {
+        if (typeof value !== 'string' && typeof value !== 'boolean' && (typeof value !== 'number' || !Number.isFinite(value)))
+          throw new Error(`webkitSettings.${name} must be a string, boolean, or finite number`);
+      }
+      webkitArguments.push(`--webkit-settings=${JSON.stringify(settings)}`);
+    }
     if (isPersistent)
       webkitArguments.push(`--user-data-dir=${isWSL ? await translatePathToWSL(userDataDir) : userDataDir}`);
     else
