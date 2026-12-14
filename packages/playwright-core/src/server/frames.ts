@@ -423,6 +423,8 @@ export class FrameManager {
     // TODO: attribute sockets to frames.
     if (frame.parentFrame())
       return;
+    for (const ws of this._webSockets.values())
+      ws.closed();
     this._webSockets.clear();
   }
 
