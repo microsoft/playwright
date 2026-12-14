@@ -17,14 +17,16 @@
 
 import { browserTest as it, expect } from '../config/browserTest';
 
-it('LC-001 should affect accept-language header @smoke', async ({ browser, server }) => {
+it('LC-001 should affect accept-language header @smoke', async ({ browser, server, browserName, isMac, isFrozenWebkit }) => {
   const context = await browser.newContext({ locale: 'fr-CH' });
   const page = await context.newPage();
   const [request] = await Promise.all([
     server.waitForRequest('/empty.html'),
     page.goto(server.EMPTY_PAGE),
   ]);
-  expect((request.headers['accept-language'] as string).substr(0, 5)).toBe('fr-CH');
+  // WebKit on macOS reduces the language in the same way as Safari.
+  const expected = browserName === 'webkit' && isMac && !isFrozenWebkit ? 'fr-FR' : 'fr-CH';
+  expect((request.headers['accept-language'] as string).substr(0, 5)).toBe(expected);
   await context.close();
 });
 
@@ -167,7 +169,7 @@ it('LC-009 should not change default locale in another context', async ({ browse
 
 it('LC-010 should propagate locale to workers', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43484' },
-}, async ({ browser, browserName, server }) => {
+}, async ({ browser, browserName, server, isMac, isFrozenWebkit }) => {
   const context = await browser.newContext({ locale: 'ru-RU' });
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
@@ -189,7 +191,11 @@ it('LC-010 should propagate locale to workers', {
     expect(msg.text()).toBe('locale:ru-RU');
     expect(languages.text()).toBe('languages:ru-RU');
   }
-  expect(request.headers['accept-language']).toContain('ru-RU');
+  // WebKit on macOS reduces the language in the same way as Safari.
+  if (browserName === 'webkit' && isMac && !isFrozenWebkit)
+    expect(request.headers['accept-language']).toBe('ru');
+  else
+    expect(request.headers['accept-language']).toContain('ru-RU');
   await context.close();
 });
 
