@@ -22,7 +22,6 @@ export type TestGroup = {
   workerHash: string;
   requireFile: string;
   repeatEachIndex: number;
-  projectId: string;
   tests: test.TestCase[];
   locks: string[];
 };
@@ -59,7 +58,6 @@ export function createTestGroups(projectSuite: test.Suite, expectedParallelism: 
       workerHash: test._workerHash,
       requireFile: test._requireFile,
       repeatEachIndex: test.repeatEachIndex,
-      projectId: test._projectId,
       tests: [],
       locks: [],
     };

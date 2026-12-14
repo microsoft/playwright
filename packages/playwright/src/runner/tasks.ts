@@ -487,7 +487,15 @@ function createRunTestsTask(): Task<TestRun> {
         // Do not run a project when any of its dependencies has failed.
         if (deps.some(dep => !dep.ok))
           return { ok: false, env };
-        const { producedEnv, hasWorkerErrors } = await dispatcher!.runProject(project, testGroups, { env, ignoreMaxFailures: !!setups.length });
+        const { producedEnv, hasWorkerErrors } = await dispatcher!.run({
+          testGroups,
+          project,
+          env,
+          pauseAtEnd: !!testRun.options.pauseAtEnd && testRun.topLevelProjects.includes(project),
+          workerLimit: project.project.workers,
+          // Teardown projects keep running after maxFailures, so that cleanup is not skipped.
+          ignoreMaxFailures: !!setups.length,
+        });
         // If the worker broke, we have no way of knowing whether the project did its job.
         const ok = !hasWorkerErrors && projectSuite.allTests().every(test => test.ok());
         return { ok, env: { ...env, ...producedEnv } };
