@@ -521,6 +521,30 @@ test('TV-024 should have network requests', async ({ showTraceViewer }) => {
   await expect(traceViewer.networkRequests.filter({ hasText: '404GET404text' })).toHaveCSS('background-color', 'rgb(242, 222, 222)');
 });
 
+test('TV-140 should show CORS failure reasons', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44757' },
+}, async ({ runAndTrace, page, server, browserName }) => {
+  server.setRoute('/cors', (req, res) => res.end('blocked'));
+  const traceViewer = await runAndTrace(async () => {
+    await page.goto(server.EMPTY_PAGE);
+    const [request] = await Promise.all([
+      browserName === 'chromium' ? page.waitForEvent('requestfailed') : page.waitForRequest('**/cors'),
+      page.evaluate(url => fetch(url).catch(() => {}), server.CROSS_PROCESS_PREFIX + '/cors'),
+    ]);
+    if (browserName === 'chromium')
+      expect(request.failure()).toEqual({ errorText: 'net::ERR_FAILED' });
+  });
+  await traceViewer.showNetworkTab();
+  await traceViewer.networkRequests.getByText('cors', { exact: true }).click();
+  const headers = traceViewer.networkTab.getByRole('tabpanel', { name: 'Headers' });
+  if (browserName === 'chromium') {
+    await expect(headers.getByRole('row', { name: 'CORS Error MissingAllowOriginHeader', exact: true })).toBeVisible();
+    await expect(headers.getByRole('row', { name: 'Error net::ERR_FAILED', exact: true })).toBeVisible();
+  } else {
+    await expect(headers.getByRole('row', { name: /^CORS Error/ })).toHaveCount(0);
+  }
+});
+
 test('TV-025 should attribute network requests to service workers', async ({ runAndTrace, page, context, server, browserName }) => {
   test.skip(browserName !== 'chromium', 'Service worker requests are only reported in Chromium');
   const traceViewer = await runAndTrace(async () => {

@@ -553,6 +553,7 @@ export class CRNetworkManager {
       return;
     }
     request.request._setFailureText(event.errorText || event.blockedReason || '');
+    request.request._corsError = event.corsErrorStatus?.corsError;
     (this._page?.frameManager || this._serviceWorker)!.requestFailed(request.request, !!event.canceled);
   }
 
