@@ -611,6 +611,7 @@ function resolveClientCerticates(clientCertificates: ClientCertificates): Client
 }
 
 const kTracingStarted = Symbol('kTracingStarted');
+const closingRequestContexts = new WeakSet<APIRequestContextImpl>();
 
 function connectOptionsFromEnv() {
   const wsEndpoint = process.env.PW_TEST_CONNECT_WS_ENDPOINT;
@@ -723,7 +724,7 @@ class ArtifactsRecorder {
   _testInfo!: TestInfoImpl;
   _playwright: PlaywrightImpl;
   _artifactsDir: string;
-  private _startedCollectingArtifacts: symbol;
+  private _traceCollection = new Map<Tracing, Promise<void> | undefined>();
 
   private _screenshotRecorder: SnapshotRecorder;
   private _pageSnapshot: string | undefined;
@@ -732,7 +733,6 @@ class ArtifactsRecorder {
     this._playwright = playwright;
     this._artifactsDir = artifactsDir;
     const screenshotOptions = typeof screenshot === 'string' ? undefined : screenshot;
-    this._startedCollectingArtifacts = Symbol('startedCollectingArtifacts');
 
     this._screenshotRecorder = new SnapshotRecorder(this, normalizeScreenshotMode(screenshot), 'screenshot', 'image/png', '.png', async (page, path) => {
       await page._wrapApiCall(async () => {
@@ -748,8 +748,8 @@ class ArtifactsRecorder {
     this._screenshotRecorder.fixOrdinal();
 
     // Process existing contexts.
-    await Promise.all(this._playwright._allContexts().map(context => this.didCreateBrowserContext(context)));
-    const existingApiRequests = Array.from(this._playwright.request._contexts);
+    await Promise.all(this._playwright._allContexts().filter(context => !context.isClosed()).map(context => this.didCreateBrowserContext(context)));
+    const existingApiRequests = Array.from(this._playwright.request._contexts).filter(context => !closingRequestContexts.has(context));
     await Promise.all(existingApiRequests.map(c => this.didCreateRequestContext(c)));
   }
 
@@ -792,6 +792,7 @@ class ArtifactsRecorder {
   }
 
   async willCloseRequestContext(context: APIRequestContextImpl) {
+    closingRequestContexts.add(context);
     await this._stopTracing(context, context.tracing);
   }
 
@@ -851,6 +852,7 @@ class ArtifactsRecorder {
         } else {
           await tracing.startChunk({ title, name });
         }
+        this._traceCollection.set(tracing, undefined);
       } else {
         if ((tracing as any)[kTracingStarted]) {
           (tracing as any)[kTracingStarted] = false;
@@ -861,13 +863,18 @@ class ArtifactsRecorder {
   }
 
   private async _stopTracing(channelOwner: ChannelOwner, tracing: Tracing) {
-    await channelOwner._wrapApiCall(async () => {
-      if ((tracing as any)[this._startedCollectingArtifacts])
-        return;
-      (tracing as any)[this._startedCollectingArtifacts] = true;
-      if (this._testInfo._tracing.traceOptions() && (tracing as any)[kTracingStarted])
-        await tracing.stopChunk({ path: this._testInfo._tracing.maybeGenerateNextTraceRecordingPath() });
-    }, { internal: true });
+    if (!this._traceCollection.has(tracing))
+      return;
+    // Fixture teardown may have timed out while this collection was still in progress.
+    let collection = this._traceCollection.get(tracing);
+    if (!collection) {
+      collection = channelOwner._wrapApiCall(async () => {
+        if (this._testInfo._tracing.traceOptions() && (tracing as any)[kTracingStarted])
+          await tracing.stopChunk({ path: this._testInfo._tracing.maybeGenerateNextTraceRecordingPath() });
+      }, { internal: true });
+      this._traceCollection.set(tracing, collection);
+    }
+    await collection;
   }
 }
 

@@ -1448,6 +1448,36 @@ test('should record trace after fixture teardown timeout', {
   expect(trace.model.events).toContainEqual(expect.objectContaining({ type: 'console', text: 'from the page' }));
 });
 
+test('should run afterAll after trace collection times out', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44716' },
+}, async ({ runInlineTest }, testInfo) => {
+  const result = await runInlineTest({
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+
+      test.afterAll(() => console.log('%%afterAll ran'));
+
+      test('fails', async ({ page, context }) => {
+        await page.evaluate(() => console.log('from the page'));
+        const stopChunk = context.tracing.stopChunk.bind(context.tracing);
+        context.tracing.stopChunk = async options => {
+          await new Promise(f => setTimeout(f, 4000));
+          await stopChunk(options);
+        };
+        await page.locator('#never').click();
+      });
+    `,
+  }, { trace: 'retain-on-failure', timeout: 3000, workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(1);
+  expect(result.output).toContain('Tearing down "context" exceeded the test timeout');
+  expect(result.outputLines).toContain('afterAll ran');
+  expect(result.output).not.toContain('Target page, context or browser has been closed');
+  expect(result.output).not.toContain('Tracing is already stopping');
+  const trace = await parseTrace(testInfo.outputPath('test-results', 'a-fails', 'trace.zip'));
+  expect(trace.model.events).toContainEqual(expect.objectContaining({ type: 'console', text: 'from the page' }));
+});
+
 test('should record trace snapshot for more obscure commands', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.spec.ts': `
