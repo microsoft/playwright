@@ -28,6 +28,7 @@ const MAPPING = {
   },
   'yaml': { default: 'yaml' },
   'json5': { default: 'json5' },
+  'source-map': { named: { SourceMapConsumer: 'SourceMapConsumer' } },
   'source-map-support': { default: 'sourceMapSupport' },
   'enquirer': { default: 'enquirer' },
   'chokidar': { default: 'chokidar' },

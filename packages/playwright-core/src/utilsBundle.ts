@@ -68,6 +68,8 @@ export const yaml = yamlLibrary;
 import json5Library from 'json5';
 export const json5 = json5Library;
 
+export { SourceMapConsumer } from 'source-map';
+
 import sourceMapSupportLibrary from 'source-map-support';
 export const sourceMapSupport = sourceMapSupportLibrary;
 

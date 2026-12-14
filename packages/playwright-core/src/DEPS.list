@@ -44,6 +44,7 @@ node_modules/progress
 node_modules/retry
 node_modules/signal-exit
 node_modules/socks-proxy-agent
+node_modules/source-map
 node_modules/source-map-support
 node_modules/stoppable
 node_modules/ws

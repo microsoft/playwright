@@ -682,30 +682,6 @@ steps.push(new EsbuildStep({
   alias: {
     'raw-body': filePath('utils/build/raw-body.ts'),
   },
-  plugins: [{
-    name: 'limit-source-map-cache',
-    setup(build) {
-      build.onLoad({ filter: /[/\\]source-map-support[/\\]source-map-support\.js$/ }, async args => {
-        const contents = await fs.promises.readFile(args.path, 'utf8');
-        const lookup = 'var sourceMap = sourceMapCache[position.source];';
-        if (!contents.includes(lookup))
-          throw new Error('Cannot limit source-map-support cache: source lookup has changed');
-        // wrapCallSite() bypasses prepareStackTrace(), including its cache-clearing option.
-        return {
-          contents: contents.replace(lookup, `${lookup}
-  delete sourceMapCache[position.source];
-  sourceMapCache[position.source] = sourceMap;
-  if (!sourceMap) {
-    var cachedSources = Object.keys(sourceMapCache);
-    for (var i = 0; i < cachedSources.length - 64; ++i)
-      delete sourceMapCache[cachedSources[i]];
-  }
-`),
-          resolveDir: path.dirname(args.path),
-        };
-      });
-    },
-  }],
 }, [filePath('packages/playwright-core/src/utilsBundle.ts'), filePath('utils/build/raw-body.ts')]));
 
 // Build playwright-core as a single bundle.

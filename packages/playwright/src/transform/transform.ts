@@ -19,6 +19,7 @@ import Module from 'module';
 import path from 'path';
 import url from 'url';
 import crypto from 'crypto';
+import { SourceMapConsumer } from 'source-map';
 import sourceMapSupport from 'source-map-support';
 import { loadTsConfig } from './tsconfig-loader';
 import { libPath, packageJSON } from '../package';
@@ -32,6 +33,7 @@ import type { BabelPlugin, BabelTransformFunction, JsxOptions } from './babelBun
 import type { Location } from '../../types/testReporter';
 import type { LoadedTsConfig } from './tsconfig-loader';
 import type { Matcher } from '../util';
+import type { RawSourceMap } from 'source-map';
 
 
 const version = packageJSON.version;
@@ -401,16 +403,47 @@ export function wrapFunctionWithLocation<A extends any[], R>(func: (location: Lo
   };
 }
 
-function nodeCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
-  const frame = sourceMapSupport.wrapCallSite(stackFrames[1] as any) as NodeJS.CallSite;
-  const fileName = frame.getFileName();
+type CallerSourceMap = { url?: string, consumer?: SourceMapConsumer };
+// Declarations come file by file, so a few parsed source maps are sufficient.
+// The cache of source-map-support has no limit: it would keep one per test file.
+const callerSourceMaps = new Map<string, CallerSourceMap>();
+const kMaxCallerSourceMaps = 8;
+
+function callerSourceMap(source: string): CallerSourceMap {
+  let sourceMap = callerSourceMaps.get(source);
+  if (sourceMap) {
+    callerSourceMaps.delete(source);
+  } else {
+    const urlAndMap = sourceMapSupport.retrieveSourceMap(source);
+    sourceMap = urlAndMap ? { url: urlAndMap.url, consumer: new SourceMapConsumer(urlAndMap.map as RawSourceMap) } : {};
+    if (callerSourceMaps.size >= kMaxCallerSourceMaps)
+      callerSourceMaps.delete(callerSourceMaps.keys().next().value!);
+  }
+  callerSourceMaps.set(source, sourceMap);
+  return sourceMap;
+}
+
+function toPath(fileName: string) {
   // Node error stacks for modules use file:// urls instead of paths.
-  const file = (fileName && fileName.startsWith('file://')) ? url.fileURLToPath(fileName) : fileName;
-  return {
-    file,
-    line: frame.getLineNumber(),
-    column: frame.getColumnNumber(),
-  };
+  return fileName.startsWith('file://') ? url.fileURLToPath(fileName) : fileName;
+}
+
+// |column| is 0-based, like in source maps.
+function mapCallerPosition(source: string | null | undefined, line: number, column: number) {
+  if (!source)
+    return { file: source, line, column };
+  const sourceMap = callerSourceMap(source);
+  const original = sourceMap.consumer?.originalPositionFor({ line, column });
+  if (!original?.source)
+    return { file: toPath(source), line, column };
+  const file = sourceMap.url ? path.resolve(path.dirname(toPath(sourceMap.url)), original.source) : original.source;
+  return { file, line: original.line, column: original.column };
+}
+
+function nodeCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
+  const frame = stackFrames[1];
+  const position = mapCallerPosition(frame.getFileName(), frame.getLineNumber()!, frame.getColumnNumber()! - 1);
+  return { ...position, column: position.column + 1 };
 }
 
 declare const Bun: { version: string, semver: { order(a: string, b: string): number } };
@@ -420,12 +453,8 @@ const bunHasZeroBasedColumns = 'Bun' in globalThis && Bun.semver.order(Bun.versi
 function bunCallerLocation(error: Error, stackFrames: NodeJS.CallSite[]) {
   const frame = stackFrames[1];
   // Bun's CallSite.getColumnNumber() is 0-based, and Bun does not apply source maps of .js files.
-  const position = sourceMapSupport.mapSourcePosition({ source: frame.getFileName()!, line: frame.getLineNumber()!, column: frame.getColumnNumber()! });
-  return {
-    file: position.source,
-    line: position.line,
-    column: position.column + 1,
-  };
+  const position = mapCallerPosition(frame.getFileName(), frame.getLineNumber()!, frame.getColumnNumber()!);
+  return { ...position, column: position.column + 1 };
 }
 
 function isRelativeSpecifier(specifier: string) {

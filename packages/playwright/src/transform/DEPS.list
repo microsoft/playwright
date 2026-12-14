@@ -6,6 +6,7 @@
 @utils/**
 
 node_modules/json5
+node_modules/source-map
 node_modules/source-map-support
 
 [babelBundle.ts]

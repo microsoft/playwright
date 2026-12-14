@@ -1527,3 +1527,48 @@ test('preflight should survive faulty ESM loader ahead of playwright', {
   expect(result.output).toContain('Failed to load preflight');
   expect(result.output).toContain('what the heck is preflight');
 });
+
+test('should report declaration locations when many files declare tests in turn', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44574' } }, async ({ runInlineTest }) => {
+  const files: { [key: string]: string } = {
+    'playwright.config.ts': `
+      export default { reporter: './reporter.ts' };
+    `,
+    'reporter.ts': `
+      import path from 'path';
+      export default class {
+        onBegin(config, suite) {
+          for (const test of suite.allTests())
+            console.log('%% ' + test.title + ' ' + path.basename(test.location.file) + ':' + test.location.line + ':' + test.location.column);
+        }
+      }
+    `,
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      ${Array.from({ length: 20 }, (_, i) => `import { declare${i} } from './helper${i}';`).join('\n      ')}
+      type Removed = { value: string };
+      for (const round of [1, 2]) {
+        test('spec ' + round, () => {});
+        ${Array.from({ length: 20 }, (_, i) => `declare${i}(round);`).join('\n        ')}
+      }
+    `,
+  };
+  for (let i = 0; i < 20; ++i) {
+    files[`helper${i}.ts`] = `
+      import { test } from '@playwright/test';
+      type Removed = { value: string };
+
+      export function declare${i}(round: number) {
+        test('helper ${i} ' + round, () => {});
+      }
+    `;
+  }
+  const result = await runInlineTest(files, { list: true });
+  expect(result.exitCode).toBe(0);
+  const expected: string[] = [];
+  for (const round of [1, 2]) {
+    expected.push(`spec ${round} a.spec.ts:25:9`);
+    for (let i = 0; i < 20; ++i)
+      expected.push(`helper ${i} ${round} helper${i}.ts:6:9`);
+  }
+  expect(result.outputLines).toEqual(expected);
+});
