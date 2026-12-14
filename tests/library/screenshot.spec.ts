@@ -39,9 +39,7 @@ browserTest.describe('page screenshot', () => {
     await Promise.all(pages.map(page => page.close()));
   });
 
-  browserTest('SS-069 should work with a mobile viewport', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44712' },
-  }, async ({ browser, server, browserName }) => {
+  browserTest('SS-069 should work with a mobile viewport', async ({ browser, server, browserName }) => {
     browserTest.skip(browserName === 'firefox');
 
     const context = await browser.newContext({ viewport: { width: 320, height: 480 }, isMobile: true });
@@ -49,13 +47,21 @@ browserTest.describe('page screenshot', () => {
     await page.goto(server.PREFIX + '/overflow.html');
     const screenshot = await page.screenshot();
     expect(screenshot).toMatchSnapshot('screenshot-mobile.png');
-    await page.setViewportSize({ width: 390, height: 844 });
+    await context.close();
+  });
+
+  browserTest('SS-099 should preserve screenshot dimensions with a zoomed mobile viewport', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44712' },
+  }, async ({ contextFactory, browserName }) => {
+    browserTest.skip(browserName === 'firefox');
+
+    const context = await contextFactory({ viewport: { width: 390, height: 844 }, isMobile: true });
+    const page = await context.newPage();
     await page.setContent('<meta name="viewport" content="width=device-width"><style>body { margin: 0 }</style><div style="width: 402px; height: 2000px"></div>');
     if (browserName === 'chromium')
       await page.waitForFunction(() => window.visualViewport.scale < 1);
     const decoded = PNG.sync.read(await page.screenshot());
     expect({ width: decoded.width, height: decoded.height }).toEqual(page.viewportSize());
-    await context.close();
   });
 
   browserTest('SS-070 should work with a mobile viewport and clip', {
