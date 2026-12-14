@@ -3075,9 +3075,9 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       });
     });
 
-    test('tests should filter by fileName:line/column', async ({ runInlineTest, showReport, page }) => {
+    test('tests should filter by fileName:line/column', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44751' } }, async ({ runInlineTest, showReport, page }) => {
       const result = await runInlineTest({
-        'a.test.js': `
+        'NavigationToWeb.test.js': `
           const { test, expect } = require('@playwright/test');
           test('test1', async ({}) => { expect(1).toBe(1); });
               test('test2', async ({}) => { expect(1).toBe(2); });
@@ -3092,25 +3092,29 @@ for (const useIntermediateMergeReport of [true, false] as const) {
 
       const searchInput = page.getByLabel('Search tests');
 
-      await searchInput.fill('a.test.js:3:11');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeVisible();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeHidden();
+      await searchInput.fill('NavigationToWeb.test.js:3:11');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
 
-      await searchInput.fill('a.test.js:3');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeVisible();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeHidden();
+      await searchInput.fill('NavigationToWeb.test.js:3');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
 
-      await searchInput.fill('!a.test.js:3');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeHidden();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeVisible();
+      await searchInput.fill('navigationtoweb.test.js:3');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
 
-      await searchInput.fill('a.test.js:4:15');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeHidden();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeVisible();
+      await searchInput.fill('!navigationtoweb.test.js:3');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeHidden();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeVisible();
 
-      await searchInput.fill('!a.test.js:4:15');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeVisible();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeHidden();
+      await searchInput.fill('navigationtoweb.test.js:4:15');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeHidden();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeVisible();
+
+      await searchInput.fill('!NavigationToWeb.test.js:4:15');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
     });
 
     test('should properly display beforeEach with and without title', async ({ runInlineTest, showReport, page }) => {
