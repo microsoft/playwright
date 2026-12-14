@@ -53,7 +53,7 @@ export async function toHaveURLWithPredicate(
             !this.isNot === urlMatches(baseURL, lastCheckedURLString, expected)
           );
         },
-        { timeout, signal: options?.signal },
+        { timeout, signal: options?.signal, waitUntil: 'commit' },
     );
 
     return { name: matcherName, pass: !this.isNot, message: () => '' };

@@ -1,3 +1,3 @@
 REMOTE_URL="https://github.com/WebKit/WebKit.git"
 BASE_BRANCH="main"
-BASE_REVISION="aa697ddd0312b191de5fb13b580f19159d39c26f"
+BASE_REVISION="ce8f317d9f04e83254f00bee9821ac1a8d53f749"

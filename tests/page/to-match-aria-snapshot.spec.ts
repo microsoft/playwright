@@ -1038,3 +1038,28 @@ test('AR-142 invalid attribute', { annotation: { type: 'issue', description: 'ht
     - textbox "Zip" [invalid]
   `);
 });
+
+test('AR-175 should match placeholder', async ({ page }) => {
+  await page.setContent(`<input aria-label="Email" placeholder="you@example.com">`);
+  await expect(page).toMatchAriaSnapshot(`
+    - textbox "Email":
+      - /placeholder: you@example.com
+  `);
+  await expect(page).toMatchAriaSnapshot(`
+    - textbox "Email":
+      - /placeholder: /you@.*/
+  `);
+  await expect(page).not.toMatchAriaSnapshot(`
+    - textbox "Email":
+      - /placeholder: wrong
+  `, { timeout: 1000 });
+});
+
+test('AR-176 should report unknown property', async ({ page }) => {
+  await page.setContent(`<a href="https://example.com">Link</a>`);
+  const error = await expect(page).toMatchAriaSnapshot(`
+    - link "Link":
+      - /ulr: https://example.com
+  `).catch(e => e);
+  expect(stripAnsi(error.message)).toContain(`Error: Unknown property "/ulr", expected "/url", "/placeholder" or "/children"`);
+});

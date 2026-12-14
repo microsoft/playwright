@@ -156,8 +156,8 @@ export class RawMouseImpl implements input.RawMouse {
     if (this._page?.browserContext._options.isMobile)
       throw new Error('Mouse wheel is not supported in mobile WebKit');
     await progress.race(this._session!.send('Page.updateScrollingState'));
-    // Wheel events hit the compositor first, so wait one frame for it to be synced.
-    await this._page!.mainFrame().evaluateExpression(progress, `new Promise(requestAnimationFrame)`, { world: 'utility' });
+    // Wheel events hit the compositor first, so wait two frames for it to be synced.
+    await this._page!.mainFrame().evaluateExpression(progress, `new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)))`, { world: 'utility' });
     await progress.race(this._pageProxySession.send('Input.dispatchWheelEvent', {
       x,
       y,

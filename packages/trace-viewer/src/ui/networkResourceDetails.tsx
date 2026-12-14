@@ -171,6 +171,7 @@ const HeadersTab: React.FunctionComponent<{
       'URL': resource.request.url,
       'Method': resource.request.method,
       'Status Code': resource.response.status === -1 ? 'canceled' : resource.response.status > 0 && <span className={statusClass(resource.response.status)}> {resource.response.status} {resource.response.statusText}</span>,
+      'Error': resource.response._failureText ?? null,
       'Start': msToString(startTimeOffset),
       'Duration': msToString(resource.time),
     }).map(([name, value]) => ({ name, value })),

@@ -33,6 +33,7 @@ let lastWorkerIndex = 0;
 type WorkerHostOptions = {
   parallelIndex: number;
   config: ipc.SerializedConfig;
+  projectId: string;
   extraEnv: Record<string, string | undefined>;
   outputDir: string;
   pauseOnError: boolean;
@@ -61,7 +62,7 @@ export class WorkerHost extends ProcessHost {
       workerIndex: this.workerIndex,
       parallelIndex: options.parallelIndex,
       repeatEachIndex: testGroup.repeatEachIndex,
-      projectId: testGroup.projectId,
+      projectId: options.projectId,
       config: options.config,
       artifactsDir: path.join(options.outputDir, artifactsFolderName(workerIndex)),
       pauseOnError: options.pauseOnError,
@@ -100,10 +101,6 @@ export class WorkerHost extends ProcessHost {
 
   hash() {
     return this._hash;
-  }
-
-  projectId() {
-    return this._params.projectId;
   }
 
   didFail() {
