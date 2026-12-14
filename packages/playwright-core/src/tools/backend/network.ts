@@ -24,6 +24,8 @@ import { truncateDataUrl } from '@isomorphic/stringUtils';
 
 import { defineTool, defineTabTool } from './tool';
 
+import { kMaxWebSocketPayloadBytes } from './tab';
+
 import type { WebSocketEntry } from './tab';
 import type { Response as ToolResponse } from './response';
 import type * as playwright from '../../..';
@@ -100,8 +102,7 @@ const request = defineTabTool({
         response.addError(`Part "${params.part}" is not available for WebSocket connections.`);
         return;
       }
-      const hasNetworkCapability = !!tab.context.config.skillMode || !!tab.context.config.capabilities?.includes('network');
-      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode, hasNetworkCapability), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
+      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode, tab.recordsWebSocketFrames()), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
       return;
     }
     if (params.part) {
@@ -138,27 +139,22 @@ const websocketFrames = defineTabTool({
       response.addError(`Request #${params.index} is not a WebSocket connection.`);
       return;
     }
-    if (params.frame !== undefined) {
-      const frame = entry.frames.find(f => f.number === params.frame);
-      if (!frame) {
-        response.addError(`Frame #${params.frame} not found for WebSocket #${params.index}.`);
-        return;
-      }
-      if (frame.payload === undefined) {
-        response.addError(`Frame #${params.frame} payload was not stored because it exceeds the 10 MB limit.`);
-        return;
-      }
-      if (typeof frame.payload === 'string') {
-        await response.addResult('WebSocket frame', frame.payload, { prefix: 'websocket-frame', ext: 'txt', suggestedFilename: params.filename });
-        return;
-      }
-      if (params.filename)
-        await response.addResult('WebSocket frame', frame.payload, { prefix: 'websocket-frame', ext: 'bin', suggestedFilename: params.filename });
-      else
-        await response.addResult('WebSocket frame', frame.payload.toString('base64'), { prefix: 'websocket-frame', ext: 'txt' });
+    if (params.frame === undefined) {
+      await response.addResult('WebSocket frames', renderWebSocketFrames(entry), { prefix: 'websocket-frames', ext: 'log', suggestedFilename: params.filename });
       return;
     }
-    await renderWebSocketFrames(entry, response, params.filename);
+    const frame = entry.frames.find(f => f.number === params.frame);
+    if (!frame) {
+      response.addError(`Frame #${params.frame} not found for WebSocket #${params.index}.`);
+      return;
+    }
+    if (frame.payload === undefined) {
+      response.addError(`Frame #${params.frame} payload was not stored because it exceeds the ${kMaxWebSocketPayloadBytes / 1024 / 1024} MB limit.`);
+      return;
+    }
+    // Without a file name, print a binary payload as base64.
+    const payload = typeof frame.payload === 'string' || params.filename ? frame.payload : frame.payload.toString('base64');
+    await response.addResult('WebSocket frame', payload, { prefix: 'websocket-frame', ext: typeof payload === 'string' ? 'txt' : 'bin', suggestedFilename: params.filename });
   },
 });
 
@@ -209,15 +205,10 @@ function webSocketStatus(entry: WebSocketEntry): string {
 }
 
 function renderWebSocketLine(entry: WebSocketEntry): string {
-  let line = `[WS] ${truncateDataUrl(entry.url)} => ${webSocketStatus(entry)}`;
-  if (entry.sentCount || entry.receivedCount)
-    line += ` (${entry.sentCount} sent, ${entry.receivedCount} received)`;
-  return line;
+  return `[WS] ${truncateDataUrl(entry.url)} => ${webSocketStatus(entry)} (${entry.sentCount} sent, ${entry.receivedCount} received)`;
 }
 
-const kMaxWebSocketFramePreviewChars = 200;
-
-function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean, hasNetworkCapability: boolean): string {
+function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean, withFramesHint: boolean): string {
   const lines: string[] = [];
   lines.push(`#${entry.index} [WS] ${truncateDataUrl(entry.url)}`);
   lines.push('');
@@ -226,7 +217,7 @@ function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean, hasNe
   lines.push('    type:      websocket');
   lines.push(`    sent:      ${entry.sentCount}`);
   lines.push(`    received:  ${entry.receivedCount}`);
-  if (hasNetworkCapability && (entry.sentCount || entry.receivedCount)) {
+  if (withFramesHint) {
     const hint = skillMode
       ? `Run \`websocket-frames ${entry.index}\` to read the WebSocket frames.`
       : `Call browser_websocket_frames with index=${entry.index} to read the WebSocket frames.`;
@@ -235,46 +226,50 @@ function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean, hasNe
   return lines.join('\n');
 }
 
+const kMaxWebSocketFramePreviewChars = 200;
+
+function previewTextPayload(text: string): string {
+  if (text.length <= kMaxWebSocketFramePreviewChars)
+    return escapeControlCharacters(text);
+  let end = kMaxWebSocketFramePreviewChars;
+  // Do not cut a surrogate pair.
+  const lastCode = text.charCodeAt(end - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff)
+    --end;
+  return escapeControlCharacters(text.substring(0, end)) + '...';
+}
+
 function escapeControlCharacters(text: string): string {
-  return text.replace(/[\x00-\x1f\x7f]/g, ch => {
+  return text.replace(/[\x00-\x1f\x7f\u2028\u2029]/g, ch => {
     if (ch === '\n')
       return '\\n';
     if (ch === '\r')
       return '\\r';
     if (ch === '\t')
       return '\\t';
-    return `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`;
+    const code = ch.charCodeAt(0);
+    return code < 0x100 ? '\\x' + code.toString(16).padStart(2, '0') : '\\u' + code.toString(16);
   });
 }
 
-function previewTextPayload(text: string): string {
-  const codePoints = Array.from(text);
-  const truncated = codePoints.length > kMaxWebSocketFramePreviewChars;
-  const slice = truncated ? codePoints.slice(0, kMaxWebSocketFramePreviewChars).join('') : text;
-  return `${escapeControlCharacters(slice)}${truncated ? '...' : ''}`;
-}
-
-async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
-  if (!entry.frames.length) {
-    await response.addResult('WebSocket frames', 'No frames captured.', { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
-    return;
-  }
+function renderWebSocketFrames(entry: WebSocketEntry): string {
+  if (!entry.frames.length)
+    return 'No frames captured.';
   const lines: string[] = [];
-  if (entry.droppedFrames > 0)
-    lines.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped (showing latest ${entry.frames.length}).`, '');
+  const droppedCount = entry.sentCount + entry.receivedCount - entry.frames.length;
+  if (droppedCount > 0)
+    lines.push(`Note: ${droppedCount} older frame${droppedCount === 1 ? '' : 's'} dropped (showing latest ${entry.frames.length}).`, '');
   for (const frame of entry.frames) {
-    const relativeTime = Math.max(0, frame.wallTime - entry.wallTime);
-    const direction = frame.direction === 'sent' ? 'SENT' : 'RECEIVED';
     let summary: string;
     if (frame.payload === undefined)
       summary = `${frame.size}B <payload omitted>`;
     else if (typeof frame.payload === 'string')
-      summary = frame.payload.length ? `${frame.size}B ${previewTextPayload(frame.payload)}` : '0B';
+      summary = frame.payload ? `${frame.size}B ${previewTextPayload(frame.payload)}` : '0B';
     else
       summary = `<binary ${frame.size} bytes>`;
-    lines.push(`#${frame.number} [+${relativeTime}ms] [${direction}] ${summary}`);
+    lines.push(`#${frame.number} [+${frame.wallTime - entry.wallTime}ms] [${frame.direction.toUpperCase()}] ${summary}`);
   }
-  await response.addResult('WebSocket frames', lines.join('\n'), { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
+  return lines.join('\n');
 }
 
 function renderRequestDetails(index: number, request: playwright.Request, skillMode: boolean): string {

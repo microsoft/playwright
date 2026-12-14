@@ -189,6 +189,8 @@ playwright-cli console
 playwright-cli console warning
 playwright-cli requests
 playwright-cli request 5
+playwright-cli websocket-frames 7
+playwright-cli websocket-frame 7 3
 playwright-cli run-code "async page => await page.context().grantPermissions(['geolocation'])"
 playwright-cli run-code --filename=script.js
 playwright-cli tracing-start

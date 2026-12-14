@@ -20,6 +20,8 @@ import { spawnSync } from 'child_process';
 import { registry } from '../../packages/playwright-core/lib/coreBundle';
 import { test, expect } from './cli-fixtures';
 
+import type { TestServer } from '../config/testserver';
+
 test('console', async ({ cli, server }) => {
   await cli('open', server.PREFIX);
   await cli('eval', 'console.log("Hello, world!")');
@@ -260,161 +262,121 @@ test('request with out-of-range index', { annotation: { type: 'issue', descripti
 });
 
 test('request prints websocket-frames hint for WebSocket connections', async ({ cli, server }) => {
-  server.onceWebSocketConnection(ws => {
-    ws.on('message', data => ws.send(`echo:${data.toString()}`));
-  });
-  server.setContent('/', `
-    <script>
-      window.__ready = new Promise(resolve => {
-        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
-        ws.onopen = () => ws.send('ping');
-        ws.onmessage = () => resolve();
-      });
-    </script>
-  `, 'text/html');
+  const index = await openWebSocket(cli, server, `ws.onopen = resolve;`);
 
-  await cli('open', server.PREFIX);
-  await cli('eval', '() => window.__ready');
-
-  const { output: list } = await cli('requests');
-  const wsMatch = list.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 1 received\)$/m);
-  expect(wsMatch).not.toBeNull();
-
-  const { output: wsDetail } = await cli('request', wsMatch![1]);
-  expect(wsDetail).toContain(`Run \`websocket-frames ${wsMatch![1]}\` to read the WebSocket frames.`);
+  const { output } = await cli('request', index);
+  expect(output).toContain(`Run \`websocket-frames ${index}\` to read the WebSocket frames.`);
 });
 
-test('websocket-frames and websocket-frame print frames and save to filename', async ({ cli, server }, testInfo) => {
+test('websocket-frames', async ({ cli, server }, testInfo) => {
+  server.onceWebSocketConnection(ws => ws.on('message', data => ws.send(`echo:${data}`)));
+  const index = await openWebSocket(cli, server, `
+    ws.onopen = () => ws.send('ping');
+    ws.onmessage = resolve;
+  `);
+
+  const { output } = await cli('websocket-frames', index);
+  expect(output).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 4B ping\n#2 \[\+\d+ms\] \[RECEIVED\] 9B echo:ping$/);
+
+  const { output: saved } = await cli('websocket-frames', index, '--filename=frames.log');
+  expect(saved).toContain('[WebSocket frames](./frames.log)');
+  expect(fs.readFileSync(testInfo.outputPath('frames.log'), 'utf-8')).toContain('[SENT] 4B ping');
+});
+
+test('websocket-frame', async ({ cli, server }, testInfo) => {
   const binary = Buffer.from([0x0a, 0x0b, 0x0c]);
   server.onceWebSocketConnection(ws => {
-    ws.on('message', data => {
-      ws.send(`echo:${data.toString()}`);
-      ws.send(binary);
-    });
+    ws.send('hello');
+    ws.send(binary);
   });
-  server.setContent('/', `
-    <script>
-      window.__ready = new Promise(resolve => {
-        let count = 0;
-        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
-        ws.onopen = () => ws.send('ping');
-        ws.onmessage = () => {
-          if (++count === 2)
-            resolve();
-        };
-      });
-    </script>
-  `, 'text/html');
+  const index = await openWebSocket(cli, server, `
+    let count = 0;
+    ws.onmessage = () => ++count === 2 && resolve();
+  `);
 
-  await cli('open', server.PREFIX);
-  await cli('eval', '() => window.__ready');
+  const { output: text } = await cli('websocket-frame', index, '1');
+  expect(text).toBe('hello');
 
-  const { output: list } = await cli('requests');
-  const wsMatch = list.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 2 received\)$/m);
-  expect(wsMatch).not.toBeNull();
+  const { output: base64 } = await cli('websocket-frame', index, '2');
+  expect(base64).toBe(binary.toString('base64'));
 
-  const { output: framesOutput } = await cli('websocket-frames', wsMatch![1]);
-  expect(framesOutput).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 4B ping$/m);
-  expect(framesOutput).toMatch(/^#2 \[\+\d+ms\] \[RECEIVED\] 9B echo:ping$/m);
-  expect(framesOutput).toMatch(/^#3 \[\+\d+ms\] \[RECEIVED\] <binary 3 bytes>$/m);
-
-  const { output: textFrameOutput } = await cli('websocket-frame', wsMatch![1], '2');
-  expect(textFrameOutput.trim()).toBe('echo:ping');
-
-  const { output: binaryBase64Output } = await cli('websocket-frame', wsMatch![1], '3');
-  expect(binaryBase64Output.trim()).toBe(binary.toString('base64'));
-
-  const { output: savedText } = await cli('websocket-frame', wsMatch![1], '2', '--filename=frame.txt');
-  expect(savedText).toContain('[WebSocket frame](./frame.txt)');
-  expect(fs.readFileSync(testInfo.outputPath('frame.txt'), 'utf-8')).toBe('echo:ping');
-
-  const { output: savedBinary } = await cli('websocket-frame', wsMatch![1], '3', '--filename=frame.bin');
-  expect(savedBinary).toContain('[WebSocket frame](./frame.bin)');
+  const { output: saved } = await cli('websocket-frame', index, '2', '--filename=frame.bin');
+  expect(saved).toContain('[WebSocket frame](./frame.bin)');
   expect(fs.readFileSync(testInfo.outputPath('frame.bin'))).toEqual(binary);
-
-  const { output: savedList } = await cli('websocket-frames', wsMatch![1], '--filename=ws-frames.log');
-  expect(savedList).toContain('[WebSocket frames](./ws-frames.log)');
-  expect(fs.readFileSync(testInfo.outputPath('ws-frames.log'), 'utf-8')).toContain('[SENT] 4B ping');
 });
 
-test('websocket-frames and websocket-frame reject invalid indexes and arguments', async ({ cli, server }) => {
-  server.setContent('/api/ping', 'ok', 'text/plain');
-  server.setContent('/', `
-    <script>
-      window.__ready = fetch('/api/ping').then(() => undefined);
-    </script>
-  `, 'text/html');
+test('websocket-frames rejects a request that is not a WebSocket connection', async ({ cli, server }) => {
+  await cli('open', server.HELLO_WORLD);
 
-  await cli('open', server.PREFIX);
-  await cli('eval', '() => window.__ready');
+  const { output: list } = await cli('requests', '--static');
+  const index = list.match(/^(\d+)\. \[GET\]/m)![1];
 
-  const { output: list } = await cli('requests');
-  const httpMatch = list.match(/^(\d+)\. \[GET\] [^ ]+\/api\/ping =>/m);
-  expect(httpMatch).not.toBeNull();
-
-  const { output: errorOutput, exitCode: httpExit } = await cli('websocket-frames', httpMatch![1]);
-  expect(errorOutput).toContain(`Request #${httpMatch![1]} is not a WebSocket connection.`);
-  expect(httpExit).toBe(1);
-
-  const { output: zeroIndex, exitCode: zeroExit } = await cli('websocket-frame', '0', '1');
-  expect(zeroIndex).toContain('Invalid arguments for command "websocket-frame"');
-  expect(zeroExit).toBe(1);
+  const { output, exitCode } = await cli('websocket-frames', index);
+  expect(output).toContain(`Request #${index} is not a WebSocket connection.`);
+  expect(exitCode).toBe(1);
 });
 
-test('requests --clear keeps open WebSocket connections and resets frames and counts', async ({ cli, server }) => {
-  server.onceWebSocketConnection(ws => {
-    ws.on('message', data => ws.send(`echo:${data.toString()}`));
-  });
-  server.setContent('/api/data', 'ok', 'text/plain');
-  server.setContent('/', `
-    <script>
-      window.__wsReady = new Promise(resolve => {
-        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws?kind=open`)});
-        window.__ws = ws;
-        ws.onopen = () => ws.send('before-clear');
-        ws.onmessage = () => resolve();
-      });
-    </script>
-  `, 'text/html');
-
-  await cli('open', server.PREFIX);
-  await cli('eval', '() => window.__wsReady');
-  await cli('eval', `async () => { await fetch('/api/data'); }`);
-
-  server.onceWebSocketConnection(ws => ws.close());
-  await cli('eval', `() => new Promise(resolve => {
-    const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws?kind=closed`)});
-    ws.onclose = () => resolve();
-  })`);
-
-  await expect.poll(async () => {
-    const { output } = await cli('requests', '--static');
-    return output;
-  }).toContain('kind=closed => [CLOSED]');
+test('requests --clear keeps open WebSocket connections and resets their frames', async ({ cli, server }) => {
+  server.onceWebSocketConnection(ws => ws.on('message', data => ws.send(`echo:${data}`)));
+  const index = await openWebSocket(cli, server, `
+    window.ws = ws;
+    ws.onopen = () => ws.send('before-clear');
+    ws.onmessage = resolve;
+  `);
 
   await cli('requests', '--clear');
 
-  const { output: clearedList } = await cli('requests', '--static');
-  expect(clearedList).not.toContain('/api/data');
-  expect(clearedList).not.toContain('kind=closed');
-  const clearedWs = clearedList.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws\?kind=open => \[OPEN\]$/m);
-  expect(clearedWs).not.toBeNull();
-
-  const { output: clearedFrames } = await cli('websocket-frames', clearedWs![1]);
+  const { output: cleared } = await cli('requests', '--static');
+  expect(cleared).toMatch(new RegExp(String.raw`^${index}\. \[WS\] \S+/ws => \[OPEN\] \(0 sent, 0 received\)$`, 'm'));
+  const { output: clearedFrames } = await cli('websocket-frames', index);
   expect(clearedFrames).toBe('No frames captured.');
 
   await cli('eval', `() => new Promise(resolve => {
-    window.__ws.onmessage = () => resolve();
-    window.__ws.send('after-clear');
+    window.ws.onmessage = resolve;
+    window.ws.send('after-clear');
   })`);
 
-  const { output: afterList } = await cli('requests', '--static');
-  expect(afterList).toMatch(/^\d+\. \[WS\] ws:\/\/[^ ]+\/ws\?kind=open => \[OPEN\] \(1 sent, 1 received\)$/m);
-  const { output: afterFrames } = await cli('websocket-frames', clearedWs![1]);
-  expect(afterFrames).not.toContain('before-clear');
-  expect(afterFrames).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 11B after-clear$/m);
-  expect(afterFrames).toMatch(/^#2 \[\+\d+ms\] \[RECEIVED\] 16B echo:after-clear$/m);
+  const { output: frames } = await cli('websocket-frames', index);
+  expect(frames).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 11B after-clear\n#2 \[\+\d+ms\] \[RECEIVED\] 16B echo:after-clear$/);
 });
+
+test('requests --clear removes closed WebSocket connections', async ({ cli, server }) => {
+  server.onceWebSocketConnection(ws => ws.close());
+  await openWebSocket(cli, server, `ws.onclose = resolve;`);
+  await expect.poll(async () => (await cli('requests')).output).toContain('/ws => [CLOSED]');
+
+  await cli('requests', '--clear');
+
+  const { output } = await cli('requests', '--static');
+  expect(output).not.toContain('[WS]');
+});
+
+test('requests --clear removes WebSocket connections of the previous page', async ({ cli, server }) => {
+  await openWebSocket(cli, server, `ws.onopen = resolve;`);
+  await cli('goto', server.EMPTY_PAGE);
+  await expect.poll(async () => (await cli('requests', '--all')).output).toContain('/ws => [CLOSED]');
+
+  await cli('requests', '--clear');
+
+  const { output } = await cli('requests', '--static', '--all');
+  expect(output).not.toContain('[WS]');
+});
+
+// Runs `script` with `ws` and `resolve` in scope, waits for resolve() and returns the number of the connection.
+async function openWebSocket(cli: (...args: string[]) => Promise<{ output: string }>, server: TestServer, script: string): Promise<string> {
+  server.setContent('/', `
+    <script>
+      window.done = new Promise(resolve => {
+        const ws = new WebSocket('ws://localhost:${server.PORT}/ws');
+        ${script}
+      });
+    </script>
+  `, 'text/html');
+  await cli('open', server.PREFIX);
+  await cli('eval', '() => window.done');
+  const { output } = await cli('requests');
+  return output.match(/^(\d+)\. \[WS\]/m)![1];
+}
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

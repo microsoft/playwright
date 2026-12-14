@@ -77,12 +77,13 @@ type RequestLogEntry = {
 
 type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
-export type WebSocketFrameEntry = {
+type WebSocketFrame = {
   number: number;
   direction: 'sent' | 'received';
   wallTime: number;
   size: number;
-  payload: string | Buffer | undefined;
+  // Not kept for a frame above kMaxWebSocketPayloadBytes.
+  payload?: string | Buffer;
 };
 
 export type WebSocketEntry = {
@@ -90,24 +91,21 @@ export type WebSocketEntry = {
   index: number;
   url: string;
   wallTime: number;
-  frames: WebSocketFrameEntry[];
-  frameBytes: number;
-  lastFrameNumber: number;
-  droppedFrames: number;
+  frames: WebSocketFrame[];
+  payloadBytes: number;
   sentCount: number;
   receivedCount: number;
   closed: boolean;
   error?: string;
-  dispose: () => void;
 };
 
-export type HttpRequestEntry = {
+type HttpRequestEntry = {
   kind: 'http';
   index: number;
   request: playwright.Request;
 };
 
-export type NetworkEntry = HttpRequestEntry | WebSocketEntry;
+type NetworkEntry = HttpRequestEntry | WebSocketEntry;
 
 type ServiceWorkerMessageEntry = {
   index: number;
@@ -118,7 +116,7 @@ type ServiceWorkerMessageEntry = {
 const kMaxEarlierNavigationRequests = 200;
 const kMaxServiceWorkerMessages = 200;
 const kMaxWebSocketFrames = 200;
-const kMaxWebSocketFrameBytes = 10 * 1024 * 1024;
+export const kMaxWebSocketPayloadBytes = 10 * 1024 * 1024;
 
 
 export type TabHeader = {
@@ -224,13 +222,6 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async dispose() {
     await disposeAll(this._disposables);
-    for (const entry of this._requests) {
-      if (entry.kind === 'websocket') {
-        entry.frames.length = 0;
-        entry.frameBytes = 0;
-        entry.dispose();
-      }
-    }
     this._consoleLog.stop();
   }
 
@@ -341,33 +332,20 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       url: webSocket.url(),
       wallTime: Date.now(),
       frames: [],
-      frameBytes: 0,
-      lastFrameNumber: 0,
-      droppedFrames: 0,
+      payloadBytes: 0,
       sentCount: 0,
       receivedCount: 0,
       closed: webSocket.isClosed(),
-      dispose: () => {},
     };
-    const disposables = [
-      eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => this._recordWebSocketFrame(entry, 'sent', payload)),
-      eventsHelper.addEventListener(webSocket, 'framereceived', ({ payload }) => this._recordWebSocketFrame(entry, 'received', payload)),
-      eventsHelper.addEventListener(webSocket, 'socketerror', error => { entry.error = error; }),
-      eventsHelper.addEventListener(webSocket, 'close', () => {
-        entry.closed = true;
-        entry.dispose();
-      }),
-    ];
-    let disposed = false;
-    entry.dispose = () => {
-      if (disposed)
-        return;
-      disposed = true;
-      void disposeAll(disposables);
-    };
-    if (entry.closed)
-      entry.dispose();
     this._requests.push(entry);
+    webSocket.on('framesent', ({ payload }) => this._recordWebSocketFrame(entry, 'sent', payload));
+    webSocket.on('framereceived', ({ payload }) => this._recordWebSocketFrame(entry, 'received', payload));
+    webSocket.on('socketerror', error => { entry.error = error; });
+    webSocket.on('close', () => { entry.closed = true; });
+  }
+
+  recordsWebSocketFrames(): boolean {
+    return !!this.context.config.skillMode || !!this.context.config.capabilities?.includes('network');
   }
 
   private _recordWebSocketFrame(entry: WebSocketEntry, direction: 'sent' | 'received', payload: string | Buffer) {
@@ -375,38 +353,31 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       entry.sentCount++;
     else
       entry.receivedCount++;
-    if (!this.context.config.skillMode && !this.context.config.capabilities?.includes('network'))
+    if (!this.recordsWebSocketFrames())
       return;
 
-    const size = typeof payload === 'string' ? Buffer.byteLength(payload, 'utf8') : payload.length;
-    const number = ++entry.lastFrameNumber;
-    const oversized = size > kMaxWebSocketFrameBytes;
-    const storedPayload = oversized ? undefined : payload;
-    const storedSize = oversized ? 0 : size;
-
-    while (entry.frames.length >= kMaxWebSocketFrames || (storedSize > 0 && entry.frameBytes + storedSize > kMaxWebSocketFrameBytes)) {
-      const oldest = entry.frames.shift()!;
-      if (oldest.payload !== undefined)
-        entry.frameBytes -= oldest.size;
-      entry.droppedFrames++;
+    const frame: WebSocketFrame = {
+      number: entry.sentCount + entry.receivedCount,
+      direction,
+      wallTime: Date.now(),
+      size: typeof payload === 'string' ? Buffer.byteLength(payload) : payload.length,
+    };
+    if (frame.size <= kMaxWebSocketPayloadBytes) {
+      frame.payload = payload;
+      entry.payloadBytes += frame.size;
     }
-
-    entry.frames.push({ number, direction, wallTime: Date.now(), size, payload: storedPayload });
-    entry.frameBytes += storedSize;
+    entry.frames.push(frame);
+    while (entry.frames.length > kMaxWebSocketFrames || entry.payloadBytes > kMaxWebSocketPayloadBytes) {
+      const dropped = entry.frames.shift()!;
+      if (dropped.payload !== undefined)
+        entry.payloadBytes -= dropped.size;
+    }
   }
 
   private _markRequestsNavigation() {
     const earlierRequestCount = this._requests.length;
-    if (earlierRequestCount > kMaxEarlierNavigationRequests) {
-      const removed = this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
-      for (const entry of removed) {
-        if (entry.kind === 'websocket') {
-          entry.frames.length = 0;
-          entry.frameBytes = 0;
-          entry.dispose();
-        }
-      }
-    }
+    if (earlierRequestCount > kMaxEarlierNavigationRequests)
+      this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
     this._navigationRequestIndex = this._lastRequestIndex;
   }
 
@@ -483,7 +454,6 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _onClose() {
     this._clearCollectedArtifacts();
-    void this.dispose();
     this._onPageClose(this);
   }
 
@@ -646,23 +616,14 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   async clearRequests() {
     await this._initializedPromise;
-    const kept: NetworkEntry[] = [];
-    for (const entry of this._requests) {
-      if (entry.kind !== 'websocket')
-        continue;
-      entry.frames.length = 0;
-      entry.frameBytes = 0;
-      if (entry.closed || entry.error) {
-        entry.dispose();
-        continue;
-      }
-      entry.lastFrameNumber = 0;
-      entry.droppedFrames = 0;
+    // Keep open WebSocket connections: the page can still use them.
+    this._requests = this._requests.filter(entry => entry.kind === 'websocket' && !entry.closed && !entry.error);
+    for (const entry of this._requests as WebSocketEntry[]) {
+      entry.frames = [];
+      entry.payloadBytes = 0;
       entry.sentCount = 0;
       entry.receivedCount = 0;
-      kept.push(entry);
     }
-    this._requests = kept;
     this._navigationRequestIndex = 0;
   }
 

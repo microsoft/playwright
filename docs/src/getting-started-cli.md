@@ -199,6 +199,8 @@ playwright-cli requests                 # list network requests since page load
 playwright-cli requests --filter=<regexp> # only requests with a matching URL
 playwright-cli request <num>            # show full details of a single request
 playwright-cli response-body <num>      # show only the response body
+playwright-cli websocket-frames <num>   # list the frames of a WebSocket connection
+playwright-cli websocket-frame <num> <frame> # show the payload of one frame
 playwright-cli route <pattern> [opts]   # mock, abort or modify network requests
 playwright-cli route-list               # list active routes
 playwright-cli unroute [pattern]        # remove routes
