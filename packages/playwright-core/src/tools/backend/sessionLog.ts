@@ -36,8 +36,8 @@ export class SessionLog {
     this._cwd = cwd;
   }
 
-  static async create(config: ContextConfig, cwd: string): Promise<SessionLog> {
-    const sessionFolder = await outputFile({ config, cwd }, `session-${Date.now()}`, { origin: 'code' });
+  static async create(config: ContextConfig, cwd: string, sessionId?: string): Promise<SessionLog> {
+    const sessionFolder = await outputFile({ config, cwd, sessionId }, `session-${Date.now()}`, { origin: 'code' });
     await fs.promises.mkdir(sessionFolder, { recursive: true });
     // eslint-disable-next-line no-console
     console.error(`Session: ${sessionFolder}`);

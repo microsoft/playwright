@@ -257,7 +257,7 @@ function createHash(data: string): string {
 }
 
 async function computeTracesDir(config: FullConfig, clientInfo: ClientInfo): Promise<string | undefined> {
-  return path.resolve(outputDir({ config, cwd: clientInfo.cwd }), 'traces');
+  return path.resolve(outputDir({ config, cwd: clientInfo.cwd, sessionId: clientInfo.sessionId }), 'traces');
 }
 
 async function isProfileLocked5Times(userDataDir: string): Promise<boolean> {

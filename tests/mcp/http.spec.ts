@@ -242,6 +242,7 @@ test('http transport isolated concurrent clients get unique snapshot files', { a
   }));
 
   const snapshotFiles: string[] = [];
+  const clientDirs = new Set<string>();
   try {
     for (let round = 0; round < rounds; round++) {
       const results = await Promise.all(clients.map(({ client }, i) => client.callTool({
@@ -254,6 +255,9 @@ test('http transport isolated concurrent clients get unique snapshot files', { a
         expect(match).toBeTruthy();
         const filePath = path.resolve(testInfo.outputPath(), match![1]);
         snapshotFiles.push(filePath);
+        if (round === 0)
+          clientDirs.add(path.dirname(filePath));
+        expect(path.dirname(path.dirname(filePath))).toBe(testInfo.outputPath('.playwright-mcp'));
         const fileContent = await fs.promises.readFile(filePath, 'utf8');
         expect(fileContent).toContain(`Button ${i}`);
       }
@@ -265,7 +269,9 @@ test('http transport isolated concurrent clients get unique snapshot files', { a
     }));
   }
 
+  expect(clientDirs.size).toBe(clientCount);
   expect(new Set(snapshotFiles).size).toBe(clientCount * rounds);
+  expect(fs.existsSync(testInfo.outputPath('.playwright-mcp', '.gitignore'))).toBe(true);
 });
 
 test('http transport isolated multiclient relaunches a crashed shared browser', async ({ serverEndpoint, server }, testInfo) => {

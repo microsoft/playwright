@@ -82,6 +82,7 @@ type ContextOptions = {
   config: ContextConfig;
   sessionLog?: SessionLog;
   cwd: string;
+  sessionId?: string;
   onWebMCPToolsChanged?: () => void;
 };
 
@@ -117,9 +118,6 @@ export type TraceInfo = { name: string, isolatedContext?: string };
 // Actions are paced by this delay when the cursor is shown, giving it time to travel.
 const kCursorDuration = 800;
 
-const kMaxTrackedOutputFiles = 10000;
-const _outputFiles = new Set<string>();
-
 export class Context {
   readonly config: ContextConfig;
   readonly sessionLog: SessionLog | undefined;
@@ -149,6 +147,7 @@ export class Context {
     traces: (TraceInfo & { browserContext: playwrightTypes.BrowserContext })[];
   } | undefined;
   private _disposables: Disposable[] = [];
+  private _outputFiles = new Set<string>();
 
   private _webmcpToolsSignature = '';
   private _redactUrlParamsRegex: RegExp | undefined;
@@ -283,14 +282,9 @@ export class Context {
       throw new Error(`Invalid output filename: ${baseName}`);
     const { dir, name, ext } = path.parse(resolvedFile);
     let fileName = resolvedFile;
-    for (let ordinal = 1; _outputFiles.has(fileName) || fs.existsSync(fileName); ++ordinal)
+    for (let ordinal = 1; this._outputFiles.has(fileName) || fs.existsSync(fileName); ++ordinal)
       fileName = path.join(dir, `${name}-${ordinal}${ext}`);
-    _outputFiles.add(fileName);
-    if (_outputFiles.size > kMaxTrackedOutputFiles) {
-      const oldest = _outputFiles.values().next().value;
-      if (oldest !== undefined)
-        _outputFiles.delete(oldest);
-    }
+    this._outputFiles.add(fileName);
     return fileName;
   }
 
@@ -622,13 +616,20 @@ export async function workspaceFile(options: ContextOptions, fileName: string, p
   return resolvedName;
 }
 
-export function outputDir(options: ContextOptions): string {
+function baseOutputDir(options: ContextOptions): string {
   if (options.config.outputDir)
     return path.resolve(options.config.outputDir);
   const baseName = options.config.skillMode ? '.playwright-cli' : '.playwright-mcp';
   if (!isSuitableOutputDirectory(options, options.cwd))
     return path.join(os.tmpdir(), baseName);
   return path.join(options.cwd, baseName);
+}
+
+export function outputDir(options: ContextOptions): string {
+  const dir = baseOutputDir(options);
+  if (options.sessionId)
+    return path.join(dir, sanitizeForFilePath(options.sessionId));
+  return dir;
 }
 
 const outputDirectorySuitability = new WeakMap<ContextOptions, Map<string, boolean>>();
@@ -659,7 +660,7 @@ export async function outputFile(options: ContextOptions, fileName: string, flag
 async function gitIgnoreDefaultOutputDir(options: ContextOptions) {
   if (options.config.outputDir)
     return;
-  const dir = outputDir(options);
+  const dir = baseOutputDir(options);
   await fs.promises.mkdir(dir, { recursive: true });
   await fs.promises.writeFile(path.join(dir, '.gitignore'), '*\n', { flag: 'wx' }).catch(error => {
     if (error.code !== 'EEXIST')

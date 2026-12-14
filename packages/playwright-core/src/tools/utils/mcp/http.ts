@@ -104,7 +104,7 @@ async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.I
     const transport = new SSEServerTransport('/sse', res);
     sessions.set(transport.sessionId, transport);
     testDebug(`create SSE session`);
-    await mcpServer.connect(serverBackendFactory, transport, Promise.resolve(), false);
+    await mcpServer.connect(serverBackendFactory, transport, Promise.resolve(), false, transport.sessionId);
     res.on('close', () => {
       testDebug(`delete SSE session`);
       sessions.delete(transport.sessionId);
@@ -141,7 +141,7 @@ async function handleStreamable(serverBackendFactory: ServerBackendFactory, req:
         testDebug(`create http session`);
         const sessionInfo = { transport, transportInitialized: new ManualPromise<void>() };
         sessions.set(sessionId, sessionInfo);
-        await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true);
+        await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true, sessionId);
       }
     });
 
