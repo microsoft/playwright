@@ -50,13 +50,33 @@ browserTest.describe('page screenshot', () => {
     await context.close();
   });
 
-  browserTest('SS-070 should work with a mobile viewport and clip', async ({ browser, server, browserName }) => {
+  browserTest('SS-099 should preserve screenshot dimensions with a zoomed mobile viewport', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44712' },
+  }, async ({ contextFactory, browserName }) => {
+    browserTest.skip(browserName === 'firefox');
+
+    const context = await contextFactory({ viewport: { width: 390, height: 844 }, isMobile: true });
+    const page = await context.newPage();
+    await page.setContent('<meta name="viewport" content="width=device-width"><style>body { margin: 0 }</style><div style="width: 402px; height: 2000px"></div>');
+    if (browserName === 'chromium')
+      await page.waitForFunction(() => window.visualViewport.scale < 1);
+    const decoded = PNG.sync.read(await page.screenshot());
+    expect({ width: decoded.width, height: decoded.height }).toEqual(page.viewportSize());
+  });
+
+  browserTest('SS-070 should work with a mobile viewport and clip', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44712' },
+  }, async ({ browser, server, browserName }) => {
     browserTest.skip(browserName === 'firefox');
 
     const context = await browser.newContext({ viewport: { width: 320, height: 480 }, isMobile: true });
     const page = await context.newPage();
     await page.goto(server.PREFIX + '/overflow.html');
+    const fullScreenshot = PNG.sync.read(await page.screenshot());
     const screenshot = await page.screenshot({ clip: { x: 10, y: 10, width: 100, height: 150 } });
+    const cropped = new PNG({ width: 100, height: 150 });
+    PNG.bitblt(fullScreenshot, cropped, 10, 10, 100, 150, 0, 0);
+    expect(PNG.sync.read(screenshot).data.equals(cropped.data)).toBe(true);
     expect(screenshot).toMatchSnapshot('screenshot-mobile-clip.png');
     await context.close();
   });
