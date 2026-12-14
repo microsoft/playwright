@@ -317,8 +317,8 @@ export class Request extends ChannelOwner<channels.RequestChannel> implements ap
 
 export class Route extends ChannelOwner<channels.RouteChannel> implements api.Route {
   private _handlingPromise: ManualPromise<boolean> | null = null;
+  private _didThrowPromise: ManualPromise<void> | null = null;
   _context!: BrowserContext;
-  _didThrow: boolean = false;
 
   static from(route: channels.RouteChannel): Route {
     return (route as any)._object;
@@ -339,9 +339,10 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
     return await this.request()._targetClosedScope().safeRace(promise);
   }
 
-  async _startHandling(): Promise<boolean> {
+  _startHandling(): { handledPromise: Promise<boolean>, didThrowPromise: Promise<void> } {
     this._handlingPromise = new ManualPromise();
-    return await this._handlingPromise;
+    this._didThrowPromise = new ManualPromise();
+    return { handledPromise: this._handlingPromise, didThrowPromise: this._didThrowPromise };
   }
 
   async fallback(options: FallbackOverrides = {}) {
@@ -375,11 +376,12 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
 
   private async _handleRoute(callback: () => Promise<void>) {
     this._checkNotHandled();
+    const didThrowPromise = this._didThrowPromise!;
     try {
       await callback();
       this._reportHandled(true);
     } catch (e) {
-      this._didThrow = true;
+      didThrowPromise.resolve();
       throw e;
     }
   }
@@ -460,6 +462,7 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
   _reportHandled(done: boolean) {
     const chain = this._handlingPromise!;
     this._handlingPromise = null;
+    this._didThrowPromise = null;
     chain.resolve(done);
   }
 
@@ -852,7 +855,7 @@ export class RouteHandler {
   readonly url: URLMatch;
   readonly handler: RouteHandlerCallback;
   private _ignoreException: boolean = false;
-  private _activeInvocations: Set<{ complete: Promise<void>, route: Route }> = new Set();
+  private _activeInvocations = new Set<ManualPromise<void>>();
   private _savedZone: Zone;
 
   constructor(baseURL: string | undefined, url: URLMatch, handler: RouteHandlerCallback, times: number = Number.MAX_SAFE_INTEGER) {
@@ -892,11 +895,11 @@ export class RouteHandler {
   }
 
   private async _handleImpl(route: Route, owner: EventEmitter): Promise<boolean> {
-    const handlerInvocation = { complete: new ManualPromise(), route } ;
-    this._activeInvocations.add(handlerInvocation);
-    const handledPromise = route._startHandling();
+    const { handledPromise, didThrowPromise } = route._startHandling();
+    const complete = new ManualPromise<void>();
+    this._activeInvocations.add(complete);
     try {
-      return await this._handleInternal(route, handledPromise);
+      return await this._handleInternal(route, handledPromise, didThrowPromise, complete);
     } catch (e) {
       // If the handler was stopped (without waiting for completion), we ignore all exceptions.
       if (this._ignoreException)
@@ -916,8 +919,8 @@ export class RouteHandler {
       await route.abort().catch(() => {});
       return true;
     } finally {
-      handlerInvocation.complete.resolve();
-      this._activeInvocations.delete(handlerInvocation);
+      complete.resolve();
+      this._activeInvocations.delete(complete);
     }
   }
 
@@ -926,26 +929,21 @@ export class RouteHandler {
     // - wait for the current handler invocations to finish
     // - or do not wait, if the user opted out of it, but swallow all exceptions
     //   that happen after the unroute/close.
-    if (behavior === 'ignoreErrors') {
+    if (behavior === 'ignoreErrors')
       this._ignoreException = true;
-    } else {
-      const promises = [];
-      for (const activation of this._activeInvocations) {
-        if (!activation.route._didThrow)
-          promises.push(activation.complete);
-      }
-      await Promise.all(promises);
-    }
+    else
+      await Promise.all(this._activeInvocations);
   }
 
-  private async _handleInternal(route: Route, handledPromise: Promise<boolean>): Promise<boolean> {
+  private async _handleInternal(route: Route, handledPromise: Promise<boolean>, didThrowPromise: Promise<void>, complete: ManualPromise<void>): Promise<boolean> {
     ++this.handledCount;
     // Extract handler into a variable to avoid [RouteHandler.handler] in the stack.
     const handler = this.handler;
-    const [handled] = await Promise.all([
-      handledPromise,
-      handler(route, route.request()),
-    ]);
+    const handlerPromise = Promise.resolve(handler(route, route.request()));
+    // unrouteAll({ behavior: 'wait' }) does not wait for a handler that has returned after its route call failed,
+    // because such a handler usually does not complete the request. The handler can still complete it later.
+    Promise.all([handlerPromise, didThrowPromise]).then(() => complete.resolve(), () => {});
+    const [handled] = await Promise.all([handledPromise, handlerPromise]);
     return handled;
   }
 

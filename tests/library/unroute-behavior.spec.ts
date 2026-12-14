@@ -339,3 +339,71 @@ it('RO-201 should not continue requests in flight (context)', { annotation: { ty
   const [, bodies] = await Promise.all([context.unrouteAll({ behavior: 'wait' }), fetchPromise]);
   expect(bodies).toEqual(['mocked', 'mocked']);
 });
+
+it('RO-207 context.unrouteAll should not wait for a handler that caught a failed route call', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44723' } }, async ({ page, context, server }) => {
+  const routeStarted = new ManualPromise();
+  const failRoute = new ManualPromise();
+  let error: Error | undefined;
+  await context.route('**/*', async route => {
+    routeStarted.resolve();
+    await failRoute;
+    error = await route.continue({ url: 'file:///unroute-test' }).catch(e => e);
+  });
+  page.goto(server.EMPTY_PAGE).catch(() => {});
+  await routeStarted;
+  const unroutePromise = context.unrouteAll({ behavior: 'wait' });
+  failRoute.resolve();
+  await unroutePromise;
+  expect(error!.message).toContain('New URL must have same protocol');
+});
+
+it('RO-208 page.unrouteAll should wait for a handler that completes the request after a failed route call', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44723' } }, async ({ page, server }, testInfo) => {
+  const routeStarted = new ManualPromise();
+  const failRoute = new ManualPromise();
+  await page.route('**/empty.html', async route => {
+    routeStarted.resolve();
+    await failRoute;
+    try {
+      await route.fulfill({ path: testInfo.outputPath('missing.html') });
+    } catch {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: 'mocked' });
+    }
+  });
+  const responsePromise = page.goto(server.EMPTY_PAGE);
+  await routeStarted;
+  const unroutePromise = page.unrouteAll({ behavior: 'wait' });
+  failRoute.resolve();
+  await unroutePromise;
+  const response = await responsePromise;
+  expect(await response!.text()).toBe('mocked');
+});
+
+it('RO-209 page.unrouteAll should wait for the abort of a request whose handler failed', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44723' } }, async ({ page, server }, testInfo) => {
+  let reachedServer = false;
+  server.setRoute('/blocked', (req, res) => {
+    reachedServer = true;
+    res.end('from server');
+  });
+  const errors: Error[] = [];
+  page.on('error', error => errors.push(error));
+  const routeStarted = new ManualPromise();
+  const failRoute = new ManualPromise();
+  const serveFile = async (route: Route) => {
+    await route.fulfill({ path: testInfo.outputPath('missing.html') });
+  };
+  await page.route('**/blocked', async route => {
+    routeStarted.resolve();
+    await failRoute;
+    await serveFile(route);
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const resultPromise = page.evaluate(() => fetch('/blocked').then(() => 'fetched', () => 'failed'));
+  await routeStarted;
+  const unroutePromise = page.unrouteAll({ behavior: 'wait' });
+  failRoute.resolve();
+  await unroutePromise;
+  expect(await resultPromise).toBe('failed');
+  expect(errors.map(error => error.message)).toEqual([expect.stringContaining('ENOENT')]);
+  expect(reachedServer).toBe(false);
+});
