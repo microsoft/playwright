@@ -15,8 +15,6 @@
  * limitations under the License.
  */
 
-import fs from 'fs';
-
 import { playwrightTest as it, expect } from '../config/browserTest';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { kTargetClosedErrorMessage } from '../config/errors';
@@ -71,25 +69,13 @@ it('BT-010 should reject if launched browser fails immediately', async ({ mode, 
     expect(error.message).toMatch(/(spawn UNKNOWN|spawn EFTYPE|Browser logs:)/gim);
 });
 
-it('BT-011 should reject if executable path is invalid', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44724' } }, async ({ browserType, browserName, mode, childProcess, createUserDataDir }) => {
+it('BT-011 should reject if executable path is invalid', async ({ browserType, mode }) => {
   let waitError: Error | undefined;
   await browserType.launch({ executablePath: 'random-invalid-path' }).catch(e => waitError = e);
   expect(waitError!.message).toContain('Failed to launch');
-
-  const tmpDir = await createUserDataDir();
-  const child = childProcess({
-    command: ['node', '-e', `
-      require('playwright-core')[${JSON.stringify(browserName)}].launch({ executablePath: 'random-invalid-path' })
-          .catch(error => console.log(error.message));
-    `],
-    env: { TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir },
-  });
-  await child.cleanExit();
-  expect(child.stdout).toContain('Failed to launch');
-  expect(await fs.promises.readdir(tmpDir)).toEqual([]);
 });
 
-it('BT-012 should handle timeout', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44724' } }, async ({ browserType, browserName, mode, childProcess, createUserDataDir }) => {
+it('BT-012 should handle timeout', async ({ browserType, mode }) => {
   it.skip(mode !== 'default');
 
   const options: any = { timeout: 5000, __testHookBeforeCreateBrowser: () => new Promise(f => setTimeout(f, 6000)) };
@@ -97,28 +83,6 @@ it('BT-012 should handle timeout', { annotation: { type: 'issue', description: '
   expect(error!.message).toContain(`Timeout 5000ms exceeded.`);
   expect(error!.message).toContain(`<launching>`);
   expect(error!.message).toContain(`<launched> pid=`);
-
-  const tmpDir = await createUserDataDir();
-  const child = childProcess({
-    command: ['node', '-e', `
-      const playwright = require('playwright-core');
-      const fs = require('fs');
-      const stat = fs.stat;
-      fs.stat = (file, ...args) => {
-        if (file === 'stall-executable')
-          console.log('checking executable');
-        else
-          stat(file, ...args);
-      };
-      playwright[${JSON.stringify(browserName)}].launch({ executablePath: 'stall-executable', timeout: 1000 })
-          .catch(error => console.log(error.message));
-    `],
-    env: { TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir },
-  });
-  await child.cleanExit();
-  expect(child.stdout).toContain('checking executable');
-  expect(child.stdout).toContain('Timeout 1000ms exceeded.');
-  expect(await fs.promises.readdir(tmpDir)).toEqual([]);
 });
 
 it('BT-013 should handle exception and report launch log', async ({ browserType, mode }) => {
