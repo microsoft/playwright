@@ -371,9 +371,23 @@ export function toHaveJSProperty(
   expected: any,
   options?: { timeout?: number, signal?: AbortSignal },
 ) {
+  // Map and Set are not serialized and would arrive in the page as {}.
+  if (containsMapOrSet(expected, new Set()))
+    throw new Error(`"expected" argument in toHaveJSProperty cannot contain Map or Set values`);
   return toEqual.call(this, 'toHaveJSProperty', locator, 'Locator', async (isNot, timeout, signal) => {
     return await locator._expect('to.have.property', { expressionArg: name, expectedValue: expected, isNot, timeout, signal, title: this.title });
   }, expected, options);
+}
+
+function containsMapOrSet(value: any, visited: Set<object>): boolean {
+  if (value instanceof Map || value instanceof Set)
+    return true;
+  if (!value || typeof value !== 'object' || visited.has(value))
+    return false;
+  if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)
+    return false;
+  visited.add(value);
+  return Object.values(value).some(v => containsMapOrSet(v, visited));
 }
 
 export function toHaveRole(

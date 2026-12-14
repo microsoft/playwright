@@ -2598,6 +2598,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-327` | `page/matchers.misc.spec.ts` | should outlive frame navigation |
 | `EX-328` | `page/matchers.misc.spec.ts` | should print no-locator-resolved error when locator matcher did not resolve to any element |
 | `EX-329` | `page/expect-to-have-text.spec.ts` | not.toHaveText › should preserve received text when negated normalized matches fail |
+| `EX-331` | `page/expect-misc.spec.ts` | toHaveJSProperty › throw on Map or Set expected value |
 
 ### FA — Favicon
 

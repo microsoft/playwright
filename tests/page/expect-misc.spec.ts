@@ -222,6 +222,17 @@ Timeout:  200ms`);
     const error2 = await expect(locator).toHaveJSProperty('foo.nested.a', 2, { timeout: 1000 }).catch(e => e);
     expect.soft(stripAnsi(error2.message)).toContain(`Received: 1`);
   });
+
+  test('EX-331 throw on Map or Set expected value', async ({ page }) => {
+    await page.setContent('<div></div>');
+    await page.$eval('div', e => (e as any).foo = {});
+    const locator = page.locator('div');
+    const message = /"expected" argument in toHaveJSProperty cannot contain Map or Set values/;
+    expect(() => expect(locator).toHaveJSProperty('foo', new Map([[1, 2]]))).toThrow(message);
+    expect(() => expect(locator).not.toHaveJSProperty('foo', new Set(['a']))).toThrow(message);
+    expect(() => expect(locator).toHaveJSProperty('foo', { nested: [new Set()] })).toThrow(message);
+    await expect(locator).toHaveJSProperty('foo', {});
+  });
 });
 
 test.describe('toHaveClass', () => {
