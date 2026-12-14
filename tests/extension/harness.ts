@@ -256,6 +256,20 @@ export class User {
     await this.chrome(async (chrome, tabOf, title: string) => chrome.windows.create({ tabId: (await tabOf(title)).id }), title);
   }
 
+  // Drags the tab group that has the tab `groupTabTitle` into the window that has the tab `windowTabTitle`.
+  async dragGroupIntoWindowOf(groupTabTitle: string, windowTabTitle: string): Promise<void> {
+    await this.chrome(async (chrome, tabOf, groupTabTitle: string, windowTabTitle: string) => {
+      await chrome.tabGroups.move((await tabOf(groupTabTitle)).groupId, { windowId: (await tabOf(windowTabTitle)).windowId, index: -1 });
+    }, groupTabTitle, windowTabTitle);
+  }
+
+  // Drags the tab into the window that has the tab `windowTabTitle`.
+  async dragIntoWindowOf(title: string, windowTabTitle: string): Promise<void> {
+    await this.chrome(async (chrome, tabOf, title: string, windowTabTitle: string) => {
+      await chrome.tabs.move((await tabOf(title)).id, { windowId: (await tabOf(windowTabTitle)).windowId, index: -1 });
+    }, title, windowTabTitle);
+  }
+
   // Titles of all tabs in the browser.
   async tabs(): Promise<string[]> {
     return await this.chrome(async chrome => (await chrome.tabs.query({})).map((tab: any) => tab.title));
@@ -265,6 +279,11 @@ export class User {
   activeTabs = async (): Promise<string[]> => {
     return await this.chrome(async chrome => (await chrome.tabs.query({ active: true })).map((tab: any) => tab.title));
   };
+
+  // The id of the window that has the tab.
+  async windowId(title: string): Promise<number> {
+    return await this.chrome(async (chrome, tabOf, title: string) => (await tabOf(title)).windowId, title);
+  }
 
   async tabId(title: string): Promise<number> {
     return await this.chrome(async (chrome, tabOf, title: string) => (await tabOf(title)).id, title);
