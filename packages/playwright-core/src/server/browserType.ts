@@ -22,7 +22,7 @@ import { assert } from '@isomorphic/assert';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { DEFAULT_PLAYWRIGHT_TIMEOUT } from '@isomorphic/time';
 import { debugMode } from '@utils/debug';
-import { existsAsync } from '@utils/fileUtils';
+import { existsAsync, removeFolders } from '@utils/fileUtils';
 import { envArrayToObject, launchProcess } from '@utils/processLauncher';
 import { RecentLogsCollector } from '@utils/debugLogger';
 import { normalizeProxySettings, validateBrowserContextOptions } from './browserContext';
@@ -146,13 +146,12 @@ export abstract class BrowserType extends SdkObject {
     }
   }
 
-  private async _prepareToLaunch(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string | undefined) {
+  private async _prepareToLaunch(options: types.LaunchOptions, isPersistent: boolean, userDataDir: string | undefined, tempDirectories: string[]) {
     const {
       ignoreDefaultArgs,
       ignoreAllDefaultArgs,
       args = [],
     } = options;
-    const tempDirectories: string[] = [];
     let artifactsDir: string;
     if (options.artifactsDir) {
       artifactsDir = options.artifactsDir;
@@ -192,7 +191,7 @@ export abstract class BrowserType extends SdkObject {
       await registry.validateHostRequirementsForExecutablesIfNeeded([registryExecutable], this.attribution.playwright.options.sdkLanguage);
     }
 
-    return { executable, browserArguments, userDataDir, artifactsDir, tempDirectories };
+    return { executable, browserArguments, userDataDir, artifactsDir };
   }
 
   private async _launchProcess(progress: Progress, options: types.LaunchOptions, isPersistent: boolean, browserLogsCollector: RecentLogsCollector, userDataDir?: string): Promise<{ browserProcess: BrowserProcess, artifactsDir: string, userDataDir: string, transport: ConnectionTransport, wsEndpoint?: string }> {
@@ -203,7 +202,15 @@ export abstract class BrowserType extends SdkObject {
     } = options;
 
     const env = options.env ? envArrayToObject(options.env) : process.env;
-    const prepared = await progress.race(this._prepareToLaunch(options, isPersistent, userDataDir));
+    const tempDirectories: string[] = [];
+    const prepared = await progress.race(this._prepareToLaunch(options, isPersistent, userDataDir, tempDirectories).catch(async error => {
+      const errors = await removeFolders(tempDirectories);
+      for (let i = 0; i < tempDirectories.length; ++i) {
+        if (errors[i])
+          progress.log(`exception while removing ${tempDirectories[i]}: ${errors[i]}`);
+      }
+      throw error;
+    }));
 
     // Note: it is important to define these variables before launchProcess, so that we don't get
     // "Cannot access 'browserServer' before initialization" if something went wrong.
@@ -222,7 +229,7 @@ export abstract class BrowserType extends SdkObject {
         browserLogsCollector.log(message);
       },
       stdio: 'pipe',
-      tempDirectories: prepared.tempDirectories,
+      tempDirectories,
       attemptToGracefullyClose: async () => {
         if ((options as any).__testHookGracefullyClose)
           await (options as any).__testHookGracefullyClose();
