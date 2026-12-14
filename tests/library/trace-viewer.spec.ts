@@ -532,17 +532,15 @@ test('TV-140 should show CORS failure reasons', {
       page.evaluate(url => fetch(url).catch(() => {}), server.CROSS_PROCESS_PREFIX + '/cors'),
     ]);
     if (browserName === 'chromium')
-      expect(request.failure()).toEqual({ errorText: 'net::ERR_FAILED' });
+      expect(request.failure()).toEqual({ errorText: 'net::ERR_FAILED (CORS: MissingAllowOriginHeader)' });
   });
   await traceViewer.showNetworkTab();
   await traceViewer.networkRequests.getByText('cors', { exact: true }).click();
   const headers = traceViewer.networkTab.getByRole('tabpanel', { name: 'Headers' });
-  if (browserName === 'chromium') {
-    await expect(headers.getByRole('row', { name: 'CORS Error MissingAllowOriginHeader', exact: true })).toBeVisible();
-    await expect(headers.getByRole('row', { name: 'Error net::ERR_FAILED', exact: true })).toBeVisible();
-  } else {
-    await expect(headers.getByRole('row', { name: /^CORS Error/ })).toHaveCount(0);
-  }
+  if (browserName === 'chromium')
+    await expect(headers.getByRole('row', { name: 'Error net::ERR_FAILED (CORS: MissingAllowOriginHeader)', exact: true })).toBeVisible();
+  else
+    await expect(headers.getByRole('row', { name: /MissingAllowOriginHeader/ })).toHaveCount(0);
 });
 
 test('TV-025 should attribute network requests to service workers', async ({ runAndTrace, page, context, server, browserName }) => {

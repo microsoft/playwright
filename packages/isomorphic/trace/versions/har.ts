@@ -109,8 +109,7 @@ export type Response = {
   bodySize: number;
   comment?: string;
   _transferSize?: number;
-  _failureText?: string;
-  _corsError?: string;
+  _failureText?: string
 };
 
 export type Cookie = {

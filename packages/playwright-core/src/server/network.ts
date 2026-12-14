@@ -219,7 +219,6 @@ export class Request extends SdkObject {
   readonly _documentId?: string;
   readonly _isFavicon: boolean;
   _failureText: string | null = null;
-  _corsError: string | undefined;
   private _url: string;
   private _resourceType: ResourceType;
   private _method: string;

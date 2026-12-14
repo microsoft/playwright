@@ -552,8 +552,10 @@ export class CRNetworkManager {
       (this._page?.frameManager || this._serviceWorker)!.reportRequestFinished(request.request, response);
       return;
     }
-    request.request._setFailureText(event.errorText || event.blockedReason || '');
-    request.request._corsError = event.corsErrorStatus?.corsError;
+    let errorText = event.errorText || event.blockedReason || '';
+    if (event.corsErrorStatus)
+      errorText += ` (CORS: ${event.corsErrorStatus.corsError})`;
+    request.request._setFailureText(errorText);
     (this._page?.frameManager || this._serviceWorker)!.requestFailed(request.request, !!event.canceled);
   }
 
