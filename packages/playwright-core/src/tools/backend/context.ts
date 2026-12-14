@@ -82,6 +82,7 @@ type ContextOptions = {
   config: ContextConfig;
   sessionLog?: SessionLog;
   cwd: string;
+  clientId?: string;
   onWebMCPToolsChanged?: () => void;
 };
 
@@ -283,6 +284,11 @@ export class Context {
       fileName = path.join(dir, `${name}-${ordinal}${ext}`);
     this._outputFiles.add(fileName);
     return fileName;
+  }
+
+  // The browser writes the traces, and clients can share one browser. Thus traces are not in the client directory.
+  async tracesDir(): Promise<string> {
+    return await outputFile({ ...this.options, clientId: undefined }, 'traces', { origin: 'code' });
   }
 
   async startVideoRecording(fileName: string, params: VideoParams) {
@@ -614,6 +620,11 @@ export async function workspaceFile(options: ContextOptions, fileName: string, p
 }
 
 export function outputDir(options: ContextOptions): string {
+  const dir = baseOutputDir(options);
+  return options.clientId ? path.join(dir, options.clientId) : dir;
+}
+
+function baseOutputDir(options: ContextOptions): string {
   if (options.config.outputDir)
     return path.resolve(options.config.outputDir);
   const baseName = options.config.skillMode ? '.playwright-cli' : '.playwright-mcp';
@@ -650,7 +661,7 @@ export async function outputFile(options: ContextOptions, fileName: string, flag
 async function gitIgnoreDefaultOutputDir(options: ContextOptions) {
   if (options.config.outputDir)
     return;
-  const dir = outputDir(options);
+  const dir = baseOutputDir(options);
   await fs.promises.mkdir(dir, { recursive: true });
   await fs.promises.writeFile(path.join(dir, '.gitignore'), '*\n', { flag: 'wx' }).catch(error => {
     if (error.code !== 'EEXIST')

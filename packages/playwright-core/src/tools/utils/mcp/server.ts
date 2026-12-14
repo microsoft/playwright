@@ -36,6 +36,8 @@ const serverDebugResponse = debug('pw:mcp:server:response');
 export type ClientInfo = {
   cwd: string;
   clientName: string;
+  // Only for HTTP, where one server has many clients. Stdio has one client and no id.
+  clientId?: string;
 };
 
 export interface ServerBackend {
@@ -56,12 +58,12 @@ export type ServerBackendFactory = {
   create: (clientInfo: ClientInfo) => Promise<ServerBackend>;
 };
 
-export async function connect(factory: ServerBackendFactory, transport: Transport, transportInitialized: Promise<void>, runHeartbeat: boolean) {
-  const server = createServer(factory.name, factory.version, factory, transportInitialized, runHeartbeat);
+export async function connect(factory: ServerBackendFactory, transport: Transport, transportInitialized: Promise<void>, runHeartbeat: boolean, clientId?: string) {
+  const server = createServer(factory.name, factory.version, factory, transportInitialized, runHeartbeat, clientId);
   await server.connect(transport);
 }
 
-export function createServer(name: string, version: string, factory: ServerBackendFactory, transportInitialized: Promise<void>, runHeartbeat: boolean): ServerType {
+export function createServer(name: string, version: string, factory: ServerBackendFactory, transportInitialized: Promise<void>, runHeartbeat: boolean, clientId?: string): ServerType {
   const server = new Server({ name, version }, {
     capabilities: {
       tools: { listChanged: true },
@@ -87,7 +89,7 @@ export function createServer(name: string, version: string, factory: ServerBacke
 
     try {
       if (!backendPromise) {
-        const promise = initializeServer(server, factory, transportInitialized).then(backend => {
+        const promise = initializeServer(server, factory, transportInitialized, clientId).then(backend => {
           backend.on?.('dynamictoolschange', () => {
             if (backendPromise === promise)
               void server.sendToolListChanged().catch(serverDebug);
@@ -125,7 +127,7 @@ export function createServer(name: string, version: string, factory: ServerBacke
   return server;
 }
 
-const initializeServer = async (server: ServerType, factory: ServerBackendFactory, transportInitialized: Promise<void>): Promise<ServerBackend> => {
+const initializeServer = async (server: ServerType, factory: ServerBackendFactory, transportInitialized: Promise<void>, clientId: string | undefined): Promise<ServerBackend> => {
   const capabilities = server.getClientCapabilities();
   let clientRoots: Root[] = [];
   if (capabilities?.roots && !factory.ignoreRoots) {
@@ -140,6 +142,7 @@ const initializeServer = async (server: ServerType, factory: ServerBackendFactor
   const clientInfo: ClientInfo = {
     cwd: firstRootPath(clientRoots),
     clientName: server.getClientVersion()?.name ?? 'Playwright MCP',
+    clientId,
   };
 
   const backend = await factory.create(clientInfo);

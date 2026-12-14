@@ -76,11 +76,12 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
   }
 
   async initialize(clientInfo: ClientInfo): Promise<void> {
-    this._sessionLog = this._config.saveSession ? await SessionLog.create(this._config, clientInfo.cwd) : undefined;
+    this._sessionLog = this._config.saveSession ? await SessionLog.create(this._config, clientInfo.cwd, clientInfo.clientId) : undefined;
     this._context = new Context(this._browserContext, {
       config: this._config,
       sessionLog: this._sessionLog,
       cwd: clientInfo.cwd,
+      clientId: clientInfo.clientId,
       onWebMCPToolsChanged: () => this.emit('dynamictoolschange'),
     });
   }
