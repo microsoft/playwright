@@ -27608,6 +27608,8 @@ type Devices = {
   "Galaxy S24 landscape": DeviceDescriptor;
   "Galaxy A55": DeviceDescriptor;
   "Galaxy A55 landscape": DeviceDescriptor;
+  "Galaxy M02s": DeviceDescriptor;
+  "Galaxy M02s landscape": DeviceDescriptor;
   "Galaxy Tab S4": DeviceDescriptor;
   "Galaxy Tab S4 landscape": DeviceDescriptor;
   "Galaxy Tab S9": DeviceDescriptor;

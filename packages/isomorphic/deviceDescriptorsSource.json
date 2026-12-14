@@ -219,6 +219,36 @@
     "hasTouch": true,
     "defaultBrowserType": "chromium"
   },
+  "Galaxy M02s": {
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-M025F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36",
+    "screen": {
+      "width": 412,
+      "height": 915
+    },
+    "viewport": {
+      "width": 411,
+      "height": 784
+    },
+    "deviceScaleFactor": 1.75,
+    "isMobile": true,
+    "hasTouch": true,
+    "defaultBrowserType": "chromium"
+  },
+  "Galaxy M02s landscape": {
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-M025F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Mobile Safari/537.36",
+    "screen": {
+      "width": 915,
+      "height": 412
+    },
+    "viewport": {
+      "width": 784,
+      "height": 411
+    },
+    "deviceScaleFactor": 1.75,
+    "isMobile": true,
+    "hasTouch": true,
+    "defaultBrowserType": "chromium"
+  },
   "Galaxy Tab S4": {
     "userAgent": "Mozilla/5.0 (Linux; Android 8.1.0; SM-T837A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.8195.19 Safari/537.36",
     "viewport": {
