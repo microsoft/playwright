@@ -18,6 +18,7 @@
 import { kTargetClosedErrorMessage } from '../config/errors';
 import { contextTest as it, expect } from '../config/browserTest';
 import { WebSocketServer, type WebSocket as WsSocket } from 'ws';
+import type { Worker, WebSocket } from 'playwright-core';
 
 it('WS-001 should work @smoke', async ({ page, server }) => {
   server.sendOnWebSocketConnection('incoming');
@@ -289,3 +290,124 @@ it('WS-041 should navigate while an iframe opens WebSockets', {
   expect(page.frames()).toHaveLength(2);
   expect(await page.evaluate(() => 1 + 1)).toBe(2);
 });
+
+for (const workerType of ['dedicated', 'service'] as const) {
+  const workerTest = it.extend<{ socketWorker: Worker }>({
+    socketWorker: async ({ page, context, server }, use) => {
+      await page.goto(server.EMPTY_PAGE);
+      server.setRoute('/socket-worker.js', (req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/javascript' });
+        res.end('');
+      });
+      const [worker] = await Promise.all([
+        workerType === 'dedicated' ? page.waitForEvent('worker') : context.waitForEvent('serviceworker'),
+        page.evaluate(async workerType => {
+          if (workerType === 'dedicated')
+            window['socketWorker'] = new Worker('/socket-worker.js');
+          else
+            await navigator.serviceWorker.register('/socket-worker.js');
+        }, workerType),
+      ]);
+      await use(worker);
+    },
+  });
+
+  workerTest.describe(`${workerType} worker WebSockets`, () => {
+    workerTest.skip(({ browserName }) => workerType === 'service' && browserName !== 'chromium', 'Service workers are only supported in Chromium');
+    workerTest.skip(({ isFrozenWebkit }) => isFrozenWebkit);
+
+    workerTest('WS-042 should inspect text and binary frames and closure', {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44746' },
+    }, async ({ socketWorker, page, server }) => {
+      server.onceWebSocketConnection(ws => ws.on('message', (data, isBinary) => ws.send(data, { binary: isBinary })));
+      const pageSockets: WebSocket[] = [];
+      page.on('websocket', ws => pageSockets.push(ws));
+      const sent: (string | Buffer)[] = [];
+      const received: (string | Buffer)[] = [];
+      const closed = new Promise<WebSocket>(resolve => {
+        socketWorker.once('websocket', ws => {
+          ws.on('framesent', event => sent.push(event.payload));
+          ws.on('framereceived', event => received.push(event.payload));
+          ws.on('close', resolve);
+        });
+      });
+      await socketWorker.evaluate(url => {
+        const ws = new WebSocket(url);
+        ws.onopen = () => {
+          ws.send('text');
+          ws.send(new Uint8Array([0, 1, 255]));
+        };
+        let messages = 0;
+        ws.onmessage = () => {
+          if (++messages === 2)
+            ws.close();
+        };
+      }, `ws://${server.HOST}/ws`);
+      const ws = await closed;
+      expect(ws.url()).toBe(`ws://${server.HOST}/ws`);
+      expect(ws.isClosed()).toBe(true);
+      expect(sent).toEqual(['text', Buffer.from([0, 1, 255])]);
+      expect(received).toEqual(sent);
+      expect(pageSockets).toEqual(workerType === 'dedicated' ? [ws] : []);
+    });
+
+    workerTest('WS-043 should inspect connection errors', {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44746' },
+    }, async ({ socketWorker, server, browserName }) => {
+      const error = new Promise<string>(resolve => {
+        socketWorker.once('websocket', ws => ws.on('socketerror', resolve));
+      });
+      await socketWorker.evaluate(url => { new WebSocket(url); }, `ws://${server.HOST}/bogus-ws`);
+      expect(await error).toContain(browserName === 'firefox' ? 'CLOSE_ABNORMAL' : ': 400');
+    });
+
+    workerTest('WS-044 should wait for frames and reject waits when the owner closes', {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44746' },
+    }, async ({ socketWorker, context, page, server }) => {
+      server.sendOnWebSocketConnection('incoming');
+      const socketPromise = socketWorker.waitForEvent('websocket').then(async ws => {
+        expect((await ws.waitForEvent('framereceived')).payload).toBe('incoming');
+        return ws;
+      });
+      await socketWorker.evaluate(url => { new WebSocket(url); }, `ws://${server.HOST}/ws`);
+      const ws = await socketPromise;
+      context.setDefaultTimeout(100);
+      const timeout = await ws.waitForEvent('framesent').catch(e => e);
+      expect(timeout.message).toContain('Timeout 100ms exceeded');
+      const error = ws.waitForEvent('framesent', { timeout: 0 }).catch(e => e);
+      if (workerType === 'dedicated')
+        await page.evaluate(() => window['socketWorker'].terminate());
+      else
+        await context.close();
+      expect((await error).message).toMatch(/Socket closed|Target page, context or browser has been closed/);
+    });
+  });
+}
+
+for (const action of ['terminate', 'navigation'] as const) {
+  it(`WS-045 should close dedicated worker WebSocket on ${action}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44746' },
+  }, async ({ page, server, isFrozenWebkit }) => {
+    it.skip(isFrozenWebkit);
+    await page.goto(server.EMPTY_PAGE);
+    const [worker] = await Promise.all([
+      page.waitForEvent('worker'),
+      page.evaluate(() => { window['socketWorker'] = new Worker(URL.createObjectURL(new Blob([''], { type: 'text/javascript' }))); }),
+    ]);
+    const pageSocketPromise = page.waitForEvent('websocket');
+    const [webSocket] = await Promise.all([
+      worker.waitForEvent('websocket'),
+      server.waitForWebSocket(),
+      worker.evaluate(url => { globalThis['socket'] = new WebSocket(url); }, `ws://${server.HOST}/ws`),
+    ]);
+    expect(await pageSocketPromise).toBe(webSocket);
+    expect(webSocket.isClosed()).toBe(false);
+    const closePromise = webSocket.waitForEvent('close');
+    if (action === 'terminate')
+      await page.evaluate(() => window['socketWorker'].terminate());
+    else
+      await page.goto(server.PREFIX + '/title.html');
+    await closePromise;
+    expect(webSocket.isClosed()).toBe(true);
+  });
+}

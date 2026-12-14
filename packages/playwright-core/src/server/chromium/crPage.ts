@@ -900,7 +900,7 @@ class FrameSession {
     if (options.userAgent || options.locale)
       this._updateUserAgent(session).catch(() => {});
     const workerFrame = event.targetInfo.parentFrameId ? this._page.frameManager.frame(event.targetInfo.parentFrameId) : this._localRoot();
-    this._crPage._networkManager.addSession(session, workerFrame ?? undefined).catch(() => {});
+    this._crPage._networkManager.addSession(session, workerFrame ?? undefined, false, worker).catch(() => {});
     void session._sendMayFail('Runtime.runIfWaitingForDebugger');
     void session._sendMayFail('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
     session.on('Target.attachedToTarget', event => this._onAttachedToTarget(session, event));

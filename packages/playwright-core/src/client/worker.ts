@@ -22,6 +22,7 @@ import { Events } from './events';
 import { JSHandle, assertMaxArguments, parseResult, serializeArgument } from './jsHandle';
 import { TimeoutSettings, kNoTimeout } from './timeoutSettings';
 import { Waiter } from './waiter';
+import { WebSocket } from './network';
 
 import type { BrowserContext } from './browserContext';
 import type { Page } from './page';
@@ -49,10 +50,12 @@ export class Worker extends ChannelOwner<channels.WorkerChannel> implements api.
     super(parent, type, guid, initializer);
     this._setEventToSubscriptionMapping(new Map<string, channels.WorkerUpdateSubscriptionParams['event']>([
       [Events.Worker.Console, 'console'],
+      [Events.Worker.WebSocket, 'webSocket'],
     ]));
     this._channel.on('console', event => {
       this.emit(Events.Worker.Console, new ConsoleMessage(event, null, this));
     });
+    this._channel.on('webSocket', event => this.emit(Events.Worker.WebSocket, WebSocket.from(event.webSocket)));
     this._channel.on('close', () => {
       if (this._page)
         this._page._workers.delete(this);

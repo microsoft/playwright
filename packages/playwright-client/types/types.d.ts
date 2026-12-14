@@ -12252,6 +12252,13 @@ export interface Worker {
   on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
+   * Emitted when the worker creates a WebSocket connection. The
+   * [WebSocket](https://playwright.dev/docs/api/class-websocket) object can be used to inspect sent and received
+   * frames, errors, and closure.
+   */
+  on(event: 'websocket', listener: (webSocket: WebSocket) => any): this;
+
+  /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
   once(event: 'close', listener: (worker: Worker) => any): this;
@@ -12260,6 +12267,11 @@ export interface Worker {
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
   once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+
+  /**
+   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
+   */
+  once(event: 'websocket', listener: (webSocket: WebSocket) => any): this;
 
   /**
    * Emitted when this dedicated [WebWorker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) is
@@ -12271,6 +12283,13 @@ export interface Worker {
    * Emitted when JavaScript within the worker calls one of console API methods, e.g. `console.log` or `console.dir`.
    */
   addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+
+  /**
+   * Emitted when the worker creates a WebSocket connection. The
+   * [WebSocket](https://playwright.dev/docs/api/class-websocket) object can be used to inspect sent and received
+   * frames, errors, and closure.
+   */
+  addListener(event: 'websocket', listener: (webSocket: WebSocket) => any): this;
 
   /**
    * Removes an event listener added by `on` or `addListener`.
@@ -12285,12 +12304,22 @@ export interface Worker {
   /**
    * Removes an event listener added by `on` or `addListener`.
    */
+  removeListener(event: 'websocket', listener: (webSocket: WebSocket) => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
   off(event: 'close', listener: (worker: Worker) => any): this;
 
   /**
    * Removes an event listener added by `on` or `addListener`.
    */
   off(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  off(event: 'websocket', listener: (webSocket: WebSocket) => any): this;
 
   /**
    * Emitted when this dedicated [WebWorker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) is
@@ -12302,6 +12331,13 @@ export interface Worker {
    * Emitted when JavaScript within the worker calls one of console API methods, e.g. `console.log` or `console.dir`.
    */
   prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+
+  /**
+   * Emitted when the worker creates a WebSocket connection. The
+   * [WebSocket](https://playwright.dev/docs/api/class-websocket) object can be used to inspect sent and received
+   * frames, errors, and closure.
+   */
+  prependListener(event: 'websocket', listener: (webSocket: WebSocket) => any): this;
 
   url(): string;
 
@@ -12315,6 +12351,13 @@ export interface Worker {
    * Emitted when JavaScript within the worker calls one of console API methods, e.g. `console.log` or `console.dir`.
    */
   waitForEvent(event: 'console', optionsOrPredicate?: { predicate?: (consoleMessage: ConsoleMessage) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((consoleMessage: ConsoleMessage) => boolean | Promise<boolean>)): Promise<ConsoleMessage>;
+
+  /**
+   * Emitted when the worker creates a WebSocket connection. The
+   * [WebSocket](https://playwright.dev/docs/api/class-websocket) object can be used to inspect sent and received
+   * frames, errors, and closure.
+   */
+  waitForEvent(event: 'websocket', optionsOrPredicate?: { predicate?: (webSocket: WebSocket) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((webSocket: WebSocket) => boolean | Promise<boolean>)): Promise<WebSocket>;
 
 }
 
@@ -24404,7 +24447,11 @@ export interface WebMCP {
 
 /**
  * The [WebSocket](https://playwright.dev/docs/api/class-websocket) class represents WebSocket connections within a
- * page. It provides the ability to inspect and manipulate the data being transmitted and received.
+ * page or worker. It provides the ability to inspect the data being transmitted and received.
+ *
+ * Use [page.on('websocket')](https://playwright.dev/docs/api/class-page#page-event-web-socket) or
+ * [worker.on('websocket')](https://playwright.dev/docs/api/class-worker#worker-event-web-socket) to observe new
+ * connections.
  *
  * If you want to intercept or modify WebSocket frames, consider using
  * [WebSocketRoute](https://playwright.dev/docs/api/class-websocketroute).

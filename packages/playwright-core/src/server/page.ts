@@ -892,16 +892,22 @@ export class Page extends SdkObject<PageEventMap> {
     this.emit(Page.Events.Worker, worker);
   }
 
+  worker(workerId: string): Worker | undefined {
+    return this._workers.get(workerId);
+  }
+
   removeWorker(workerId: string) {
     const worker = this._workers.get(workerId);
     if (!worker)
       return;
+    this.frameManager.webSockets.clear(worker);
     worker.didClose();
     this._workers.delete(workerId);
   }
 
   clearWorkers(error?: TargetClosedError) {
     for (const [workerId, worker] of this._workers) {
+      this.frameManager.webSockets.clear(worker);
       worker.didClose(error);
       this._workers.delete(workerId);
     }
@@ -999,11 +1005,13 @@ export class Page extends SdkObject<PageEventMap> {
 export const WorkerEvent = {
   Console: 'console',
   Close: 'close',
+  WebSocket: 'websocket',
 } as const;
 
 export type WorkerEventMap = {
   [WorkerEvent.Console]: [message: ConsoleMessage];
   [WorkerEvent.Close]: [worker: Worker];
+  [WorkerEvent.WebSocket]: [webSocket: network.WebSocket];
 };
 
 export class Worker extends SdkObject<WorkerEventMap> {

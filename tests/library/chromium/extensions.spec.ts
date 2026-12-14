@@ -159,6 +159,21 @@ it.describe('MV3', () => {
     await context.close();
   });
 
+  it('CR-049 should inspect WebSockets in extension service workers', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44746' }
+  }, async ({ launchPersistentContext, asset, server }) => {
+    const context = await launchPersistentContext(asset('extension-mv3-simple'));
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    server.sendOnWebSocketConnection('extension');
+    const received = worker.waitForEvent('websocket').then(async ws => {
+      expect(ws.url()).toBe(`ws://${server.HOST}/ws`);
+      return await ws.waitForEvent('framereceived');
+    });
+    await worker.evaluate(url => { new WebSocket(url); }, `ws://${server.HOST}/ws`);
+    expect((await received).payload).toBe('extension');
+    await context.close();
+  });
+
   it('CR-040 should report console messages from content script', {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32762' }
   }, async ({ launchPersistentContext, asset, server }) => {
