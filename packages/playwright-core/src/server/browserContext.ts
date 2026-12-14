@@ -257,6 +257,8 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
   browserClosed() {
     for (const page of this.pages())
       page._didClose();
+    this.tracing.abortPendingWrites();
+    this.fetchRequest.tracing().abortPendingWrites();
     this._didCloseInternal();
   }
 

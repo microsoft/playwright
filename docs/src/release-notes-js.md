@@ -6,6 +6,148 @@ toc_max_heading_level: 2
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔁 More control over retries
+
+[`property: TestConfig.retries`], [`property: TestProject.retries`] and the `retries` option of [`method: Test.describe.configure`] now accept a list of rules that set the number of retries based on the error message. The largest matching `count` applies, and the latest failed attempt decides which rules match:
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  retries: [
+    { count: 1 },
+    { count: 3, condition: /Target crashed|worker process exited unexpectedly/ },
+  ],
+});
+```
+
+New `'deferred'` value for [`property: TestConfig.retryStrategy`] queues retries after tests that have not yet run. Unlike `'isolated'`, deferred retries can run in parallel, up to the configured worker limit:
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  retries: 2,
+  retryStrategy: 'deferred',
+});
+```
+
+Learn more about [conditional retries](./test-retries.md#conditional-retries) and [retry strategies](./test-retries.md#retry-strategy).
+
+### 🌐 Project-specific web servers
+
+New [`property: TestProject.webServer`] starts a server only when its project, or a project that depends on it, is selected. Servers configured at the top level still start for the whole run:
+
+```js title="playwright.config.ts"
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  projects: [
+    {
+      name: 'local',
+      webServer: {
+        command: 'npm run start',
+        url: 'http://localhost:3000',
+        reuseExistingServer: !process.env.CI,
+      },
+      use: { baseURL: 'http://localhost:3000' },
+    },
+    {
+      name: 'production',
+      use: { baseURL: 'https://production.example' },
+    },
+  ],
+});
+```
+
+Running `npx playwright test --project=production` does not start the local server. Project servers start after `globalSetup` and stop before `globalTeardown`; they are not available in those hooks.
+
+### 👀 Locate only visible elements
+
+New [`property: TestOptions.locateOnlyVisible`] makes locators find only [visible](./actionability.md#visible) elements. It also makes [`method: Locator.first`], [`method: Locator.last`] and [`method: Locator.nth`] select among visible elements. Explicit visibility filters take precedence.
+
+```js
+test.use({ locateOnlyVisible: true });
+
+test('visible items', async ({ page }) => {
+  await page.setContent('<div hidden>One</div><div>Two</div><div>Three</div>');
+  await expect(page.locator('div')).toHaveCount(2);
+  await expect(page.locator('div').first()).toHaveText('Two');
+});
+```
+
+The option is also available as [`option: Browser.newContext.locateOnlyVisible`] and [`option: BrowserType.launchPersistentContext.locateOnlyVisible`]. It defaults to `false`.
+
+### 🔌 Connect to a browser profile
+
+[`method: BrowserType.connectOverCDP`] now accepts `extension://` URLs to connect through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm). The browser opens the extension's connect page, where you select the tabs to share:
+
+```js
+const browser = await chromium.connectOverCDP('extension://chrome', {
+  timeout: 120_000,
+});
+const context = browser.contexts()[0];
+console.log(context.pages().map(page => page.url()));
+```
+
+Use `extension://chrome/Profile 1` to choose another profile. New `remote-debugging://` URLs connect to a browser with remote debugging enabled, for example `remote-debugging://msedge`. Both forms accept a URL-encoded `userDataDir` query parameter for a non-default user data directory.
+
+### 🎬 MP4 recordings in Chromium
+
+[`method: Screencast.start`] now records AV1 video in an MP4 file when the path ends in `.mp4`. Chromium uses its built-in encoder, without an external FFmpeg process:
+
+```js
+await page.screencast.start({ path: 'video.mp4' });
+await page.goto('https://example.com');
+await page.screencast.stop();
+```
+
+MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. The [`option: Screencast.start.quality`] option does not apply to MP4 recordings.
+
+### New APIs
+
+#### Browser connections
+
+- New [`option: BrowserType.connect.launchOptions`] passes browser launch options to a server that launches a browser for each connection. The server ignores options that it does not allow.
+- New [`option: BrowserType.launchServer.allowedHosts`] sets the `Host` header values that the browser server accepts, for example when connecting through a reverse proxy.
+
+#### Pages and locators
+
+- New [`option: BrowserContext.newPage.background`] opens a page without selecting it or bringing it to the front.
+- [`method: Page.getByLabel`], [`method: Frame.getByLabel`] and [`method: Locator.getByLabel`] now support associated labels on form-associated custom elements.
+
+#### Reports and test information
+
+- The HTML report and Trace Viewer now have a **Blink** mode that alternates between expected and actual images to help inspect screenshot mismatches.
+- The [JUnit reporter](./test-reporters.md#junit-reporter) now supports `addFileAttribute` and `fileRoot` options to include test file paths in the report.
+- New [`property: FullProject.workers`] exposes the project's worker limit as a number, with percentages resolved.
+- New [`property: FullProject.webServer`] exposes the project's web server settings as an array.
+- New [`property: TestInfo.locks`] lists locks declared for a test, including inherited locks. It does not indicate whether a lock is currently held.
+
+### Breaking Changes ⚠️
+
+- [`method: Locator.waitForFunction`] now waits for a promise returned by the predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
+- [Aria snapshots](./aria-snapshots.md) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
+- AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
+- Cookies added with a `url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `path` and `domain` explicitly if you need a specific scope.
+
+### Announcements
+
+- [Google Chrome](./browsers.md#google-chrome--microsoft-edge) can now be installed on Linux arm64 with `npx playwright install chrome`.
+
+### Browser Versions
+
+- Chromium 160.0.8195.19
+- Mozilla Firefox 162.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🥟 Run tests with Bun

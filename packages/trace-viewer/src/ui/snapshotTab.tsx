@@ -140,7 +140,7 @@ export const SnapshotView: React.FunctionComponent<{
   const iframeRef0 = React.useRef<HTMLIFrameElement>(null);
   const iframeRef1 = React.useRef<HTMLIFrameElement>(null);
   const [snapshotInfo, setSnapshotInfo] = React.useState<SnapshotInfo>({ viewport: kDefaultViewport, url: '' });
-  const loadingRef = React.useRef({ iteration: 0, visibleIframe: 0 });
+  const loadingRef = React.useRef({ iteration: 0, loadedIteration: 0, visibleIframe: 0 });
 
   React.useEffect(() => {
     (async () => {
@@ -183,6 +183,7 @@ export const SnapshotView: React.FunctionComponent<{
 
       if (iframe)
         loadingRef.current.visibleIframe = newVisibleIframe;
+      loadingRef.current.loadedIteration = thisIteration;
       setSnapshotInfo(newSnapshotInfo);
     })();
   }, [snapshotUrls, screencastFrame]);
@@ -204,7 +205,7 @@ export const SnapshotView: React.FunctionComponent<{
       highlightedElement={highlightedElement}
       setHighlightedElement={setHighlightedElement}
       iframe={iframeRef0.current}
-      iteration={loadingRef.current.iteration} />
+      iteration={loadingRef.current.loadedIteration} />
     <InspectModeController
       isInspecting={isInspecting}
       sdkLanguage={sdkLanguage}
@@ -212,7 +213,7 @@ export const SnapshotView: React.FunctionComponent<{
       highlightedElement={highlightedElement}
       setHighlightedElement={setHighlightedElement}
       iframe={iframeRef1.current}
-      iteration={loadingRef.current.iteration} />
+      iteration={loadingRef.current.loadedIteration} />
     <SnapshotWrapper snapshotInfo={snapshotInfo}>
       <div className='snapshot-switcher'>
         <iframe ref={iframeRef0} name='snapshot' title='DOM Snapshot' sandbox='allow-same-origin allow-scripts' className={clsx(loadingRef.current.visibleIframe === 0 && 'snapshot-visible')}></iframe>

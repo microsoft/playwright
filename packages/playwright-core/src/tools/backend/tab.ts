@@ -22,12 +22,14 @@ import { locatorOrSelectorAsSelector } from '@isomorphic/locatorParser';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { eventsHelper } from '@utils/eventsHelper';
 import { disposeAll } from '@isomorphic/disposable';
+import { renderAriaSnapshotAsYaml } from '@isomorphic/ariaSnapshotRenderer';
 import { waitForCompletion, eventWaiter } from './utils';
 import { LogFile } from './logFile';
 import { ModalState } from './tool';
 import { handleDialog } from './dialogs';
 import { uploadFile } from './files';
 import { listWebMCPTools } from './webmcp';
+import { diffAriaSnapshots } from './snapshotDiff';
 
 import type { AriaSnapshotJSON } from '@isomorphic/ariaSnapshot';
 import type { Disposable } from '@isomorphic/disposable';
@@ -76,9 +78,11 @@ type RequestLogEntry = {
 type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
 export type WebSocketFrameEntry = {
+  number: number;
   direction: 'sent' | 'received';
   wallTime: number;
-  payload: string | Buffer;
+  size: number;
+  payload: string | Buffer | undefined;
 };
 
 export type WebSocketEntry = {
@@ -87,8 +91,9 @@ export type WebSocketEntry = {
   url: string;
   wallTime: number;
   frames: WebSocketFrameEntry[];
+  frameBytes: number;
+  lastFrameNumber: number;
   droppedFrames: number;
-  droppedOversizedFrames: number;
   sentCount: number;
   receivedCount: number;
   closed: boolean;
@@ -112,6 +117,8 @@ type ServiceWorkerMessageEntry = {
 // Avoid unbounded memory growth.
 const kMaxEarlierNavigationRequests = 200;
 const kMaxServiceWorkerMessages = 200;
+const kMaxWebSocketFrames = 200;
+const kMaxWebSocketFrameBytes = 10 * 1024 * 1024;
 
 
 export type TabHeader = {
@@ -125,9 +132,19 @@ export type TabHeader = {
   isolatedContext?: string;
 };
 
+type PageSnapshot = {
+  revision: number;
+  snapshot: AriaSnapshotJSON;
+  boxes: boolean;
+};
+
 type TabSnapshot = {
   ariaSnapshot: string;
   ariaSnapshotJSON?: AriaSnapshotJSON;
+  // Set for snapshots of the whole page. The changes are relative to the previous revision.
+  revision?: number;
+  previousRevision?: number;
+  changes?: string[];
   modalStates: ModalState[];
   events: EventEntry[];
   consoleLink?: string;
@@ -152,6 +169,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _initializedPromise: Promise<void>;
   private _recentEventEntries: EventEntry[] = [];
   private _webmcpTools: WebMCPListing | undefined;
+  private _lastPageSnapshot: PageSnapshot | undefined;
   private _consoleLog: LogFile;
   private _eventHandlerErrors: ConsoleMessage[] = [];
   private _disposables: Disposable[];
@@ -184,6 +202,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
           clearedBy: { tool: uploadFile.schema.name, skill: 'upload' }
         });
       }),
+      eventsHelper.addEventListener(p, 'framenavigated', frame => {
+        if (frame === p.mainFrame())
+          this._modalStates = [];
+      }),
       eventsHelper.addEventListener(p, 'dialog', dialog => this._dialogShown(dialog)),
       eventsHelper.addEventListener(p, 'dialogclosed', dialog => this._dialogClosed(dialog)),
       eventsHelper.addEventListener(p, 'download', download => {
@@ -204,7 +226,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     await disposeAll(this._disposables);
     for (const entry of this._requests) {
       if (entry.kind === 'websocket') {
-        this.context.releaseWebSocketFrames(entry);
+        entry.frames.length = 0;
+        entry.frameBytes = 0;
         entry.dispose();
       }
     }
@@ -318,16 +341,17 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       url: webSocket.url(),
       wallTime: Date.now(),
       frames: [],
+      frameBytes: 0,
+      lastFrameNumber: 0,
       droppedFrames: 0,
-      droppedOversizedFrames: 0,
       sentCount: 0,
       receivedCount: 0,
       closed: webSocket.isClosed(),
       dispose: () => {},
     };
     const disposables = [
-      eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => this.context.recordWebSocketFrame(entry, 'sent', payload)),
-      eventsHelper.addEventListener(webSocket, 'framereceived', ({ payload }) => this.context.recordWebSocketFrame(entry, 'received', payload)),
+      eventsHelper.addEventListener(webSocket, 'framesent', ({ payload }) => this._recordWebSocketFrame(entry, 'sent', payload)),
+      eventsHelper.addEventListener(webSocket, 'framereceived', ({ payload }) => this._recordWebSocketFrame(entry, 'received', payload)),
       eventsHelper.addEventListener(webSocket, 'socketerror', error => { entry.error = error; }),
       eventsHelper.addEventListener(webSocket, 'close', () => {
         entry.closed = true;
@@ -346,13 +370,39 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._requests.push(entry);
   }
 
+  private _recordWebSocketFrame(entry: WebSocketEntry, direction: 'sent' | 'received', payload: string | Buffer) {
+    if (direction === 'sent')
+      entry.sentCount++;
+    else
+      entry.receivedCount++;
+    if (!this.context.config.skillMode && !this.context.config.capabilities?.includes('network'))
+      return;
+
+    const size = typeof payload === 'string' ? Buffer.byteLength(payload, 'utf8') : payload.length;
+    const number = ++entry.lastFrameNumber;
+    const oversized = size > kMaxWebSocketFrameBytes;
+    const storedPayload = oversized ? undefined : payload;
+    const storedSize = oversized ? 0 : size;
+
+    while (entry.frames.length >= kMaxWebSocketFrames || (storedSize > 0 && entry.frameBytes + storedSize > kMaxWebSocketFrameBytes)) {
+      const oldest = entry.frames.shift()!;
+      if (oldest.payload !== undefined)
+        entry.frameBytes -= oldest.size;
+      entry.droppedFrames++;
+    }
+
+    entry.frames.push({ number, direction, wallTime: Date.now(), size, payload: storedPayload });
+    entry.frameBytes += storedSize;
+  }
+
   private _markRequestsNavigation() {
     const earlierRequestCount = this._requests.length;
     if (earlierRequestCount > kMaxEarlierNavigationRequests) {
       const removed = this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
       for (const entry of removed) {
         if (entry.kind === 'websocket') {
-          this.context.releaseWebSocketFrames(entry);
+          entry.frames.length = 0;
+          entry.frameBytes = 0;
           entry.dispose();
         }
       }
@@ -494,7 +544,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
     let modalStates: ModalState[];
     try {
-      modalStates = await this.raceAgainstModalStates(async () => {
+      modalStates = await this.raceAgainstNewModalState(async () => {
         await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
       });
       abortDownloadEvent();
@@ -600,18 +650,20 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     for (const entry of this._requests) {
       if (entry.kind !== 'websocket')
         continue;
-      this.context.releaseWebSocketFrames(entry);
-      if (entry.closed) {
+      entry.frames.length = 0;
+      entry.frameBytes = 0;
+      if (entry.closed || entry.error) {
         entry.dispose();
         continue;
       }
+      entry.lastFrameNumber = 0;
       entry.droppedFrames = 0;
-      entry.droppedOversizedFrames = 0;
       entry.sentCount = 0;
       entry.receivedCount = 0;
       kept.push(entry);
     }
     this._requests = kept;
+    this._navigationRequestIndex = 0;
   }
 
   async captureSnapshot(root: playwright.Locator | undefined, depth: number | undefined, boxes: boolean | undefined, relativeTo: string | undefined, ariaFormat: 'none' | 'text' | 'json' = 'text', updateWebMCP: boolean = false): Promise<TabSnapshot> {
@@ -619,29 +671,21 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     // Kick the WebMCP refresh off next to the aria snapshot so its latency hides behind the tree walk.
     const webmcpPromise = updateWebMCP ? this.updateWebMCPTools() : undefined;
     let tabSnapshot: TabSnapshot | undefined;
+    let pageSnapshot: AriaSnapshotJSON | undefined;
     let modalStates: ModalState[] = [];
     if (ariaFormat !== 'none') {
       modalStates = await this.raceAgainstModalStates(async () => {
-        if (ariaFormat === 'json') {
-          const ariaSnapshotJSON = root
-            ? await root.ariaSnapshotJSON({ mode: 'ai', depth, boxes })
-            : await this.page.ariaSnapshotJSON({ mode: 'ai', depth, boxes });
-          tabSnapshot = {
-            ariaSnapshot: '',
-            ariaSnapshotJSON,
-            modalStates: [],
-            events: [],
-          };
-        } else {
-          const ariaSnapshot = root
-            ? await root.ariaSnapshot({ mode: 'ai', depth, boxes })
-            : await this.page.ariaSnapshot({ mode: 'ai', depth, boxes });
-          tabSnapshot = {
-            ariaSnapshot,
-            modalStates: [],
-            events: [],
-          };
-        }
+        const ariaSnapshotJSON = root
+          ? await root.ariaSnapshotJSON({ mode: 'ai', depth, boxes })
+          : await this.page.ariaSnapshotJSON({ mode: 'ai', depth, boxes });
+        if (!root && depth === undefined)
+          pageSnapshot = ariaSnapshotJSON;
+        tabSnapshot = {
+          ariaSnapshot: ariaFormat === 'json' ? '' : renderAriaSnapshotAsYaml(ariaSnapshotJSON),
+          ariaSnapshotJSON: ariaFormat === 'json' ? ariaSnapshotJSON : undefined,
+          modalStates: [],
+          events: [],
+        };
       });
     } else if (this.modalStates().length) {
       // Matches the aria path's modal fallback below, without the race: there
@@ -654,6 +698,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       tabSnapshot = { ariaSnapshot: '', modalStates: [], events: [] };
     }
     if (tabSnapshot) {
+      // A snapshot that lost the race against a modal state is not returned, so it must not become the baseline.
+      if (pageSnapshot)
+        Object.assign(tabSnapshot, this._trackPageSnapshot(pageSnapshot, !!boxes));
       tabSnapshot.consoleLink = await this._consoleLog.take(relativeTo);
       tabSnapshot.events = this._recentEventEntries;
       this._recentEventEntries = [];
@@ -667,6 +714,14 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     if (webmcpPromise)
       await this.raceAgainstModalStates(() => webmcpPromise);
     return result;
+  }
+
+  private _trackPageSnapshot(snapshot: AriaSnapshotJSON, boxes: boolean): Pick<TabSnapshot, 'revision' | 'previousRevision' | 'changes'> {
+    const previous = this._lastPageSnapshot?.boxes === boxes ? this._lastPageSnapshot : undefined;
+    const changes = previous ? diffAriaSnapshots(previous.snapshot, snapshot) : undefined;
+    const revision = changes?.length === 0 ? previous!.revision : this.context.nextSnapshotRevision();
+    this._lastPageSnapshot = { revision, snapshot, boxes };
+    return { revision, previousRevision: previous?.revision, changes };
   }
 
   webmcpTools(): WebMCPListing | undefined {

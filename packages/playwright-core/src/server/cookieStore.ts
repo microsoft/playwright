@@ -132,6 +132,49 @@ export function serializeCookieNameValue(cookie: { name: string, value: string }
   return cookie.name ? `${cookie.name}=${cookie.value}` : cookie.value;
 }
 
+// https://datatracker.ietf.org/doc/html/rfc6265#section-5.1.1
+export function parseCookieDate(value: string): number {
+  let time: [number, number, number] | undefined;
+  let day: number | undefined;
+  let month: number | undefined;
+  let year: number | undefined;
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  for (const token of value.split(/[\x09\x20-\x2f\x3b-\x40\x5b-\x60\x7b-\x7e]+/)) {
+    const timeMatch = !time ? token.match(/^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\D|$)/) : null;
+    if (timeMatch) {
+      time = [+timeMatch[1], +timeMatch[2], +timeMatch[3]];
+      continue;
+    }
+    const dayMatch = day === undefined ? token.match(/^(\d{1,2})(?:\D|$)/) : null;
+    if (dayMatch) {
+      day = +dayMatch[1];
+      continue;
+    }
+    const monthIndex = months.indexOf(token.slice(0, 3).toLowerCase());
+    if (month === undefined && monthIndex !== -1) {
+      month = monthIndex;
+      continue;
+    }
+    const yearMatch = year === undefined ? token.match(/^(\d{2,4})(?:\D|$)/) : null;
+    if (yearMatch)
+      year = +yearMatch[1];
+  }
+  if (!time || day === undefined || month === undefined || year === undefined)
+    return NaN;
+  if (year >= 70 && year <= 99)
+    year += 1900;
+  else if (year <= 69)
+    year += 2000;
+  // Keep accepting years before 1601 as expired, like browsers.
+  if (day < 1 || day > 31 || time[0] > 23 || time[1] > 59 || time[2] > 59)
+    return NaN;
+  const date = new Date(Date.UTC(year, month, day, ...time));
+  // Date.UTC normalizes nonexistent days, such as February 30.
+  if (date.getUTCDate() !== day)
+    return NaN;
+  return +date;
+}
+
 export function parseRawCookie(header: string): RawCookie | null {
   const [nameValue, ...attributes] = header.split(';');
   const cookie: RawCookie = parseCookieNameValue(nameValue);
@@ -156,7 +199,7 @@ export function parseRawCookie(header: string): RawCookie | null {
   for (const [name, value] of pairs) {
     switch (name.toLowerCase()) {
       case 'expires':
-        const expiresMs = (+new Date(value));
+        const expiresMs = parseCookieDate(value);
         // https://datatracker.ietf.org/doc/html/rfc6265#section-5.2.1
         if (isFinite(expiresMs)) {
           if (expiresMs <= 0)

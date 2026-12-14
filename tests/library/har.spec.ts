@@ -286,7 +286,7 @@ it('HA-017 should skip invalid Expires', async ({ contextFactory, server }, test
   const { page, getLog } = await pageWithHar(contextFactory, testInfo);
   server.setRoute('/empty.html', (req, res) => {
     res.setHeader('Set-Cookie', [
-      'name=value;Expires=Sat Sep 14 01:02:27 CET 2024',
+      'name=value;Expires=Sat Sep 32 01:02:27 CET 2024',
     ]);
     res.end();
   });
@@ -294,6 +294,19 @@ it('HA-017 should skip invalid Expires', async ({ contextFactory, server }, test
   const log = await getLog();
   const cookies = log.entries[0].response.cookies;
   expect(cookies[0]).toEqual({ name: 'name', value: 'value' });
+});
+
+it('HA-116 should read two-digit Expires year in set-cookies', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44682' },
+}, async ({ contextFactory, server }, testInfo) => {
+  const { page, getLog } = await pageWithHar(contextFactory, testInfo);
+  server.setRoute('/empty.html', (req, res) => {
+    res.setHeader('Set-Cookie', ['name=value; Expires=21 Oct 60 07:28:00 GMT']);
+    res.end();
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const log = await getLog();
+  expect(log.entries[0].response.cookies).toEqual([{ name: 'name', value: 'value', expires: '2060-10-21T07:28:00.000Z' }]);
 });
 
 it('HA-018 should include set-cookies with comma', async ({ contextFactory, server, browserName }, testInfo) => {

@@ -292,6 +292,9 @@ export abstract class APIRequestContext extends SdkObject {
     if (getHeader(headers, 'cookie') !== undefined)
       return;
     const cookies = await this.cookies(progress, [url.toString()]);
+    // https://datatracker.ietf.org/doc/html/rfc6265#section-5.4: cookies with longer paths go first.
+    // Servers often read only the first cookie of a name, so the order changes which value they see.
+    cookies.sort((a, b) => b.path.length - a.path.length);
     if (cookies.length) {
       const valueArray = cookies.map(serializeCookieNameValue);
       setHeader(headers, 'cookie', valueArray.join('; '));
@@ -347,7 +350,6 @@ export abstract class APIRequestContext extends SdkObject {
       throw new TargetClosedError(this._closeReason || 'Request context disposed.');
 
     let destroyRequest: (() => void) | undefined;
-    progress.setAllowConcurrentOrNestedRaces(true);
     const resultPromise = new Promise<SendRequestResult>((fulfill, reject) => {
       const requestConstructor: ((url: URL, options: http.RequestOptions, callback?: (res: http.IncomingMessage) => void) => http.ClientRequest)
         = (url.protocol === 'https:' ? https : http).request;
@@ -666,8 +668,6 @@ export abstract class APIRequestContext extends SdkObject {
     return progress.race(resultPromise).catch(error => {
       destroyRequest?.();
       throw error;
-    }).finally(() => {
-      progress.setAllowConcurrentOrNestedRaces(false);
     });
   }
 

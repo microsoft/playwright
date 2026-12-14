@@ -155,7 +155,8 @@ test('CD-003 should connect when the opener of an existing page has no renderer'
 
 test('CD-004 should connect when an existing page has been discarded', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' },
-}, async ({ browserType, createUserDataDir, server }, testInfo) => {
+}, async ({ browserType, createUserDataDir, server, isMac }, testInfo) => {
+  test.fixme(isMac && process.arch === 'arm64', 'The "Urgent Discard" link is sometimes disabled on the macOS arm64 bot. Not reproducible locally.');
   const port = 9339 + testInfo.workerIndex;
   const userDataDir = await createUserDataDir();
   // chrome://discards is an internal debug page that is only available with this pref.
@@ -209,14 +210,13 @@ test('CD-005 should cleanup artifacts dir after connectOverCDP disconnects due t
     endpointURL: `http://127.0.0.1:${port}/`,
   });
   const dir = toImpl(cdpBrowser).options.artifactsDir;
-  const exists1 = fs.existsSync(dir);
+  expect(fs.existsSync(dir)).toBe(true);
   await Promise.all([
     new Promise(f => cdpBrowser.on('disconnected', f)),
     browserServer.close()
   ]);
-  const exists2 = fs.existsSync(dir);
-  expect(exists1).toBe(true);
-  expect(exists2).toBe(false);
+  // The server removes the directory asynchronously after it disconnects.
+  await expect.poll(() => fs.existsSync(dir)).toBe(false);
 });
 
 test('CD-006 should reject pending CDPSession calls when the browser is killed', {
@@ -1091,17 +1091,32 @@ test('CD-057 should connect to an existing page that activated a prerender', {
   // Chromium does not prerender in a tab with a DevTools session attached, so the tab
   // must prerender and activate before anything connects to it. Launch the browser
   // without Playwright and open the tab through the http endpoint.
+  // Page A clicks the link only after page B started to prerender. A click before
+  // that is a regular navigation, and the test does not test anything.
+  let prerenderStarted = () => {};
+  const prerenderStartedPromise = new Promise<void>(f => prerenderStarted = f);
+  server.setRoute('/prerender-started', (req, res) => {
+    prerenderStarted();
+    res.end();
+  });
+  server.setRoute('/wait-for-prerender', async (req, res) => {
+    await prerenderStartedPromise;
+    res.end();
+  });
   server.setRoute('/prerender-a.html', (req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`
       <script type="speculationrules">{"prerender":[{"source":"list","urls":["/prerender-b.html"]}]}</script>
       <a id="go" href="/prerender-b.html">go</a>
-      <script>setTimeout(() => go.click(), 1000)</script>
+      <script>fetch('/wait-for-prerender').then(() => go.click())</script>
     `);
   });
   server.setRoute('/prerender-b.html', (req, res) => {
     res.setHeader('Content-Type', 'text/html');
-    res.end('<title>Page B</title><button onclick="alert(\'hi\')">button</button>');
+    res.end(`
+      <title>Page B</title><button onclick="alert('hi')">button</button>
+      <script>if (document.prerendering) fetch('/prerender-started')</script>
+    `);
   });
 
   const browserProcess = childProcess({

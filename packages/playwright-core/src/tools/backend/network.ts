@@ -70,7 +70,7 @@ const requests = defineTabTool({
   },
 });
 
-const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body', 'websocket-frames'] as const;
+const REQUEST_PARTS = ['request-headers', 'request-body', 'response-headers', 'response-body'] as const;
 type RequestPart = typeof REQUEST_PARTS[number];
 
 const request = defineTabTool({
@@ -97,19 +97,11 @@ const request = defineTabTool({
     }
     if (entry.kind === 'websocket') {
       if (params.part) {
-        if (params.part !== 'websocket-frames') {
-          const hint = tab.context.config.skillMode ? `use \`websocket-frames ${entry.index}\`` : 'use part="websocket-frames"';
-          response.addError(`Part "${params.part}" is not available for WebSocket connections; ${hint}.`);
-          return;
-        }
-        await renderWebSocketFrames(entry, response, params.filename);
+        response.addError(`Part "${params.part}" is not available for WebSocket connections.`);
         return;
       }
-      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
-      return;
-    }
-    if (params.part === 'websocket-frames') {
-      response.addError('Part "websocket-frames" is only available for WebSocket connections.');
+      const hasNetworkCapability = !!tab.context.config.skillMode || !!tab.context.config.capabilities?.includes('network');
+      await response.addResult('Request', renderWebSocketDetails(entry, !!tab.context.config.skillMode, hasNetworkCapability), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
       return;
     }
     if (params.part) {
@@ -117,6 +109,56 @@ const request = defineTabTool({
       return;
     }
     await response.addResult('Request', renderRequestDetails(params.index, entry.request, !!tab.context.config.skillMode), { prefix: 'request', ext: 'log', suggestedFilename: params.filename });
+  },
+});
+
+const websocketFrames = defineTabTool({
+  capability: 'network',
+
+  schema: {
+    name: 'browser_websocket_frames',
+    title: 'Show WebSocket frames',
+    description: 'Returns the captured frames of a WebSocket connection, or the full payload of a single frame when `frame` is set. Use the number from browser_network_requests.',
+    inputSchema: z.object({
+      index: z.number().int().min(1).describe('1-based index of the WebSocket connection, as printed by browser_network_requests.'),
+      frame: z.number().int().min(1).optional().describe('1-based frame number to read the full payload of. Omit to list captured frames.'),
+      filename: z.string().optional().describe('File name to save the result to. Relative file names are resolved against the workspace root. If not provided, output is returned as text.'),
+    }),
+    type: 'readOnly',
+  },
+
+  handle: async (tab, params, response) => {
+    const entry = await tab.request(params.index);
+    if (!entry) {
+      const hint = tab.context.config.skillMode ? 'Run requests to see available numbers.' : 'Use browser_network_requests to see available indexes.';
+      response.addError(`Request #${params.index} not found. ${hint}`);
+      return;
+    }
+    if (entry.kind !== 'websocket') {
+      response.addError(`Request #${params.index} is not a WebSocket connection.`);
+      return;
+    }
+    if (params.frame !== undefined) {
+      const frame = entry.frames.find(f => f.number === params.frame);
+      if (!frame) {
+        response.addError(`Frame #${params.frame} not found for WebSocket #${params.index}.`);
+        return;
+      }
+      if (frame.payload === undefined) {
+        response.addError(`Frame #${params.frame} payload was not stored because it exceeds the 10 MB limit.`);
+        return;
+      }
+      if (typeof frame.payload === 'string') {
+        await response.addResult('WebSocket frame', frame.payload, { prefix: 'websocket-frame', ext: 'txt', suggestedFilename: params.filename });
+        return;
+      }
+      if (params.filename)
+        await response.addResult('WebSocket frame', frame.payload, { prefix: 'websocket-frame', ext: 'bin', suggestedFilename: params.filename });
+      else
+        await response.addResult('WebSocket frame', frame.payload.toString('base64'), { prefix: 'websocket-frame', ext: 'txt' });
+      return;
+    }
+    await renderWebSocketFrames(entry, response, params.filename);
   },
 });
 
@@ -173,7 +215,9 @@ function renderWebSocketLine(entry: WebSocketEntry): string {
   return line;
 }
 
-function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean): string {
+const kMaxWebSocketFramePreviewChars = 200;
+
+function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean, hasNetworkCapability: boolean): string {
   const lines: string[] = [];
   lines.push(`#${entry.index} [WS] ${truncateDataUrl(entry.url)}`);
   lines.push('');
@@ -182,8 +226,12 @@ function renderWebSocketDetails(entry: WebSocketEntry, skillMode: boolean): stri
   lines.push('    type:      websocket');
   lines.push(`    sent:      ${entry.sentCount}`);
   lines.push(`    received:  ${entry.receivedCount}`);
-  if (entry.sentCount || entry.receivedCount)
-    lines.push('', partHint(skillMode, 'websocket-frames', entry.index));
+  if (hasNetworkCapability && (entry.sentCount || entry.receivedCount)) {
+    const hint = skillMode
+      ? `Run \`websocket-frames ${entry.index}\` to read the WebSocket frames.`
+      : `Call browser_websocket_frames with index=${entry.index} to read the WebSocket frames.`;
+    lines.push('', hint);
+  }
   return lines.join('\n');
 }
 
@@ -199,27 +247,32 @@ function escapeControlCharacters(text: string): string {
   });
 }
 
-async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
-  const notes: string[] = [];
-  if (entry.droppedFrames > 0)
-    notes.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped${entry.frames.length ? ` (showing latest ${entry.frames.length})` : ''}.`);
-  if (entry.droppedOversizedFrames > 0)
-    notes.push(`Note: ${entry.droppedOversizedFrames} oversized frame${entry.droppedOversizedFrames === 1 ? '' : 's'} dropped.`);
+function previewTextPayload(text: string): string {
+  const codePoints = Array.from(text);
+  const truncated = codePoints.length > kMaxWebSocketFramePreviewChars;
+  const slice = truncated ? codePoints.slice(0, kMaxWebSocketFramePreviewChars).join('') : text;
+  return `${escapeControlCharacters(slice)}${truncated ? '...' : ''}`;
+}
 
+async function renderWebSocketFrames(entry: WebSocketEntry, response: ToolResponse, suggestedFilename: string | undefined): Promise<void> {
   if (!entry.frames.length) {
-    await response.addResult('WebSocket frames', notes.length ? notes.join('\n') : 'No frames captured.', { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
+    await response.addResult('WebSocket frames', 'No frames captured.', { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
     return;
   }
   const lines: string[] = [];
-  if (notes.length)
-    lines.push(...notes, '');
+  if (entry.droppedFrames > 0)
+    lines.push(`Note: ${entry.droppedFrames} older frame${entry.droppedFrames === 1 ? '' : 's'} dropped (showing latest ${entry.frames.length}).`, '');
   for (const frame of entry.frames) {
     const relativeTime = Math.max(0, frame.wallTime - entry.wallTime);
     const direction = frame.direction === 'sent' ? 'SENT' : 'RECEIVED';
-    const payload = typeof frame.payload === 'string'
-      ? escapeControlCharacters(frame.payload)
-      : (frame.payload.length ? `<binary ${frame.payload.length} bytes> ${frame.payload.toString('base64')}` : '<binary 0 bytes>');
-    lines.push(`[+${relativeTime}ms] [${direction}] ${payload}`);
+    let summary: string;
+    if (frame.payload === undefined)
+      summary = `${frame.size}B <payload omitted>`;
+    else if (typeof frame.payload === 'string')
+      summary = frame.payload.length ? `${frame.size}B ${previewTextPayload(frame.payload)}` : '0B';
+    else
+      summary = `<binary ${frame.size} bytes>`;
+    lines.push(`#${frame.number} [+${relativeTime}ms] [${direction}] ${summary}`);
   }
   await response.addResult('WebSocket frames', lines.join('\n'), { prefix: 'websocket-frames', ext: 'log', suggestedFilename });
 }
@@ -260,8 +313,8 @@ function renderRequestDetails(index: number, request: playwright.Request, skillM
   return lines.join('\n');
 }
 
-function partHint(skillMode: boolean, part: 'request-body' | 'response-body' | 'websocket-frames', index: number): string {
-  const subject = part === 'request-body' ? 'request body' : part === 'response-body' ? 'response body' : 'WebSocket frames';
+function partHint(skillMode: boolean, part: 'request-body' | 'response-body', index: number): string {
+  const subject = part === 'request-body' ? 'request body' : 'response body';
   return skillMode
     ? `Run \`${part} ${index}\` to read the ${subject}.`
     : `Call browser_network_request with part="${part}" to read the ${subject}.`;
@@ -384,6 +437,7 @@ const networkStateSet = defineTool({
 export default [
   requests,
   request,
+  websocketFrames,
   networkClear,
   networkStateSet,
 ];

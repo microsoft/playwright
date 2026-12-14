@@ -611,7 +611,8 @@ it('AR-072 should truncate data url in link', async ({ page }) => {
 
 it('AR-174 should shorten links without changing their targets in ai mode', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44563' },
-}, async ({ page, server }) => {
+}, async ({ page, server, isAndroid }) => {
+  it.skip(isAndroid, 'No cross-process on Android');
   await page.goto(server.EMPTY_PAGE);
   await page.setContent(`
     <base href="${server.PREFIX}/docs/">

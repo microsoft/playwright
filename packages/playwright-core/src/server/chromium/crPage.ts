@@ -658,7 +658,8 @@ class FrameSession {
       this._parentSession._childSessions.delete(this);
     eventsHelper.removeEventListeners(this._eventListeners);
     this._crPage._networkManager.removeSession(this._client);
-    this._crPage._sessions.delete(this._targetId);
+    if (this._crPage._sessions.get(this._targetId) === this)
+      this._crPage._sessions.delete(this._targetId);
     this._client.dispose();
   }
 

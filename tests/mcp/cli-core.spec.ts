@@ -251,6 +251,29 @@ test('snapshot', async ({ cli, server }, testInfo) => {
   }
 });
 
+test('click reports snapshot changes', async ({ cli, server }) => {
+  server.setContent('/', `
+    <main>
+      <button onclick="this.focus(); document.querySelector('li').textContent = 'Zero';">Apply</button>
+      <ul><li>One</li><li>Two</li><li>Three</li><li>Four</li><li>Five</li><li>Six</li></ul>
+    </main>
+  `, 'text/html');
+  await cli('open', server.PREFIX);
+
+  const { output } = await cli('click', 'e3');
+  expect(output).toContain(`### Snapshot r2
+- [Snapshot](`);
+  expect(output).toContain(`### Snapshot changes since r1
+\`\`\`diff
+  - main [ref=e2]:
+-   - button "Apply" [ref=e3]
++   - button "Apply" [active] [ref=e3]
+    - list [ref=e4]:
+-     - listitem [ref=e5]: One
++     - listitem [ref=e5]: Zero
+\`\`\``);
+});
+
 test('click in iframe', async ({ cli, server }) => {
   server.setContent('/', `<h1>Hello</h1><iframe src="data:text/html,<button>World</button><main><iframe src='data:text/html,<p>Nested</p>'></iframe></main>"></iframe><iframe src="data:text/html,<h1>Should be invisible</h1>" style="display: none;"></iframe>`, 'text/html');
 

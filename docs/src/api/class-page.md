@@ -339,6 +339,53 @@ event is dispatched.
 Emitted when attachment download started. User can access basic file operations on downloaded content via the passed
 [Download] instance.
 
+## event: Page.error
+* since: v1.66
+* langs: js, python
+- argument: <[Error]>
+
+Emitted when a listener of an event of this page fails with an error, or when a handler that was added with
+[`method: Page.route`] fails with an error. Errors from async listeners and handlers are included.
+
+When a route handler fails before it completes the request, the request is aborted.
+
+When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+listeners and route handlers of the context are emitted on the context, see [`event: BrowserContext.error`].
+
+```js
+page.on('error', error => {
+  console.log(`Handler failed: ${error.message}`);
+});
+
+await page.route('**/api/**', async route => {
+  // An error here goes to the 'error' listener, and the request is aborted.
+  const response = await route.fetch();
+  await route.fulfill({ response });
+});
+```
+
+```python async
+page.on("error", lambda error: print(f"handler failed: {error}"))
+
+async def handle(route):
+    # An error here goes to the "error" listener, and the request is aborted.
+    response = await route.fetch()
+    await route.fulfill(response=response)
+
+await page.route("**/api/**", handle)
+```
+
+```python sync
+page.on("error", lambda error: print(f"handler failed: {error}"))
+
+def handle(route):
+    # An error here goes to the "error" listener, and the request is aborted.
+    response = route.fetch()
+    route.fulfill(response=response)
+
+page.route("**/api/**", handle)
+```
+
 ## event: Page.fileChooser
 * since: v1.9
 - argument: <[FileChooser]>

@@ -259,21 +259,17 @@ test('request with out-of-range index', { annotation: { type: 'issue', descripti
   expect(exitCode).toBe(1);
 });
 
-test('websocket-frames prints WebSocket frames and rejects HTTP requests', async ({ cli, server }, testInfo) => {
+test('request prints websocket-frames hint for WebSocket connections', async ({ cli, server }) => {
   server.onceWebSocketConnection(ws => {
     ws.on('message', data => ws.send(`echo:${data.toString()}`));
   });
-  server.setContent('/api/ping', 'ok', 'text/plain');
   server.setContent('/', `
     <script>
-      window.__ready = Promise.all([
-        fetch('/api/ping').then(() => undefined),
-        new Promise(resolve => {
-          const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
-          ws.onopen = () => ws.send('ping');
-          ws.onmessage = () => resolve();
-        }),
-      ]);
+      window.__ready = new Promise(resolve => {
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+        ws.onopen = () => ws.send('ping');
+        ws.onmessage = () => resolve();
+      });
     </script>
   `, 'text/html');
 
@@ -282,24 +278,87 @@ test('websocket-frames prints WebSocket frames and rejects HTTP requests', async
 
   const { output: list } = await cli('requests');
   const wsMatch = list.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 1 received\)$/m);
-  const httpMatch = list.match(/^(\d+)\. \[GET\] [^ ]+\/api\/ping =>/m);
   expect(wsMatch).not.toBeNull();
-  expect(httpMatch).not.toBeNull();
 
   const { output: wsDetail } = await cli('request', wsMatch![1]);
   expect(wsDetail).toContain(`Run \`websocket-frames ${wsMatch![1]}\` to read the WebSocket frames.`);
+});
+
+test('websocket-frames and websocket-frame print frames and save to filename', async ({ cli, server }, testInfo) => {
+  const binary = Buffer.from([0x0a, 0x0b, 0x0c]);
+  server.onceWebSocketConnection(ws => {
+    ws.on('message', data => {
+      ws.send(`echo:${data.toString()}`);
+      ws.send(binary);
+    });
+  });
+  server.setContent('/', `
+    <script>
+      window.__ready = new Promise(resolve => {
+        let count = 0;
+        const ws = new WebSocket(${JSON.stringify(`ws://localhost:${server.PORT}/ws`)});
+        ws.onopen = () => ws.send('ping');
+        ws.onmessage = () => {
+          if (++count === 2)
+            resolve();
+        };
+      });
+    </script>
+  `, 'text/html');
+
+  await cli('open', server.PREFIX);
+  await cli('eval', '() => window.__ready');
+
+  const { output: list } = await cli('requests');
+  const wsMatch = list.match(/^(\d+)\. \[WS\] ws:\/\/[^ ]+\/ws => \[OPEN\] \(1 sent, 2 received\)$/m);
+  expect(wsMatch).not.toBeNull();
 
   const { output: framesOutput } = await cli('websocket-frames', wsMatch![1]);
-  expect(framesOutput).toContain('[SENT] ping');
-  expect(framesOutput).toContain('[RECEIVED] echo:ping');
+  expect(framesOutput).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 4B ping$/m);
+  expect(framesOutput).toMatch(/^#2 \[\+\d+ms\] \[RECEIVED\] 9B echo:ping$/m);
+  expect(framesOutput).toMatch(/^#3 \[\+\d+ms\] \[RECEIVED\] <binary 3 bytes>$/m);
 
-  const { output: savedOutput } = await cli('websocket-frames', wsMatch![1], '--filename=ws-frames.log');
-  expect(savedOutput).toContain('[WebSocket frames](./ws-frames.log)');
-  expect(fs.readFileSync(testInfo.outputPath('ws-frames.log'), 'utf-8')).toContain('[SENT] ping');
+  const { output: textFrameOutput } = await cli('websocket-frame', wsMatch![1], '2');
+  expect(textFrameOutput.trim()).toBe('echo:ping');
 
-  const { output: errorOutput, exitCode } = await cli('websocket-frames', httpMatch![1]);
-  expect(errorOutput).toContain('Part "websocket-frames" is only available for WebSocket connections.');
-  expect(exitCode).toBe(1);
+  const { output: binaryBase64Output } = await cli('websocket-frame', wsMatch![1], '3');
+  expect(binaryBase64Output.trim()).toBe(binary.toString('base64'));
+
+  const { output: savedText } = await cli('websocket-frame', wsMatch![1], '2', '--filename=frame.txt');
+  expect(savedText).toContain('[WebSocket frame](./frame.txt)');
+  expect(fs.readFileSync(testInfo.outputPath('frame.txt'), 'utf-8')).toBe('echo:ping');
+
+  const { output: savedBinary } = await cli('websocket-frame', wsMatch![1], '3', '--filename=frame.bin');
+  expect(savedBinary).toContain('[WebSocket frame](./frame.bin)');
+  expect(fs.readFileSync(testInfo.outputPath('frame.bin'))).toEqual(binary);
+
+  const { output: savedList } = await cli('websocket-frames', wsMatch![1], '--filename=ws-frames.log');
+  expect(savedList).toContain('[WebSocket frames](./ws-frames.log)');
+  expect(fs.readFileSync(testInfo.outputPath('ws-frames.log'), 'utf-8')).toContain('[SENT] 4B ping');
+});
+
+test('websocket-frames and websocket-frame reject invalid indexes and arguments', async ({ cli, server }) => {
+  server.setContent('/api/ping', 'ok', 'text/plain');
+  server.setContent('/', `
+    <script>
+      window.__ready = fetch('/api/ping').then(() => undefined);
+    </script>
+  `, 'text/html');
+
+  await cli('open', server.PREFIX);
+  await cli('eval', '() => window.__ready');
+
+  const { output: list } = await cli('requests');
+  const httpMatch = list.match(/^(\d+)\. \[GET\] [^ ]+\/api\/ping =>/m);
+  expect(httpMatch).not.toBeNull();
+
+  const { output: errorOutput, exitCode: httpExit } = await cli('websocket-frames', httpMatch![1]);
+  expect(errorOutput).toContain(`Request #${httpMatch![1]} is not a WebSocket connection.`);
+  expect(httpExit).toBe(1);
+
+  const { output: zeroIndex, exitCode: zeroExit } = await cli('websocket-frame', '0', '1');
+  expect(zeroIndex).toContain('Invalid arguments for command "websocket-frame"');
+  expect(zeroExit).toBe(1);
 });
 
 test('requests --clear keeps open WebSocket connections and resets frames and counts', async ({ cli, server }) => {
@@ -353,8 +412,8 @@ test('requests --clear keeps open WebSocket connections and resets frames and co
   expect(afterList).toMatch(/^\d+\. \[WS\] ws:\/\/[^ ]+\/ws\?kind=open => \[OPEN\] \(1 sent, 1 received\)$/m);
   const { output: afterFrames } = await cli('websocket-frames', clearedWs![1]);
   expect(afterFrames).not.toContain('before-clear');
-  expect(afterFrames).toContain('[SENT] after-clear');
-  expect(afterFrames).toContain('[RECEIVED] echo:after-clear');
+  expect(afterFrames).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 11B after-clear$/m);
+  expect(afterFrames).toMatch(/^#2 \[\+\d+ms\] \[RECEIVED\] 16B echo:after-clear$/m);
 });
 
 function escapeRegExp(text: string): string {

@@ -134,6 +134,81 @@ test('browser_handle_dialog while a file chooser is open', async ({ client, serv
   });
 });
 
+test('browser_navigate with an open alert dialog', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44653' } }, async ({ client, server, mcpBrowser }) => {
+  test.fixme(mcpBrowser === 'webkit', 'WebKit does not navigate while the dialog is open');
+
+  server.setContent('/', `<title>Title</title><button onclick="alert('Alert')">Button</button>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'button' },
+  })).toHaveResponse({
+    modalState: `- ["alert" dialog with message "Alert"]: can be handled by browser_handle_dialog`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  })).toHaveResponse({
+    isError: undefined,
+    code: `await page.goto('${server.HELLO_WORLD}');`,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+    snapshot: expect.stringContaining(`Hello, world!`),
+  });
+});
+
+test('browser_navigate with an open file chooser', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44653' } }, async ({ client, server }) => {
+  server.setContent('/', `<title>Title</title><input type="file" />`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'input' },
+  })).toHaveResponse({
+    modalState: `- [File chooser]: can be handled by browser_file_upload`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  })).toHaveResponse({
+    isError: undefined,
+    code: `await page.goto('${server.HELLO_WORLD}');`,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+    snapshot: expect.stringContaining(`Hello, world!`),
+  });
+});
+
+test('file chooser is dropped when the page navigates', async ({ client, server }) => {
+  server.setContent('/', `<title>Title</title><input type="file" onclick="setTimeout(() => location.href = '/hello-world', 500)" />`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: 'input' },
+  })).toHaveResponse({
+    modalState: `- [File chooser]: can be handled by browser_file_upload`,
+  });
+
+  await expect.poll(() => client.callTool({ name: 'browser_snapshot' })).toHaveResponse({
+    isError: undefined,
+    modalState: undefined,
+    page: expect.stringContaining(`- Page URL: ${server.HELLO_WORLD}`),
+  });
+});
+
 test('two alert dialogs', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>

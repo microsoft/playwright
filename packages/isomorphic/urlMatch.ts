@@ -27,25 +27,36 @@ export function isHttpUrl(url: string, base?: string): boolean {
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions#escaping
 const escapedChars = new Set(['$', '^', '+', '.', '*', '(', ')', '|', '\\', '?', '{', '}', '[', ']']);
 
+// URLs hold these characters percent-encoded, except in opaque paths such as data:.
+const encodedChars = /[ "<>\u0080-\u{10ffff}]/u;
+
+function literalToRegexPattern(char: string): string {
+  if (escapedChars.has(char))
+    return '\\' + char;
+  if (encodedChars.test(char) && char.isWellFormed())
+    return `(?:${char}|${encodeURIComponent(char)})`;
+  return char;
+}
+
 export function globToRegexPattern(glob: string): string {
   const tokens = ['^'];
   let inGroup = false;
-  for (let i = 0; i < glob.length; ++i) {
-    const c = glob[i];
-    if (c === '\\' && i + 1 < glob.length) {
-      const char = glob[++i];
-      tokens.push(escapedChars.has(char) ? '\\' + char : char);
+  const chars = [...glob];
+  for (let i = 0; i < chars.length; ++i) {
+    const c = chars[i];
+    if (c === '\\' && i + 1 < chars.length) {
+      tokens.push(literalToRegexPattern(chars[++i]));
       continue;
     }
     if (c === '*') {
-      const charBefore = glob[i - 1];
+      const charBefore = chars[i - 1];
       let starCount = 1;
-      while (glob[i + 1] === '*') {
+      while (chars[i + 1] === '*') {
         starCount++;
         i++;
       }
       if (starCount > 1) {
-        const charAfter = glob[i + 1];
+        const charAfter = chars[i + 1];
         // Match either /..something../ or /.
         if (charAfter === '/') {
           if (charBefore === '/')
@@ -83,7 +94,7 @@ export function globToRegexPattern(glob: string): string {
         tokens.push('\\' + c);
         break;
       default:
-        tokens.push(escapedChars.has(c) ? '\\' + c : c);
+        tokens.push(literalToRegexPattern(c));
     }
   }
   if (inGroup)

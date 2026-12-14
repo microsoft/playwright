@@ -41,15 +41,24 @@ type SerializedFSOperation = {
 // merged content keeps any single op below V8's ~512MB max string length.
 const APPEND_CHUNK_SIZE = 64 * 1024;
 
+const pendingWrites = new Map<string, Promise<void>>();
+
 export class SerializedFS {
   private _buffers = new Map<string, string[]>(); // Should never be accessed from within appendOperation.
   private _error: Error | undefined;
   private _operations: SerializedFSOperation[] = [];
   private _operationsDone: ManualPromise<void>;
+  private _aborted = false;
 
   constructor() {
     this._operationsDone = new ManualPromise();
     this._operationsDone.resolve();  // No operations scheduled yet.
+  }
+
+  abort() {
+    this._aborted = true;
+    this._buffers.clear();
+    this._operations = [];
   }
 
   mkdir(dir: string) {
@@ -62,6 +71,8 @@ export class SerializedFS {
   }
 
   appendFile(file: string, text: string, flush?: boolean) {
+    if (this._aborted)
+      return;
     if (!this._buffers.has(file))
       this._buffers.set(file, []);
     const buffer = this._buffers.get(file)!;
@@ -115,6 +126,8 @@ export class SerializedFS {
 
   // This method serializes all writes to the trace.
   private _appendOperation(op: SerializedFSOperation): void {
+    if (this._aborted)
+      return;
     const last = this._operations[this._operations.length - 1];
     if (last?.op === 'appendFile' && op.op === 'appendFile' && last.file === op.file
         && last.content.length < APPEND_CHUNK_SIZE) {
@@ -152,14 +165,20 @@ export class SerializedFS {
         return;
       }
       case 'writeFile': {
-        // Note: 'wx' flag only writes when the file does not exist.
-        // See https://nodejs.org/api/fs.html#file-system-flags.
-        // This way tracing never have to write the same resource twice.
         if (op.skipIfExists) {
-          await fs.promises.writeFile(op.file, op.content, { flag: 'wx' }).catch(error => {
-            if (error.code !== 'EEXIST')
-              throw error;
-          });
+          // Another instance may be writing the same file.
+          let write = pendingWrites.get(op.file);
+          if (!write) {
+            // Note: 'wx' flag only writes when the file does not exist.
+            // See https://nodejs.org/api/fs.html#file-system-flags.
+            // This way tracing never have to write the same resource twice.
+            write = fs.promises.writeFile(op.file, op.content, { flag: 'wx' }).catch(error => {
+              if (error.code !== 'EEXIST')
+                throw error;
+            }).finally(() => pendingWrites.delete(op.file));
+            pendingWrites.set(op.file, write);
+          }
+          await write;
         } else {
           await fs.promises.writeFile(op.file, op.content);
         }

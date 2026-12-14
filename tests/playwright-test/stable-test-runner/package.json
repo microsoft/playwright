@@ -1,6 +1,6 @@
 {
   "private": true,
   "dependencies": {
-    "@playwright/test": "^1.66.0-alpha-2026-11-29"
+    "@playwright/test": "^1.66.0-alpha-2026-12-06"
   }
 }

@@ -210,6 +210,19 @@ Emitted when a JavaScript dialog in any page belonging to this context has been 
 
 Emitted when attachment download started in any page belonging to this context. User can access basic file operations on downloaded content via the passed [Download] instance. See also [`event: Page.download`] to receive events about a specific page.
 
+## event: BrowserContext.error
+* since: v1.66
+* langs: js, python
+- argument: <[Error]>
+
+Emitted when a listener of an event of this context fails with an error, or when a handler that was added with
+[`method: BrowserContext.route`] fails with an error. Errors from async listeners and handlers are included.
+
+When a route handler fails before it completes the request, the request is aborted.
+
+When there are no listeners for this event, the error is not handled and can stop the process. Errors from the
+listeners and route handlers of a page are emitted on that page, see [`event: Page.error`].
+
 ## event: BrowserContext.frameAttached
 * since: v1.60
 - argument: <[Frame]>

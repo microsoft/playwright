@@ -451,3 +451,18 @@ it('RO-185 should respect URLPattern ignoreCase', async ({ context, page, server
   expect(await response!.text()).toBe('mock');
   expect(intercepted).toEqual(['ignoreCase']);
 });
+
+it('RO-206 should emit error on the context when the context handler fails', async ({ context, page, server }) => {
+  const contextErrors: Error[] = [];
+  const pageErrors: Error[] = [];
+  context.on('error', error => contextErrors.push(error));
+  page.on('error', error => pageErrors.push(error));
+  await context.route('**/blocked', async () => {
+    throw new Error('handler failed');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const result = await page.evaluate(() => fetch('/blocked').then(() => 'fetched', () => 'failed'));
+  expect(result).toBe('failed');
+  expect(contextErrors.map(error => error.message)).toEqual(['handler failed']);
+  expect(pageErrors).toEqual([]);
+});

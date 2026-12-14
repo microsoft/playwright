@@ -1556,7 +1556,7 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await expect(page.locator('.test-case-annotation')).toHaveText('repeatEachIndex: 2');
     });
 
-    test('should group similar / loop steps', async ({ runInlineTest, showReport, page }) => {
+    test('should group similar / loop steps', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44671' } }, async ({ runInlineTest, showReport, page }) => {
       test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/10098' });
       const result = await runInlineTest({
         'a.spec.js': `
@@ -1566,6 +1566,11 @@ for (const useIntermediateMergeReport of [true, false] as const) {
               expect(1).toBe(1);
             for (let i = 0; i < 20; ++i)
               expect(2).toEqual(2);
+            for (const reason of [undefined, '', '', 'first reason', 'second reason', undefined, undefined, 'same reason', 'same reason']) {
+              await test.step('capture', async step => {
+                step.skip(reason !== undefined, reason);
+              });
+            }
           });
         `
       }, { 'reporter': 'dot,html' }, { PLAYWRIGHT_HTML_OPEN: 'never' });
@@ -1577,6 +1582,18 @@ for (const useIntermediateMergeReport of [true, false] as const) {
         /Expect "toBe".*10/,
         /Expect "toEqual".*20/,
       ]);
+      const steps = page.locator('.step-title-container').filter({ hasText: /^capture/ });
+      await expect(steps.locator('.step-title-text > span:first-child')).toHaveText([
+        'capture',
+        'capture (skipped)',
+        'capture (skipped)',
+        'capture (skipped: first reason)',
+        'capture (skipped: second reason)',
+        'capture',
+        'capture (skipped: same reason)',
+        'capture (skipped: same reason)',
+      ]);
+      await expect(steps.locator('.test-result-counter')).toHaveText(['2']);
     });
 
     test('show custom fixture titles', async ({ runInlineTest, showReport, page }) => {
@@ -3058,9 +3075,9 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       });
     });
 
-    test('tests should filter by fileName:line/column', async ({ runInlineTest, showReport, page }) => {
+    test('tests should filter by fileName:line/column', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44751' } }, async ({ runInlineTest, showReport, page }) => {
       const result = await runInlineTest({
-        'a.test.js': `
+        'NavigationToWeb.test.js': `
           const { test, expect } = require('@playwright/test');
           test('test1', async ({}) => { expect(1).toBe(1); });
               test('test2', async ({}) => { expect(1).toBe(2); });
@@ -3075,25 +3092,29 @@ for (const useIntermediateMergeReport of [true, false] as const) {
 
       const searchInput = page.getByLabel('Search tests');
 
-      await searchInput.fill('a.test.js:3:11');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeVisible();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeHidden();
+      await searchInput.fill('NavigationToWeb.test.js:3:11');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
 
-      await searchInput.fill('a.test.js:3');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeVisible();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeHidden();
+      await searchInput.fill('NavigationToWeb.test.js:3');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
 
-      await searchInput.fill('!a.test.js:3');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeHidden();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeVisible();
+      await searchInput.fill('navigationtoweb.test.js:3');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
 
-      await searchInput.fill('a.test.js:4:15');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeHidden();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeVisible();
+      await searchInput.fill('!navigationtoweb.test.js:3');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeHidden();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeVisible();
 
-      await searchInput.fill('!a.test.js:4:15');
-      await expect(page.getByText('a.test.js:3', { exact: true })).toBeVisible();
-      await expect(page.getByText('a.test.js:4', { exact: true })).toBeHidden();
+      await searchInput.fill('navigationtoweb.test.js:4:15');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeHidden();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeVisible();
+
+      await searchInput.fill('!NavigationToWeb.test.js:4:15');
+      await expect(page.getByText('NavigationToWeb.test.js:3', { exact: true })).toBeVisible();
+      await expect(page.getByText('NavigationToWeb.test.js:4', { exact: true })).toBeHidden();
     });
 
     test('should properly display beforeEach with and without title', async ({ runInlineTest, showReport, page }) => {

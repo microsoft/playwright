@@ -896,7 +896,8 @@ it('AR-171 should include inert elements and elements outside of a modal dialog'
   `);
 });
 
-it('AR-173 should snapshot option and optgroup with label attribute', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44537' } }, async ({ page }) => {
+it('AR-173 should snapshot option and optgroup with label attribute', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44537' } }, async ({ page, isAndroid }) => {
+  it.skip(isAndroid, 'No options in the listbox snapshot on Android');
   await page.setContent(`
     <select size=3>
       <optgroup label="Sizes">

@@ -81,7 +81,10 @@ test('run-code reports route handler exception', async ({ cli, server }) => {
     });
     await page.goto('${server.PREFIX}/route-throws', { timeout: 5000 });
   }`);
-  expect(output).toBe('### Error\nError: route handler failed');
+  // The request is aborted, and the handler error goes to the console messages.
+  expect(output).toContain('### Error');
+  const { output: consoleOutput } = await cli('console', 'error');
+  expect(consoleOutput).toContain('Error: route handler failed');
 
   server.setContent('/next', '<title>Next</title>', 'text/html');
   const { output: gotoOutput } = await cli('goto', server.PREFIX + '/next');

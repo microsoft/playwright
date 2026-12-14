@@ -188,12 +188,15 @@ test('browser_run_code_unsafe route handler exception keeps server alive', async
       return response.text();
     });
   }`;
+  // The request is aborted, and the handler error goes to the console messages.
   expect(await client.callTool({
     name: 'browser_run_code_unsafe',
     arguments: { code },
   })).toHaveResponse({
-    error: expect.stringContaining('route handler failed'),
     isError: true,
+  });
+  expect(await client.callTool({ name: 'browser_console_messages', arguments: { level: 'error' } })).toHaveResponse({
+    result: expect.stringContaining('Error: route handler failed'),
   });
 
   // Subsequent tool calls should still work because the transport remains alive.

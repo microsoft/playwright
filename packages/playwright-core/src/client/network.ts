@@ -35,6 +35,7 @@ import { ChannelOwner, apiCall, internal } from './channelOwner';
 import { kNoTimeout } from './timeoutSettings';
 
 import type { BrowserContext } from './browserContext';
+import type { EventEmitter } from './eventEmitter';
 import type { Page } from './page';
 import type { Headers, RemoteAddr, SecurityDetails, WaitForEventOptions } from './types';
 import type { Serializable } from '../../types/structs';
@@ -450,6 +451,10 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
   _checkNotHandled() {
     if (!this._handlingPromise)
       throw new Error('Route is already handled!');
+  }
+
+  _isHandled(): boolean {
+    return !this._handlingPromise;
   }
 
   _reportHandled(done: boolean) {
@@ -881,15 +886,17 @@ export class RouteHandler {
     return urlMatches(this._baseURL, requestURL, this.url);
   }
 
-  public async handle(route: Route): Promise<boolean> {
-    return await this._savedZone.run(async () => this._handleImpl(route));
+  // The owner is the page or the context that the route was added to.
+  public async handle(route: Route, owner: EventEmitter): Promise<boolean> {
+    return await this._savedZone.run(async () => this._handleImpl(route, owner));
   }
 
-  private async _handleImpl(route: Route): Promise<boolean> {
+  private async _handleImpl(route: Route, owner: EventEmitter): Promise<boolean> {
     const handlerInvocation = { complete: new ManualPromise(), route } ;
     this._activeInvocations.add(handlerInvocation);
+    const handledPromise = route._startHandling();
     try {
-      return await this._handleInternal(route);
+      return await this._handleInternal(route, handledPromise);
     } catch (e) {
       // If the handler was stopped (without waiting for completion), we ignore all exceptions.
       if (this._ignoreException)
@@ -899,7 +906,15 @@ export class RouteHandler {
         // Give user a hint!
         rewriteErrorMessage(e, `"${e.message}" while running route callback.\nConsider awaiting \`await page.unrouteAll({ behavior: 'ignoreErrors' })\`\nbefore the end of the test to ignore remaining routes in flight.`);
       }
-      throw e;
+      if (!owner.listenerCount('error'))
+        throw e;
+      owner.emit('error', e);
+      // The handler has completed the request or fell back before it failed.
+      if (route._isHandled())
+        return await handledPromise;
+      // Abort the request, so that a handler that blocks requests does not let them through.
+      await route.abort().catch(() => {});
+      return true;
     } finally {
       handlerInvocation.complete.resolve();
       this._activeInvocations.delete(handlerInvocation);
@@ -923,9 +938,8 @@ export class RouteHandler {
     }
   }
 
-  private async _handleInternal(route: Route): Promise<boolean> {
+  private async _handleInternal(route: Route, handledPromise: Promise<boolean>): Promise<boolean> {
     ++this.handledCount;
-    const handledPromise = route._startHandling();
     // Extract handler into a variable to avoid [RouteHandler.handler] in the stack.
     const handler = this.handler;
     const [handled] = await Promise.all([

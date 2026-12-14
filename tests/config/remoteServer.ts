@@ -75,7 +75,6 @@ export type RemoteServerOptions = {
   artifactsDir?: string;
   // Only supported by the 'run-server' kind.
   unsafe?: boolean;
-  // Only supported by the 'run-server' kind.
   env?: NodeJS.ProcessEnv;
 };
 
@@ -107,15 +106,16 @@ export class RemoteServer implements PlaywrightServer {
       (launchOptions as any)._sharedBrowser = true;
     if (remoteServerOptions.artifactsDir)
       launchOptions.artifactsDir = remoteServerOptions.artifactsDir;
+    const { env, ...implOptions } = remoteServerOptions;
     const options = {
       browserTypeName: browserType.name(),
       channel,
       launchOptions,
-      ...remoteServerOptions,
+      ...implOptions,
     };
     this._process = childProcess({
       command: ['node', path.join(__dirname, 'remote-server-impl.js'), JSON.stringify(options)],
-      env: { NODE_OPTIONS: process.env.NODE_OPTIONS },
+      env: { NODE_OPTIONS: process.env.NODE_OPTIONS, ...env },
     });
 
     let index = 0;

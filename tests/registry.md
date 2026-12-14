@@ -36,7 +36,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC` | BrowserContext | `library/{browsercontext-basic, browsercontext-events, browsercontext-pages, browsercontext-page-event, browsercontext-reuse}` |
 | `BP` | Browsers path | `library/browsers-path` |
 | `BR` | Browser | `library/{browser, browser-server}` |
-| `BT` | BrowserType | `library/{browsertype-basic, browsertype-launch, launcher, browsertype-launch-server, browsertype-connect, browsertype-launch-selenium}` |
+| `BT` | BrowserType | `library/{browsertype-basic, browsertype-launch, launcher, browsertype-launch-server, browsertype-connect, browsertype-launch-selenium}`<br>`library/webkit/launcher` |
 | `BU` | Before unload | `library/beforeunload` |
 | `CA` | Capabilities | `library/{capabilities, modernizr}` |
 | `CC` | Client certificates | `library/client-certificates` |
@@ -616,6 +616,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
 | `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept only the Host headers from allowedHosts |
 | `BT-108` | `library/browsertype-connect.spec.ts` | run-server should accept only the Host headers from --allowed-hosts |
+| `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
+| `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 
 ### BU — Before unload
 
@@ -2830,6 +2832,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-186` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | get should work on request fixture |
 | `FE-187` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | https post should work with ignoreHTTPSErrors option |
 | `FE-188` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | should work with ip6 and port as the host |
+| `FE-189` | `library/global-fetch-cookie.spec.ts` | should read two-digit expires years 0-69 as 2000-2069 |
+| `FE-190` | `library/browsercontext-fetch.spec.ts` | should read expires date without a time zone as UTC |
+| `FE-191` | `library/global-fetch-cookie.spec.ts` | should send cookies with longer paths first |
+| `FE-192` | `library/browsercontext-fetch.spec.ts` | should send browser context cookies with longer paths first |
 
 ### FF — Firefox
 
@@ -3186,6 +3192,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-113` | `library/har.spec.ts` | should store binary content with a textual mime type as base64 |
 | `HA-114` | `library/browsercontext-har.spec.ts` | should reject a malformed har.zip |
 | `HA-115` | `library/har.spec.ts` | tracing.startHar › should wait for response bodies added while flushing |
+| `HA-116` | `library/har.spec.ts` | should read two-digit Expires year in set-cookies |
 
 ### HE — Headful
 
@@ -3510,6 +3517,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LE-012` | `library/heap.spec.ts` | should collect stale handles |
 | `LE-013` | `library/heap.spec.ts` | should collect frames |
 | `LE-014` | `library/heap.spec.ts` | cycle handles |
+| `LE-015` | `library/heap.spec.ts` | should not leak pages with web sockets while tracing |
+| `LE-016` | `page/page-leaks.spec.ts` | setInputFiles should not leak |
+| `LE-017` | `page/page-leaks.spec.ts` | setInputFiles with directory should not leak |
 
 ### LG — Logger
 
@@ -4086,6 +4096,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `OO-028` | `library/chromium/oopif.spec.ts` | should allow to re-connect to OOPIFs with CDP when iframes were there already |
 | `OO-029` | `library/chromium/oopif.spec.ts` | should report the whole frame tree when connecting over CDP to nested OOPIFs |
 | `OO-030` | `library/chromium/oopif.spec.ts` | should detach an oopif that was removed right after it went cross-process |
+| `OO-031` | `library/chromium/oopif.spec.ts` | should preserve replacement oopif sessions during old-session cleanup |
 
 ### PA — Page
 
@@ -4581,6 +4592,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-200` | `library/unroute-behavior.spec.ts` | should not continue requests in flight (page) |
 | `RO-201` | `library/unroute-behavior.spec.ts` | should not continue requests in flight (context) |
 | `RO-202` | `page/page-route.spec.ts` | should continue a request reported while interception was disabled |
+| `RO-203` | `page/page-route.spec.ts` | should emit error and abort the request when the handler fails |
+| `RO-204` | `page/page-route.spec.ts` | should not abort the request when the handler fails after it fulfilled the route |
+| `RO-205` | `page/page-route.spec.ts` | should run the next handler when the handler fails after fallback |
+| `RO-206` | `library/browsercontext-route.spec.ts` | should emit error on the context when the context handler fails |
 
 ### SC — Screencast
 

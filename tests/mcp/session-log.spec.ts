@@ -61,7 +61,8 @@ test('session log should record tool calls', async ({ startClient, server, mcpBr
 \\{
   "code": "await page.goto\\('http://localhost:${server.PORT}'\\);",
   "page": "- Page URL: http://localhost:${server.PORT}/\\\\n- Page Title: Title",
-  "snapshot": "- button \\\\"Submit\\\\" \\[ref=e2\\]"
+  "snapshot": "- button \\\\"Submit\\\\" \\[ref=e2\\]",
+  "snapshotRevision": "r1"
 \\}
 \\\`\\\`\\\`
 
@@ -78,7 +79,8 @@ test('session log should record tool calls', async ({ startClient, server, mcpBr
 \\{
   "code": "await page.getByRole\\('button', \\{ name: 'Submit' \\}\\).click\\(\\);",
   "page": "- Page URL: http://localhost:${server.PORT}/\\\\n- Page Title: Title",
-  "snapshot": "- button \\\\"Submit\\\\" \\[active\\] \\[ref=e2\\]"
+  "snapshot": "- button \\\\"Submit\\\\" \\[active\\] \\[ref=e2\\]",
+  "snapshotRevision": "r2"
 \\}
 \\\`\\\`\\\`
 `.trim()));

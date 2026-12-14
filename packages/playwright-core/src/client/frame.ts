@@ -26,7 +26,7 @@ import { EventEmitter } from './eventEmitter';
 import { ChannelOwner, apiCall } from './channelOwner';
 import { addSourceUrlToScript } from './clientHelper';
 import { ElementHandle, convertInputFiles, convertSelectOptionValues } from './elementHandle';
-import { AbortError, PlaywrightError } from './errors';
+import { AbortError, PlaywrightError, isTargetClosedError } from './errors';
 import { Events } from './events';
 import { JSHandle, assertEvaluateOptions, assertMaxArguments, parseResult, serializeArgument, serializeArgumentWithCallbacks } from './jsHandle';
 import { FrameLocator, Locator, testIdAttributeName } from './locator';
@@ -518,12 +518,13 @@ export class Frame extends ChannelOwner<channels.FrameChannel> implements api.Fr
           value: details.received.value !== undefined ? parseResult(details.received.value) : undefined,
           ariaSnapshot: details.received.ariaSnapshot,
         } : undefined;
+        const customErrorMessage = details.customErrorMessage ?? (isTargetClosedError(e) ? e.message : undefined);
         return {
           matches: !!params.isNot,
           received,
           log: e.log,
           timedOut: details.timedOut,
-          errorMessage: details.customErrorMessage ? 'Error: ' + details.customErrorMessage : undefined,
+          errorMessage: customErrorMessage ? 'Error: ' + customErrorMessage : undefined,
         };
       }
     }, { title });

@@ -1065,7 +1065,7 @@ const networkResponseBody = declareCommand({
 
 const networkWebSocketFrames = declareCommand({
   name: 'websocket-frames',
-  description: 'Print WebSocket frames for a single WebSocket connection by its number from the `requests` command.',
+  description: 'List captured WebSocket frames for a single WebSocket connection by its number from the `requests` command.',
   category: 'network',
   raw: true,
   args: z.object({
@@ -1074,8 +1074,24 @@ const networkWebSocketFrames = declareCommand({
   options: z.object({
     filename: filenameOption,
   }),
-  toolName: 'browser_network_request',
-  toolParams: ({ index, filename }) => ({ index, part: 'websocket-frames', filename }),
+  toolName: 'browser_websocket_frames',
+  toolParams: ({ index, filename }) => ({ index, filename }),
+});
+
+const networkWebSocketFrame = declareCommand({
+  name: 'websocket-frame',
+  description: 'Print the full payload of a single WebSocket frame by connection number and frame number. Binary payloads are base64-encoded unless `--filename` is provided.',
+  category: 'network',
+  raw: true,
+  args: z.object({
+    index: numberArg.describe('1-based number of the WebSocket connection as listed by `requests`'),
+    frame: numberArg.describe('1-based frame number as listed by `websocket-frames`'),
+  }),
+  options: z.object({
+    filename: filenameOption,
+  }),
+  toolName: 'browser_websocket_frames',
+  toolParams: ({ index, frame, filename }) => ({ index, frame, filename }),
 });
 
 const recordingStart = declareCommand({
@@ -1448,6 +1464,7 @@ const commandsArray: AnyCommandSchema[] = [
   networkResponseHeaders,
   networkResponseBody,
   networkWebSocketFrames,
+  networkWebSocketFrame,
   routeMock,
   routeList,
   unroute,

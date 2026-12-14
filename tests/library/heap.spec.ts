@@ -316,3 +316,45 @@ test('LE-014 cycle handles', { annotation: { type: 'issue', description: 'https:
     }));
   }
 });
+
+test('LE-015 should not leak pages with web sockets while tracing', async ({ context, server, trace }) => {
+  if (trace !== 'on')
+    await context.tracing.start({ snapshots: true });
+
+  const pages = [];
+  const COUNT = 5;
+  for (let i = 0; i < COUNT; ++i) {
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    const webSocketPromise = page.waitForEvent('websocket');
+    await page.evaluate(port => {
+      const ws = new WebSocket(`ws://localhost:${port}/ws`);
+      return new Promise<void>(f => ws.addEventListener('open', () => {
+        ws.close();
+        f();
+      }));
+    }, server.PORT);
+    const webSocket = await webSocketPromise;
+    if (!webSocket.isClosed())
+      await webSocket.waitForEvent('close');
+
+    // This web socket is still open when the page closes.
+    const openWebSocketPromise = page.waitForEvent('websocket');
+    await page.evaluate(port => {
+      const ws = new WebSocket(`ws://localhost:${port}/ws`);
+      (window as any).openWebSocket = ws;
+      return new Promise<void>(f => ws.addEventListener('open', () => f()));
+    }, server.PORT);
+    const openWebSocket = await openWebSocketPromise;
+    expect(openWebSocket.isClosed()).toBe(false);
+    pages.push(page);
+  }
+
+  expect(await queryObjectCount(coreServer.Page)).toBe(COUNT);
+
+  for (const page of pages)
+    await page.close();
+  pages.length = 0;
+
+  expect(await queryObjectCount(coreServer.Page)).toBe(0);
+});

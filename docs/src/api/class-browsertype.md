@@ -178,7 +178,7 @@ This method attaches Playwright to an existing browser instance using the Chrome
 The default browser context is accessible via [`method: Browser.contexts`].
 
 :::note
-Connecting over the Chrome DevTools Protocol is only supported for Chromium-based browsers.
+This method works only with browsers that support the Chrome DevTools Protocol (CDP).
 :::
 
 :::note
@@ -361,6 +361,12 @@ describes some differences for Linux users.
 ### option: BrowserType.launch.firefoxUserPrefs2 = %%-csharp-java-browser-option-firefoxuserprefs-%%
 * since: v1.8
 
+### option: BrowserType.launch.webkitSettings = %%-js-python-browser-option-webkit-settings-%%
+* since: v1.67
+
+### option: BrowserType.launch.webkitSettings2 = %%-csharp-java-browser-option-webkit-settings-%%
+* since: v1.67
+
 ### option: BrowserType.launch.logger = %%-browser-option-logger-%%
 * since: v1.8
 
@@ -419,6 +425,12 @@ Chromium/Chrome: Due to recent Chrome policy changes, automating the default Chr
 ### option: BrowserType.launchPersistentContext.firefoxUserPrefs2 = %%-csharp-java-browser-option-firefoxuserprefs-%%
 * since: v1.40
 
+### option: BrowserType.launchPersistentContext.webkitSettings = %%-js-python-browser-option-webkit-settings-%%
+* since: v1.67
+
+### option: BrowserType.launchPersistentContext.webkitSettings2 = %%-csharp-java-browser-option-webkit-settings-%%
+* since: v1.67
+
 ### option: BrowserType.launchPersistentContext.clientCertificates = %%-context-option-clientCertificates-%%
 * since: v1.46
 
@@ -458,6 +470,12 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
 
 ### option: BrowserType.launchServer.firefoxUserPrefs2 = %%-csharp-java-browser-option-firefoxuserprefs-%%
 * since: v1.8
+
+### option: BrowserType.launchServer.webkitSettings = %%-js-python-browser-option-webkit-settings-%%
+* since: v1.67
+
+### option: BrowserType.launchServer.webkitSettings2 = %%-csharp-java-browser-option-webkit-settings-%%
+* since: v1.67
 
 ### option: BrowserType.launchServer.logger = %%-browser-option-logger-%%
 * since: v1.8

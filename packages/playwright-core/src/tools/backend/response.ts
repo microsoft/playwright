@@ -46,8 +46,10 @@ type Section = {
   key?: string; // Property name in the json output, defaults to the lower-cased title.
   content: SectionContent;
   isError?: boolean;
-  codeframe?: 'yaml' | 'js' | 'json' | 'python' | 'java' | 'csharp';
+  codeframe?: 'yaml' | 'js' | 'json' | 'python' | 'java' | 'csharp' | 'diff';
 };
+
+const kMaxSnapshotChangesSize = 4000;
 
 export class Response {
   private _results: string[] = [];
@@ -174,8 +176,9 @@ export class Response {
   async serialize(): Promise<CallToolResult> {
     const allSections = await this._build();
     await this._enforceOutputBudget();
-    const rawSections = ['Error', 'Result', 'WebMCP tools', 'Snapshot'] as const;
-    const sections = this._raw ? allSections.filter(section => rawSections.includes(section.title as typeof rawSections[number])) : allSections;
+    const rawSections = ['error', 'result', 'webmcpTools', 'snapshot'];
+    const sectionKey = (section: Section) => section.key ?? section.title.toLowerCase();
+    const sections = this._raw ? allSections.filter(section => rawSections.includes(sectionKey(section))) : allSections;
 
     const isError = sections.some(section => section.isError);
     let serializedText: string;
@@ -184,7 +187,7 @@ export class Response {
       if (isError)
         payload.isError = true;
       for (const section of sections) {
-        const key = section.key ?? section.title.toLowerCase();
+        const key = sectionKey(section);
         if (!Array.isArray(section.content)) {
           if (section.content.json !== undefined)
             payload[key] = section.content.json;
@@ -327,13 +330,25 @@ export class Response {
         let ariaSnapshot = tabSnapshot.ariaSnapshot;
         if (webmcpListing?.tools.length)
           ariaSnapshot = renderWebMCPToolsYaml(webmcpListing).join('\n') + '\n\n' + ariaSnapshot;
+        // Revisions name the snapshots in the text replies only.
+        const revision = this._json ? undefined : tabSnapshot.revision;
+        const title = revision ? `Snapshot r${revision}` : 'Snapshot';
         if (snapshotToFile) {
           const suggestedFilename = this._includeSnapshotFileName === '<auto>' ? undefined : this._includeSnapshotFileName;
           const resolvedFile = await this.resolveClientOutputFile({ prefix: 'page', ext: 'yml', suggestedFilename }, 'Snapshot');
           await this._writeFile(resolvedFile, ariaSnapshot);
-          addSection('Snapshot', [resolvedFile.printableLink]);
+          addSection(title, [resolvedFile.printableLink], undefined, 'snapshot');
         } else {
-          addSection('Snapshot', [ariaSnapshot], 'yaml');
+          addSection(title, [ariaSnapshot], 'yaml', 'snapshot');
+        }
+        const changes = revision && this._includeSnapshot !== 'explicit' ? tabSnapshot.changes : undefined;
+        if (changes) {
+          const changesTitle = `Snapshot changes since r${tabSnapshot.previousRevision}`;
+          const changesSize = changes.reduce((size, line) => size + line.length + 1, 0);
+          if (!changes.length)
+            addSection(changesTitle, ['- None'], undefined, 'snapshotChanges');
+          else if (changesSize <= kMaxSnapshotChangesSize && changesSize < tabSnapshot.ariaSnapshot.length)
+            addSection(changesTitle, changes, 'diff', 'snapshotChanges');
         }
       }
     }
@@ -460,7 +475,11 @@ export function parseResponse(response: CallToolResult, cwd?: string) {
   const code = sections.get('Ran Playwright code');
   const tabs = sections.get('Open tabs');
   const page = sections.get('Page');
-  const snapshotSection = sections.get('Snapshot');
+  const [snapshotTitle, snapshotSection] = [...sections].find(([title]) => /^Snapshot( r\d+)?$/.test(title)) ?? [];
+  const snapshotRevision = snapshotTitle?.split(' ')[1];
+  const [snapshotChangesTitle, snapshotChangesSection] = [...sections].find(([title]) => title.startsWith('Snapshot changes since ')) ?? [];
+  const snapshotChanges = snapshotChangesSection?.replace(/^```diff\n/, '').replace(/\n```$/, '');
+  const snapshotChangesSince = snapshotChangesTitle?.split(' ').pop();
   const events = sections.get('Events');
   const modalState = sections.get('Modal state');
   const paused = sections.get('Paused');
@@ -492,6 +511,9 @@ export function parseResponse(response: CallToolResult, cwd?: string) {
     page,
     snapshot,
     inlineSnapshot,
+    snapshotRevision,
+    snapshotChanges,
+    snapshotChangesSince,
     events,
     modalState,
     paused,

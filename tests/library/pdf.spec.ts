@@ -17,13 +17,18 @@
 import { browserTest as it, expect } from '../config/browserTest';
 import fs from 'fs';
 
-it('PD-001 should be able to save file', async ({ contextFactory, browserName }, testInfo) => {
-  it.skip(browserName !== 'chromium', 'Printing to pdf is currently only supported in chromium.');
+it('PD-001 should be able to save file', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44691' } }, async ({ contextFactory, browserName, isBidi }, testInfo) => {
+  it.skip(browserName !== 'chromium' && !isBidi, 'Printing to pdf is currently only supported in chromium and BiDi.');
   const context = await contextFactory();
   const page = await context.newPage();
   const outputFile = testInfo.outputPath('output.pdf');
-  await page.pdf({ path: outputFile });
-  expect(fs.readFileSync(outputFile).byteLength).toBeGreaterThan(0);
+  await page.pdf({ path: outputFile, format: 'A4' });
+  const pdf = fs.readFileSync(outputFile);
+  expect(pdf.byteLength).toBeGreaterThan(0);
+  const mediaBox = pdf.toString('latin1').match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+  expect(mediaBox).not.toBeNull();
+  expect(Number(mediaBox![1])).toBeCloseTo(595, -1);
+  expect(Number(mediaBox![2])).toBeCloseTo(842, -1);
 });
 
 it('PD-002 should be able to generate outline', async ({ contextFactory, server, browserName }, testInfo) => {

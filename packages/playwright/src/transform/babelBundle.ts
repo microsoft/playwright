@@ -63,7 +63,7 @@ function babelTransformOptions(isTypeScript: boolean, isModule: boolean, plugins
 
   if (isTypeScript) {
     plugins.push(
-        // Strip "declare" class fields, and uninitialized ones that tsc omits without
+        // Strip "declare" and abstract class fields, and uninitialized ones that tsc omits without
         // "useDefineForClassFields", before these plugins run:
         // - plugin-proposal-decorators
         // - plugin-transform-class-properties
@@ -83,8 +83,8 @@ function babelTransformOptions(isTypeScript: boolean, isModule: boolean, plugins
                         member.node.definite = false;
                       if (!member.isClassProperty())
                         continue;
-                      const { declare, value, decorators } = member.node;
-                      if (declare || (!useDefineForClassFields && !value && !decorators?.length))
+                      const { declare, abstract, value, decorators } = member.node;
+                      if (declare || abstract || (!useDefineForClassFields && !value && !decorators?.length))
                         member.remove();
                     }
                   }

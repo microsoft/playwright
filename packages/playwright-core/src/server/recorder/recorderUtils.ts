@@ -109,7 +109,6 @@ export function collapseActions(actions: actions.ActionInContext[]): actions.Act
 
 async function generateFrameSelector(progress: Progress, frame: Frame, timeout: number): Promise<string[]> {
   const selectorPromises: Promise<string>[] = [];
-  progress.setAllowConcurrentOrNestedRaces(true);
   while (frame) {
     const parent = frame.parentFrame();
     if (!parent)
@@ -118,7 +117,6 @@ async function generateFrameSelector(progress: Progress, frame: Frame, timeout: 
     frame = parent;
   }
   const result = await Promise.all(selectorPromises);
-  progress.setAllowConcurrentOrNestedRaces(false);
   return result.reverse();
 }
 

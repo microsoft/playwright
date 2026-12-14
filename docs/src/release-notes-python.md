@@ -6,6 +6,66 @@ toc_max_heading_level: 2
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔌 Connect to a browser profile
+
+[`method: BrowserType.connectOverCDP`] now accepts `extension://` URLs to connect through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm). The browser opens the extension's connect page, where you select the tabs to share:
+
+```python
+browser = playwright.chromium.connect_over_cdp("extension://chrome", timeout=120_000)
+context = browser.contexts[0]
+print([page.url for page in context.pages])
+```
+
+Use `extension://chrome/Profile 1` to choose another profile. New `remote-debugging://` URLs connect to a browser with remote debugging enabled, for example `remote-debugging://msedge`. Both forms accept a URL-encoded `userDataDir` query parameter for a non-default user data directory.
+
+### 🎬 MP4 recordings in Chromium
+
+[`method: Screencast.start`] now records AV1 video in an MP4 file when the path ends in `.mp4`. Chromium uses its built-in encoder, without an external FFmpeg process:
+
+```python
+page.screencast.start(path="video.mp4")
+page.goto("https://example.com")
+page.screencast.stop()
+```
+
+MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. The [`option: Screencast.start.quality`] option does not apply to MP4 recordings.
+
+### New APIs
+
+#### Browser connections
+
+- New [`option: BrowserType.connect.launchOptions`] passes browser launch options to a server that launches a browser for each connection. The server ignores options that it does not allow.
+
+#### Pages and locators
+
+- New [`option: BrowserContext.newPage.background`] opens a page without selecting it or bringing it to the front.
+- [`method: Page.getByLabel`], [`method: Frame.getByLabel`] and [`method: Locator.getByLabel`] now support associated labels on form-associated custom elements.
+
+### Breaking Changes ⚠️
+
+- [`method: Locator.waitForFunction`] now waits for a promise returned by the JavaScript predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
+- [Aria snapshots](./aria-snapshots.md) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
+- AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
+- Cookies added with a `url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `path` and `domain` explicitly if you need a specific scope.
+- Python regular expressions passed to Playwright now reject Python-only syntax that JavaScript rejects or interprets differently, including `\A`, `\Z`, `\z`, named groups such as `(?P<name>...)`, inline flags such as `(?i)` and quantifiers such as `{,3}`. Use JavaScript-compatible patterns, and pass flags such as `re.IGNORECASE` to `re.compile()` instead of embedding them in the pattern.
+
+### Announcements
+
+- [Google Chrome](./browsers.md#google-chrome--microsoft-edge) can now be installed on Linux arm64 with `playwright install chrome`.
+
+### Browser Versions
+
+- Chromium 160.0.8195.19
+- Mozilla Firefox 162.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in Python

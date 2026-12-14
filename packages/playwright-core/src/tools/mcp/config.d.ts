@@ -70,7 +70,7 @@ export type Config = {
     contextOptions?: playwright.BrowserContextOptions;
 
     /**
-     * Chrome DevTools Protocol endpoint to connect to an existing browser instance in case of Chromium family browsers.
+     * Chrome DevTools Protocol (CDP) endpoint to connect to an existing browser instance. Works with any browser that supports CDP.
      */
     cdpEndpoint?: string;
 

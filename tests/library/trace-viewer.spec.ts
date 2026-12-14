@@ -1775,11 +1775,14 @@ test('TV-077 should highlight locator in iframe while typing', async ({ page, ru
     await traceViewer.page.keyboard.press('Backspace');
     await traceViewer.page.keyboard.type(locator.text);
     const elementBox = await locator.element.boundingBox();
-    const highlightBox = await locator.highlight.boundingBox();
-    expect(Math.abs(elementBox.width - highlightBox.width)).toBeLessThan(5);
-    expect(Math.abs(elementBox.height - highlightBox.height)).toBeLessThan(5);
-    expect(Math.abs(elementBox.x - highlightBox.x)).toBeLessThan(5);
-    expect(Math.abs(elementBox.y - highlightBox.y)).toBeLessThan(5);
+    // The highlight updates asynchronously, and a partly typed locator highlights other elements.
+    await expect(async () => {
+      const highlightBox = await locator.highlight.boundingBox({ timeout: 1000 });
+      expect(Math.abs(elementBox.width - highlightBox.width)).toBeLessThan(5);
+      expect(Math.abs(elementBox.height - highlightBox.height)).toBeLessThan(5);
+      expect(Math.abs(elementBox.x - highlightBox.x)).toBeLessThan(5);
+      expect(Math.abs(elementBox.y - highlightBox.y)).toBeLessThan(5);
+    }).toPass();
   }
 });
 

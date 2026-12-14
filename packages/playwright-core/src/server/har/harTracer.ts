@@ -27,7 +27,7 @@ import { isTextualMimeType } from '@isomorphic/mimeType';
 import { urlMatches } from '@isomorphic/urlMatch';
 import { getPlaywrightVersion } from '../userAgent';
 import { BrowserContext } from '../browserContext';
-import { parseCookieNameValue } from '../cookieStore';
+import { parseCookieDate, parseCookieNameValue } from '../cookieStore';
 import { APIRequestContext } from '../fetch';
 import { Frame } from '../frames';
 import { helper } from '../helper';
@@ -160,17 +160,26 @@ export class HarTracer {
       };
       (pageEntry as any)[startedDateSymbol] = date;
 
-      this._eventListeners.push(eventsHelper.addEventListener(page.mainFrame(), Frame.Events.AddLifecycle, (event: LifecycleEvent) => {
-        if (event === 'load')
-          this._onLoad(page, pageEntry!);
-        if (event === 'domcontentloaded')
-          this._onDOMContentLoaded(page, pageEntry!);
-      }));
+      const eventListeners = [
+        eventsHelper.addEventListener(page.mainFrame(), Frame.Events.AddLifecycle, (event: LifecycleEvent) => {
+          if (event === 'load')
+            this._onLoad(page, pageEntry!);
+          if (event === 'domcontentloaded')
+            this._onDOMContentLoaded(page, pageEntry!);
+        }),
+        eventsHelper.addEventListener(page, Page.Events.Close, () => this._disposeEventListeners(eventListeners)),
+      ];
+      this._eventListeners.push(...eventListeners);
 
       (page as any)[this._pageEntrySymbol] = pageEntry;
       this._pageEntries.push(pageEntry);
     }
     return pageEntry;
+  }
+
+  private _disposeEventListeners(eventListeners: RegisteredListener[]) {
+    this._eventListeners = this._eventListeners.filter(listener => !eventListeners.includes(listener));
+    eventsHelper.removeEventListeners(eventListeners);
   }
 
   private _onDOMContentLoaded(page: Page, pageEntry: har.Page) {
@@ -535,11 +544,12 @@ export class HarTracer {
         harEntry.response._failureText = errorMessage;
       }),
       eventsHelper.addEventListener(webSocket, network.WebSocket.Events.Close, () => {
-        eventsHelper.removeEventListeners(eventListeners);
+        this._disposeEventListeners(eventListeners);
 
         if (this._started)
           this._delegate.onEntryFinished(harEntry);
       }),
+      eventsHelper.addEventListener(page, Page.Events.Close, () => this._disposeEventListeners(eventListeners)),
     ];
     this._eventListeners.push(...eventListeners);
 
@@ -791,7 +801,7 @@ function parseCookie(c: string): har.Cookie {
         cookie.domain = value;
         break;
       case 'expires':
-        cookie.expires = safeDateToISOString(value);
+        cookie.expires = safeDateToISOString(parseCookieDate(value));
         break;
       case 'httponly':
         cookie.httpOnly = true;
