@@ -419,6 +419,17 @@ Timeout:  10000ms
     // @ts-ignore
     await expect(page).not.toHaveURL(new URLPattern({ protocol: 'http' }));
   });
+
+  test('EX-330 resolve predicate while the load event is pending', async ({ page, server }) => {
+    server.setRoute('/slow.png', () => {});
+    server.setRoute('/page.html', (req, res) => {
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<img src="/slow.png">');
+    });
+    await page.goto(server.PREFIX + '/page.html', { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(url => url.pathname === '/page.html', { timeout: 1000 });
+    await expect(page).not.toHaveURL(url => url.pathname === '/other.html', { timeout: 1000 });
+  });
 });
 
 test.describe('toHaveAttribute', () => {
