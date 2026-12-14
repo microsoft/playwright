@@ -14,23 +14,23 @@
  * limitations under the License.
  */
 
-export class SignalWatcher {
+export class SigIntWatcher {
   private _hadSignal: boolean = false;
-  private _signalPromise: Promise<void>;
-  private _signalHandler: () => void;
+  private _sigintPromise: Promise<void>;
+  private _sigintHandler: () => void;
   constructor() {
-    let signalCallback: () => void;
-    this._signalPromise = new Promise<void>(f => signalCallback = f);
-    this._signalHandler = () => {
-      ProcessSignalHandler.off(this._signalHandler);
+    let sigintCallback: () => void;
+    this._sigintPromise = new Promise<void>(f => sigintCallback = f);
+    this._sigintHandler = () => {
+      FixedNodeSIGINTHandler.off(this._sigintHandler);
       this._hadSignal = true;
-      signalCallback();
+      sigintCallback();
     };
-    ProcessSignalHandler.on(this._signalHandler);
+    FixedNodeSIGINTHandler.on(this._sigintHandler);
   }
 
   promise(): Promise<void> {
-    return this._signalPromise;
+    return this._sigintPromise;
   }
 
   hadSignal(): boolean {
@@ -38,23 +38,23 @@ export class SignalWatcher {
   }
 
   disarm() {
-    ProcessSignalHandler.off(this._signalHandler);
+    FixedNodeSIGINTHandler.off(this._sigintHandler);
   }
 }
 
 // NPM/NPX will send us duplicate SIGINT signals, so we need to ignore them.
-class ProcessSignalHandler {
+class FixedNodeSIGINTHandler {
   private static _handlers: (() => void)[] = [];
-  private static _ignoreNextSignals = false;
+  private static _ignoreNextSIGINTs = false;
   private static _handlerInstalled = false;
 
   static _dispatch = () => {
-    if (this._ignoreNextSignals)
+    if (this._ignoreNextSIGINTs)
       return;
 
-    this._ignoreNextSignals = true;
+    this._ignoreNextSIGINTs = true;
     setTimeout(() => {
-      this._ignoreNextSignals = false;
+      this._ignoreNextSIGINTs = false;
       // We remove the handler so that second Ctrl+C immediately kills the process
       // via the default sigint handler. This is handy in the case where our shutdown
       // takes a lot of time or is buggy.
@@ -81,8 +81,6 @@ class ProcessSignalHandler {
     if (!this._handlerInstalled) {
       this._handlerInstalled = true;
       process.on('SIGINT', this._dispatch);
-      process.on('SIGTERM', this._dispatch);
-      process.on('SIGHUP', this._dispatch);
     }
   }
 
@@ -90,8 +88,6 @@ class ProcessSignalHandler {
     if (this._handlerInstalled) {
       this._handlerInstalled = false;
       process.off('SIGINT', this._dispatch);
-      process.off('SIGTERM', this._dispatch);
-      process.off('SIGHUP', this._dispatch);
     }
   }
 
@@ -103,7 +99,7 @@ class ProcessSignalHandler {
 
   static off(handler: () => void) {
     this._handlers = this._handlers.filter(h => h !== handler);
-    if (!this._ignoreNextSignals && !this._handlers.length)
+    if (!this._ignoreNextSIGINTs && !this._handlers.length)
       this._uninstall();
   }
 }

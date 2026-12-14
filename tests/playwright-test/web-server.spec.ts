@@ -904,7 +904,7 @@ test('should forward stdout when set to "pipe" before server is ready', async ({
   expect(result.output).not.toContain('Timed out waiting 3000ms');
 });
 
-for (const signal of ['SIGTERM', 'SIGHUP'] as const) {
+for (const [signal, code] of [['SIGTERM', 143], ['SIGHUP', 129]] as const) {
   test(`should stop the web server when the runner receives ${signal}`, {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44738' },
   }, async ({ interactWithTestRunner }, { workerIndex }) => {
@@ -932,7 +932,7 @@ for (const signal of ['SIGTERM', 'SIGHUP'] as const) {
     testProcess.process.kill(signal);
     const { exitCode } = await testProcess.exited;
     await expect(fetch(url)).rejects.toThrow();
-    expect(exitCode).toBe(130);
+    expect(exitCode).toBe(code);
   });
 }
 
