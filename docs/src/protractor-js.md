@@ -30,21 +30,22 @@ title: "Migrating from Protractor"
 Protractor:
 
 ```js
-describe('angularjs homepage todo list', function() {
+describe('todomvc todo list', function() {
   it('should add a todo', function() {
-    browser.get('https://angularjs.org');
+    // The demo app does not use Angular, so do not wait for Angular.
+    browser.waitForAngularEnabled(false);
+    browser.get('https://demo.playwright.dev/todomvc/');
 
-    element(by.model('todoList.todoText')).sendKeys('first test');
-    element(by.css('[value="add"]')).click();
+    element(by.css('input.new-todo')).sendKeys('first test', protractor.Key.ENTER);
 
-    const todoList = element.all(by.repeater('todo in todoList.todos'));
-    expect(todoList.count()).toEqual(3);
-    expect(todoList.get(2).getText()).toEqual('first test');
+    const todoList = element.all(by.css('[data-testid="todo-item"]'));
+    expect(todoList.count()).toEqual(1);
+    expect(todoList.get(0).getText()).toEqual('first test');
 
     // You wrote your first test, cross it off the list
-    todoList.get(2).element(by.css('input')).click();
-    const completedAmount = element.all(by.css('.done-true'));
-    expect(completedAmount.count()).toEqual(2);
+    todoList.get(0).element(by.css('input.toggle')).click();
+    const completedAmount = element.all(by.css('li.completed'));
+    expect(completedAmount.count()).toEqual(1);
   });
 });
 ```
@@ -55,23 +56,21 @@ Line-by-line migration to Playwright Test:
 ```js
 const { test, expect } = require('@playwright/test'); // 1
 
-test.describe('angularjs homepage todo list', () => {
+test.describe('todomvc todo list', () => {
   test('should add a todo', async ({ page }) => { // 2, 3
-    await page.goto('https://angularjs.org'); // 4
+    await page.goto('https://demo.playwright.dev/todomvc/'); // 4
 
-    await page.locator('[ng-model="todoList.todoText"]').fill('first test');
-    await page.locator('[value="add"]').click();
+    await page.locator('input.new-todo').fill('first test');
+    await page.locator('input.new-todo').press('Enter');
 
-    const todoList = page.locator('[ng-repeat="todo in todoList.todos"]'); // 5
-    await expect(todoList).toHaveCount(3);
-    await expect(todoList.nth(2)).toHaveText('first test', {
-      useInnerText: true,
-    });
+    const todoList = page.locator('[data-testid="todo-item"]'); // 5
+    await expect(todoList).toHaveCount(1);
+    await expect(todoList.nth(0)).toHaveText('first test');
 
     // You wrote your first test, cross it off the list
-    await todoList.nth(2).getByRole('textbox').click();
-    const completedAmount = page.locator('.done-true');
-    await expect(completedAmount).toHaveCount(2);
+    await todoList.nth(0).locator('input.toggle').check();
+    const completedAmount = page.locator('li.completed');
+    await expect(completedAmount).toHaveCount(1);
   });
 });
 ```
