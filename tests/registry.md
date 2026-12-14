@@ -2084,6 +2084,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ER-021` | `library/page-event-crash.spec.ts` | should reject in-flight worker.evaluate when page crashes |
 | `ER-022` | `page/page-event-pageerror.spec.ts` | should not fire for a caught fetch rejected by a pending navigation |
 | `ER-023` | `library/page-event-crash.spec.ts` | should report navigation after a crash |
+| `ER-024` | `library/page-event-crash.spec.ts` | should remove child frames after a crash |
 
 ### ES — Eval on selector
 
