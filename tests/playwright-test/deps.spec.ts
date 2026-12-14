@@ -475,7 +475,7 @@ test('should run non-default dependency and teardown', async ({ runInlineTest })
   expect(result.outputLines).toEqual(['setup', 'A', 'teardown']);
 });
 
-test('should run teardown after dependents', async ({ runInlineTest }) => {
+test('should run teardown after dependents', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44629' } }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
       export default {
@@ -484,7 +484,9 @@ test('should run teardown after dependents', async ({ runInlineTest }) => {
           { name: 'B', dependencies: ['A'] },
           { name: 'C', dependencies: ['B'], teardown: 'D' },
           { name: 'D' },
-          { name: 'E' },
+          { name: 'E', teardown: 'F' },
+          { name: 'F', teardown: 'G' },
+          { name: 'G' },
         ],
       };`,
     'test.spec.ts': `
@@ -495,8 +497,8 @@ test('should run teardown after dependents', async ({ runInlineTest }) => {
     `,
   }, { workers: 1 }, undefined, { additionalArgs: ['--project=C'] });
   expect(result.exitCode).toBe(0);
-  expect(result.passed).toBe(5);
-  expect(result.outputLines).toEqual(['A', 'B', 'C', 'D', 'E']);
+  expect(result.passed).toBe(7);
+  expect(result.outputLines).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
 });
 
 test('should run teardown after failure', async ({ runInlineTest }) => {
