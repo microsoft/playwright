@@ -4065,6 +4065,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NE-144` | `library/browsercontext-network-event.spec.ts` | should not wait for navigation after background cache revalidation |
 | `NE-145` | `page/page-network-response.spec.ts` | should return source for a module script loaded from cache |
 | `NE-146` | `page/page-network-request.spec.ts` | should report cookie header when a route that does not match is registered |
+| `NE-147` | `page/page-event-network.spec.ts` | should close WebSocket when the page navigates |
 
 ### OO — OOPIF
 

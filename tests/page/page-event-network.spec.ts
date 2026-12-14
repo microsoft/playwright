@@ -183,3 +183,19 @@ it('NE-143 should resolve responses after a same-process navigation', {
   // the partial body should not be available anymore.
   expect((await streamingTextPromise).message).toContain('navigated away');
 });
+
+it('NE-147 should close WebSocket when the page navigates', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  const [webSocket] = await Promise.all([
+    page.waitForEvent('websocket'),
+    server.waitForWebSocket(),
+    page.evaluate(host => {
+      (window as any).ws = new WebSocket('ws://' + host + '/ws');
+    }, server.HOST),
+  ]);
+  expect(webSocket.isClosed()).toBe(false);
+  const closePromise = webSocket.waitForEvent('close');
+  await page.goto(server.PREFIX + '/title.html');
+  await closePromise;
+  expect(webSocket.isClosed()).toBe(true);
+});
