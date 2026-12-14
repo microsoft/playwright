@@ -197,6 +197,37 @@ it('MO-023 should work when the event is canceled', async ({ page }) => {
   expect(await page.evaluate('window.scrollY')).toBe(0);
 });
 
+it('MO-024 should scroll the element that was just added under the mouse', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44714' },
+}, async ({ page, browserName }) => {
+  await page.setContent(`
+    <style>body { margin: 0 }</style>
+    <div style="height: 5000px;"></div>
+  `);
+  await page.mouse.move(50, 60);
+
+  // The wheel must not act on the layout from before the change. This depends
+  // on timing, so do it a number of times, each time with a new element.
+  for (let i = 0; i < 5; i++) {
+    // Change the layout immediately after a frame, so that the page does not
+    // paint the change for some time.
+    await rafraf(page);
+    await page.evaluate(() => {
+      document.querySelector('#scroller')?.remove();
+      const scroller = document.createElement('div');
+      scroller.id = 'scroller';
+      scroller.style.cssText = 'position: fixed; left: 0; top: 0; width: 300px; height: 300px; overflow: auto;';
+      scroller.innerHTML = '<div style="height: 3000px;"></div>';
+      document.body.appendChild(scroller);
+    });
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => ({
+      scroller: document.querySelector('#scroller').scrollTop,
+      page: window.scrollY,
+    }))).toEqual({ scroller: 100, page: 0 });
+  }
+});
+
 async function listenForWheelEvents(page: Page, selector: string) {
   await page.evaluate(selector => {
     document.querySelector(selector).addEventListener('wheel', event => {

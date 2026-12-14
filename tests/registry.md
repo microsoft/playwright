@@ -3805,6 +3805,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `MO-021` | `page/wheel.spec.ts` | should set the modifiers |
 | `MO-022` | `page/wheel.spec.ts` | should scroll horizontally |
 | `MO-023` | `page/wheel.spec.ts` | should work when the event is canceled |
+| `MO-024` | `page/wheel.spec.ts` | should scroll the element that was just added under the mouse |
 
 ### NA — Navigation
 
