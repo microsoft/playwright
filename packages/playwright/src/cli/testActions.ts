@@ -65,6 +65,11 @@ export async function runTests(args: string[], opts: { [key: string]: any }) {
     return;
   }
 
+  // By default, Node.js ends the process on these signals without the 'exit' event, and the
+  // processes that we launched in their own process group, for example web servers, stay alive.
+  process.on('SIGTERM', () => gracefullyProcessExitDoNotHang(143));
+  process.on('SIGHUP', () => gracefullyProcessExitDoNotHang(129));
+
   if (process.env.PWTEST_WATCH) {
     if (opts.onlyChanged)
       throw new Error(`--only-changed is not supported in watch mode. If you'd like that to change, file an issue and let us know about your usecase for it.`);
