@@ -128,9 +128,9 @@ test('should configure soft poll', async ({ runInlineTest }) => {
       test('should fail', async () => {
         let probes = 0;
         const startTime = Date.now();
-        await softExpect.poll(() => ++probes, { timeout: 1000, intervals: [0, 10000] }).toBe(3);
-        // Probe at 0 and epsilon.
-        expect(probes).toBe(2);
+        await softExpect.poll(() => ++probes, { timeout: 1000, intervals: [0, 10000] }).toBe(4);
+        // Probe at 0, epsilon and once more before the deadline.
+        expect(probes).toBe(3);
         expect(Date.now() - startTime).toBeLessThan(5000);
         console.log('%% woof-woof');
       });
@@ -160,8 +160,8 @@ test('should support expect.soft.poll', async ({ runInlineTest }) => {
       test('should fail softly', async () => {
         let probes = 0;
         const startTime = Date.now();
-        await expect.soft.poll(() => ++probes, { timeout: 1000, intervals: [0, 10000] }).toBe(3);
-        expect(probes).toBe(2);
+        await expect.soft.poll(() => ++probes, { timeout: 1000, intervals: [0, 10000] }).toBe(4);
+        expect(probes).toBe(3);
         expect(Date.now() - startTime).toBeLessThan(5000);
         console.log('%% reached-end');
       });

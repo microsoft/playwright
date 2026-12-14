@@ -214,9 +214,9 @@ test('should respect interval', async ({ runInlineTest }) => {
       test('should fail', async () => {
         let probes = 0;
         const startTime = Date.now();
-        await test.expect.poll(() => ++probes, { timeout: 1000, intervals: [0, 10000] }).toBe(3).catch(() => {});
-        // Probe at 0 and epsilon.
-        expect(probes).toBe(2);
+        await test.expect.poll(() => ++probes, { timeout: 1000, intervals: [0, 10000] }).toBe(4).catch(() => {});
+        // Probe at 0, epsilon and once more before the deadline.
+        expect(probes).toBe(3);
         expect(Date.now() - startTime).toBeLessThan(5000);
       });
     `
@@ -304,4 +304,18 @@ test('should swallow matcher errors and predicate errors', async ({ runInlineTes
   });
   expect(result.exitCode).toBe(0);
   expect(result.passed).toBe(2);
+});
+
+test('should make a last attempt before the timeout when the next interval would exceed it', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('should pass', async () => {
+        const startTime = Date.now();
+        await test.expect.poll(() => Date.now() - startTime, { timeout: 1500, intervals: [1000] }).toBeGreaterThan(1200);
+      });
+    `
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(1);
 });

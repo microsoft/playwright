@@ -43,9 +43,10 @@ export async function pollAgainstDeadline<T>(callback: () => Promise<{ continueP
   const lastPollInterval = pollIntervals.pop() ?? 1000;
   let lastResult: T|undefined;
   const wrappedCallback = () => Promise.resolve().then(callback);
+  let isLastAttempt = false;
   while (true) {
     const time = monotonicTime();
-    if (deadline && time >= deadline)
+    if (deadline && time >= deadline && !isLastAttempt)
       break;
     const received = await raceAgainstDeadline(wrappedCallback, deadline);
     if (received.timedOut)
@@ -53,9 +54,21 @@ export async function pollAgainstDeadline<T>(callback: () => Promise<{ continueP
     lastResult = (received as any).result.result;
     if (!(received as any).result.continuePolling)
       return { result: lastResult, timedOut: false };
-    const interval = pollIntervals!.shift() ?? lastPollInterval;
-    if (deadline && deadline <= monotonicTime() + interval)
+    if (isLastAttempt)
       break;
+    let interval = pollIntervals!.shift() ?? lastPollInterval;
+    if (deadline) {
+      // When the next interval would pass the deadline, shorten it so that one last
+      // attempt starts before the deadline, with as much time as the previous attempt took.
+      const attemptDuration = monotonicTime() - time;
+      const remaining = deadline - monotonicTime() - attemptDuration;
+      if (remaining <= 0)
+        break;
+      if (remaining <= interval) {
+        interval = remaining;
+        isLastAttempt = true;
+      }
+    }
     await new Promise(x => setTimeout(x, interval));
   }
   return { timedOut: true, result: lastResult };

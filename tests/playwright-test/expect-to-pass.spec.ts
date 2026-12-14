@@ -105,8 +105,8 @@ test('should respect interval', async ({ runInlineTest }) => {
           ++probes;
           expect(1).toBe(2);
         }).toPass({ timeout: 1000, intervals: [0, 10000] }).catch(() => {});
-        // Probe at 0 and epsilon.
-        expect(probes).toBe(2);
+        // Probe at 0, epsilon and once more before the deadline.
+        expect(probes).toBe(3);
         expect(Date.now() - startTime).toBeLessThan(5000);
       });
     `
@@ -298,7 +298,7 @@ test('should respect intervals in config file when intervals parameter is not pa
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: expect(received).toBe(expected) // Object.is equality');
   expect(result.output).toContain('Expected: -1');
-  expect(result.output).toContain('Received: 3');
+  expect(result.output).toContain('Received: 4');
 });
 
 test('should give priority to intervals parameter over intervals in config file', async ({ runInlineTest }) => {
@@ -317,5 +317,21 @@ test('should give priority to intervals parameter over intervals in config file'
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('Error: expect(received).toBe(expected) // Object.is equality');
   expect(result.output).toContain('Expected: -1');
-  expect(result.output).toContain('Received: 3');
+  expect(result.output).toContain('Received: 4');
+});
+
+test('should make a last attempt before the timeout when the next interval would exceed it', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('should pass', async () => {
+        const startTime = Date.now();
+        await test.expect(() => {
+          expect(Date.now() - startTime).toBeGreaterThan(1200);
+        }).toPass({ timeout: 1500, intervals: [1000] });
+      });
+    `
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(1);
 });
