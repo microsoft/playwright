@@ -210,6 +210,16 @@ it.describe('page screenshot', () => {
     expect(screenshotError.message).toContain('Expected options.clip.width to be greater than 0');
   });
 
+  it('SS-100 should round down a fractional clip size', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44712' },
+  }, async ({ page, isElectron }) => {
+    it.skip(isElectron, 'electron does not set device scale factor to 1');
+
+    await page.setViewportSize({ width: 500, height: 500 });
+    const screenshot = PNG.sync.read(await page.screenshot({ clip: { x: 0, y: 0, width: 100.6, height: 50.5 } }));
+    expect({ width: screenshot.width, height: screenshot.height }).toEqual({ width: 100, height: 50 });
+  });
+
   it('SS-010 should run in parallel', async ({ page, server }) => {
     await page.setViewportSize({ width: 500, height: 500 });
     await page.goto(server.PREFIX + '/grid.html');

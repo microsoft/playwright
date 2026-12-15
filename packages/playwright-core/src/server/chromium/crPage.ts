@@ -295,12 +295,18 @@ export class CRPage implements PageDelegate {
   async takeScreenshot(progress: Progress, format: 'png' | 'jpeg' | 'webp', documentRect: types.Rect | undefined, viewportRect: types.Rect | undefined, quality: number | undefined, fitsViewport: boolean, scale: 'css' | 'device'): Promise<Buffer> {
     const { visualViewport, contentSize, cssContentSize } = await progress.race(this._mainFrameSession._client.send('Page.getLayoutMetrics'));
     if (!documentRect) {
+      // Round the size in image pixels, before the page scale adds a fraction to it.
+      // Chromium rounds the image size after it applies the scale.
+      const size = helper.enclosingIntSize(viewportRect!);
       documentRect = {
         x: visualViewport.pageX + viewportRect!.x / visualViewport.scale,
         y: visualViewport.pageY + viewportRect!.y / visualViewport.scale,
-        width: viewportRect!.width / visualViewport.scale,
-        height: viewportRect!.height / visualViewport.scale,
+        width: size.width / visualViewport.scale,
+        height: size.height / visualViewport.scale,
       };
+      // Chromium before 156 drops the fraction of the clip size, so round it here.
+      if (this._browserContext._browser.majorVersion() < 156)
+        Object.assign(documentRect, helper.enclosingIntSize(documentRect));
     }
     // When taking screenshots with documentRect (based on the page content, not viewport),
     // ignore current page scale.

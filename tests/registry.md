@@ -5064,6 +5064,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SS-097` | `page/page-screenshot.spec.ts` | page screenshot › should take fullPage screenshots of SVG documents |
 | `SS-098` | `page/page-screenshot.spec.ts` | page screenshot animations › should preserve scroll animation progress during screenshots |
 | `SS-099` | `library/screenshot.spec.ts` | page screenshot › should preserve screenshot dimensions with a zoomed mobile viewport |
+| `SS-100` | `page/page-screenshot.spec.ts` | page screenshot › should round down a fractional clip size |
 
 ### ST — Storage
 
