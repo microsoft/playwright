@@ -119,7 +119,6 @@ test('AR-144 wpt accname non-manual', async ({ page, asset, server, browserName 
     // TODO: recursive bugs
     'heading with link referencing image using aria-labelledby, that in turn references text element via aria-labelledby',
     'heading with link referencing image using aria-labelledby, that in turn references itself and another element via aria-labelledby',
-    'button\'s hidden referenced name (visibility:hidden) with hidden aria-labelledby traversal falls back to aria-label',
 
     // TODO: preserve "tab" character and non-breaking-spaces from "aria-label" attribute
     'link with text node, with tab char',
@@ -672,6 +671,17 @@ test('AR-172 option and optgroup should use label attribute', { annotation: { ty
   expect.soft(await getNameAndRole(page, '#labeled')).toEqual({ role: 'option', name: 'Small' });
   expect.soft(await getNameAndRole(page, '#empty')).toEqual({ role: 'option', name: 'Medium' });
   expect.soft(await getNameAndRole(page, '#plain')).toEqual({ role: 'option', name: 'Large' });
+});
+
+test('AR-177 should fall back to aria-label when aria-labelledby gives only whitespace', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44786' } }, async ({ page }) => {
+  await page.setContent(`
+    <button id=hidden-text aria-labelledby="label1" aria-label="Save">x</button>
+    <span id=label1> <span style="visibility:hidden">hidden</span> </span>
+    <input id=whitespace aria-labelledby="label2" aria-label="Email">
+    <span id=label2> </span>
+  `);
+  expect.soft(await getNameAndRole(page, '#hidden-text')).toEqual({ role: 'button', name: 'Save' });
+  expect.soft(await getNameAndRole(page, '#whitespace')).toEqual({ role: 'textbox', name: 'Email' });
 });
 
 function toArray(x: any): any[] {
