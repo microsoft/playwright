@@ -88,6 +88,8 @@ type ServiceWorkerMessageEntry = {
 };
 
 // Avoid unbounded memory growth.
+const kMaxRequests = 1000;
+const kMaxRecentEventEntries = 1000;
 const kMaxEarlierNavigationRequests = 200;
 const kMaxServiceWorkerMessages = 200;
 
@@ -295,6 +297,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _addRequest(request: playwright.Request) {
     this._requests.push({ index: ++this._lastRequestIndex, request });
+    if (this._requests.length > kMaxRequests)
+      this._requests.shift();
   }
 
   private _markRequestsNavigation() {
@@ -373,6 +377,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _addLogEntry(entry: EventEntry) {
     this._recentEventEntries.push(entry);
+    if (this._recentEventEntries.length > kMaxRecentEventEntries)
+      this._recentEventEntries.shift();
   }
 
   private _onClose() {

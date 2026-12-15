@@ -109,8 +109,10 @@ test('browser_network_requests rejects invalid regex filter', async ({ client, s
   expect(response.isError).toBe(true);
 });
 
-test('browser_network_requests numbers requests with stable indexes', async ({ client, server }) => {
+test('browser_network_requests numbers requests with stable indexes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44777' } }, async ({ client, server }) => {
   server.setContent('/', '', 'text/html');
+  for (let i = 0; i < 1000; ++i)
+    server.setContent(`/ping?i=${i}`, 'pong', 'text/plain');
 
   await client.callTool({
     name: 'browser_navigate',
@@ -135,6 +137,38 @@ test('browser_network_requests numbers requests with stable indexes', async ({ c
   const lines = response.result.split('\n').filter(Boolean);
   expect(lines[0]).toMatch(/^1\. \[GET\] /);
   expect(lines).toHaveLength(3);
+
+  await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: `async () => {
+        for (let i = 0; i < 10; ++i)
+          await Promise.all(Array.from({ length: 100 }, (_, j) => fetch('/ping?i=' + (i * 100 + j)).then(r => r.text())));
+      }`,
+    },
+  });
+
+  const recentResponse = parseResponse(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: true },
+  }));
+  const recentLines = recentResponse.result.split('\n').filter(Boolean);
+  expect(recentLines).toHaveLength(1000);
+  expect(recentLines[0]).toBe(`4. [GET] ${server.PREFIX}/ping?i=0 => [200] OK`);
+  expect(recentLines[999]).toBe(`1003. [GET] ${server.PREFIX}/ping?i=999 => [200] OK`);
+
+  expect(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: 3 },
+  })).toHaveResponse({
+    error: expect.stringContaining('Request #3 not found'),
+  });
+  expect(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: 4 },
+  })).toHaveResponse({
+    result: expect.stringContaining(`#4 [GET] ${server.PREFIX}/ping?i=0`),
+  });
 });
 
 test('browser_network_requests all option', async ({ client, server }) => {
