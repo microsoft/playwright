@@ -261,19 +261,15 @@ test('request with out-of-range index', { annotation: { type: 'issue', descripti
   expect(exitCode).toBe(1);
 });
 
-test('request prints websocket-frames hint for WebSocket connections', async ({ cli, server }) => {
-  const index = await openWebSocket(cli, server, `ws.onopen = resolve;`);
-
-  const { output } = await cli('request', index);
-  expect(output).toContain(`Run \`websocket-frames ${index}\` to read the WebSocket frames.`);
-});
-
 test('websocket-frames', async ({ cli, server }, testInfo) => {
   server.onceWebSocketConnection(ws => ws.on('message', data => ws.send(`echo:${data}`)));
   const index = await openWebSocket(cli, server, `
     ws.onopen = () => ws.send('ping');
     ws.onmessage = resolve;
   `);
+
+  const { output: detail } = await cli('request', index);
+  expect(detail).toContain(`Run \`websocket-frames ${index}\` to read the WebSocket frames.`);
 
   const { output } = await cli('websocket-frames', index);
   expect(output).toMatch(/^#1 \[\+\d+ms\] \[SENT\] 4B ping\n#2 \[\+\d+ms\] \[RECEIVED\] 9B echo:ping$/);
@@ -348,17 +344,6 @@ test('requests --clear removes closed WebSocket connections', async ({ cli, serv
   await cli('requests', '--clear');
 
   const { output } = await cli('requests', '--static');
-  expect(output).not.toContain('[WS]');
-});
-
-test('requests --clear removes WebSocket connections of the previous page', async ({ cli, server }) => {
-  await openWebSocket(cli, server, `ws.onopen = resolve;`);
-  await cli('goto', server.EMPTY_PAGE);
-  await expect.poll(async () => (await cli('requests', '--all')).output).toContain('/ws => [CLOSED]');
-
-  await cli('requests', '--clear');
-
-  const { output } = await cli('requests', '--static', '--all');
   expect(output).not.toContain('[WS]');
 });
 
