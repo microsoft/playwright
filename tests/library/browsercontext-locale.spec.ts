@@ -274,3 +274,73 @@ it('LC-014 should send Accept-Language header on WebSocket handshake from a work
   expect(req.headers['accept-language']).toContain('en-GB');
   await context.close();
 });
+
+// `chromeHeader` is what Chrome sends by default when its UI language matches the locale,
+// see IDS_ACCEPT_LANGUAGES in Chromium's components_locale_settings_*.xtb.
+// `macWebKit` is for WebKit on macOS, which reduces the language in the same way as Safari.
+const emulatedLocales: { locale: string, currency: string, formatted: string, chromeHeader?: string, macWebKit: { header: string, locale?: string, formatted?: string } }[] = [
+  { locale: 'en-US', currency: 'USD', formatted: '$1,234,567.89', chromeHeader: 'en-US,en;q=0.9', macWebKit: { header: 'en-US,en;q=0.9' } },
+  { locale: 'en-GB', currency: 'GBP', formatted: '£1,234,567.89', chromeHeader: 'en-GB,en-US;q=0.9,en;q=0.8', macWebKit: { header: 'en-GB,en;q=0.9' } },
+  { locale: 'de-CH', currency: 'CHF', formatted: `CHF 1'234'567.89`, macWebKit: { header: 'de-DE,de;q=0.9', locale: 'de-DE', formatted: '1.234.567,89 CHF' } },
+  { locale: 'fr-CA', currency: 'CAD', formatted: '1 234 567,89 $', macWebKit: { header: 'fr-CA,fr;q=0.9' } },
+  { locale: 'pt-BR', currency: 'BRL', formatted: 'R$ 1.234.567,89', chromeHeader: 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7', macWebKit: { header: 'pt-BR,pt;q=0.9' } },
+  { locale: 'ru-RU', currency: 'RUB', formatted: '1 234 567,89 ₽', chromeHeader: 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7', macWebKit: { header: 'ru', locale: 'ru' } },
+  { locale: 'ja-JP', currency: 'JPY', formatted: '¥1,234,568', chromeHeader: 'ja,en-US;q=0.9,en;q=0.8', macWebKit: { header: 'ja', locale: 'ja' } },
+  { locale: 'zh-CN', currency: 'CNY', formatted: '¥1,234,567.89', chromeHeader: 'zh-CN,zh;q=0.9', macWebKit: { header: 'zh-CN,zh-Hans;q=0.9' } },
+  { locale: 'zh-Hans-CN', currency: 'CNY', formatted: '¥1,234,567.89', macWebKit: { header: 'zh-CN,zh-Hans;q=0.9', locale: 'zh-CN' } },
+  { locale: 'ar-EG', currency: 'EGP', formatted: '١٬٢٣٤٬٥٦٧٫٨٩ ج.م.', chromeHeader: 'ar,en-US;q=0.9,en;q=0.8', macWebKit: { header: 'ar', locale: 'ar', formatted: '1,234,567.89 ج.م.' } },
+];
+
+// ICU versions differ in space characters, bidi marks, apostrophes and yen sign width.
+function normalizeCurrency(text: string) {
+  return text.replace(/[\u00a0\u202f]/g, ' ').replace(/[\u061c\u200e\u200f]/g, '').replace(/\u2019/g, `'`).replace(/\uffe5/g, '\u00a5');
+}
+
+for (const { locale, currency, formatted, chromeHeader, macWebKit } of emulatedLocales) {
+  it(`LC-015 should send Accept-Language header for ${locale}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
+  }, async ({ browser, server, browserName, isMac, isFrozenWebkit }) => {
+    it.skip(browserName === 'chromium' && !chromeHeader, 'Chrome has no UI language for this locale');
+    it.fail(browserName === 'chromium', 'Only the emulated locale is sent, without the fallback languages');
+
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const [request] = await Promise.all([
+      server.waitForRequest('/empty.html'),
+      page.goto(server.EMPTY_PAGE),
+    ]);
+    const header = request.headers['accept-language'];
+    if (browserName === 'chromium')
+      expect(header).toBe(chromeHeader);
+    else if (browserName === 'webkit' && isMac && !isFrozenWebkit)
+      expect(header).toBe(macWebKit.header);
+    else
+      expect(header).toContain(locale);
+    await context.close();
+  });
+
+  it(`LC-016 should emulate navigator.language and Intl for ${locale}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
+  }, async ({ browser, server, browserName, isMac }) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    const result = await page.evaluate(currency => ({
+      language: navigator.language,
+      intlLocale: new Intl.NumberFormat().resolvedOptions().locale,
+      // No explicit locale, so that the emulated one is used.
+      formatted: new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(1234567.891),
+    }), currency);
+    const expected = { language: locale, intlLocale: locale, formatted };
+    if (browserName === 'webkit' && isMac) {
+      expected.language = macWebKit.locale ?? locale;
+      expected.intlLocale = macWebKit.locale ?? locale;
+      expected.formatted = macWebKit.formatted ?? formatted;
+    }
+    // Firefox adds the script to the default Intl locale.
+    if (browserName === 'firefox' && locale === 'zh-CN')
+      expected.intlLocale = 'zh-Hans-CN';
+    expect({ ...result, formatted: normalizeCurrency(result.formatted) }).toEqual(expected);
+    await context.close();
+  });
+}
