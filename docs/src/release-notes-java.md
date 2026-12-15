@@ -43,8 +43,15 @@ MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. Th
 
 #### Pages and locators
 
+- New [`method: Page.ariaSnapshotJSON`] and [`method: Locator.ariaSnapshotJSON`] return the aria snapshot as a JSON string.
 - New [`option: BrowserContext.newPage.background`] opens a page without selecting it or bringing it to the front.
 - [`method: Page.getByLabel`], [`method: Frame.getByLabel`] and [`method: Locator.getByLabel`] now support associated labels on form-associated custom elements.
+
+#### Network and CDP
+
+- New [`method: BrowserContext.setHTTPCredentials`] sets the credentials for HTTP authentication on an existing context. Pass a list to use different credentials for different origins.
+- New [`option: Tracing.startHar.resourcesDir`] sets the directory for response bodies when `content` is `HarContentPolicy.ATTACH`. It is not compatible with a `.zip` HAR file.
+- New [`event: CDPSession.event`] is emitted for every CDP event received from the session, so you can subscribe to all events without knowing their names.
 
 ### Breaking Changes ⚠️
 
