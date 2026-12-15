@@ -274,3 +274,152 @@ it('LC-014 should send Accept-Language header on WebSocket handshake from a work
   expect(req.headers['accept-language']).toContain('en-GB');
   await context.close();
 });
+
+type BrowserLocale = {
+  // Accept-Language header.
+  header: string;
+  // navigator.language.
+  language: string;
+  // Default Intl locale.
+  intl: string;
+  // 1234567.891 formatted as `currency` in the default Intl locale.
+  formatted: string;
+};
+
+// What the stock browsers use when the operating system language is `locale`:
+// - Chrome: IDS_ACCEPT_LANGUAGES in components/strings/components_locale_settings_*.xtb, Intl uses the UI language.
+// - Firefox: locale_service_default_accept_languages() in intl/locale/rust/locale_service_glue, Intl uses the OS region
+//   and SpiderMonkey maps zh-CN to zh-Hans-CN, see oldStyleLanguageTagMappings.
+// - WebKit: measured in Safari 27.2 on macOS.
+const stockLocales: { locale: string, currency: string, chromium: BrowserLocale, firefox: BrowserLocale, webkit: BrowserLocale }[] = [
+  {
+    locale: 'en-US',
+    currency: 'USD',
+    chromium: { header: 'en-US,en;q=0.9', language: 'en-US', intl: 'en-US', formatted: '$1,234,567.89' },
+    firefox: { header: 'en-US,en;q=0.9', language: 'en-US', intl: 'en-US', formatted: '$1,234,567.89' },
+    webkit: { header: 'en-US,en;q=0.9', language: 'en-US', intl: 'en-US', formatted: '$1,234,567.89' },
+  },
+  {
+    locale: 'en-GB',
+    currency: 'GBP',
+    chromium: { header: 'en-GB,en-US;q=0.9,en;q=0.8', language: 'en-GB', intl: 'en-GB', formatted: '£1,234,567.89' },
+    firefox: { header: 'en-GB,en;q=0.9', language: 'en-GB', intl: 'en-GB', formatted: '£1,234,567.89' },
+    webkit: { header: 'en-GB,en;q=0.9', language: 'en-GB', intl: 'en-GB', formatted: '£1,234,567.89' },
+  },
+  {
+    locale: 'de-CH',
+    currency: 'CHF',
+    chromium: { header: 'de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7', language: 'de-DE', intl: 'de', formatted: '1.234.567,89 CHF' },
+    firefox: { header: 'de,en-US;q=0.9,en;q=0.8', language: 'de', intl: 'de-CH', formatted: `CHF 1'234'567.89` },
+    webkit: { header: 'de-DE,de;q=0.9', language: 'de-DE', intl: 'de-DE', formatted: '1.234.567,89 CHF' },
+  },
+  {
+    locale: 'fr-CA',
+    currency: 'CAD',
+    chromium: { header: 'fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7', language: 'fr-FR', intl: 'fr', formatted: '1 234 567,89 $CA' },
+    firefox: { header: 'fr,fr-FR;q=0.9,en-US;q=0.8,en;q=0.7', language: 'fr', intl: 'fr-CA', formatted: '1 234 567,89 $' },
+    webkit: { header: 'fr-CA,fr;q=0.9', language: 'fr-CA', intl: 'fr-CA', formatted: '1 234 567,89 $' },
+  },
+  {
+    locale: 'pt-BR',
+    currency: 'BRL',
+    chromium: { header: 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7', language: 'pt-BR', intl: 'pt-BR', formatted: 'R$ 1.234.567,89' },
+    firefox: { header: 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7', language: 'pt-BR', intl: 'pt-BR', formatted: 'R$ 1.234.567,89' },
+    webkit: { header: 'pt-BR,pt;q=0.9', language: 'pt-BR', intl: 'pt-BR', formatted: 'R$ 1.234.567,89' },
+  },
+  {
+    locale: 'ru-RU',
+    currency: 'RUB',
+    chromium: { header: 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7', language: 'ru-RU', intl: 'ru', formatted: '1 234 567,89 ₽' },
+    firefox: { header: 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7', language: 'ru-RU', intl: 'ru-RU', formatted: '1 234 567,89 ₽' },
+    webkit: { header: 'ru', language: 'ru', intl: 'ru', formatted: '1 234 567,89 ₽' },
+  },
+  {
+    locale: 'ja-JP',
+    currency: 'JPY',
+    chromium: { header: 'ja,en-US;q=0.9,en;q=0.8', language: 'ja', intl: 'ja', formatted: '¥1,234,568' },
+    firefox: { header: 'ja,en-US;q=0.9,en;q=0.8', language: 'ja', intl: 'ja-JP', formatted: '¥1,234,568' },
+    webkit: { header: 'ja', language: 'ja', intl: 'ja', formatted: '¥1,234,568' },
+  },
+  {
+    locale: 'zh-CN',
+    currency: 'CNY',
+    chromium: { header: 'zh-CN,zh;q=0.9', language: 'zh-CN', intl: 'zh-CN', formatted: '¥1,234,567.89' },
+    firefox: { header: 'zh-CN,zh;q=0.9,zh-TW;q=0.8,zh-HK;q=0.7,en-US;q=0.6,en;q=0.5', language: 'zh-CN', intl: 'zh-Hans-CN', formatted: '¥1,234,567.89' },
+    webkit: { header: 'zh-CN,zh-Hans;q=0.9', language: 'zh-CN', intl: 'zh-CN', formatted: '¥1,234,567.89' },
+  },
+  {
+    locale: 'zh-Hans-CN',
+    currency: 'CNY',
+    chromium: { header: 'zh-CN,zh;q=0.9', language: 'zh-CN', intl: 'zh-CN', formatted: '¥1,234,567.89' },
+    firefox: { header: 'zh-CN,zh;q=0.9,zh-TW;q=0.8,zh-HK;q=0.7,en-US;q=0.6,en;q=0.5', language: 'zh-CN', intl: 'zh-Hans-CN', formatted: '¥1,234,567.89' },
+    webkit: { header: 'zh-CN,zh-Hans;q=0.9', language: 'zh-CN', intl: 'zh-CN', formatted: '¥1,234,567.89' },
+  },
+  {
+    locale: 'ar-EG',
+    currency: 'EGP',
+    chromium: { header: 'ar,en-US;q=0.9,en;q=0.8', language: 'ar', intl: 'ar', formatted: '1,234,567.89 ج.م.' },
+    firefox: { header: 'ar,en-US;q=0.9,en;q=0.8', language: 'ar', intl: 'ar-EG', formatted: '١٬٢٣٤٬٥٦٧٫٨٩ ج.م.' },
+    webkit: { header: 'ar', language: 'ar', intl: 'ar', formatted: '1,234,567.89 ج.م.' },
+  },
+];
+
+// ICU versions differ in space characters, bidi marks, apostrophes and yen sign width.
+function normalizeCurrency(text: string) {
+  return text.replace(/[\u00a0\u202f]/g, ' ').replace(/[\u061c\u200e\u200f]/g, '').replace(/\u2019/g, `'`).replace(/\uffe5/g, '\u00a5');
+}
+
+for (const stock of stockLocales) {
+  const { locale, currency } = stock;
+
+  it(`LC-015 should send the same Accept-Language header as the stock browser for ${locale}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
+  }, async ({ browser, server, browserName, isFrozenWebkit }) => {
+    it.skip(isFrozenWebkit);
+    it.fixme(browserName === 'webkit', 'Only the emulated locale is sent, Safari reduces it and adds the fallback languages');
+    it.fail(browserName === 'chromium' || browserName === 'firefox', 'Only the emulated locale is sent, without the fallback languages');
+
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const [request] = await Promise.all([
+      server.waitForRequest('/empty.html'),
+      page.goto(server.EMPTY_PAGE),
+    ]);
+    expect(request.headers['accept-language']).toBe(stock[browserName].header);
+    await context.close();
+  });
+
+  it(`LC-016 should have the same navigator.language as the stock browser for ${locale}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
+  }, async ({ browser, browserName, isMac, isFrozenWebkit }) => {
+    it.skip(isFrozenWebkit);
+    it.fixme(browserName === 'webkit' && !isMac, 'The emulated locale is not reduced in the same way as in Safari');
+    it.fail((browserName === 'chromium' || browserName === 'firefox') && ['de-CH', 'fr-CA', 'ja-JP', 'zh-Hans-CN', 'ar-EG'].includes(locale), 'The emulated locale is used as is');
+
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    expect(await page.evaluate(() => navigator.language)).toBe(stock[browserName].language);
+    await context.close();
+  });
+
+  it(`LC-017 should have the same default Intl locale as the stock browser for ${locale}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
+  }, async ({ browser, browserName, isMac, isFrozenWebkit }) => {
+    it.skip(isFrozenWebkit);
+    it.fixme(browserName === 'webkit' && !isMac, 'The emulated locale is not reduced in the same way as in Safari');
+    it.fail(browserName === 'chromium' && ['de-CH', 'fr-CA', 'ru-RU', 'ja-JP', 'zh-Hans-CN', 'ar-EG'].includes(locale), 'Chrome uses its UI language');
+
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const result = await page.evaluate(currency => ({
+      intl: new Intl.NumberFormat().resolvedOptions().locale,
+      // No explicit locale, so that the default one is used.
+      formatted: new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(1234567.891),
+    }), currency);
+    expect({ ...result, formatted: normalizeCurrency(result.formatted) }).toEqual({
+      intl: stock[browserName].intl,
+      formatted: stock[browserName].formatted,
+    });
+    await context.close();
+  });
+}

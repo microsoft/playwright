@@ -3503,6 +3503,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LC-012` | `library/browsercontext-locale.spec.ts` | should send user Accept-Language header |
 | `LC-013` | `library/browsercontext-locale.spec.ts` | should send Accept-Language header on WebSocket handshake |
 | `LC-014` | `library/browsercontext-locale.spec.ts` | should send Accept-Language header on WebSocket handshake from a worker |
+| `LC-015` | `library/browsercontext-locale.spec.ts` | should send the same Accept-Language header as the stock browser for {en-US, en-GB, de-CH, fr-CA, pt-BR, ru-RU, ja-JP, zh-CN, zh-Hans-CN, ar-EG} *(10 copies)* |
+| `LC-016` | `library/browsercontext-locale.spec.ts` | should have the same navigator.language as the stock browser for {en-US, en-GB, de-CH, fr-CA, pt-BR, ru-RU, ja-JP, zh-CN, zh-Hans-CN, ar-EG} *(10 copies)* |
+| `LC-017` | `library/browsercontext-locale.spec.ts` | should have the same default Intl locale as the stock browser for {en-US, en-GB, de-CH, fr-CA, pt-BR, ru-RU, ja-JP, zh-CN, zh-Hans-CN, ar-EG} *(10 copies)* |
 
 ### LE — Leaks
 
