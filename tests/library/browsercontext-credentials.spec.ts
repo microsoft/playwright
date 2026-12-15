@@ -172,6 +172,22 @@ it('AU-011 should work with correct credentials and matching origin', async ({ b
   await context.close();
 });
 
+it('AU-025 should work with matching origin on the default https port', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44693' },
+}, async ({ browser, httpsServer, proxyServer }) => {
+  httpsServer.setAuth('/empty.html', 'user', 'pass');
+  proxyServer.forwardTo(httpsServer.PORT, { allowConnectRequests: true });
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    proxy: { server: proxyServer.HOST },
+    httpCredentials: { username: 'user', password: 'pass', origin: 'https://non-existent.test' }
+  });
+  const page = await context.newPage();
+  const response = await page.goto('https://non-existent.test/empty.html');
+  expect(response!.status()).toBe(200);
+  await context.close();
+});
+
 it('AU-012 should work with correct credentials and matching origin case insensitive', async ({ browser, server }) => {
   server.setAuth('/empty.html', 'user', 'pass');
   const context = await browser.newContext({
