@@ -146,7 +146,14 @@ export class ClientSession {
   }
 
   private async _createTarget(url: string | undefined, background: boolean | undefined): Promise<{ targetId: string }> {
-    const tab = await chrome.tabs.create({ url, active: !this.options.background && !background });
+    const properties = { url, active: !this.options.background && !background };
+    const windowId = await this._windowOfLastTab();
+    // The window can close before Chrome makes the tab.
+    const tab = await chrome.tabs.create({ ...properties, windowId }).catch(error => {
+      if (windowId === undefined || !error.message.includes('No window with id:'))
+        throw error;
+      return chrome.tabs.create(properties);
+    });
     if (this._channel.closed)
       throw new Error('Client disconnected');
     // The response announces the tab to the client.
@@ -154,6 +161,14 @@ export class ClientSession {
     this._attachableTabIds.add(tab.id!);
     const target = await this._attach(tab.id!);
     return { targetId: target.targetInfo.targetId };
+  }
+
+  // The user can move a tab or its group to another window, so Chrome tells where the tab is now.
+  private async _windowOfLastTab(): Promise<number | undefined> {
+    const tabId = this._registry.tabIdsOf(this).at(-1);
+    // The tab can be closed already.
+    const tab = tabId === undefined ? undefined : await chrome.tabs.get(tabId).catch(() => undefined);
+    return tab?.windowId;
   }
 
   private async _closeTarget(targetId: string | undefined): Promise<{ success: boolean }> {

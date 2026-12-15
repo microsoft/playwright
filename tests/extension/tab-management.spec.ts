@@ -15,14 +15,60 @@
  */
 import { test, expect } from './harness';
 
-test('client opens a new tab', async ({ connect }) => {
+test('client opens a new tab in its group window', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
   const client = await connect('worker');
   await client.navigate('Alpha');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
+  const windowId = await user.chrome(async (chrome, tabOf) => {
+    await chrome.windows.update((await tabOf('Other')).windowId, { focused: true });
+    chrome.tabs.onCreated.addListener((tab: { windowId: number }) => (globalThis as any).__createdWindowId = tab.windowId);
+    return (await tabOf('Alpha')).windowId;
+  });
 
   await client.openTab('Beta');
   expect(await client.tabs()).toEqual(['Alpha', 'Beta']);
   expect(await client.currentTab()).toBe('Beta');
   expect(await client.snapshot()).toContain('- generic [active] [ref=e1]: Page Beta');
+  expect(await user.chrome(async () => (globalThis as any).__createdWindowId)).toBe(windowId);
+  expect(await user.chrome(async (chrome, tabOf) => (await tabOf('Beta')).windowId)).toBe(windowId);
+});
+
+test('client opens a new tab in the window where the user moved its group', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
+  await user.openTab('Alpha');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
+  const client = await connect('worker', { tabs: ['Alpha'] });
+  await user.dragGroupIntoWindowOf('Alpha', 'Other');
+  // Chrome opens a tab with no window in the newest window.
+  await user.openTab('Newest');
+  await user.dragIntoNewWindow('Newest');
+
+  await client.openTab('Beta');
+  expect(await client.tabs()).toEqual(['Alpha', 'Beta']);
+  expect(await user.windowId('Beta')).toBe(await user.windowId('Other'));
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
+});
+
+test('client without a tab group opens a new tab in the window where the user moved its tab', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
+  await user.openTab('Alpha');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
+  const client = await connect('worker', { tabs: ['Alpha'] }, { args: ['--no-tab-group'] });
+  await user.dragIntoWindowOf('Alpha', 'Other');
+  // Chrome opens a tab with no window in the newest window.
+  await user.openTab('Newest');
+  await user.dragIntoNewWindow('Newest');
+
+  await client.openTab('Beta');
+  expect(await client.tabs()).toEqual(['Alpha', 'Beta']);
+  expect(await user.windowId('Beta')).toBe(await user.windowId('Other'));
 });
 
 test('client selects a tab', async ({ connect }) => {

@@ -42,16 +42,23 @@ test('tabs of a client are in a green group that turns gray when the client leav
 });
 
 test('--no-tab-group leaves the tabs where the user has them', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43038' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43038' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+  ],
 }, async ({ user, connect }) => {
   await user.openTab('Alpha');
   await user.dragIntoNewGroup('Alpha', 'My tabs');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
 
   const client = await connect('worker', { tabs: ['Alpha'] }, { args: ['--no-tab-group'] });
+  await user.chrome(async (chrome, tabOf) => chrome.windows.update((await tabOf('Other')).windowId, { focused: true }));
   await client.openTab('Beta');
   expect(await client.tabs()).toEqual(['Alpha', 'Beta']);
   await expect.poll(() => user.tab('Alpha')).toEqual({ group: 'My tabs', badge: '✓' });
   await expect.poll(() => user.tab('Beta')).toEqual({ group: null, badge: '✓' });
+  expect(await user.windowId('Beta')).toBe(await user.windowId('Alpha'));
 
   await client.close();
   await expect.poll(() => user.tab('Alpha')).toEqual({ group: 'My tabs', badge: '' });

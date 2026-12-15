@@ -39,7 +39,8 @@ class ClientTabGroup {
     this.color = color;
   }
 
-  async add(tabId: number): Promise<void> {
+  // Gives true when the tab started a new group.
+  async add(tabId: number): Promise<boolean> {
     const isNewGroup = await changeGroups(async () => {
       const isNewGroup = this.groupId === undefined;
       const options: chrome.tabs.GroupOptions = isNewGroup
@@ -50,6 +51,7 @@ class ClientTabGroup {
     });
     if (isNewGroup)
       await this._applyStyle(this._title ?? this._defaultTitle);
+    return isNewGroup;
   }
 
   async adopt(groupId: number): Promise<void> {
@@ -74,15 +76,9 @@ export class TabGroupManager {
     this._registry.onTabClaimed = (tab, session) => void this._moveIntoGroup(tab, session);
     listeners.add(chrome.tabs.onUpdated, (tabId, changeInfo, tab) => {
       if (changeInfo.groupId !== undefined)
-        void this._onTabChangedGroup(tab);
+        void this._onTabChangedGroup(tabId);
     });
-    listeners.add(chrome.tabGroups.onRemoved, removed => {
-      const session = this._sessionOfGroup(removed.id);
-      if (!session)
-        return;
-      this._groups.get(session)!.groupId = undefined;
-      void this._recordClientGroups();
-    });
+    listeners.add(chrome.tabGroups.onRemoved, removed => void this._onGroupRemoved(removed.id));
   }
 
   register(session: ClientSession): void {
@@ -127,18 +123,21 @@ export class TabGroupManager {
     const group = this._groups.get(session);
     if (!group || tab.groupId === group.groupId)
       return;
-    const isNewGroup = group.groupId === undefined;
     // Chrome does not put the tab of a popup window into a group.
-    await group.add(tab.id!).catch(() => {});
+    const isNewGroup = await group.add(tab.id!).catch(() => false);
     if (isNewGroup)
       await this._recordClientGroups();
   }
 
   // The user changed a group: bring the owner in line with it.
-  private async _onTabChangedGroup(tab: chrome.tabs.Tab): Promise<void> {
-    const tabId = tab.id!;
+  private async _onTabChangedGroup(tabId: number): Promise<void> {
     // A change that the manager made itself gives the same owner for the tab and for its group.
     await pendingGroupChanges;
+    // Chrome takes each tab out of a group that moves to another window and puts it back there. Thus the group
+    // of the event can be old, and Chrome tells where the tab is now. A closed tab has no group.
+    const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+    if (!tab)
+      return;
     const groupOwner = this._sessionOfGroup(tab.groupId);
     const owner = this._registry.ownerOf(tabId);
     if (groupOwner === owner)
@@ -149,6 +148,20 @@ export class TabGroupManager {
       await this._registry.transfer(tab, groupOwner);
     else if (this._groups.has(owner!))
       await this._registry.release(tabId);
+  }
+
+  private async _onGroupRemoved(groupId: number): Promise<void> {
+    // The check is in the queue, so the next tab of the client does not go into a group that is gone.
+    const isGone = await changeGroups(async () => {
+      const session = this._sessionOfGroup(groupId);
+      // Chrome removes a group that moves to another window and makes it again there, with the same id.
+      if (!session || await chrome.tabGroups.get(groupId).catch(() => undefined))
+        return false;
+      this._groups.get(session)!.groupId = undefined;
+      return true;
+    });
+    if (isGone)
+      await this._recordClientGroups();
   }
 
   private _sessionOfGroup(groupId: number): ClientSession | undefined {

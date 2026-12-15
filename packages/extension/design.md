@@ -48,7 +48,7 @@ Three details:
 
 - **Tab lost during the attach.** The attach is two calls to Chrome: `chrome.debugger.attach` and `Target.getTargetInfo`. If the registry releases the tab before the two calls end, the session makes no target and sends no event.
 - **Second attach.** Chrome reports `target_closed` for a tab that stays open, for example when a frame goes to an unknown scheme. The client forgets the tab on each detach. Thus, 150 ms after such a detach, `OwnedTab` announces the tab to its session again, at most one time in 3 seconds for each tab, and the session attaches again.
-- **Closed tab in a group.** When a grouped tab closes, Chrome first reports that the tab left its group. This is a release, and the client gets the same event as for a closed tab.
+- **Closed tab in a group.** When a grouped tab closes, Chrome first reports that the tab left its group. The release comes from that event or from the close event, and the client gets the same event for the two.
 
 ## Classes
 
@@ -88,6 +88,8 @@ All group changes go through one queue (`changeGroups`), which runs them one at 
 
 Chrome does not put the tab of a popup window into a group. Such a tab stays owned and outside the group.
 
+When the user moves a group to another window, the group keeps its id, but Chrome reports that the group was removed and that each of its tabs left it and came back. Thus the manager does not use the data of these events. It asks Chrome which group the tab is in now, and if the group is still there. The session keeps the tabs and the group.
+
 ## Protocol
 
 The extension opens the WebSocket to the client, because an extension cannot listen on a port. After that, the WebSocket is a CDP transport with flat sessions, in protocol version 3:
@@ -110,7 +112,7 @@ The extension answers no command before the first tabs of the client are claimed
 | `Browser.setDownloadBehavior` | Empty result. The downloads of the user do not change. |
 | `Target.setAutoAttach` with no session | Attaches the debugger to each tab of the client, now and later, and sends `Target.attachedToTarget` for each |
 | `Target.getTargetInfo` with no session | Empty result. Playwright sends this command after `Target.setAutoAttach`, and a client can have no attached tab at that time. |
-| `Target.createTarget` | `chrome.tabs.create` with `url`. The new tab belongs to the session. With `background`, or for a client with `background`, the tab does not become active. The other parameters are not used. |
+| `Target.createTarget` | `chrome.tabs.create` with `url`, in the window of the last tab of the session. The session asks Chrome for that window at this time, because the user can move a tab or a group to another window. For a session with no tabs, Chrome selects the window. The new tab belongs to the session. With `background`, or for a client with `background`, the tab does not become active. The other parameters are not used. |
 | `Target.closeTarget` | `chrome.tabs.remove` for a tab of the session. `{ success: false }` for another target. |
 | `Page.bringToFront`, `Target.activateTarget` | Empty result for a client with `background`. If not, the command goes to Chrome. |
 

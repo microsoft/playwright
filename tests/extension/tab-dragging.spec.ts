@@ -240,3 +240,21 @@ test('tab dragged into a new window leaves its client', async ({ user, connect }
     { title: 'Playwright · second', color: 'blue', tabs: ['Beta'] },
   ]);
 });
+
+test('group of a client dragged into another window stays with its client', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44667' },
+}, async ({ user, connect }) => {
+  await user.openTab('Alpha');
+  await user.openTab('Beta');
+  await user.openTab('Other');
+  await user.dragIntoNewWindow('Other');
+  const client = await connect('worker', { tabs: ['Alpha', 'Beta'] });
+
+  await user.dragGroupIntoWindowOf('Alpha', 'Other');
+  expect(await user.windowId('Alpha')).toBe(await user.windowId('Other'));
+  await client.expectControls('Alpha');
+  await client.expectControls('Beta');
+  expect(await client.tabs()).toEqual(['Alpha', 'Beta']);
+  expect(await user.tab('Alpha')).toEqual({ group: 'Playwright · worker', badge: '✓' });
+  expect(await user.groups()).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha', 'Beta'] }]);
+});
