@@ -183,7 +183,7 @@ When the root cause is in a browser and the fix does not belong in this repo:
 
 - **Firefox** is built in `microsoft/playwright-browsers`. File the bug as an issue there, labeled `browser-firefox`, with the condensed Playwright test as the repro and a link to the Playwright issue.
 - **WebKit** is built in `microsoft/playwright-webkit`. File the bug as an issue there, with the condensed Playwright test as the repro and a link to the Playwright issue.
-- **Chromium** bugs go upstream, to https://crbug.com/new, with a repro that needs no Playwright: a plain page or CDP commands. Only a person can file there. When a newer Chromium broke something that worked before, find the upstream commit first with the [playwright-bisect-chromium](.claude/skills/playwright-bisect-chromium/SKILL.md) skill.
+- **Chromium** bugs go upstream, to https://crbug.com/new, with a repro that needs no Playwright. Only a person can file there: write the report for them with the [playwright-chromium-report](.claude/skills/playwright-chromium-report/SKILL.md) skill. When a newer Chromium broke something that worked before, find the upstream commit first with the [playwright-bisect-chromium](.claude/skills/playwright-bisect-chromium/SKILL.md) skill.
 
 ## Development Guides
 
