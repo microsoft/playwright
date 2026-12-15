@@ -288,8 +288,9 @@ type BrowserLocale = {
 
 // What the stock browsers use when the operating system language is `locale`:
 // - Chrome: IDS_ACCEPT_LANGUAGES in components/strings/components_locale_settings_*.xtb, Intl uses the UI language.
-// - Firefox: locale_service_default_accept_languages() in intl/locale/rust/locale_service_glue, Intl uses the OS region.
-// - WebKit: measured in WKWebView on macOS.
+// - Firefox: locale_service_default_accept_languages() in intl/locale/rust/locale_service_glue, Intl uses the OS region
+//   and SpiderMonkey maps zh-CN to zh-Hans-CN, see oldStyleLanguageTagMappings.
+// - WebKit: measured in Safari 27.2 on macOS.
 const stockLocales: { locale: string, currency: string, chromium: BrowserLocale, firefox: BrowserLocale, webkit: BrowserLocale }[] = [
   {
     locale: 'en-US',
@@ -373,8 +374,9 @@ for (const stock of stockLocales) {
 
   it(`LC-015 should send the same Accept-Language header as the stock browser for ${locale}`, {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
-  }, async ({ browser, server, browserName, isMac, isFrozenWebkit }) => {
-    it.skip(browserName === 'webkit' && (!isMac || isFrozenWebkit), 'There is no stock browser to compare with');
+  }, async ({ browser, server, browserName, isFrozenWebkit }) => {
+    it.skip(isFrozenWebkit);
+    it.fixme(browserName === 'webkit', 'Only the emulated locale is sent, Safari reduces it and adds the fallback languages');
     it.fail(browserName === 'chromium' || browserName === 'firefox', 'Only the emulated locale is sent, without the fallback languages');
 
     const context = await browser.newContext({ locale });
@@ -390,7 +392,8 @@ for (const stock of stockLocales) {
   it(`LC-016 should have the same navigator.language as the stock browser for ${locale}`, {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
   }, async ({ browser, browserName, isMac, isFrozenWebkit }) => {
-    it.skip(browserName === 'webkit' && (!isMac || isFrozenWebkit), 'There is no stock browser to compare with');
+    it.skip(isFrozenWebkit);
+    it.fixme(browserName === 'webkit' && !isMac, 'The emulated locale is not reduced in the same way as in Safari');
     it.fail((browserName === 'chromium' || browserName === 'firefox') && ['de-CH', 'fr-CA', 'ja-JP', 'zh-Hans-CN', 'ar-EG'].includes(locale), 'The emulated locale is used as is');
 
     const context = await browser.newContext({ locale });
@@ -402,7 +405,8 @@ for (const stock of stockLocales) {
   it(`LC-017 should have the same default Intl locale as the stock browser for ${locale}`, {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
   }, async ({ browser, browserName, isMac, isFrozenWebkit }) => {
-    it.skip(browserName === 'webkit' && (!isMac || isFrozenWebkit), 'There is no stock browser to compare with');
+    it.skip(isFrozenWebkit);
+    it.fixme(browserName === 'webkit' && !isMac, 'The emulated locale is not reduced in the same way as in Safari');
     it.fail(browserName === 'chromium' && ['de-CH', 'fr-CA', 'ru-RU', 'ja-JP', 'zh-Hans-CN', 'ar-EG'].includes(locale), 'Chrome uses its UI language');
 
     const context = await browser.newContext({ locale });
