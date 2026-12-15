@@ -560,6 +560,40 @@ test('strips ansi from test stdout when NO_COLOR is set', async ({ runInlineTest
   expect(result.rawOutput).toContain('GREENDOTEND');
 });
 
+test('preserves UTF-8 split across buffers when FORCE_COLOR=0', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44782' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test } from '@playwright/test';
+      test('split UTF-8', () => {
+        const bytes = Buffer.from('\\u001b[31mcafé\\u001b[39m \\u{1f916}\\n');
+        for (const stream of [process.stdout, process.stderr]) {
+          stream.write(bytes.subarray(0, 9));
+          stream.write(bytes.subarray(9, 18));
+          stream.write(bytes.subarray(18));
+        }
+      });
+    `,
+  }, { reporter: 'list' }, { FORCE_COLOR: '0' });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toContain('café \u{1f916}\n');
+  expect(result.stdout).not.toContain('\uFFFD');
+  expect(result.stderr).toContain('café \u{1f916}\n');
+  expect(result.stderr).not.toContain('\uFFFD');
+});
+
+test('flushes trailing incomplete UTF-8 bytes on stderr without colors', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44782' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test } from '@playwright/test';
+      test('truncated UTF-8', () => {
+        process.stderr.write(Buffer.from([0xc3]));
+      });
+    `,
+  }, { reporter: 'list' }, { FORCE_COLOR: '0' });
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toContain('\uFFFD');
+});
+
 function simpleAnsiRenderer(text, ttyWidth) {
   let lineNumber = 0;
   let columnNumber = 0;

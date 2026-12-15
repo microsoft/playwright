@@ -310,3 +310,24 @@ test('should report global errors as instant events', async ({ runInlineTest }, 
   expect(errors).toHaveLength(1);
   expect(errors[0].args.error).toContain('Oh my!');
 });
+
+test('should preserve UTF-8 split across stdout and stderr buffers', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44782' } }, async ({ runInlineTest }, testInfo) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test } from '@playwright/test';
+      test('split UTF-8', () => {
+        const bytes = Buffer.from('café \\u{1f916}\\n');
+        for (const stream of [process.stdout, process.stderr]) {
+          stream.write(bytes.subarray(0, 4));
+          stream.write(bytes.subarray(4, 8));
+          stream.write(bytes.subarray(8));
+        }
+      });
+    `,
+  }, { reporter: 'perfetto' });
+  expect(result.exitCode).toBe(0);
+
+  const slice = findSlice(readTrace(testInfo.outputPath()).traceEvents, 'split UTF-8')!;
+  expect(slice.args.stdout).toBe('café \u{1f916}\n');
+  expect(slice.args.stderr).toBe('café \u{1f916}\n');
+});

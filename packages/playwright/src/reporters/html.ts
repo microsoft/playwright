@@ -37,7 +37,7 @@ import { extractZip } from '@utils/third_party/extractZip';
 // `import('vite')`) is DCE'd in release builds.
 declare const __PW_HMR__: boolean;
 
-import { createTestFilter, filterTests, formatError, formatResultFailure, internalScreen } from './base';
+import { createTestFilter, decodeOutput, filterTests, formatError, formatResultFailure, internalScreen } from './base';
 import { resolveReporterOutputPath, stripAnsiEscapes } from '../util';
 
 import type { ReportConfigureParams, ReportEndParams, ReporterV2 } from './reporterV2';
@@ -661,8 +661,8 @@ class HtmlBuilder {
       annotations: this._serializeAnnotations(result.annotations),
       attachments: this._serializeAttachments([
         ...result.attachments,
-        ...result.stdout.map(m => stdioAttachment(m, 'stdout')),
-        ...result.stderr.map(m => stdioAttachment(m, 'stderr'))]),
+        ...stdioAttachments(result.stdout, 'stdout'),
+        ...stdioAttachments(result.stderr, 'stderr')]),
       workerIndex: result.workerIndex,
     };
   }
@@ -765,12 +765,14 @@ type JsonAttachment = {
   contentType: string;
 };
 
-function stdioAttachment(chunk: Buffer | string, type: 'stdout' | 'stderr'): JsonAttachment {
-  return {
+function stdioAttachments(chunks: (Buffer | string)[], type: 'stdout' | 'stderr'): JsonAttachment[] {
+  if (!chunks.length)
+    return [];
+  return [{
     name: type,
     contentType: 'text/plain',
-    body: typeof chunk === 'string' ? chunk : chunk.toString('utf-8')
-  };
+    body: decodeOutput(chunks),
+  }];
 }
 
 type DedupedStep = { step: api.TestStep, count: number, duration: number };

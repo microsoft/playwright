@@ -22,7 +22,7 @@ import zlib from 'zlib';
 import { toPosixPath } from '@utils/fileUtils';
 import { getPlaywrightVersion } from 'playwright-core/lib/coreBundle';
 
-import { formatError, nonTerminalScreen, resolveOutputFile, CommonReporterOptions } from './base';
+import { decodeOutput, formatError, nonTerminalScreen, resolveOutputFile, CommonReporterOptions } from './base';
 import { stripAnsiEscapes } from '../util';
 
 import type { ReporterV2 } from './reporterV2';
@@ -201,10 +201,10 @@ class PerfettoReporter implements ReporterV2 {
       args.attachments = result.attachments.map(attachment => this._formatAttachment(attachment));
     if (result.errors.length)
       args.errors = result.errors.map(error => this._formatError(error));
-    const stdout = concatChunks(result.stdout);
+    const stdout = decodeOutput(result.stdout);
     if (stdout)
       args.stdout = stdout;
-    const stderr = concatChunks(result.stderr);
+    const stderr = decodeOutput(result.stderr);
     if (stderr)
       args.stderr = stderr;
     return args;
@@ -338,10 +338,6 @@ function formatAnnotation(annotation: Annotation): string {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
-}
-
-function concatChunks(chunks: (string | Buffer)[]): string {
-  return chunks.map(chunk => typeof chunk === 'string' ? chunk : chunk.toString('utf8')).join('');
 }
 
 export default PerfettoReporter;

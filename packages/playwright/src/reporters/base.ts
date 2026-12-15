@@ -16,6 +16,7 @@
 
 import path from 'path';
 import { Writable } from 'stream';
+import { StringDecoder } from 'string_decoder';
 
 import realColors from 'colors/safe';
 import { noColors } from '@isomorphic/colors';
@@ -81,6 +82,7 @@ const originalProcessStderr = process.stderr;
 
 class StripAnsiStream extends Writable {
   private _target: NodeJS.WriteStream;
+  private _decoder = new StringDecoder('utf8');
 
   constructor(target: NodeJS.WriteStream) {
     super();
@@ -89,7 +91,34 @@ class StripAnsiStream extends Writable {
 
   override write(chunk: any, encodingOrCallback?: any, callback?: any): boolean {
     const cb = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
-    return this._target.write(stripAnsiEscapes(chunk.toString()), cb);
+    const text = typeof chunk === 'string'
+      ? this._decoder.end() + chunk
+      : chunk instanceof Uint8Array
+        ? this._decoder.write(chunk)
+        : this._decoder.end() + String(chunk);
+    if (!text)
+      return cb ? this._target.write('', cb) : true;
+    return this._target.write(stripAnsiEscapes(text), cb);
+  }
+
+  flush() {
+    const remaining = this._decoder.end();
+    if (remaining)
+      this._target.write(stripAnsiEscapes(remaining));
+  }
+
+  override end(chunk?: any, encodingOrCallback?: any, callback?: any): this {
+    if (typeof chunk === 'function') {
+      callback = chunk;
+      chunk = undefined;
+    } else if (typeof encodingOrCallback === 'function') {
+      callback = encodingOrCallback;
+      encodingOrCallback = undefined;
+    }
+    if (chunk !== undefined)
+      this.write(chunk, encodingOrCallback);
+    this.flush();
+    return super.end(callback);
   }
 }
 
@@ -230,6 +259,10 @@ export class TerminalReporter implements ReporterV2 {
 
   async onEnd(result: FullResult) {
     this.result = result;
+    if (this.screen.stdout instanceof StripAnsiStream)
+      this.screen.stdout.flush();
+    if (this.screen.stderr instanceof StripAnsiStream)
+      this.screen.stderr.flush();
   }
 
   protected fitToScreen(line: string, prefix?: string): string {
@@ -388,6 +421,14 @@ export class TerminalReporter implements ReporterV2 {
   writeLine(line?: string) {
     this.screen.stdout?.write(line ? line + '\n' : '\n');
   }
+}
+
+export function decodeOutput(chunks: (string | Buffer)[]): string {
+  const decoder = new StringDecoder('utf8');
+  let output = '';
+  for (const chunk of chunks)
+    output += typeof chunk === 'string' ? decoder.end() + chunk : decoder.write(chunk);
+  return output + decoder.end();
 }
 
 export function isFailure(test: TestCase): boolean {

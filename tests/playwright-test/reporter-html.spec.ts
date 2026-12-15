@@ -20,7 +20,10 @@ import url from 'url';
 import * as yazl from 'yazl';
 import { test as baseTest, expect as baseExpect, cliCommand, createImage } from './playwright-test-fixtures';
 import { iso, utils } from '../../packages/playwright-core/lib/coreBundle';
+import { extractZip } from '../../packages/utils/third_party/extractZip';
 import { mergeServiceWorkerCoverage } from '../config/serviceWorkerCoverage';
+
+import type { HTMLReport, TestFile } from '../../packages/html-reporter/src/types';
 
 type HttpServer = utils.HttpServer;
 
@@ -557,6 +560,36 @@ for (const useIntermediateMergeReport of [true, false] as const) {
       await expect(page.locator('.attachment-body').nth(0)).toHaveText('First line\nSecond line');
       await page.getByText('stderr').click();
       await expect(page.locator('.attachment-body').nth(1)).toHaveText('Third line');
+    });
+
+    test('should preserve UTF-8 split across stdout and stderr buffers', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44782' } }, async ({ runInlineTest }, testInfo) => {
+      const result = await runInlineTest({
+        'a.test.js': `
+          import { test } from '@playwright/test';
+          test('split UTF-8', () => {
+            const bytes = Buffer.from('\\u001b[31mcafé\\u001b[39m \\u{1f916}\\n');
+            for (const stream of [process.stdout, process.stderr]) {
+              stream.write(bytes.subarray(0, 9));
+              stream.write(bytes.subarray(9, 18));
+              stream.write(bytes.subarray(18));
+            }
+          });
+        `,
+      }, { reporter: 'html' }, { PLAYWRIGHT_HTML_OPEN: 'never' });
+      expect(result.exitCode).toBe(0);
+
+      const html = fs.readFileSync(testInfo.outputPath('playwright-report', 'index.html'), 'utf8');
+      const data = html.match(/<template id="playwrightReportBase64">data:application\/zip;base64,([^<]+)<\/template>/);
+      expect(data).not.toBeNull();
+      const htmlZip = testInfo.outputPath('html-data.zip');
+      fs.writeFileSync(htmlZip, Buffer.from(data![1], 'base64'));
+      const htmlDataDir = testInfo.outputPath('html-data');
+      await extractZip(htmlZip, { dir: htmlDataDir });
+      const htmlReport: HTMLReport = JSON.parse(fs.readFileSync(path.join(htmlDataDir, 'report.json'), 'utf8'));
+      const htmlFile: TestFile = JSON.parse(fs.readFileSync(path.join(htmlDataDir, htmlReport.files[0].fileId + '.json'), 'utf8'));
+      const attachments = htmlFile.tests[0].results[0].attachments;
+      expect(attachments.find(a => a.name === 'stdout')?.body).toBe('café \u{1f916}\n');
+      expect(attachments.find(a => a.name === 'stderr')?.body).toBe('café \u{1f916}\n');
     });
 
     test('should include stdout/stderr in copy prompt', async ({ runInlineTest, page, showReport }) => {

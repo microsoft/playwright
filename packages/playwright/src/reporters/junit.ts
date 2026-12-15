@@ -16,12 +16,11 @@
 
 import fs from 'fs';
 import path from 'path';
-import { StringDecoder } from 'string_decoder';
 
 import { getAsBooleanFromENV } from '@utils/env';
 import { toPosixPath } from '@utils/fileUtils';
 
-import { createTestFilter, filterTests, formatFailure, nonTerminalScreen, resolveOutputFile, visitTests } from './base';
+import { createTestFilter, decodeOutput, filterTests, formatFailure, nonTerminalScreen, resolveOutputFile, visitTests } from './base';
 import { stripAnsiEscapes } from '../util';
 
 import type { ReporterV2 } from './reporterV2';
@@ -299,14 +298,6 @@ class JUnitReporter implements ReporterV2 {
     await this._appendStdIO(entry, [result]);
     return entry;
   }
-}
-
-function decodeOutput(chunks: (string | Buffer)[]): string {
-  const decoder = new StringDecoder('utf8');
-  let output = '';
-  for (const chunk of chunks)
-    output += typeof chunk === 'string' ? decoder.end() + chunk : decoder.write(chunk);
-  return output + decoder.end();
 }
 
 type ErrorInfo = { elementName: 'failure' | 'error'; type: string; message: string };

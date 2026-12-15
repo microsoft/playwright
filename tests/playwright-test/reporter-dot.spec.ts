@@ -111,5 +111,25 @@ for (const useIntermediateMergeReport of [false, true] as const) {
           colors.green('·').repeat(80) + '\n' +
           colors.green('·').repeat(3));
     });
+
+    test('preserve UTF-8 split across stdout and stderr buffers without colors', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44782' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'a.test.js': `
+          import { test } from '@playwright/test';
+          test('split UTF-8', () => {
+            for (const [label, stream] of [['out', process.stdout], ['err', process.stderr]]) {
+              const bytes = Buffer.from(label + ': café \\u{1f916}\\n');
+              stream.write(bytes.subarray(0, 9));
+              stream.write(bytes.subarray(9, 13));
+              stream.write(bytes.subarray(13));
+            }
+          });
+        `,
+      }, { reporter: 'dot' }, { FORCE_COLOR: '0' });
+      expect(result.exitCode).toBe(0);
+      expect(result.rawOutput).toContain('out: café \u{1f916}\n');
+      expect(result.rawOutput).toContain('err: café \u{1f916}\n');
+      expect(result.rawOutput).not.toContain('\uFFFD');
+    });
   });
 }
