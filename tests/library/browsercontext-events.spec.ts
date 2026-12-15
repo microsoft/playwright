@@ -130,8 +130,8 @@ test('BC-039 dialog event should work in popup', async ({ page }) => {
   expect(await promise).toBe('hello');
 });
 
-test('BC-040 dialog event should work in popup 2', async ({ page, browserName }) => {
-  test.fixme(browserName === 'firefox', 'dialog from javascript: url is not reported at all');
+test('BC-040 dialog event should work in popup 2', async ({ page, browserName, isBidi }) => {
+  test.fixme(browserName === 'firefox' && !isBidi, 'dialog from javascript: url is not reported at all');
 
   const promise = page.evaluate(async () => {
     window.open('javascript:prompt("hey?")');

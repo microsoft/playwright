@@ -154,7 +154,7 @@ export class BidiBrowser extends Browser {
     }
   }
 
-  private _onBrowsingContextCreated(event: bidi.BrowsingContext.Info) {
+  private _onBrowsingContextCreated(event: bidi.BrowsingContext.ContextCreatedParameters) {
     if (event.parent) {
       const parentFrameId = event.parent;
       const page = this._findPageForFrame(parentFrameId);
@@ -178,7 +178,7 @@ export class BidiBrowser extends Browser {
     context.doGrantGlobalPermissionsForURL(event.url).catch(() => {});
     const session = this._connection.createMainFrameBrowsingContextSession(event.context);
     const opener = event.originalOpener && this._findPageForFrame(event.originalOpener);
-    const page = new BidiPage(context, session, opener || null);
+    const page = new BidiPage(context, session, opener || null, event.hasPlannedNavigation);
     page._page.mainFrame()._url = event.url;
     this._bidiPages.set(event.context, page);
   }

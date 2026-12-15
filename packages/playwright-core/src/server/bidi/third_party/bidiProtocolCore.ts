@@ -517,7 +517,7 @@ export namespace BrowsingContext {
   export type InfoList = [...BrowsingContext.Info[]];
 }
 export namespace BrowsingContext {
-  export type Info = {
+  export type BaseInfo = {
     children: BrowsingContext.InfoList | null;
     clientWindow: Browser.ClientWindow;
     context: BrowsingContext.BrowsingContext;
@@ -526,6 +526,9 @@ export namespace BrowsingContext {
     userContext: Browser.UserContext;
     parent?: BrowsingContext.BrowsingContext | null;
   };
+}
+export namespace BrowsingContext {
+  export type Info = BrowsingContext.BaseInfo;
 }
 export namespace BrowsingContext {
   export type Locator =
@@ -1016,7 +1019,12 @@ export namespace BrowsingContext {
 export namespace BrowsingContext {
   export type ContextCreated = {
     method: 'browsingContext.contextCreated';
-    params: BrowsingContext.Info;
+    params: BrowsingContext.ContextCreatedParameters;
+  };
+}
+export namespace BrowsingContext {
+  export type ContextCreatedParameters = BrowsingContext.BaseInfo & {
+    hasPlannedNavigation: boolean;
   };
 }
 export namespace BrowsingContext {
