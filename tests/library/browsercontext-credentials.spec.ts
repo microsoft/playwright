@@ -172,7 +172,7 @@ it('AU-011 should work with correct credentials and matching origin', async ({ b
   await context.close();
 });
 
-it('should work with matching origin on the default https port', {
+it('AU-025 should work with matching origin on the default https port', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44693' },
 }, async ({ browser, httpsServer, proxyServer }) => {
   httpsServer.setAuth('/empty.html', 'user', 'pass');
