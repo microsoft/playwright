@@ -19,6 +19,7 @@ import { eventsHelper } from '@utils/eventsHelper';
 import { monotonicTime } from '@isomorphic/time';
 import * as dialog from '../dialog';
 import * as dom from '../dom';
+import { TargetClosedError } from '../errors';
 import * as js from '../javascript';
 import { BidiBrowserContext, getScreenOrientation } from './bidiBrowser';
 import { Page, Worker } from '../page';
@@ -61,9 +62,19 @@ export class BidiPage implements PageDelegate {
   private _screencastTimer: NodeJS.Timeout | undefined;
   private _screencastGeneration = 0;
   private _screencastRunning = false;
+  private _initialNavigationCommittedPromise?: Promise<void>;
+  private _initialNavigationCommittedFulfill?: () => void;
+  private _initialNavigationCommittedReject?: (e: Error) => void;
 
-  constructor(browserContext: BidiBrowserContext, bidiSession: BidiSession, opener: BidiPage | null) {
+  constructor(browserContext: BidiBrowserContext, bidiSession: BidiSession, opener: BidiPage | null, hasPlannedNavigation: boolean) {
     this._session = bidiSession;
+    if (hasPlannedNavigation) {
+      this._initialNavigationCommittedPromise = new Promise<void>((f, r) => {
+        this._initialNavigationCommittedFulfill = f;
+        this._initialNavigationCommittedReject = r;
+      });
+      this._initialNavigationCommittedPromise.catch(() => {});
+    }
     this._opener = opener;
     this.rawKeyboard = new RawKeyboardImpl(this);
     this.rawMouse = new RawMouseImpl(bidiSession);
@@ -95,16 +106,25 @@ export class BidiPage implements PageDelegate {
     ];
 
     // Initialize main frame.
-    // TODO: Wait for first execution context to be created and maybe about:blank navigated.
-    this._initialize().then(
+    // When the browsing context was created with a planned navigation, wait for it to commit.
+    // TODO: Wait for first execution context to be created.
+    this._initialize(hasPlannedNavigation).then(
         () => this._page.reportAsNew(this._opener?._page),
         error => this._page.reportAsNew(this._opener?._page, error));
   }
 
-  private async _initialize() {
+  private async _initialize(hasPlannedNavigation: boolean) {
     // Initialize main frame.
     this._onFrameAttached(this._session.sessionId, null);
+    if (!hasPlannedNavigation) {
+      // The browser will not send any navigation events for this page, because it
+      // has already loaded its initial document. Fire the lifecycle events ourselves.
+      this._page.frameManager.frameCommittedNewDocumentNavigation(this._session.sessionId, 'about:blank', '', '', true);
+      this._page.frameManager.frameLifecycleEvent(this._session.sessionId, 'domcontentloaded');
+      this._page.frameManager.frameLifecycleEvent(this._session.sessionId, 'load');
+    }
     await Promise.all([
+      this._initialNavigationCommittedPromise,
       this.updateHttpCredentials(),
       // If the page is created by the Playwright client's call, some initialization
       // may be pending. Wait for it to complete before reporting the page as new.
@@ -113,6 +133,7 @@ export class BidiPage implements PageDelegate {
   }
 
   didClose() {
+    this._initialNavigationCommittedReject?.(new TargetClosedError(this._page.closeReason()));
     this._session.dispose();
     eventsHelper.removeEventListeners(this._sessionListeners);
     this._page._didClose();
@@ -216,6 +237,8 @@ export class BidiPage implements PageDelegate {
     const frame = this._page.frameManager.frame(frameId)!;
     this._browserContext.doGrantGlobalPermissionsForURL(params.url).catch(error => debugLogger.log('error', error));
     this._page.frameManager.frameCommittedNewDocumentNavigation(frameId, params.url, frame._name, params.navigation!, /* initial */ false);
+    if (frameId === this._session.sessionId)
+      this._initialNavigationCommittedFulfill?.();
   }
 
   private _onDomContentLoaded(params: bidi.BrowsingContext.NavigationInfo) {
