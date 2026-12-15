@@ -748,7 +748,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
       embeddedInLabel: undefined,
       embeddedInNativeTextAlternative: undefined,
     })), ' ', options.collectElements);
-    if (accessibleName.text) {
+    if (trimFlatString(accessibleName.text)) {
       if (options.outDerivedFromContent && insideTargetElement(options) && (labelledBy || []).some(ref => ref === element || element.contains(ref)))
         options.outDerivedFromContent.value = true;
       return accessibleName;
