@@ -16,6 +16,7 @@
 
 import fs from 'fs';
 import http from 'http';
+import path from 'path';
 
 import { ChildProcess, spawn } from 'child_process';
 import { chromium } from 'playwright';
@@ -196,8 +197,13 @@ test('http transport browser lifecycle (isolated, multiclient)', { annotation: {
   });
 });
 
-test('http transport browser lifecycle (isolated, concurrent clients)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1607' } }, async ({ serverEndpoint, server }) => {
-  const { url, stderr } = await serverEndpoint({ args: ['--isolated'] });
+test('http transport browser lifecycle (isolated, concurrent clients)', {
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1607' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44720' },
+  ],
+}, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+  const { url, stderr } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`] });
 
   const clients = await Promise.all([1, 2, 3].map(async () => {
     const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));
@@ -206,10 +212,24 @@ test('http transport browser lifecycle (isolated, concurrent clients)', { annota
     return { transport, client };
   }));
 
-  await Promise.all(clients.map(({ client }) => client.callTool({
+  for (let i = 0; i < clients.length; ++i)
+    server.setContent(`/client-${i}`, `<button>Client ${i}</button>`, 'text/html');
+  const responses = await Promise.all(clients.map(({ client }, i) => client.callTool({
     name: 'browser_navigate',
-    arguments: { url: server.HELLO_WORLD },
+    arguments: { url: `${server.PREFIX}/client-${i}` },
   })));
+
+  const directories: string[] = [];
+  for (let i = 0; i < clients.length; ++i) {
+    const text = responses[i].content[0].text as string;
+    const snapshot = text.match(/\[Snapshot\]\(([^)]+)\)/)![1];
+    const snapshotFile = testInfo.outputPath(snapshot);
+    directories.push(path.dirname(snapshotFile));
+    expect(await fs.promises.readFile(snapshotFile, 'utf8')).toContain(`Client ${i}`);
+    expect(path.dirname(path.dirname(snapshotFile))).toBe(testInfo.outputPath('.playwright-mcp'));
+    expect(path.basename(path.dirname(snapshotFile))).toMatch(/^[0-9a-f]{6}$/);
+  }
+  expect(new Set(directories).size).toBe(clients.length);
 
   for (const { transport, client } of clients) {
     await transport.terminateSession();
@@ -224,6 +244,27 @@ test('http transport browser lifecycle (isolated, concurrent clients)', { annota
     'close context': 3,
     'close browser': 1,
   });
+});
+
+test('http transport should link trace files that exist', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44720' } }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+  const { url } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`, '--caps=tracing'] });
+  const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(transport);
+
+  await client.callTool({ name: 'browser_start_tracing' });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+  const response = await client.callTool({ name: 'browser_stop_tracing' });
+
+  const text = response.content[0].text as string;
+  const trace = text.match(/\[Trace\]\(([^)]+)\)/)![1];
+  expect(fs.existsSync(testInfo.outputPath(trace))).toBe(true);
+
+  await transport.terminateSession();
+  await client.close();
 });
 
 test('http transport isolated multiclient relaunches a crashed shared browser', async ({ serverEndpoint, server }, testInfo) => {

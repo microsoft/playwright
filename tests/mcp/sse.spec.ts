@@ -116,6 +116,22 @@ test('sse transport browser lifecycle (isolated)', async ({ serverEndpoint, serv
   });
 });
 
+test('sse transport should write output to a client directory', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44720' } }, async ({ serverEndpoint, server }) => {
+  const { url } = await serverEndpoint({ args: ['--isolated'] });
+
+  const transport = new SSEClientTransport(new URL('/sse', url));
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  await client.connect(transport);
+  const response = await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+  await client.close();
+
+  const text = response.content[0].text as string;
+  expect(text).toMatch(/\[Snapshot\]\(\.playwright-mcp[\\/][0-9a-f]{6}[\\/]page-[^/\\)]+\)/);
+});
+
 test('sse transport browser lifecycle (isolated, multiclient)', async ({ serverEndpoint, server }) => {
   const { url, stderr } = await serverEndpoint({ args: ['--isolated'] });
 

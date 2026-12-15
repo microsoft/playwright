@@ -85,6 +85,11 @@ function installHttpTransport(httpServer: http.Server, serverBackendFactory: Ser
   });
 }
 
+// The id only keeps the clients of one server apart, so it is short, like an abbreviated commit hash.
+function createClientId(): string {
+  return crypto.randomBytes(3).toString('hex');
+}
+
 async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, url: URL, sessions: Map<string, SSEServerTransportType>) {
   if (req.method === 'POST') {
     const sessionId = url.searchParams.get('sessionId');
@@ -104,7 +109,7 @@ async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.I
     const transport = new SSEServerTransport('/sse', res);
     sessions.set(transport.sessionId, transport);
     testDebug(`create SSE session`);
-    await mcpServer.connect(serverBackendFactory, transport, Promise.resolve(), false);
+    await mcpServer.connect(serverBackendFactory, transport, Promise.resolve(), false, createClientId());
     res.on('close', () => {
       testDebug(`delete SSE session`);
       sessions.delete(transport.sessionId);
@@ -141,7 +146,7 @@ async function handleStreamable(serverBackendFactory: ServerBackendFactory, req:
         testDebug(`create http session`);
         const sessionInfo = { transport, transportInitialized: new ManualPromise<void>() };
         sessions.set(sessionId, sessionInfo);
-        await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true);
+        await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true, createClientId());
       }
     });
 

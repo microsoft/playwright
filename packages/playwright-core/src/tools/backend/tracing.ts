@@ -60,7 +60,7 @@ const tracingStop = defineTool({
 });
 
 async function addTraceLinks(context: Context, response: Response, traces: TraceInfo[], traceTitle: string) {
-  const tracesDir = await context.outputFile({ prefix: '', suggestedFilename: `traces`, ext: '' }, { origin: 'code' });
+  const tracesDir = await context.tracesDir();
   for (const trace of traces) {
     const suffix = trace.isolatedContext ? ` (isolatedContext: ${trace.isolatedContext})` : '';
     response.addFileLink(traceTitle + suffix, `${tracesDir}/${trace.name}.trace`);
