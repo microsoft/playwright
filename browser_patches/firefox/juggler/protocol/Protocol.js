@@ -706,6 +706,7 @@ const Page = {
       frameId: t.String,
       wsid: t.String,
       requestURL: t.String,
+      workerId: t.Optional(t.String),
     },
     'webSocketOpened': {
       frameId: t.String,

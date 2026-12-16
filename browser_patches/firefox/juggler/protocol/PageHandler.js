@@ -74,6 +74,7 @@ export class PageHandler {
 
     this._pageTarget = target;
     this._pageNetwork = PageNetwork.forPageTarget(target);
+    this._pendingClose = Promise.resolve();
 
     const emitProtocolEvent = eventName => {
       return (...args) => this._session.emitEvent(eventName, ...args);
@@ -229,9 +230,15 @@ export class PageHandler {
   }
 
   async ['Page.close']({runBeforeUnload}) {
+    let resolve;
+    this._pendingClose = new Promise(f => resolve = f);
     // Postpone target close to deliver response in session.
     Services.tm.dispatchToMainThread(() => {
-      this._pageTarget.close(runBeforeUnload);
+      try {
+        this._pageTarget.close(runBeforeUnload);
+      } finally {
+        resolve();
+      }
     });
   }
 
@@ -665,6 +672,8 @@ export class PageHandler {
       dialog.accept(promptText);
     else
       dialog.dismiss();
+    // permitUnload spins a nested event loop; closing its dialog does not finish removeTab.
+    await this._pendingClose;
   }
 
   async ['Page.setInterceptFileChooserDialog']({ enabled }) {
