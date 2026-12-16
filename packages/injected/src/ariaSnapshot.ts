@@ -364,7 +364,7 @@ function cachedRegex(template: aria.AriaTextValue): RegExp | null {
     return (template as any)[cachedRegexSymbol];
 
   const { raw } = template;
-  const canBeRegex = raw.startsWith('/') && raw.endsWith('/') && raw.length > 1;
+  const canBeRegex = !template.literal && raw.startsWith('/') && raw.endsWith('/') && raw.length > 1;
   let regex: RegExp | null;
   try {
     regex = canBeRegex ? new RegExp(raw.slice(1, -1)) : null;
