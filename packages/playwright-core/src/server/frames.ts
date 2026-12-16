@@ -20,7 +20,7 @@ import { parseAriaSnapshotUnsafe } from '@isomorphic/ariaSnapshot';
 import { renderAriaSnapshotAsYaml } from '@isomorphic/ariaSnapshotRenderer';
 import { isInvalidSelectorError } from '@isomorphic/selectorParser';
 import { ManualPromise } from '@isomorphic/manualPromise';
-import { LongTimeout } from '@isomorphic/timeoutRunner';
+import { kMaxTimeout } from '@isomorphic/timeoutRunner';
 import { eventsHelper } from '@utils/eventsHelper';
 import { LongStandingScope } from '@isomorphic/manualPromise';
 import { asLocator } from '@isomorphic/locatorGenerators';
@@ -1455,8 +1455,8 @@ export class Frame extends SdkObject<FrameEventMap> {
   }
 
   async waitForTimeout(progress: Progress, timeout: number) {
-    let timer: LongTimeout;
-    const promise = new Promise<void>(f => timer = new LongTimeout(f, timeout));
+    let timer: NodeJS.Timeout;
+    const promise = new Promise<void>(f => timer = setTimeout(f, Math.min(timeout, kMaxTimeout)));
     try {
       // Make sure we react to page close or frame detach.
       await progress.race(LongStandingScope.raceMultiple([
@@ -1464,7 +1464,7 @@ export class Frame extends SdkObject<FrameEventMap> {
         this._detachedScope,
       ], promise));
     } finally {
-      timer!.dispose();
+      clearTimeout(timer!);
     }
   }
 

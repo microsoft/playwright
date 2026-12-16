@@ -22,32 +22,10 @@
 
 import { monotonicTime } from './time';
 
-export class LongTimeout {
-  private _timer: NodeJS.Timeout | undefined;
-  private _deadline: number;
-  private _callback: () => void;
-
-  constructor(callback: () => void, timeout: number) {
-    this._deadline = monotonicTime() + timeout;
-    this._callback = callback;
-    if (timeout !== Infinity)
-      this._schedule();
-  }
-
-  dispose() {
-    clearTimeout(this._timer);
-  }
-
-  private _schedule() {
-    const remaining = this._deadline - monotonicTime();
-    // Node.js turns delays above 2^31-1 into 1 ms. Wait in chunks instead.
-    const maxTimeout = 2147483647;
-    this._timer = setTimeout(remaining > maxTimeout ? () => this._schedule() : this._callback, Math.max(0, Math.min(remaining, maxTimeout)));
-  }
-}
+export const kMaxTimeout = 2147483647; // 2^31-1
 
 export async function raceAgainstDeadline<T>(cb: () => Promise<T>, deadline: number): Promise<{ result: T, timedOut: false } | { timedOut: true }> {
-  let timer: LongTimeout | undefined;
+  let timer: NodeJS.Timeout | undefined;
   // Note: not including "await" here truncates the async stack inside cb(), so always include it.
   return await Promise.race([
     cb().then(result => {
@@ -56,10 +34,10 @@ export async function raceAgainstDeadline<T>(cb: () => Promise<T>, deadline: num
     new Promise<{ timedOut: true }>(resolve => {
       if (!deadline)
         return;
-      timer = new LongTimeout(() => resolve({ timedOut: true }), Math.max(0, deadline - monotonicTime()));
+      timer = setTimeout(() => resolve({ timedOut: true }), Math.max(0, Math.min(deadline - monotonicTime(), kMaxTimeout)));
     }),
   ]).finally(() => {
-    timer?.dispose();
+    clearTimeout(timer);
   });
 }
 

@@ -17,7 +17,7 @@
 import { rewriteErrorMessage } from '@utils/stackTrace';
 import { createGuid } from '@utils/crypto';
 import { currentZone } from '@utils/zones';
-import { LongTimeout } from '@isomorphic/timeoutRunner';
+import { kMaxTimeout } from '@isomorphic/timeoutRunner';
 import { AbortError, TimeoutError } from './errors';
 
 import type { ChannelOwner } from './channelOwner';
@@ -165,9 +165,9 @@ function waitForEvent<T = void>(emitter: EventEmitter, event: string, savedZone:
 }
 
 function waitForTimeout(timeout: number): { promise: Promise<void>, dispose: () => void } {
-  let timer: LongTimeout;
-  const promise = new Promise<void>(resolve => timer = new LongTimeout(resolve, timeout));
-  const dispose = () => timer.dispose();
+  let timer: NodeJS.Timeout;
+  const promise = new Promise<void>(resolve => timer = setTimeout(resolve, Math.min(timeout, kMaxTimeout)));
+  const dispose = () => clearTimeout(timer);
   return { promise, dispose };
 }
 

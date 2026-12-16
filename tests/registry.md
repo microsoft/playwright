@@ -94,7 +94,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `MC` | Multiple clients | `library/multiclient` |
 | `MO` | Mouse | `page/{page-mouse, wheel}` |
 | `NA` | Navigation | `page/{page-goto, page-navigation, page-history, page-event-load}`<br>`library/browsercontext-base-url` |
-| `NE` | Network | `page/{page-network-request, page-network-response, page-network-sizes, page-network-idle, page-event-network, page-event-request, network-post-data, page-set-extra-http-headers}`<br>`library/{browsercontext-set-extra-http-headers, browsercontext-network-event, network-timeout, resource-timing, ignorehttpserrors}` |
+| `NE` | Network | `page/{page-network-request, page-network-response, page-network-sizes, page-network-idle, page-event-network, page-event-request, network-post-data, page-set-extra-http-headers}`<br>`library/{browsercontext-set-extra-http-headers, browsercontext-network-event, network-timeout, resource-timing, ignorehttpserrors}`<br>`library/unit/helper` |
 | `OO` | OOPIF | `library/chromium/oopif` |
 | `PA` | Page | `page/{page-basic, page-set-content, page-transition}`<br>`library/page-close` |
 | `PC` | Playwright client | `library/playwright-client` |
@@ -4071,6 +4071,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NE-145` | `page/page-network-response.spec.ts` | should return source for a module script loaded from cache |
 | `NE-146` | `page/page-network-request.spec.ts` | should report cookie header when a route that does not match is registered |
 | `NE-147` | `page/page-event-network.spec.ts` | should close WebSocket when the page navigates |
+| `NE-148` | `library/unit/helper.spec.ts` | should truncate large resource timings without integer overflow |
 
 ### OO — OOPIF
 
@@ -5129,7 +5130,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | ID | File | Title |
 |---|---|---|
 | `TO-001` | `library/unit/timeout-runner.spec.ts` | raceAgainstDeadline should not emit TimeoutNegativeWarning for a passed deadline |
-| `TO-002` | `library/unit/timeout-runner.spec.ts` | should wait the full duration beyond the Node.js timer limit |
+| `TO-002` | `library/unit/timeout-runner.spec.ts` | should cap the deadline at the Node.js timer limit |
 
 ### TR — Tracing
 

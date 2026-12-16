@@ -17,7 +17,7 @@
 import colors from 'colors/safe';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { monotonicTime } from '@isomorphic/time';
-import { LongTimeout } from '@isomorphic/timeoutRunner';
+import { kMaxTimeout } from '@isomorphic/timeoutRunner';
 
 import { debugTest, formatLocation } from '../util';
 
@@ -49,7 +49,7 @@ type Running = {
   slot: TimeSlot;
   start: number;
   deadline: number;
-  timer: LongTimeout | undefined;
+  timer: NodeJS.Timeout | undefined;
   timeoutPromise: ManualPromise<any>;
 };
 export const kMaxDeadline = 2147483647; // 2^31-1
@@ -91,7 +91,7 @@ export class TimeoutManager {
   async withRunnable<T>(runnable: RunnableDescription, cb: () => Promise<T>): Promise<T> {
     if (this._running)
       throw new Error(`Internal error: duplicate runnable`);
-    const running: Running = this._running = {
+    const running = this._running = {
       runnable,
       slot: runnable.fixture?.slot || runnable.slot || this._defaultSlot,
       start: monotonicTime(),
@@ -113,7 +113,7 @@ export class TimeoutManager {
       ]);
     } finally {
       if (running.timer)
-        running.timer.dispose();
+        clearTimeout(running.timer);
       running.timer = undefined;
       running.slot.elapsed += monotonicTime() - running.start;
       this._running = undefined;
@@ -124,7 +124,7 @@ export class TimeoutManager {
 
   private _updateTimeout(running: Running) {
     if (running.timer)
-      running.timer.dispose();
+      clearTimeout(running.timer);
     running.timer = undefined;
     if (this._ignoreTimeouts || !running.slot.timeout) {
       running.deadline = kMaxDeadline;
@@ -138,7 +138,7 @@ export class TimeoutManager {
     if (timeout <= 0)
       running.timeoutPromise.reject(this._createTimeoutError(running));
     else
-      running.timer = new LongTimeout(() => running.timeoutPromise.reject(this._createTimeoutError(running)), timeout);
+      running.timer = setTimeout(() => running.timeoutPromise.reject(this._createTimeoutError(running)), Math.min(timeout, kMaxTimeout));
   }
 
   defaultSlot() {
