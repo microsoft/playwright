@@ -408,6 +408,8 @@ function matchesNode(node: aria.AriaNode | string, template: aria.AriaTemplateNo
 
   if (template.role !== 'fragment' && template.role !== node.role)
     return false;
+  if (template.active !== undefined && template.active !== node.active)
+    return false;
   if (template.checked !== undefined && template.checked !== node.checked)
     return false;
   if (template.disabled !== undefined && template.disabled !== node.disabled)
