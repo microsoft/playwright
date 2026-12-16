@@ -211,6 +211,19 @@ test('AR-119 checked attribute', async ({ page }) => {
   }
 });
 
+test('AR-178 active attribute', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44797' } }, async ({ page }) => {
+  await page.setContent('<button>Save</button><button>Cancel</button>');
+  const save = page.getByRole('button', { name: 'Save' });
+  await save.focus();
+  await expect(save).toMatchAriaSnapshot('- button "Save" [active]');
+  await expect(save).toMatchAriaSnapshot('- button "Save" [active=true]');
+
+  await page.getByRole('button', { name: 'Cancel' }).focus();
+  await expect(save).not.toBeFocused();
+  await expect(save).toMatchAriaSnapshot('- button "Save" [active=false]');
+  await expect(save).not.toMatchAriaSnapshot('- button "Save" [active]', { timeout: 500 });
+});
+
 test('AR-120 disabled attribute', async ({ page }) => {
   await page.setContent(`
     <button disabled>Click me</button>
