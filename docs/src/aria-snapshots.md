@@ -516,7 +516,10 @@ Links display their text or composed content from pseudo-elements. The link’s 
     - /url: "#more-info"
 ```
 
-The value of `/url` may also be a regular expression:
+Quote a `/url` value to match it literally, for example `/url: "/orders/"`. Generated snapshots quote
+destinations that could otherwise be read as regular expressions. Regenerate existing snapshots to add these quotes.
+
+An unquoted value of `/url` may also be a regular expression:
 
 ```html
 <a href="https://www.youtube.com/channel/UC46Zj8pDH5tDosqm1gd7WTg">YouTube channel</a>

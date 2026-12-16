@@ -88,6 +88,7 @@ export type AriaRegex = { pattern: string };
 export type AriaTextValue = {
   raw: string;
   normalized: string;
+  literal?: boolean;
 };
 
 export type AriaTemplateTextNode = {
@@ -240,7 +241,10 @@ export function parseAriaSnapshot(yaml: YamlLibrary, text: string, options: Pars
           continue;
         }
         container.props = container.props ?? {};
-        container.props[key.value.slice(1)] = textValue(value.value);
+        container.props[key.value.slice(1)] = {
+          ...textValue(value.value),
+          literal: value.type === yaml.Scalar.QUOTE_DOUBLE || value.type === yaml.Scalar.QUOTE_SINGLE,
+        };
         continue;
       }
 

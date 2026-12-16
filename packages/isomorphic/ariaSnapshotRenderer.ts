@@ -110,8 +110,10 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
     } else {
       // Node with (optional) props and some children.
       lines.push(escapedKey + ':');
-      for (const [name, value] of props)
-        lines.push(indent(depth + 1) + '- /' + name + ': ' + yamlEscapeValueIfNeeded(value));
+      for (const [name, value] of props) {
+        const escapedValue = value.startsWith('/') && value.endsWith('/') && value.length > 1 ? JSON.stringify(value) : yamlEscapeValueIfNeeded(value);
+        lines.push(indent(depth + 1) + '- /' + name + ': ' + escapedValue);
+      }
       if (node.text !== undefined) {
         visitText(includeText(node, node.text) ? node.text : '', depth + 1);
       } else {

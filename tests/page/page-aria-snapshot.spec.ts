@@ -55,7 +55,7 @@ it('AR-003 should snapshot list with accessible name', async ({ page }) => {
   `);
 });
 
-it('AR-004 should quote names that look like regexes', async ({ page }) => {
+it('AR-004 should quote names and properties that look like regexes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44817' } }, async ({ page }) => {
   await page.setContent(`
     <nav>
       <a href="/">/</a>
@@ -68,10 +68,14 @@ it('AR-004 should quote names that look like regexes', async ({ page }) => {
       - link "/":
         - /url: /
       - link "/docs/":
-        - /url: /docs/
+        - /url: "/docs/"
       - link "/a(b/":
-        - /url: /a(b/
+        - /url: "/a(b/"
   `);
+  const link = page.getByRole('link', { name: '/docs/', exact: true });
+  const snapshot = await link.ariaSnapshot();
+  await link.evaluate(a => a.setAttribute('href', '/old/docs/'));
+  await expect(link).not.toMatchAriaSnapshot(snapshot, { timeout: 500 });
 });
 
 it('AR-005 should snapshot complex', async ({ page }) => {
@@ -757,6 +761,10 @@ it('AR-035 should snapshot placeholder when different from the name', async ({ p
 it('AR-036 match values both against regex and string', async ({ page }) => {
   await page.setContent(`<a href="/auth?r=/">Log in</a>`);
   await checkAndMatchSnapshot(page.locator('body'), `
+    - link "Log in":
+      - /url: "/auth?r=/"
+  `);
+  await expect(page.locator('body')).toMatchAriaSnapshot(`
     - link "Log in":
       - /url: /auth?r=/
   `);
