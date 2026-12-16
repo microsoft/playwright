@@ -6157,6 +6157,10 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
        * Loader identifier of the document that created the WebSocket.
        */
       loaderId?: LoaderId;
+      /**
+       * Identifier of the dedicated worker that created the WebSocket, as in Worker.workerCreated.
+       */
+      workerId?: string;
     }
     /**
      * Fired when WebSocket is closed.
