@@ -614,7 +614,7 @@ export class HarTracer {
       }
       const dns = timing.domainLookupEnd !== -1 ? helper.millisToRoundishMillis(timing.domainLookupEnd - timing.domainLookupStart) : -1;
       const connect = timing.connectEnd !== -1 ? helper.millisToRoundishMillis(timing.connectEnd - timing.connectStart) : -1;
-      const ssl = timing.connectEnd !== -1 ? helper.millisToRoundishMillis(timing.connectEnd - timing.secureConnectionStart) : -1;
+      const ssl = timing.connectEnd !== -1 && timing.secureConnectionStart !== -1 ? helper.millisToRoundishMillis(timing.connectEnd - timing.secureConnectionStart) : -1;
       const wait = timing.responseStart !== -1 ? helper.millisToRoundishMillis(timing.responseStart - timing.requestStart) : -1;
       const receive = -1;
 
@@ -655,9 +655,10 @@ export class HarTracer {
 
   private _computeHarEntryTotalTime(harEntry: har.Entry) {
     harEntry.time = [
+      harEntry.timings.blocked,
       harEntry.timings.dns,
       harEntry.timings.connect,
-      harEntry.timings.ssl,
+      harEntry.timings.send,
       harEntry.timings.wait,
       harEntry.timings.receive
     ].reduce((pre, cur) => (cur || -1) > 0 ? cur! + pre! : pre, 0)!;

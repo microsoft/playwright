@@ -397,18 +397,18 @@ export abstract class APIRequestContext extends SdkObject {
           const endAt = monotonicTime();
           // spec: http://www.softwareishard.com/blog/har-12-spec/#timings
           const connectEnd = tlsHandshakeAt ?? tcpConnectionAt;
+          const requestStartAt = connectEnd ?? reusedSocketAt;
           const timings: har.Timings = {
-            send: requestFinishAt! - startAt,
+            send: requestFinishAt! - (requestStartAt ?? startAt),
             wait: responseAt - requestFinishAt!,
             receive: endAt - responseAt,
             dns: dnsLookupAt ? dnsLookupAt - startAt : -1,
-            connect: connectEnd ? connectEnd - startAt : -1, // "If [ssl] is defined then the time is also included in the connect field "
+            connect: connectEnd ? connectEnd - (dnsLookupAt ?? startAt) : -1, // "If [ssl] is defined then the time is also included in the connect field "
             ssl: tlsHandshakeAt ? tlsHandshakeAt - tcpConnectionAt! : -1,
             blocked: reusedSocketAt ? reusedSocketAt - startAt : -1,
           };
 
           // spec: https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming
-          const requestStartAt = connectEnd ?? reusedSocketAt;
           const resourceTiming: channels.ResourceTiming = {
             startTime: startAtWallTime,
             domainLookupStart: dnsLookupAt ? 0 : -1,

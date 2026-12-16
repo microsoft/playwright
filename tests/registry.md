@@ -3198,6 +3198,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-114` | `library/browsercontext-har.spec.ts` | should reject a malformed har.zip |
 | `HA-115` | `library/har.spec.ts` | tracing.startHar › should wait for response bodies added while flushing |
 | `HA-116` | `library/har.spec.ts` | should read two-digit Expires year in set-cookies |
+| `HA-117` | `library/har.spec.ts` | should calculate HTTPS time |
 
 ### HE — Headful
 
