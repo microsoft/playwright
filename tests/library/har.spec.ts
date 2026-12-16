@@ -515,11 +515,32 @@ it('HA-029 should work with gzip compression', async ({ contextFactory, server, 
   expect(log.entries[0].response.content.compression).toBeGreaterThan(4000);
 });
 
-it('HA-030 should calculate time', async ({ contextFactory, server }, testInfo) => {
+it('HA-030 should calculate time', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44807' },
+}, async ({ contextFactory, server }, testInfo) => {
   const { page, getLog } = await pageWithHar(contextFactory, testInfo);
   await page.goto(server.PREFIX + '/har.html');
   const log = await getLog();
-  expect(log.entries[0].time).toBeGreaterThan(0);
+  const { time, timings: { blocked, dns, connect, send, wait, receive, ssl } } = log.entries[0];
+  expect(time).toBeGreaterThan(0);
+  expect.soft(ssl).toBe(-1);
+  expect(time).toBeCloseTo([blocked, dns, connect, send, wait, receive].reduce<number>((total, value) => total + Math.max(value ?? 0, 0), 0), 5);
+});
+
+it('HA-117 should calculate HTTPS time', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44807' },
+}, async ({ contextFactory, httpsServer }, testInfo) => {
+  const { page, getLog } = await pageWithHar(contextFactory, testInfo);
+  const response = await page.goto(httpsServer.EMPTY_PAGE);
+  const log = await getLog();
+  const { time, timings: { blocked, dns, connect, send, wait, receive, ssl } } = log.entries[0];
+  if (response!.request().timing().secureConnectionStart === -1) {
+    expect(ssl).toBe(-1);
+  } else {
+    expect(ssl).toBeGreaterThan(0);
+    expect(connect).toBeGreaterThanOrEqual(ssl);
+  }
+  expect(time).toBeCloseTo([blocked, dns, connect, send, wait, receive].reduce<number>((total, value) => total + Math.max(value ?? 0, 0), 0), 5);
 });
 
 it('HA-031 should return receive time', async ({ contextFactory, server }, testInfo) => {
@@ -1185,7 +1206,9 @@ it.describe('tracing.startHar', () => {
     expect(log.entries[0].request.bodySize).toBe(-1);
   });
 
-  it('HA-061 should record a HAR for a context APIRequestContext', async ({ contextFactory, server }, testInfo) => {
+  it('HA-061 should record a HAR for a context APIRequestContext', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44807' },
+  }, async ({ contextFactory, server }, testInfo) => {
     const context = await contextFactory();
     const harPath = testInfo.outputPath('request.har');
     await context.request.tracing.startHar(harPath);
@@ -1238,6 +1261,12 @@ it.describe('tracing.startHar', () => {
       ssl: expect.any(Number),
       wait: expect.any(Number),
     }));
+    const { blocked, dns, connect, send, wait, receive } = entry.timings;
+    expect.soft(entry.time).toBeCloseTo([blocked, dns, connect, send, wait, receive].reduce<number>((total, value) => total + Math.max(value ?? 0, 0), 0), 5);
+    const timing = response.timing();
+    expect.soft(connect).toBeCloseTo(timing.connectEnd - timing.connectStart, 5);
+    expect.soft(send + wait).toBeCloseTo(timing.responseStart - timing.requestStart, 5);
+    expect(entry.time).toBeCloseTo(timing.responseEnd, 5);
 
     expect(entry.serverIPAddress).toBeDefined();
     expect(entry._serverPort).toEqual(server.PORT);
