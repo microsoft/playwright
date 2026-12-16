@@ -1621,6 +1621,8 @@ export class InjectedScript {
           if (typeof target !== 'object' || !(properties[i] in target))
             return { received: undefined, matches: false };
           target = (target as any)[properties[i]];
+          if (target === null || target === undefined)
+            return { received: undefined, matches: false };
         }
         const received = (target as any)[properties[properties.length - 1]];
         const matches = deepEquals(received, options.expectedValue);
