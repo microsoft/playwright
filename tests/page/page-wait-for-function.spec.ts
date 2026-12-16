@@ -25,6 +25,17 @@ it('WA-001 should timeout', async ({ page }) => {
   expect(Date.now() - startTime).not.toBeLessThan(timeout / 2);
 });
 
+it('WA-137 should not overflow a long waitForTimeout', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ page }) => {
+  let finished = false;
+  const promise = page.waitForTimeout(2147483648).then(() => finished = true).catch(e => e);
+  await page.waitForTimeout(50);
+  expect(finished).toBe(false);
+  await page.close();
+  expect((await promise).message).toContain('closed');
+});
+
 it('WA-002 should accept a string', async ({ page }) => {
   const watchdog = page.waitForFunction('window.__FOO === 1');
   await page.evaluate(() => window['__FOO'] = 1);

@@ -66,10 +66,14 @@ it('WA-125 should log the url', async ({ page }) => {
   expect(error.message).toContain('waiting for request "long-long-long-long-long-long-long-long-long-long…"');
 });
 
-it('WA-126 should work with no timeout', async ({ page, server }) => {
+it('WA-126 should work with no timeout', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const [request] = await Promise.all([
     page.waitForRequest(server.PREFIX + '/digits/2.png', { timeout: 0 }),
+    page.waitForRequest(server.PREFIX + '/digits/2.png', { timeout: 2147483648 }),
+    page.waitForRequest(server.PREFIX + '/digits/2.png', { timeout: Infinity }),
     page.evaluate(() => window.builtins.setTimeout(() => {
       void fetch('/digits/1.png');
       void fetch('/digits/2.png');

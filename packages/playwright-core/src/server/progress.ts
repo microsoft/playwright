@@ -17,6 +17,7 @@
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { assert } from '@isomorphic/assert';
 import { monotonicTime } from '@isomorphic/time';
+import { LongTimeout } from '@isomorphic/timeoutRunner';
 import { debugLogger } from '@utils/debugLogger';
 import { TimeoutError } from './errors';
 
@@ -83,13 +84,13 @@ export class ProgressController {
     assert(this._state === 'before');
     this._state = 'running';
 
-    let timer: NodeJS.Timeout | undefined;
+    let timer: LongTimeout | undefined;
 
     const progress: Progress = {
       timeout: timeout ?? 0,
       deadline,
       disableTimeout: () => {
-        clearTimeout(timer);
+        timer?.dispose();
       },
       log: message => {
         if (this._state === 'running')
@@ -106,16 +107,16 @@ export class ProgressController {
       },
       wait: async (timeout: number) => {
         // Timeout = 0 here means nowait. Counter to what it typically is (wait forever).
-        let timer: NodeJS.Timeout;
-        const promise = new Promise<void>(f => timer = setTimeout(f, timeout));
-        return progress.race(promise).finally(() => clearTimeout(timer));
+        let timer: LongTimeout;
+        const promise = new Promise<void>(f => timer = new LongTimeout(f, timeout));
+        return progress.race(promise).finally(() => timer.dispose());
       },
       signal: this._controller.signal,
     };
 
     if (deadline) {
       const timeoutError = new TimeoutError(`Timeout ${timeout}ms exceeded.`);
-      timer = setTimeout(() => {
+      timer = new LongTimeout(() => {
         // TODO: migrate this to "progress.disableTimeout()".
         if (this.metadata.pauseStartTime && !this.metadata.pauseEndTime)
           return;
@@ -137,7 +138,7 @@ export class ProgressController {
       this._state = { error };
       throw error;
     } finally {
-      clearTimeout(timer);
+      timer?.dispose();
       this._donePromise.resolve();
     }
   }
@@ -174,7 +175,7 @@ export const nullProgress: Progress = {
     const promises = Array.isArray(promise) ? promise : [promise];
     return Promise.race(promises);
   },
-  wait: async (timeout: number) => await new Promise<void>(f => setTimeout(f, timeout)),
+  wait: async (timeout: number) => await new Promise<void>(f => new LongTimeout(f, timeout)),
   signal: new AbortController().signal,
   metadata: {
     id: '',

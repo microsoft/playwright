@@ -5129,6 +5129,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | ID | File | Title |
 |---|---|---|
 | `TO-001` | `library/unit/timeout-runner.spec.ts` | raceAgainstDeadline should not emit TimeoutNegativeWarning for a passed deadline |
+| `TO-002` | `library/unit/timeout-runner.spec.ts` | should wait the full duration beyond the Node.js timer limit |
 
 ### TR — Tracing
 
@@ -5550,6 +5551,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WA-134` | `page/page-wait-for-response.spec.ts` | should work with async predicate |
 | `WA-135` | `page/page-wait-for-response.spec.ts` | sync predicate should be only called once |
 | `WA-136` | `page/page-wait-for-response.spec.ts` | should work with no timeout |
+| `WA-137` | `page/page-wait-for-function.spec.ts` | should not overflow a long waitForTimeout |
 
 ### WM — WebMCP
 

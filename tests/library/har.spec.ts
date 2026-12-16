@@ -239,13 +239,18 @@ it('HA-013 should include cookies', async ({ contextFactory, server }, testInfo)
   ]);
 });
 
-it('HA-014 should include set-cookies', async ({ contextFactory, server }, testInfo) => {
+it('HA-014 should include set-cookies', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ contextFactory, server }, testInfo) => {
   const { page, getLog } = await pageWithHar(contextFactory, testInfo);
   server.setRoute('/empty.html', (req, res) => {
     res.setHeader('Set-Cookie', [
       'name1=value1; HttpOnly',
       'name2="value2"',
-      'name3=value4; Path=/; Domain=example.com; Max-Age=1500',
+      'name3=value4; Path=/; Domain=example.com; Max-Age=1500; Expires=Wed, 01 Jan 2020 00:00:00 GMT',
+      'name4=value4; Expires=Wed, 01 Jan 2020 00:00:00 GMT; Max-Age=1500',
+      'name5=value5; Max-Age=',
+      'name6=value6; Max-Age=invalid; Expires=Wed, 01 Jan 2020 00:00:00 GMT',
     ]);
     res.end();
   });
@@ -255,6 +260,9 @@ it('HA-014 should include set-cookies', async ({ contextFactory, server }, testI
   expect(cookies[0]).toEqual({ name: 'name1', value: 'value1', httpOnly: true });
   expect(cookies[1]).toEqual({ name: 'name2', value: '"value2"' });
   expect(new Date(cookies[2].expires!).valueOf()).toBeGreaterThan(Date.now());
+  expect(new Date(cookies[3].expires!).valueOf()).toBeGreaterThan(Date.now());
+  expect(cookies[4]).toEqual({ name: 'name5', value: 'value5' });
+  expect(cookies[5]).toEqual({ name: 'name6', value: 'value6', expires: '2020-01-01T00:00:00.000Z' });
 });
 
 it('HA-015 should include set-cookies without equals sign as nameless', {
