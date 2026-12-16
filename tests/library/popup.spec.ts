@@ -15,6 +15,7 @@
  */
 
 import { browserTest as it, expect } from '../config/browserTest';
+import { kTargetClosedErrorMessage } from '../config/errors';
 import type { Page } from 'playwright-core';
 
 it('PO-014 should inherit user agent from browser context @smoke', async function({ browser, server, isFrozenWebkit }) {
@@ -276,20 +277,58 @@ it('PO-027 should not throttle rAF in the opener page', async ({ page, server })
   ]);
 });
 
-it('PO-028 should not throw when click closes popup', async ({ browserName, page, server }) => {
-  it.fixme(browserName === 'firefox', 'locator.click: Target page, context or browser has been closed');
-
+it('PO-028 should not throw when click closes popup', async ({ page, server }) => {
   await page.goto(server.EMPTY_PAGE);
   const [popup] = await Promise.all([
     page.waitForEvent('popup'),
-    page.evaluate(async browserName => {
+    page.evaluate(() => {
       const w = window.open('about:blank');
-      if (browserName === 'firefox')
-        await new Promise(x => w.onload = x);
       w.document.body.innerHTML = `<button onclick="window.close()">close</button>`;
-    }, browserName),
+    }),
   ]);
   await popup.getByRole('button').click();
+});
+
+it('PO-031 should not throw when keyup closes popup', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => {
+      const w = window.open('about:blank');
+      w.document.body.innerHTML = `<input onkeyup="window.close()">`;
+    }),
+  ]);
+  await popup.locator('input').press('a');
+});
+
+for (const key of ['Enter', 'Space']) {
+  it(`PO-032 should not throw when ${key} clicks a button that closes popup`, async ({ browserName, page, server }) => {
+    it.fixme(browserName === 'firefox' && key === 'Enter', 'Enter clicks the button on keydown, and Firefox fails the keydown command when the page closes');
+
+    await page.goto(server.EMPTY_PAGE);
+    const [popup] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.evaluate(() => {
+        const w = window.open('about:blank');
+        w.document.body.innerHTML = `<button onclick="window.close()">close</button>`;
+      }),
+    ]);
+    await popup.getByRole('button').press(key);
+  });
+}
+
+it('PO-033 should throw when the first click of dblclick closes popup', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => {
+      const w = window.open('about:blank');
+      w.document.body.innerHTML = `<button onclick="window.close()">close</button>`;
+    }),
+  ]);
+  // The delay gives the popup time to close before the second click.
+  const error = await popup.getByRole('button').dblclick({ delay: 2000 }).catch(e => e);
+  expect(error.message).toContain('locator.dblclick: ' + kTargetClosedErrorMessage);
 });
 
 async function waitForRafs(page: Page, count: number): Promise<void> {

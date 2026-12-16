@@ -17,6 +17,7 @@
 import { assert } from '@isomorphic/assert';
 import * as keyboardLayout from './usKeyboardLayout';
 import { NonRecoverableDOMError } from './dom';
+import { isProtocolError } from './protocolError';
 
 import type { Progress } from './progress';
 import type { Page } from './page';
@@ -40,6 +41,11 @@ export interface RawKeyboard {
   keydown(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: KeyDescription, autoRepeat: boolean): Promise<void>;
   keyup(progress: Progress, modifiers: Set<types.KeyboardModifier>, keyName: string, description: KeyDescription): Promise<void>;
   sendText(progress: Progress, text: string): Promise<void>;
+}
+
+function allowTargetClosed(e: Error) {
+  if (!isProtocolError(e) || e.type !== 'closed')
+    throw e;
 }
 
 export class Keyboard {
@@ -149,9 +155,9 @@ export class Keyboard {
     await this.down(progress, key);
     if (options.delay)
       await progress.wait(options.delay);
-    await this.up(progress, key);
+    await this.up(progress, key).catch(allowTargetClosed);
     for (let i = tokens.length - 2; i >= 0; --i)
-      await this.up(progress, tokens[i]);
+      await this.up(progress, tokens[i]).catch(allowTargetClosed);
   }
 
   async ensureModifiers(progress: Progress, mm: types.SmartKeyboardModifier[]): Promise<types.KeyboardModifier[]> {
@@ -289,7 +295,8 @@ export class Mouse {
       for (let cc = 1; cc <= clickCount; ++cc) {
         await this.down(progress, { ...options, clickCount: cc });
         await progress.wait(delay);
-        await this.up(progress, { ...options, clickCount: cc });
+        const upPromise = this.up(progress, { ...options, clickCount: cc });
+        await (cc === clickCount ? upPromise.catch(allowTargetClosed) : upPromise);
         if (cc < clickCount)
           await progress.wait(delay);
       }
@@ -302,7 +309,8 @@ export class Mouse {
         promises.push(movePromise);
       for (let cc = 1; cc <= clickCount; ++cc) {
         promises.push(this.down(progress, { ...options, clickCount: cc }));
-        promises.push(this.up(progress, { ...options, clickCount: cc }));
+        const upPromise = this.up(progress, { ...options, clickCount: cc });
+        promises.push(cc === clickCount ? upPromise.catch(allowTargetClosed) : upPromise);
       }
       await Promise.all(promises);
     }
