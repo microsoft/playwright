@@ -246,13 +246,14 @@ export class Context {
   async ensureTab(): Promise<Tab> {
     await this.ensureBrowserContext();
     const crashed = this._currentTab?.crashed;
+    const isolatedContext = this._currentTab?.isolatedContext;
     if (crashed) {
       this._tabsClosedByClient.add(this._currentTab!);
       await this._currentTab!.page.close().catch(() => {});
       this._setCurrentTab(undefined);
     }
     if (!this._currentTab)
-      await this.newTab();
+      await this.newTab(isolatedContext);
     if (crashed)
       this._currentTab!.logErrorMessage('Page crashed and was reset to about:blank.');
     await this._currentTab!.waitForInitialized();
