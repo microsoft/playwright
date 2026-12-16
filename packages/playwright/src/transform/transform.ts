@@ -158,7 +158,7 @@ export function resolveHook(filename: string, specifier: string): string | undef
    * https://www.typescriptlang.org/docs/handbook/modules/reference.html#paths-should-not-point-to-monorepo-packages-or-node_modules-packages
    * However, if path-mapping doesn't yield a result, TypeScript falls back to the default resolution through node_modules.
    */
-  const isTypeScript = filename.endsWith('.ts') || filename.endsWith('.tsx');
+  const isTypeScript = filename.endsWith('.ts') || filename.endsWith('.tsx') || filename.endsWith('.mts') || filename.endsWith('.cts');
   const tsconfigs = loadAndValidateTsconfigsForFile(filename);
   for (const tsconfig of tsconfigs) {
     if (!isTypeScript && !tsconfig.allowJs)
