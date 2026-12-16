@@ -332,8 +332,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   }
 
   private _handleRequest(request: playwright.Request) {
-    if (request.isNavigationRequest() && request.frame() === this.page.mainFrame() && !request.redirectedFrom())
+    if (request.isNavigationRequest() && request.frame() === this.page.mainFrame() && !request.redirectedFrom()) {
+      this._markRequestsNavigation();
       this._navigationServiceWorkerMessageIndex = this._lastServiceWorkerMessageIndex;
+    }
     this._addRequest(request);
     // TODO: request start time is not available for fetch() before the
     // response is received, so we use Date.now() as a fallback.

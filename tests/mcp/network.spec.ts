@@ -171,13 +171,13 @@ test('browser_network_requests numbers requests with stable indexes', { annotati
   });
 });
 
-test('browser_network_requests all option', async ({ client, server }) => {
+test('browser_network_requests all option', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1909' } }, async ({ client, server }) => {
   server.setContent('/api/page1', 'page1', 'text/plain');
   server.setContent('/api/page2', 'page2', 'text/plain');
 
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
   await client.callTool({ name: 'browser_evaluate', arguments: { function: `async () => { await fetch('/api/page1'); }` } });
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE + '?page=2' } });
   await client.callTool({ name: 'browser_evaluate', arguments: { function: `async () => { await fetch('/api/page2'); }` } });
 
   const defaultResponse = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
@@ -198,6 +198,20 @@ test('browser_network_requests all option', async ({ client, server }) => {
     arguments: { index: Number(page1Index) },
   }));
   expect(details.result).toContain(`#${page1Index} [GET] ${server.PREFIX}/api/page1`);
+
+  await client.callTool({ name: 'browser_navigate_back' });
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: true },
+  })).toHaveResponse({
+    result: `5. [GET] ${server.EMPTY_PAGE} => [200] OK`,
+  });
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { all: true },
+  })).toHaveResponse({
+    result: expect.stringContaining(page2Line),
+  });
 });
 
 test('browser_network_requests includes service worker requests', async ({ client, server, mcpBrowser }) => {
