@@ -408,7 +408,7 @@ export class AndroidDevice extends SdkObject {
     const maxChunk = 65535;
     for (let i = 0; i < content.length; i += maxChunk)
       await send(progress, 'DATA', content.slice(i, i + maxChunk));
-    await sendHeader(progress, 'DONE', (Date.now() / 1000) | 0);
+    await sendHeader(progress, 'DONE', Math.floor(Date.now() / 1000));
     const result = await progress.race(new Promise<Buffer>(f => socket.once('data', f)));
     const code = result.slice(0, 4).toString();
     if (code !== 'OKAY')
