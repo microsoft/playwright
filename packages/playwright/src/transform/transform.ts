@@ -191,7 +191,8 @@ export function resolveHook(filename: string, specifier: string): string | undef
         matchedPartOfSpecifier = specifier;
       }
 
-      if (keyPrefix.length <= longestPrefixLength)
+      const prefixLength = key.includes('*') ? keyPrefix.length : Infinity;
+      if (prefixLength <= longestPrefixLength)
         continue;
 
       for (const value of values) {
@@ -201,7 +202,7 @@ export function resolveHook(filename: string, specifier: string): string | undef
         candidate = path.resolve(tsconfig.pathsBase!, candidate);
         const existing = resolveImportSpecifierAfterMapping(candidate, true);
         if (existing) {
-          longestPrefixLength = keyPrefix.length;
+          longestPrefixLength = prefixLength;
           pathMatchedByLongestPrefix = existing;
           break;
         }
