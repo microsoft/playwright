@@ -360,6 +360,48 @@ test('should respect complex path resolver', async ({ runInlineTest }) => {
   expect(result.output).not.toContain(`Could not`);
 });
 
+test('should prefer an exact path mapping over a pattern with the same prefix', async ({ runInlineTest }) => {
+  test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44794' });
+  const result = await runInlineTest({
+    'tsconfig.json': `{
+      "compilerOptions": {
+        "paths": {
+          "@ui*": ["./lib/index*"],
+          "@ui": ["./lib/button"],
+          "@kit": ["./lib/kit"],
+          "@kit*": ["./lib/index*"],
+        },
+      },
+    }`,
+    'a.spec.ts': `
+      import { label } from '@ui';
+      import { test, expect } from '@playwright/test';
+      test('exact key after the pattern', () => {
+        expect(label).toBe('button');
+      });
+    `,
+    'b.spec.ts': `
+      import { label } from '@kit';
+      import { test, expect } from '@playwright/test';
+      test('exact key before the pattern', () => {
+        expect(label).toBe('kit');
+      });
+    `,
+    'lib/index.ts': `
+      export const label = 'index';
+    `,
+    'lib/button.ts': `
+      export const label = 'button';
+    `,
+    'lib/kit.ts': `
+      export const label = 'kit';
+    `,
+  });
+
+  expect(result.passed).toBe(2);
+  expect(result.exitCode).toBe(0);
+});
+
 test('should not use baseurl for relative imports', async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/15891' });
   const result = await runInlineTest({

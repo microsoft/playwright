@@ -170,7 +170,9 @@ export function resolveHook(filename: string, specifier: string): string | undef
       let matchedPartOfSpecifier = specifier;
 
       const [keyPrefix, keySuffix] = key.split('*');
+      let prefixLength = Infinity;
       if (key.includes('*')) {
+        prefixLength = keyPrefix.length;
         // * If pattern contains '*' then to match pattern "<prefix>*<suffix>" module name must start with the <prefix> and end with <suffix>.
         // * <MatchedStar> denotes part of the module name between <prefix> and <suffix>.
         // * If module name can be matches with multiple patterns then pattern with the longest prefix will be picked.
@@ -191,7 +193,7 @@ export function resolveHook(filename: string, specifier: string): string | undef
         matchedPartOfSpecifier = specifier;
       }
 
-      if (keyPrefix.length <= longestPrefixLength)
+      if (prefixLength <= longestPrefixLength)
         continue;
 
       for (const value of values) {
@@ -201,7 +203,7 @@ export function resolveHook(filename: string, specifier: string): string | undef
         candidate = path.resolve(tsconfig.pathsBase!, candidate);
         const existing = resolveImportSpecifierAfterMapping(candidate, true);
         if (existing) {
-          longestPrefixLength = keyPrefix.length;
+          longestPrefixLength = prefixLength;
           pathMatchedByLongestPrefix = existing;
           break;
         }
