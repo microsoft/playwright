@@ -910,6 +910,58 @@ index 584d39da5f04f6d8fc6a87547557b0eeeb35d168..65eb7014356a90aa01ab517c9937ed65
    /* getBoxQuadsFromWindowOrigin is similar to getBoxQuads, but the
     * returned quads are further translated relative to the window
     * origin -- which is not the layout origin. Further translation
+diff --git a/dom/websocket/WebSocket.cpp b/dom/websocket/WebSocket.cpp
+index cea0fc5585dbfe85905bd343b01ad9fc77da4a44..15d8aaccd4a5bd43b8cc36f05327bec67f2514ab 100644
+--- a/dom/websocket/WebSocket.cpp
++++ b/dom/websocket/WebSocket.cpp
+@@ -1252,6 +1252,13 @@ class AsyncOpenRunnable final : public WebSocketMainThreadRunnable {
+ 
+   nsresult ErrorCode() const { return mErrorCode; }
+ 
++  const nsString& WorkerId() const { return mWorkerId; }
++
++  bool MainThreadRun() override {
++    mWorkerId = mWorkerRef->Private()->Id();
++    return WebSocketMainThreadRunnable::MainThreadRun();
++  }
++
+  protected:
+   virtual bool InitWithWindow(nsPIDOMWindowInner* aWindow) override {
+     AssertIsOnMainThread();
+@@ -1295,6 +1302,8 @@ class AsyncOpenRunnable final : public WebSocketMainThreadRunnable {
+ 
+   UniquePtr<SerializedStackHolder> mOriginStack;
+ 
++  nsString mWorkerId;
++
+   nsresult mErrorCode;
+ };
+ 
+@@ -1505,6 +1514,7 @@ already_AddRefed<WebSocket> WebSocket::ConstructorCommon(
+     return nullptr;
+   }
+ 
++  nsString workerId;
+   if (NS_IsMainThread()) {
+     MOZ_ASSERT(principal);
+     MOZ_ASSERT(partitionedPrincipal);
+@@ -1546,6 +1556,7 @@ already_AddRefed<WebSocket> WebSocket::ConstructorCommon(
+     }
+ 
+     aRv = runnable->ErrorCode();
++    workerId = runnable->WorkerId();
+   }
+ 
+   if (NS_WARN_IF(aRv.Failed())) {
+@@ -1562,7 +1573,7 @@ already_AddRefed<WebSocket> WebSocket::ConstructorCommon(
+   // Let's inform devtools about this new active WebSocket.
+   webSocket->mImpl->mService->WebSocketCreated(
+       webSocket->mImpl->mChannel->Serial(), webSocket->mImpl->mInnerWindowID,
+-      webSocket->mURI, webSocket->mImpl->mRequestedProtocolList);
++      webSocket->mURI, webSocket->mImpl->mRequestedProtocolList, workerId);
+   cws.Done();
+ 
+   return webSocket.forget();
 diff --git a/layout/base/GeometryUtils.cpp b/layout/base/GeometryUtils.cpp
 index eaaf69687f669a4859a37f3f97b99e6ca519c420..6f965a110db3a1c86466d72f09ead23bef767e5e 100644
 --- a/layout/base/GeometryUtils.cpp
@@ -1160,6 +1212,142 @@ index 401fd2d321f5df17ccb56881312c45eee0bca493..c357c2d93f2c122c58ebc7c40e136eec
    /**
     *  InterceptionTimeStamps is used to record the time stamps of the
     *  interception.
+diff --git a/netwerk/protocol/websocket/PWebSocketEventListener.ipdl b/netwerk/protocol/websocket/PWebSocketEventListener.ipdl
+index 2ce6f079c7b66e718a2d824b3a00cf728d5d58db..25b179e33f77d13277ede620f82aece85a313663 100644
+--- a/netwerk/protocol/websocket/PWebSocketEventListener.ipdl
++++ b/netwerk/protocol/websocket/PWebSocketEventListener.ipdl
+@@ -17,7 +17,8 @@ async protocol PWebSocketEventListener
+ child:
+   async WebSocketCreated(uint32_t awebSocketSerialID,
+                          nsString aURI,
+-                         nsCString aProtocols);
++                         nsCString aProtocols,
++                         nsString aWorkerId);
+ 
+   async WebSocketOpened(uint32_t awebSocketSerialID,
+                         nsString aEffectiveURI,
+diff --git a/netwerk/protocol/websocket/WebSocketEventListenerChild.cpp b/netwerk/protocol/websocket/WebSocketEventListenerChild.cpp
+index 68fa21dd1f14b162431de4dcb6582c6157d3843d..d149a3452ae296ec8fa73d76aef83fb25bd4645a 100644
+--- a/netwerk/protocol/websocket/WebSocketEventListenerChild.cpp
++++ b/netwerk/protocol/websocket/WebSocketEventListenerChild.cpp
+@@ -22,11 +22,11 @@ WebSocketEventListenerChild::~WebSocketEventListenerChild() {
+ 
+ mozilla::ipc::IPCResult WebSocketEventListenerChild::RecvWebSocketCreated(
+     const uint32_t& aWebSocketSerialID, const nsString& aURI,
+-    const nsCString& aProtocols) {
++    const nsCString& aProtocols, const nsString& aWorkerId) {
+   if (mService) {
+     nsCOMPtr<nsIEventTarget> target = GetNeckoTarget();
+     mService->WebSocketCreated(aWebSocketSerialID, mInnerWindowID, aURI,
+-                               aProtocols, target);
++                               aProtocols, aWorkerId, target);
+   }
+ 
+   return IPC_OK();
+diff --git a/netwerk/protocol/websocket/WebSocketEventListenerChild.h b/netwerk/protocol/websocket/WebSocketEventListenerChild.h
+index 397449e459dc5ad65bc0e3feebf18a9534a1d66a..42492cf1b9a593095fb2c53ffe9ee3aeaa19d10c 100644
+--- a/netwerk/protocol/websocket/WebSocketEventListenerChild.h
++++ b/netwerk/protocol/websocket/WebSocketEventListenerChild.h
+@@ -23,7 +23,7 @@ class WebSocketEventListenerChild final : public PWebSocketEventListenerChild,
+ 
+   mozilla::ipc::IPCResult RecvWebSocketCreated(
+       const uint32_t& aWebSocketSerialID, const nsString& aURI,
+-      const nsCString& aProtocols);
++      const nsCString& aProtocols, const nsString& aWorkerId);
+ 
+   mozilla::ipc::IPCResult RecvWebSocketOpened(
+       const uint32_t& aWebSocketSerialID, const nsString& aEffectiveURI,
+diff --git a/netwerk/protocol/websocket/WebSocketEventListenerParent.cpp b/netwerk/protocol/websocket/WebSocketEventListenerParent.cpp
+index 6f4dc603b745dcd9aad85211a7a1700711a81c4f..6ea2a6392f2f6e89306892c9a83890565ddf8048 100644
+--- a/netwerk/protocol/websocket/WebSocketEventListenerParent.cpp
++++ b/netwerk/protocol/websocket/WebSocketEventListenerParent.cpp
+@@ -54,8 +54,9 @@ void WebSocketEventListenerParent::UnregisterListener() {
+ NS_IMETHODIMP
+ WebSocketEventListenerParent::WebSocketCreated(uint32_t aWebSocketSerialID,
+                                                const nsAString& aURI,
+-                                               const nsACString& aProtocols) {
+-  (void)SendWebSocketCreated(aWebSocketSerialID, aURI, aProtocols);
++                                               const nsACString& aProtocols,
++                                               const nsAString& aWorkerId) {
++  (void)SendWebSocketCreated(aWebSocketSerialID, aURI, aProtocols, aWorkerId);
+   return NS_OK;
+ }
+ 
+diff --git a/netwerk/protocol/websocket/WebSocketEventService.cpp b/netwerk/protocol/websocket/WebSocketEventService.cpp
+index ca3b8599ec574d139bb8b396f83ccf098d288243..3def2ac1ea61923eb21ddbf90c74d24ef744cdf2 100644
+--- a/netwerk/protocol/websocket/WebSocketEventService.cpp
++++ b/netwerk/protocol/websocket/WebSocketEventService.cpp
+@@ -93,20 +93,23 @@ class WebSocketFrameRunnable final : public WebSocketBaseRunnable {
+ class WebSocketCreatedRunnable final : public WebSocketBaseRunnable {
+  public:
+   WebSocketCreatedRunnable(uint32_t aWebSocketSerialID, uint64_t aInnerWindowID,
+-                           const nsAString& aURI, const nsACString& aProtocols)
++                           const nsAString& aURI, const nsACString& aProtocols,
++                           const nsAString& aWorkerId)
+       : WebSocketBaseRunnable(aWebSocketSerialID, aInnerWindowID),
+         mURI(aURI),
+-        mProtocols(aProtocols) {}
++        mProtocols(aProtocols),
++        mWorkerId(aWorkerId) {}
+ 
+  private:
+   virtual void DoWork(nsIWebSocketEventListener* aListener) override {
+-    DebugOnly<nsresult> rv =
+-        aListener->WebSocketCreated(mWebSocketSerialID, mURI, mProtocols);
++    DebugOnly<nsresult> rv = aListener->WebSocketCreated(
++        mWebSocketSerialID, mURI, mProtocols, mWorkerId);
+     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "WebSocketCreated failed");
+   }
+ 
+   const nsString mURI;
+   const nsCString mProtocols;
++  const nsString mWorkerId;
+ };
+ 
+ class WebSocketOpenedRunnable final : public WebSocketBaseRunnable {
+@@ -227,6 +230,7 @@ void WebSocketEventService::WebSocketCreated(uint32_t aWebSocketSerialID,
+                                              uint64_t aInnerWindowID,
+                                              const nsAString& aURI,
+                                              const nsACString& aProtocols,
++                                             const nsAString& aWorkerId,
+                                              nsIEventTarget* aTarget) {
+   // Let's continue only if we have some listeners.
+   if (!HasListeners()) {
+@@ -234,7 +238,7 @@ void WebSocketEventService::WebSocketCreated(uint32_t aWebSocketSerialID,
+   }
+ 
+   RefPtr runnable = MakeRefPtr<WebSocketCreatedRunnable>(
+-      aWebSocketSerialID, aInnerWindowID, aURI, aProtocols);
++      aWebSocketSerialID, aInnerWindowID, aURI, aProtocols, aWorkerId);
+   DebugOnly<nsresult> rv = aTarget
+                                ? aTarget->Dispatch(runnable, NS_DISPATCH_NORMAL)
+                                : NS_DispatchToMainThread(runnable);
+diff --git a/netwerk/protocol/websocket/WebSocketEventService.h b/netwerk/protocol/websocket/WebSocketEventService.h
+index ac5ad7753cc9098cbf6a20cf9b80f00a7b312b82..94de24ff0a5e2d059ae9c67b1a1d1d9b3b4e7d8b 100644
+--- a/netwerk/protocol/websocket/WebSocketEventService.h
++++ b/netwerk/protocol/websocket/WebSocketEventService.h
+@@ -40,6 +40,7 @@ class WebSocketEventService final : public nsIWebSocketEventService,
+ 
+   void WebSocketCreated(uint32_t aWebSocketSerialID, uint64_t aInnerWindowID,
+                         const nsAString& aURI, const nsACString& aProtocols,
++                        const nsAString& aWorkerId,
+                         nsIEventTarget* aTarget = nullptr);
+ 
+   void WebSocketOpened(uint32_t aWebSocketSerialID, uint64_t aInnerWindowID,
+diff --git a/netwerk/protocol/websocket/nsIWebSocketEventService.idl b/netwerk/protocol/websocket/nsIWebSocketEventService.idl
+index 67627ce5ae6a7e84c655a626ebb5255a0ce8ab12..3655f6b38cc7b99ce341560dee66e5ba4a4d9978 100644
+--- a/netwerk/protocol/websocket/nsIWebSocketEventService.idl
++++ b/netwerk/protocol/websocket/nsIWebSocketEventService.idl
+@@ -42,7 +42,8 @@ interface nsIWebSocketEventListener : nsISupports
+ {
+   [must_use] void webSocketCreated(in unsigned long aWebSocketSerialID,
+                                    in AString aURI,
+-                                   in ACString aProtocols);
++                                   in ACString aProtocols,
++                                   in AString aWorkerId);
+ 
+   [must_use] void webSocketOpened(in unsigned long aWebSocketSerialID,
+                                   in AString aEffectiveURI,
 diff --git a/parser/html/nsHtml5TreeOpExecutor.cpp b/parser/html/nsHtml5TreeOpExecutor.cpp
 index 37d55ec1f13733547aa1af82100dd82c4372fd58..9442455efc986f61879e5c276a29a31055faf370 100644
 --- a/parser/html/nsHtml5TreeOpExecutor.cpp
@@ -1362,7 +1550,7 @@ diff --git a/widget/cocoa/NativeKeyBindings.mm b/widget/cocoa/NativeKeyBindings.
 index 4246b5ab669ecad8d2c24777c67470d1ece91d50..9b173d81b571d4aa25a57ca424e0ec6396ab5441 100644
 --- a/widget/cocoa/NativeKeyBindings.mm
 +++ b/widget/cocoa/NativeKeyBindings.mm
-@@ -635,6 +635,10 @@
+@@ -635,6 +635,10 @@ void NativeKeyBindings::GetEditCommandsForTests(
        break;
      case KEY_NAME_INDEX_ArrowUp:
        if (aEvent.IsControl()) {
@@ -1373,7 +1561,7 @@ index 4246b5ab669ecad8d2c24777c67470d1ece91d50..9b173d81b571d4aa25a57ca424e0ec63
          break;
        }
        if (aEvent.IsMeta()) {
-@@ -672,6 +676,10 @@
+@@ -672,6 +676,10 @@ void NativeKeyBindings::GetEditCommandsForTests(
        break;
      case KEY_NAME_INDEX_ArrowDown:
        if (aEvent.IsControl()) {

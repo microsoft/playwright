@@ -633,7 +633,15 @@ export class PageAgent {
 
   async _insertText({text}) {
     const frame = this._frameTree.mainFrame();
-    frame.textInputProcessor().commitCompositionWith(text);
+    const windowUtils = frame.domWindow().windowUtils;
+    const microTaskLevel = windowUtils.microTaskLevel;
+    // Reset the actor callback's microtask level, as in _dispatchKeyEvent.
+    windowUtils.microTaskLevel = 0;
+    try {
+      frame.textInputProcessor().commitCompositionWith(text);
+    } finally {
+      windowUtils.microTaskLevel = microTaskLevel;
+    }
   }
 
   async _crash() {
