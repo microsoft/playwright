@@ -478,6 +478,7 @@ export namespace Protocol {
       frameId: string;
       wsid: string;
       requestURL: string;
+      workerId?: string;
     }
     export type webSocketOpenedPayload = {
       frameId: string;

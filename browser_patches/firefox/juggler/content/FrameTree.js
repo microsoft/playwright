@@ -430,11 +430,13 @@ class Frame {
     this._webSocketListener = {
       QueryInterface: ChromeUtils.generateQI([Ci.nsIWebSocketEventListener, ]),
 
-      webSocketCreated: (webSocketSerialID, uri, protocols) => {
+      webSocketCreated: (webSocketSerialID, uri, protocols, workerId) => {
+        const worker = [...this._frameTree._workers.values()].find(worker => worker._workerDebugger.id === workerId);
         this._frameTree.emit(FrameTree.Events.WebSocketCreated, {
           frameId: this._frameId,
           wsid: webSocketSerialID + '',
           requestURL: uri,
+          workerId: worker?.id(),
         });
         this._webSocketInfos.set(webSocketSerialID, {
           opened: false,
