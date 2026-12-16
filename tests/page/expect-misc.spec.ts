@@ -203,12 +203,17 @@ Timeout:  200ms`);
     await expect(locator).toHaveJSProperty('foo', null);
   });
 
-  test('EX-200 pass nested', async ({ page }) => {
+  test('EX-200 pass nested', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44800' } }, async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } });
+    await page.$eval('div', e => {
+      Object.assign(e, { foo: null });
+      setTimeout(() => Object.assign(e, { foo: { nested: { a: 1, b: 'string', c: new Date(1627503992000) } } }), 1000);
+    });
     const locator = page.locator('div');
-    await expect(locator).toHaveJSProperty('foo.nested', { a: 1, b: 'string', c: new Date(1627503992000) });
-    await expect(locator).toHaveJSProperty('foo.nested.a', 1);
+    await Promise.all([
+      expect(locator).toHaveJSProperty('foo.nested', { a: 1, b: 'string', c: new Date(1627503992000) }),
+      expect(locator).toHaveJSProperty('foo.nested.a', 1),
+    ]);
     await expect(locator).toHaveJSProperty('foo.nested.b', 'string');
     await expect(locator).toHaveJSProperty('foo.nested.c', new Date(1627503992000));
   });
