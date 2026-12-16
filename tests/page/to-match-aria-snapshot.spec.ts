@@ -145,6 +145,20 @@ test('AR-116 should match regex', async ({ page }) => {
   }
 });
 
+test('AR-179 should distinguish empty and omitted accessible names', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44818' } }, async ({ page }) => {
+  await page.setContent('<button>Send</button><button></button>');
+  const named = page.getByRole('button', { name: 'Send' });
+  const unnamed = page.getByRole('button', { name: '', exact: true });
+
+  await expect(named).toMatchAriaSnapshot('- button');
+  await expect(unnamed).toMatchAriaSnapshot('- button');
+  await expect.soft(named).not.toMatchAriaSnapshot('- button ""', { timeout: 500 });
+  await expect(unnamed).toMatchAriaSnapshot('- button ""');
+  await expect.soft(unnamed).toMatchAriaSnapshot('- button /^$/', { timeout: 500 });
+  await expect(named).not.toMatchAriaSnapshot('- button /^$/');
+  await expect(unnamed).not.toMatchAriaSnapshot('- button /.+/');
+});
+
 test('AR-117 should allow text nodes', async ({ page }) => {
   await page.setContent(`
     <h1>Microsoft</h1>

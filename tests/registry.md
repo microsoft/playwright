@@ -315,6 +315,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-176` | `page/to-match-aria-snapshot.spec.ts` | should report unknown property |
 | `AR-177` | `library/role-utils.spec.ts` | should fall back to aria-label when aria-labelledby gives only whitespace |
 | `AR-178` | `page/to-match-aria-snapshot.spec.ts` | active attribute |
+| `AR-179` | `page/to-match-aria-snapshot.spec.ts` | should distinguish empty and omitted accessible names |
 
 ### AT — Add script and style tags
 
