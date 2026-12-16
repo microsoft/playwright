@@ -91,11 +91,14 @@ Timeout:  1000ms`);
 });
 
 test.describe('toHaveJSProperty', () => {
-  test('EX-188 pass', async ({ page }) => {
+  test('EX-188 pass', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44819' } }, async ({ page }) => {
     await page.setContent('<div></div>');
-    await page.$eval('div', e => (e as any).foo = { a: 1, b: 'string', c: new Date(1627503992000) });
+    const value = { a: 1, b: 'string', c: new Date(1627503992000), valueOf: 'sale', toString: 'record' };
+    await page.$eval('div', (e, value) => Object.assign(e, { foo: value }), value);
     const locator = page.locator('div');
-    await expect(locator).toHaveJSProperty('foo', { a: 1, b: 'string', c: new Date(1627503992000) });
+    await expect(locator).toHaveJSProperty('foo', value);
+    await expect(locator).not.toHaveJSProperty('foo', { ...value, valueOf: 'other' });
+    await expect(locator).not.toHaveJSProperty('foo', { ...value, toString: 'other' });
   });
 
   test('EX-189 fail', async ({ page }) => {
