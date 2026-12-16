@@ -488,7 +488,7 @@ export class KeyParser {
 
     const role = this._readIdentifier('role') as AriaTemplateRoleNode['role'];
     this._skipWhitespace();
-    const name = this._readStringOrRegex() || '';
+    const name = this._readStringOrRegex() ?? undefined;
     const result: AriaTemplateRoleNode = { kind: 'role', role, name };
     this._readAttributes(result);
     this._skipWhitespace();

@@ -331,10 +331,8 @@ function toAriaNode(element: Element, options: InternalOptions, nameSourceElemen
 }
 
 function matchesStringOrRegex(text: string, template: aria.AriaRegex | string | undefined): boolean {
-  if (!template)
+  if (template === undefined)
     return true;
-  if (!text)
-    return false;
   if (typeof template === 'string')
     return text === template;
   return !!text.match(new RegExp(template.pattern));
