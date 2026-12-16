@@ -214,7 +214,7 @@ export class Credentials {
     }));
     const rpIdHash = crypto.createHash('sha256').update(rpId).digest();
     const flags = 0x01 | 0x04; // UP | UV
-    candidate.signCount += 1;
+    candidate.signCount = Math.min(candidate.signCount + 1, 0xffffffff);
     const signCountBuf = u32ToBytes(candidate.signCount);
     const authData = Buffer.concat([rpIdHash, Buffer.from([flags]), signCountBuf]);
     const clientDataHash = crypto.createHash('sha256').update(clientDataJSON).digest();

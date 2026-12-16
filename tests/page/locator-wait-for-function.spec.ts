@@ -16,10 +16,16 @@
 
 import { test as it, expect } from './pageTest';
 
-it('LO-183 should wait for an attribute to appear', async ({ page }) => {
+it('LO-183 should wait for an attribute to appear', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ page }) => {
   await page.setContent('<button id=toggle>Menu</button>');
   await page.evaluate(() => window.builtins.setTimeout(() => document.querySelector('#toggle')!.setAttribute('aria-expanded', 'true'), 1000));
-  await page.locator('#toggle').waitForFunction(element => element.hasAttribute('aria-expanded'));
+  await Promise.all([
+    page.locator('#toggle').waitForFunction(element => element.hasAttribute('aria-expanded')),
+    page.locator('#toggle[aria-expanded]').waitFor({ timeout: Infinity }),
+    page.locator('#toggle[aria-expanded]').waitFor({ timeout: 2147483648 }),
+  ]);
 });
 
 it('LO-184 should return immediately when already truthy', async ({ page }) => {

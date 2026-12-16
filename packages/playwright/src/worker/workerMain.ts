@@ -415,7 +415,7 @@ export class WorkerMain extends ProcessRunner {
     })().catch(() => {});  // Ignore the top-level error, it is already inside TestInfo.errors.
 
     // Update duration, so it is available in fixture teardown and afterEach hooks.
-    testInfo.duration = testInfo._timeoutManager.defaultSlot().elapsed | 0;
+    testInfo.duration = Math.trunc(testInfo._timeoutManager.defaultSlot().elapsed);
 
     // No skips in after hooks.
     testInfo._allowSkips = true;
@@ -513,7 +513,7 @@ export class WorkerMain extends ProcessRunner {
       await testInfo._tracing.stopIfNeeded();
     }).catch(() => {});  // Ignore the top-level error, it is already inside TestInfo.errors.
 
-    testInfo.duration = (testInfo._timeoutManager.defaultSlot().elapsed + afterHooksSlot.elapsed) | 0;
+    testInfo.duration = Math.trunc(testInfo._timeoutManager.defaultSlot().elapsed + afterHooksSlot.elapsed);
 
     this._currentTest = null;
     globals.setCurrentTestInfo(null);

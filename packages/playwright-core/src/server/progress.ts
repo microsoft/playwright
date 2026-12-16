@@ -17,6 +17,7 @@
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { assert } from '@isomorphic/assert';
 import { monotonicTime } from '@isomorphic/time';
+import { kMaxTimeout } from '@isomorphic/timeoutRunner';
 import { debugLogger } from '@utils/debugLogger';
 import { TimeoutError } from './errors';
 
@@ -107,7 +108,7 @@ export class ProgressController {
       wait: async (timeout: number) => {
         // Timeout = 0 here means nowait. Counter to what it typically is (wait forever).
         let timer: NodeJS.Timeout;
-        const promise = new Promise<void>(f => timer = setTimeout(f, timeout));
+        const promise = new Promise<void>(f => timer = setTimeout(f, Math.min(timeout, kMaxTimeout)));
         return progress.race(promise).finally(() => clearTimeout(timer));
       },
       signal: this._controller.signal,
@@ -124,7 +125,7 @@ export class ProgressController {
           this._forceAbortPromise.reject(timeoutError);
           this._controller.abort(timeoutError);
         }
-      }, deadline - monotonicTime());
+      }, Math.min(deadline - monotonicTime(), kMaxTimeout));
     }
 
     try {
@@ -174,7 +175,7 @@ export const nullProgress: Progress = {
     const promises = Array.isArray(promise) ? promise : [promise];
     return Promise.race(promises);
   },
-  wait: async (timeout: number) => await new Promise<void>(f => setTimeout(f, timeout)),
+  wait: async (timeout: number) => await new Promise<void>(f => setTimeout(f, Math.min(timeout, kMaxTimeout))),
   signal: new AbortController().signal,
   metadata: {
     id: '',

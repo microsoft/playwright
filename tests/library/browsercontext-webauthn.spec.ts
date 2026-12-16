@@ -212,21 +212,24 @@ it('AU-020 should reuse a page-created credential via the storageState option', 
   expect(gotId).toBe(createdId);
 });
 
-it('AU-021 should seed and report signCount', async ({ contextFactory, server }) => {
+it('AU-021 should seed and report signCount', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ contextFactory, server }) => {
   const context = await contextFactory();
   const fresh = await context.credentials.create('fresh.example.com');
   expect(fresh.signCount).toBe(0);
 
-  const seeded = await context.credentials.create(server.HOSTNAME, { signCount: 41 });
-  expect(seeded.signCount).toBe(41);
+  const seeded = await context.credentials.create(server.HOSTNAME, { signCount: 0xfffffffd });
+  expect(seeded.signCount).toBe(0xfffffffd);
   await context.credentials.install();
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
 
   // Each assertion increments the counter and reports the new value to the page.
-  expect(await assertAndGetSignCount(page, server.HOSTNAME)).toBe(42);
-  expect(await assertAndGetSignCount(page, server.HOSTNAME)).toBe(43);
-  expect(await context.credentials.get({ id: seeded.id })).toEqual([{ ...seeded, signCount: 43 }]);
+  expect(await assertAndGetSignCount(page, server.HOSTNAME)).toBe(0xfffffffe);
+  expect(await assertAndGetSignCount(page, server.HOSTNAME)).toBe(0xffffffff);
+  expect(await assertAndGetSignCount(page, server.HOSTNAME)).toBe(0xffffffff);
+  expect(await context.credentials.get({ id: seeded.id })).toEqual([{ ...seeded, signCount: 0xffffffff }]);
   expect(await context.credentials.get({ id: fresh.id })).toEqual([fresh]);
 
   // A captured credential continues from the same counter in another context.
@@ -236,7 +239,7 @@ it('AU-021 should seed and report signCount', async ({ contextFactory, server })
   await context2.credentials.install();
   const page2 = await context2.newPage();
   await page2.goto(server.EMPTY_PAGE);
-  expect(await assertAndGetSignCount(page2, server.HOSTNAME)).toBe(44);
+  expect(await assertAndGetSignCount(page2, server.HOSTNAME)).toBe(0xffffffff);
 });
 
 it('AU-022 should reject invalid signCount', async ({ contextFactory }) => {

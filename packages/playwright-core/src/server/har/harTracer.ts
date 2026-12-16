@@ -27,7 +27,7 @@ import { isTextualMimeType } from '@isomorphic/mimeType';
 import { urlMatches } from '@isomorphic/urlMatch';
 import { getPlaywrightVersion } from '../userAgent';
 import { BrowserContext } from '../browserContext';
-import { parseCookieDate, parseCookieNameValue } from '../cookieStore';
+import { parseCookieNameValue, parseRawCookie } from '../cookieStore';
 import { APIRequestContext } from '../fetch';
 import { Frame } from '../frames';
 import { helper } from '../helper';
@@ -793,6 +793,9 @@ function createHarEntry(pageRef: string | undefined, method: string, url: URL, f
 function parseCookie(c: string): har.Cookie {
   const [nameValue, ...attributes] = c.split(/; */);
   const cookie: har.Cookie = parseCookieNameValue(nameValue);
+  const expires = parseRawCookie(c)?.expires;
+  if (expires !== undefined)
+    cookie.expires = safeDateToISOString(expires * 1000);
   for (const pair of attributes) {
     const indexOfEquals = pair.indexOf('=');
     const name = indexOfEquals !== -1 ? pair.substr(0, indexOfEquals).trim() : pair.trim();
@@ -801,14 +804,8 @@ function parseCookie(c: string): har.Cookie {
       case 'domain':
         cookie.domain = value;
         break;
-      case 'expires':
-        cookie.expires = safeDateToISOString(parseCookieDate(value));
-        break;
       case 'httponly':
         cookie.httpOnly = true;
-        break;
-      case 'max-age':
-        cookie.expires = safeDateToISOString(Date.now() + (+value) * 1000);
         break;
       case 'path':
         cookie.path = value;

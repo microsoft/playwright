@@ -73,11 +73,11 @@ class Helper {
   }
 
   static secondsToRoundishMillis(value: number): number {
-    return ((value * 1000000) | 0) / 1000;
+    return Math.trunc(value * 1000000) / 1000;
   }
 
   static millisToRoundishMillis(value: number): number {
-    return ((value * 1000) | 0) / 1000;
+    return Math.trunc(value * 1000) / 1000;
   }
 
   static debugProtocolLogger(protocolLogger?: types.ProtocolLogger): types.ProtocolLogger {

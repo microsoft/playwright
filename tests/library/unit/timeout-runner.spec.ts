@@ -14,9 +14,20 @@
  * limitations under the License.
  */
 
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import { raceAgainstDeadline } from '../../../packages/isomorphic/timeoutRunner';
 import { monotonicTime } from '../../../packages/isomorphic/time';
+import { install } from '../../../packages/injected/src/clock';
+
+import type { ClockController } from '../../../packages/injected/src/clock';
+
+const test = base.extend<{ clock: ClockController }>({
+  clock: async ({}, use) => {
+    const { clock } = install(globalThis, { toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    await use(clock);
+    clock.uninstall();
+  },
+});
 
 test('TO-001 raceAgainstDeadline should not emit TimeoutNegativeWarning for a passed deadline', async () => {
   const warnings: string[] = [];
@@ -30,4 +41,17 @@ test('TO-001 raceAgainstDeadline should not emit TimeoutNegativeWarning for a pa
   } finally {
     process.off('warning', onWarning);
   }
+});
+
+test('TO-002 should cap the deadline at the Node.js timer limit', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ clock }) => {
+  test.setTimeout(0);
+  let fired = false;
+  const promise = raceAgainstDeadline(() => new Promise<void>(() => {}), monotonicTime() + 2147483748).then(result => fired = result.timedOut);
+  await clock.runFor(2147483646);
+  expect(fired).toBe(false);
+  await clock.runFor(1);
+  expect(fired).toBe(true);
+  await promise;
 });

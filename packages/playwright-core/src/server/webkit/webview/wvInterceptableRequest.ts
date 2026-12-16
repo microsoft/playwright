@@ -172,7 +172,7 @@ function wkMillisToRoundishMillis(value: number): number {
     return -1;
   }
 
-  return ((value * 1000) | 0) / 1000;
+  return Math.trunc(value * 1000) / 1000;
 }
 
 function toResourceType(type: Protocol.Page.ResourceType): network.ResourceType {

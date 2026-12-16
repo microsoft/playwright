@@ -17,6 +17,7 @@
 import colors from 'colors/safe';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { monotonicTime } from '@isomorphic/time';
+import { kMaxTimeout } from '@isomorphic/timeoutRunner';
 
 import { debugTest, formatLocation } from '../util';
 
@@ -137,7 +138,7 @@ export class TimeoutManager {
     if (timeout <= 0)
       running.timeoutPromise.reject(this._createTimeoutError(running));
     else
-      running.timer = setTimeout(() => running.timeoutPromise.reject(this._createTimeoutError(running)), timeout);
+      running.timer = setTimeout(() => running.timeoutPromise.reject(this._createTimeoutError(running)), Math.min(timeout, kMaxTimeout));
   }
 
   defaultSlot() {

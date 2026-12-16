@@ -39,7 +39,9 @@ test('should run fixture teardown on timeout', async ({ runInlineTest }) => {
   expect(result.output).toContain('STATUS:timedOut');
 });
 
-test('should respect test.setTimeout', async ({ runInlineTest }) => {
+test('should respect test.setTimeout', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44808' },
+}, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.spec.ts': `
       import { test, expect } from '@playwright/test';
@@ -50,6 +52,19 @@ test('should respect test.setTimeout', async ({ runInlineTest }) => {
         await new Promise(f => setTimeout(f, 500));
         test.setTimeout(2000);
         await new Promise(f => setTimeout(f, 1000));
+      });
+      test('infinite timeout', async ({}) => {
+        test.setTimeout(Infinity);
+        await new Promise(f => setTimeout(f, 50));
+      });
+      test('long timeout', async ({}) => {
+        test.setTimeout(2147483648);
+        await new Promise(f => setTimeout(f, 50));
+      });
+      test('long slow timeout', async ({}) => {
+        test.setTimeout(1000000000);
+        test.slow();
+        await new Promise(f => setTimeout(f, 50));
       });
 
       test.describe('suite', () => {
@@ -65,7 +80,7 @@ test('should respect test.setTimeout', async ({ runInlineTest }) => {
   }, { timeout: 1000 });
   expect(result.exitCode).toBe(1);
   expect(result.failed).toBe(1);
-  expect(result.passed).toBe(2);
+  expect(result.passed).toBe(5);
   expect(result.output).toContain('Test timeout of 1000ms exceeded.');
 });
 
