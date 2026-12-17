@@ -16,6 +16,7 @@
  */
 
 import { assert } from '@isomorphic/assert';
+import { EvaluationStalledError } from './errors';
 import { helper } from './helper';
 
 import type * as dom from './dom';
@@ -23,6 +24,7 @@ import type { Frame } from './frames';
 import type { Page } from './page';
 import type { Progress } from './progress';
 import type * as types from './types';
+import type { ParsedSelector } from '@isomorphic/selectorParser';
 import type { Rect } from '@isomorphic/types';
 
 
@@ -279,10 +281,46 @@ export class Screenshotter {
     const cleanup = () => this._page.highlightController.hideHighlights();
     try {
       await progress.race(this._page.highlightController.hideHighlights());
-      await progress.race(Promise.all((options.mask || []).map(async ({ frame, selector }) => {
-        await frame.selectors.callOnSelector({ selector, strict: false }, ({ injected, elements }, color) => {
-          injected.addMaskedElements(elements, color);
-        }, options.maskColor || '#F0F');
+      // Resolve all selectors before drawing so each context lays out its masks only once.
+      const resolved = await progress.race(Promise.all(options.mask.map(({ frame, selector }) =>
+        frame.selectors.resolveFramesForSelector({ selector, strict: false }))));
+      const perContext = new Map<dom.FrameExecutionContext, { selectors: ParsedSelector[], noStall: boolean }>();
+      await progress.race(Promise.all(resolved.map(async matches => {
+        const multiple = matches.length > 1;
+        for (const { frame, info } of matches) {
+          const context = multiple ? frame.existingContext(info.world) : await frame.context(info.world);
+          if (!context)
+            continue;
+          let group = perContext.get(context);
+          if (!group) {
+            group = { selectors: [], noStall: multiple };
+            perContext.set(context, group);
+          }
+          // A selector targeting a specific frame must not be skipped if that frame stalls.
+          if (!multiple)
+            group.noStall = false;
+          group.selectors.push(info.parsed);
+        }
+      })));
+      const apply = async (context: dom.FrameExecutionContext, selectors: ParsedSelector[]) => {
+        const injected = await context.injectedScript();
+        await injected.evaluate((injected, { selectors, color }) => {
+          const elements = selectors.flatMap(selector => {
+            const matches = injected.querySelectorAll(selector, document);
+            injected.checkDeprecatedSelectorUsage(selector, matches);
+            return matches;
+          });
+          if (elements.length)
+            injected.addMaskedElements(elements, color);
+        }, { selectors, color: options.maskColor || '#F0F' });
+      };
+      await progress.race(Promise.all(Array.from(perContext, ([context, { selectors, noStall }]) => {
+        if (!noStall)
+          return apply(context, selectors);
+        return context.frame.raceAgainstEvaluationStallingEvents(() => apply(context, selectors)).catch(e => {
+          if (!(e instanceof EvaluationStalledError))
+            throw e;
+        });
       })));
       return cleanup;
     } catch (error) {

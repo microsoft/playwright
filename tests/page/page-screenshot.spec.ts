@@ -647,6 +647,16 @@ it.describe('page screenshot', () => {
       })).toMatchSnapshot('should-mask-inside-iframe.png');
     });
 
+    it('SS-101 should combine masks targeting one frame and multiple frames', async ({ page }) => {
+      await page.setContent(`<div>One</div><p>Two</p><iframe srcdoc="<div>Three</div><p>Four</p>"></iframe>`);
+      const child = page.frameLocator('iframe');
+      const expected = await page.screenshot({ mask: [page.locator('div, p'), child.locator('div, p')] });
+      const screenshot = await page.screenshot({
+        mask: [page.frameLocator().locator('div'), page.locator('p'), child.locator('p'), page.locator('missing')],
+      });
+      expect(screenshot.equals(expected)).toBe(true);
+    });
+
     it('SS-045 should mask in parallel', async ({ page, server }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await attachFrame(page, 'frame1', server.PREFIX + '/grid.html');

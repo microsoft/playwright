@@ -5080,6 +5080,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SS-098` | `page/page-screenshot.spec.ts` | page screenshot animations › should preserve scroll animation progress during screenshots |
 | `SS-099` | `library/screenshot.spec.ts` | page screenshot › should preserve screenshot dimensions with a zoomed mobile viewport |
 | `SS-100` | `page/page-screenshot.spec.ts` | page screenshot › should round down a fractional clip size |
+| `SS-101` | `page/page-screenshot.spec.ts` | page screenshot › mask option › should combine masks targeting one frame and multiple frames |
 
 ### ST — Storage
 
