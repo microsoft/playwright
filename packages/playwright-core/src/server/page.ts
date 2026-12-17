@@ -39,7 +39,7 @@ import { HighlightController } from './highlightController';
 import { compressCallLog } from './callLog';
 import * as rawBindingsControllerSource from '../generated/bindingsControllerSource';
 import { Overlay } from './overlay';
-import { NonRecoverableDOMError } from './dom';
+import { NonRecoverableDOMError, throwRetargetableDOMError } from './dom';
 import { Screencast } from './screencast';
 
 import type { Artifact } from './artifact';
@@ -1144,6 +1144,20 @@ export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames
   return (await ariaSnapshotWithBaseURIForFrame(progress, frame, selector, options)).json;
 }
 
+export async function ariaSnapshotJSONForElement(progress: Progress, element: dom.ElementHandle, options: AriaSnapshotOptions) {
+  const ariaOptions = { ...options, mode: options.mode ?? 'default' };
+  let frameOffset: types.Point | undefined;
+  if (options.boxes && element._frame.parentFrame()) {
+    using frameElement = await element._frame.frameElement(progress) as dom.ElementHandle<Element>;
+    const box = await frameElement.boundingBox(progress);
+    if (!box)
+      throw new Error('Frame element does not have a bounding box');
+    const offset = throwRetargetableDOMError(await progress.race(frameElement.evaluateInUtility(([injected, iframe]) => injected.getIFrameContentOffset(iframe), {})));
+    frameOffset = { x: box.x + offset.left, y: box.y + offset.top };
+  }
+  return throwRetargetableDOMError(await progress.race(element.evaluateInUtility(([injected, element, { options, frameOffset }]) => injected.ariaSnapshotJSON(element, options, frameOffset), { options: ariaOptions, frameOffset })));
+}
+
 async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
   const documentRootSelector = 'body,frameset,:root:not(html)';
   const snapshot = await frame.retryWithProgressAndTimeouts(progress, [1000, 2000, 4000, 8000], async (progress, continuePolling) => {
@@ -1151,7 +1165,18 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       // Note: the resolved frame might differ from the original |frame|.
       // See https://developer.mozilla.org/en-US/docs/Web/API/Document/body for body/frameset explanation.
       // Non-strict, because pages with nested framesets have multiple "frameset" elements.
-      const resolved = await progress.race(frame.selectors.callOnSelector({ selector: selector || documentRootSelector, strict: options.strict ?? !!selector }, ({ injected, elements }, ariaOptions) => {
+      const target = { selector: selector || documentRootSelector, strict: options.strict ?? !!selector };
+      if (options.boxes) {
+        const resolved = await progress.race(frame.selectors.callOnSelectorHandle(target, ({ elements }) => elements[0], {}));
+        if (!resolved) {
+          if (selector)
+            throw new NonRecoverableDOMError(`Selector "${selector}" does not match any element`);
+          return continuePolling;
+        }
+        using element = resolved.result;
+        return { ...await ariaSnapshotJSONForElement(progress, element, options), resolvedFrame: resolved.frame };
+      }
+      const resolved = await progress.race(frame.selectors.callOnSelector(target, ({ injected, elements }, ariaOptions) => {
         return injected.ariaSnapshotJSON(elements[0], ariaOptions);
       }, {
         mode: options.mode ?? 'default',
