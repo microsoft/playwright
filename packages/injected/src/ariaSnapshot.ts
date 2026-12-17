@@ -85,7 +85,7 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
   const nameSourceElements = new Map<aria.AriaNode, Set<Element> | undefined>();
 
   const snapshot: AriaSnapshot = {
-    root: { role: 'fragment', name: '', children: [], props: {}, box: computeBox(rootElement), receivesPointerEvents: true },
+    root: { role: 'fragment', name: '', children: [], props: {} },
     info: new Map<string, { element: Element, nameFromContentRefs: string[] }>(),
     refs: new Map<Element, string>(),
     iframeRefs: [],
@@ -242,10 +242,10 @@ function relativeLink(href: string, baseURI: string): string {
 function computeAriaRef(ariaNode: aria.AriaNode, options: InternalOptions) {
   if (options.refs === 'none')
     return;
-  if (options.refs === 'interactable' && (!ariaNode.box.visible || !ariaNode.receivesPointerEvents))
+  const element = ariaNodeElement(ariaNode);
+  if (options.refs === 'interactable' && (!ariaNode.box?.visible || (ariaNode.role !== 'iframe' && !roleUtils.receivesPointerEvents(element))))
     return;
 
-  const element = ariaNodeElement(ariaNode);
   let ariaRef = (element as any)._ariaRef as AriaRef | undefined;
   if (!ariaRef || ariaRef.role !== ariaNode.role || ariaRef.name !== ariaNode.name) {
     ariaRef = { role: ariaNode.role, name: ariaNode.name, ref: (options.refPrefix ?? '') + 'e' + (++lastRef) };
@@ -256,14 +256,14 @@ function computeAriaRef(ariaNode: aria.AriaNode, options: InternalOptions) {
 
 function toAriaNode(element: Element, options: InternalOptions, nameSourceElements: Map<aria.AriaNode, Set<Element> | undefined>): aria.AriaNode | null {
   const active = element.ownerDocument.activeElement === element && element.ownerDocument.hasFocus();
+  const needsRef = options.refs !== 'none';
   if (element.nodeName === 'IFRAME' || element.nodeName === 'FRAME') {
     const ariaNode: aria.AriaNode = {
       role: 'iframe',
       name: '',
       children: [],
       props: {},
-      box: computeBox(element),
-      receivesPointerEvents: true,
+      box: needsRef ? computeBox(element) : undefined,
       active
     };
     setAriaNodeElement(ariaNode, element);
@@ -276,24 +276,22 @@ function toAriaNode(element: Element, options: InternalOptions, nameSourceElemen
   if (!role || role === 'presentation' || role === 'none')
     return null;
 
-  const name = roleUtils.getElementAccessibleName(element, false);
-  const receivesPointerEvents = roleUtils.receivesPointerEvents(element);
-
-  const box = computeBox(element);
-  if (role === 'generic' && box.inline && element.childNodes.length === 1 && element.childNodes[0].nodeType === Node.TEXT_NODE)
+  const box = needsRef || role === 'generic' ? computeBox(element) : undefined;
+  if (role === 'generic' && box?.inline && element.childNodes.length === 1 && element.childNodes[0].nodeType === Node.TEXT_NODE)
     return null;
 
+  const name = needsRef ? roleUtils.getElementAccessibleName(element, false) : undefined;
   const result: aria.AriaNode = {
     role,
-    name: normalizeWhiteSpace(name.text),
+    name: normalizeWhiteSpace(name ? name.text : roleUtils.getElementAccessibleNameText(element, false)),
     children: [],
     props: {},
     box,
-    receivesPointerEvents,
     active
   };
   setAriaNodeElement(result, element);
-  nameSourceElements.set(result, name.elements);
+  if (name)
+    nameSourceElements.set(result, name.elements);
   computeAriaRef(result, options);
 
   if (roleUtils.kAriaCheckedRoles.includes(role))
@@ -378,9 +376,11 @@ export type MatcherReceived = {
   regex: string;
 };
 
-export function matchesExpectAriaTemplate(rootElement: Element, template: aria.AriaTemplateNode): { matches: aria.AriaNode[], received: MatcherReceived } {
+export function matchesExpectAriaTemplate(rootElement: Element, template: aria.AriaTemplateNode, isNot: boolean): { matches: boolean, received?: MatcherReceived } {
   const snapshot = generateAriaTree(rootElement, { mode: 'default' });
-  const matches = matchesNodeDeep(snapshot.root, template, false, false);
+  const matches = !!matchesNodeDeep(snapshot.root, template, false, false).length;
+  if (matches !== isNot)
+    return { matches };
   const { json } = renderAriaTreeAsJSON(snapshot, { mode: 'default' });
   return {
     matches,

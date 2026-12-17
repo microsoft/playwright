@@ -401,6 +401,7 @@ export class InjectedScript {
       return [root as Element];
 
     this._evaluator.begin();
+    beginAriaCaches();
     try {
       let roots = new Set<Element>([root as Element]);
       for (const part of selector.parts) {
@@ -426,6 +427,7 @@ export class InjectedScript {
       }
       return [...roots];
     } finally {
+      endAriaCaches();
       this._evaluator.end();
     }
   }
@@ -517,14 +519,9 @@ export class InjectedScript {
       queryAll: (root: SelectorRoot, selector: string): Element[] => {
         const { matcher } = createTextMatcher(selector, true);
         const allElements = this._evaluator._queryCSS({ scope: root as Document | Element, pierceShadow: true }, '*');
-        beginDOMCaches();
-        try {
-          return allElements.filter(element => {
-            return getElementLabels(this._evaluator._cacheText, element).some(label => matcher(label));
-          });
-        } finally {
-          endDOMCaches();
-        }
+        return allElements.filter(element => {
+          return getElementLabels(this._evaluator._cacheText, element).some(label => matcher(label));
+        });
       }
     };
   }
@@ -1652,13 +1649,8 @@ export class InjectedScript {
     }
 
     {
-      if (expression === 'to.match.aria') {
-        const result = matchesExpectAriaTemplate(element, options.expectedValue);
-        return {
-          received: result.received,
-          matches: !!result.matches.length,
-        };
-      }
+      if (expression === 'to.match.aria')
+        return matchesExpectAriaTemplate(element, options.expectedValue, !!options.isNot);
     }
 
     {
