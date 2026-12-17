@@ -113,7 +113,20 @@ export async function resolveSymlinks(filePath: string): Promise<string> {
     const parent = path.dirname(resolved);
     if (e.code !== 'ENOENT' || parent === resolved)
       throw e;
-    return path.join(await resolveSymlinks(parent), path.basename(resolved));
+    const realParent = await resolveSymlinks(parent);
+    const realFile = path.join(realParent, path.basename(resolved));
+    const stat = await fs.promises.lstat(realFile).catch(error => {
+      if (error.code !== 'ENOENT')
+        throw error;
+    });
+    if (stat?.isSymbolicLink()) {
+      const target = await fs.promises.readlink(realFile);
+      const targetDir = path.dirname(target);
+      // Do not normalize the target, '..' applies after following symlinks.
+      const realTargetDir = await fs.promises.realpath(path.isAbsolute(target) ? targetDir : realParent + path.sep + targetDir);
+      return await resolveSymlinks(path.join(realTargetDir, path.basename(target)));
+    }
+    return realFile;
   }
 }
 

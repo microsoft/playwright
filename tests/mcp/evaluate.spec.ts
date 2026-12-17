@@ -15,6 +15,7 @@
  */
 
 import fs from 'fs';
+import path from 'path';
 
 import { test, expect } from './fixtures';
 
@@ -243,6 +244,60 @@ test('browser_evaluate format', { annotation: { type: 'issue', description: 'htt
     arguments: { function: `() => ({ a: 1 })`, filename: 'eval-object.txt', format: 'json' },
   });
   expect(await fs.promises.readFile(testInfo.outputPath('eval-object.txt'), 'utf8')).toBe(JSON.stringify({ a: 1 }, null, 2));
+});
+
+test('browser_evaluate rejects dangling output symlinks outside the workspace', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44825' } }, async ({ startClient }, testInfo) => {
+  test.skip(process.platform === 'win32', 'Creating symlinks requires elevated privileges on Windows');
+
+  const workspace = testInfo.outputPath('workspace');
+  await fs.promises.mkdir(workspace);
+  await fs.promises.symlink('../outside.txt', path.join(workspace, 'dangling.txt'));
+
+  const { client } = await startClient({
+    cwd: workspace,
+    args: ['--output-dir', workspace, '--isolated'],
+  });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: 'about:blank' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => 'marker'`, format: 'string', filename: 'dangling.txt' },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringMatching('File access denied: .* is outside allowed roots'),
+  });
+  expect(fs.existsSync(testInfo.outputPath('outside.txt'))).toBe(false);
+});
+
+test('browser_evaluate rejects dangling output symlinks that leave the workspace through a linked folder', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44825' } }, async ({ startClient }, testInfo) => {
+  test.skip(process.platform === 'win32', 'Creating symlinks requires elevated privileges on Windows');
+
+  const workspace = testInfo.outputPath('workspace');
+  await fs.promises.mkdir(workspace);
+  await fs.promises.mkdir(testInfo.outputPath('outside', 'nested'), { recursive: true });
+  await fs.promises.symlink('../outside/nested', path.join(workspace, 'folder'));
+  await fs.promises.symlink('folder/../created.txt', path.join(workspace, 'dangling.txt'));
+
+  const { client } = await startClient({
+    cwd: workspace,
+    args: ['--output-dir', workspace, '--isolated'],
+  });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: 'about:blank' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: `() => 'marker'`, format: 'string', filename: 'dangling.txt' },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringMatching('File access denied: .* is outside allowed roots'),
+  });
+  expect(fs.existsSync(testInfo.outputPath('outside', 'created.txt'))).toBe(false);
 });
 
 test('browser_evaluate (error)', async ({ client, server }) => {
