@@ -864,6 +864,10 @@ scheme.BrowserContextSetTestIdAttributeNameParams = tObject({
   testIdAttributeName: tString,
 });
 scheme.BrowserContextSetTestIdAttributeNameResult = tOptional(tObject({}));
+scheme.BrowserContextSetUserAgentParams = tObject({
+  userAgent: tString,
+});
+scheme.BrowserContextSetUserAgentResult = tOptional(tObject({}));
 scheme.BrowserContextSetExtraHTTPHeadersParams = tObject({
   headers: tArray(tType('NameValue')),
 });

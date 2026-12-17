@@ -298,6 +298,10 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     await this._context.setExtraHTTPHeaders(progress, params.headers);
   }
 
+  async setUserAgent(params: channels.BrowserContextSetUserAgentParams, progress: Progress): Promise<void> {
+    await progress.race(this._context.setUserAgent(params.userAgent));
+  }
+
   async setOffline(params: channels.BrowserContextSetOfflineParams, progress: Progress): Promise<void> {
     await this._context.setOffline(progress, params.offline);
   }

@@ -19,13 +19,19 @@ import path from 'path';
 
 import { test, expect, eventsPage } from './cli-fixtures';
 
-test('open', async ({ cli, server }) => {
+test('open', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1915' },
+}, async ({ cli, server }) => {
+  const request = server.waitForRequest('/hello-world');
   const { output, snapshot } = await cli('open', server.HELLO_WORLD);
   expect(output).toContain(`### Page
 - Page URL: ${server.HELLO_WORLD}
 - Page Title: Title`);
 
   expect(snapshot).toContain(`- generic [active] [ref=e1]: Hello, world!`);
+  expect((await request).headers['user-agent']).not.toContain('HeadlessChrome');
+  const { output: userAgent } = await cli('eval', 'navigator.userAgent');
+  expect(userAgent).not.toContain('HeadlessChrome');
 });
 
 test('close', async ({ cli, server }) => {

@@ -1328,6 +1328,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
   newPage(params: BrowserContextNewPageParams, options: TimeoutOptions): Promise<BrowserContextNewPageResult>;
   registerSelectorEngine(params: BrowserContextRegisterSelectorEngineParams, options: TimeoutOptions): Promise<BrowserContextRegisterSelectorEngineResult>;
   setTestIdAttributeName(params: BrowserContextSetTestIdAttributeNameParams, options: TimeoutOptions): Promise<BrowserContextSetTestIdAttributeNameResult>;
+  setUserAgent(params: BrowserContextSetUserAgentParams, options: TimeoutOptions): Promise<BrowserContextSetUserAgentResult>;
   setExtraHTTPHeaders(params: BrowserContextSetExtraHTTPHeadersParams, options: TimeoutOptions): Promise<BrowserContextSetExtraHTTPHeadersResult>;
   setGeolocation(params: BrowserContextSetGeolocationParams, options: TimeoutOptions): Promise<BrowserContextSetGeolocationResult>;
   setHTTPCredentials(params: BrowserContextSetHTTPCredentialsParams, options: TimeoutOptions): Promise<BrowserContextSetHTTPCredentialsResult>;
@@ -1525,6 +1526,13 @@ export type BrowserContextSetTestIdAttributeNameOptions = {
 
 };
 export type BrowserContextSetTestIdAttributeNameResult = void;
+export type BrowserContextSetUserAgentParams = {
+  userAgent: string,
+};
+export type BrowserContextSetUserAgentOptions = {
+
+};
+export type BrowserContextSetUserAgentResult = void;
 export type BrowserContextSetExtraHTTPHeadersParams = {
   headers: NameValue[],
 };

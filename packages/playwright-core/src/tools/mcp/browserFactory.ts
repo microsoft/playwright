@@ -138,6 +138,7 @@ async function createIsolatedBrowser(config: FullConfig, clientInfo: ClientInfo)
     throwIfExecutableMissing(error, config.browser.launchOptions?.channel ?? config.browser.browserName, config.skillMode);
     throw error;
   });
+  await configureUserAgent(browser, config);
   return browser;
 }
 
@@ -229,6 +230,9 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
   try {
     const browserContext = await browserType.launchPersistentContext(userDataDir, launchOptions);
     const browser = browserContext.browser()!;
+    const userAgent = await configureUserAgent(browser, config);
+    if (userAgent !== undefined)
+      await browserContext._setUserAgent(userAgent);
     return browser;
   } catch (error: any) {
     throwIfExecutableMissing(error, config.browser.launchOptions?.channel ?? config.browser.browserName, config.skillMode);
@@ -239,6 +243,20 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
     if (error.message.includes('ProcessSingleton') || error.message.includes('exitCode=21'))
       throw new Error(`Browser is already in use for ${userDataDir}, use --isolated to run multiple instances of the same browser`);
     throw error;
+  }
+}
+
+async function configureUserAgent(browser: playwrightTypes.Browser, config: FullConfig): Promise<string | undefined> {
+  if (config.browser.browserName !== 'chromium' || !config.browser.launchOptions.headless || config.browser.contextOptions.userAgent !== undefined)
+    return;
+  const session = await browser.newBrowserCDPSession();
+  try {
+    const { userAgent } = await session.send('Browser.getVersion');
+    const headedUserAgent = userAgent.replace('HeadlessChrome/', 'Chrome/');
+    config.browser.contextOptions.userAgent = headedUserAgent;
+    return headedUserAgent;
+  } finally {
+    await session.detach();
   }
 }
 

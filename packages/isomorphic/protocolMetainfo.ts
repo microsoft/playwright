@@ -88,6 +88,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['BrowserContext.newPage', { title: 'Create page', }],
   ['BrowserContext.registerSelectorEngine', { internal: true, }],
   ['BrowserContext.setTestIdAttributeName', { internal: true, }],
+  ['BrowserContext.setUserAgent', { internal: true, }],
   ['BrowserContext.setExtraHTTPHeaders', { title: 'Set extra HTTP headers', group: 'configuration', }],
   ['BrowserContext.setGeolocation', { title: 'Set geolocation', group: 'configuration', }],
   ['BrowserContext.setHTTPCredentials', { title: 'Set HTTP credentials', group: 'configuration', }],

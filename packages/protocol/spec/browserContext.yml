@@ -114,6 +114,11 @@ BrowserContext:
       parameters:
         testIdAttributeName: string
 
+    setUserAgent:
+      internal: true
+      parameters:
+        userAgent: string
+
     setExtraHTTPHeaders:
       title: Set extra HTTP headers
       group: configuration
