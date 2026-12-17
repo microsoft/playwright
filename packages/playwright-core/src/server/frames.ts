@@ -1798,9 +1798,8 @@ export class Frame extends SdkObject<FrameEventMap> {
     if (options.selector && options.mode !== 'ai') {
       // Non-ai locator snapshot is auto-waiting and does not include iframes.
       const snapshot = await this._retryWithProgressIfNotConnected(progress, { selector: options.selector, strict: true }, { waitForFrameVisible: false }, async (progress, handle) => {
-        if (options.boxes && handle._frame.parentFrame())
-          return (await ariaSnapshotJSONForElement(progress, handle, { mode: 'default', depth: options.depth, boxes: true })).json;
-        return await progress.race(handle.evaluateInUtility(([injected, element, opts]) => injected.ariaSnapshotJSON(element, opts).json, { mode: 'default' as const, depth: options.depth, boxes: options.boxes }));
+        const result = await ariaSnapshotJSONForElement(progress, handle, { mode: 'default', depth: options.depth, boxes: options.boxes });
+        return result === 'error:notconnected' ? result : result.json;
       });
       return { snapshot };
     }

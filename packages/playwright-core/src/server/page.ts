@@ -39,7 +39,7 @@ import { HighlightController } from './highlightController';
 import { compressCallLog } from './callLog';
 import * as rawBindingsControllerSource from '../generated/bindingsControllerSource';
 import { Overlay } from './overlay';
-import { NonRecoverableDOMError, throwRetargetableDOMError } from './dom';
+import { NonRecoverableDOMError } from './dom';
 import { Screencast } from './screencast';
 
 import type { Artifact } from './artifact';
@@ -1152,10 +1152,12 @@ export async function ariaSnapshotJSONForElement(progress: Progress, element: do
     const box = await frameElement.boundingBox(progress);
     if (!box)
       throw new Error('Frame element does not have a bounding box');
-    const offset = throwRetargetableDOMError(await progress.race(frameElement.evaluateInUtility(([injected, iframe]) => injected.getIFrameContentOffset(iframe), {})));
+    const offset = await progress.race(frameElement.evaluateInUtility(([injected, iframe]) => injected.getIFrameContentOffset(iframe), {}));
+    if (offset === 'error:notconnected')
+      return offset;
     frameOffset = { x: box.x + offset.left, y: box.y + offset.top };
   }
-  return throwRetargetableDOMError(await progress.race(element.evaluateInUtility(([injected, element, { options, frameOffset }]) => injected.ariaSnapshotJSON(element, options, frameOffset), { options: ariaOptions, frameOffset })));
+  return await progress.race(element.evaluateInUtility(([injected, element, { options, frameOffset }]) => injected.ariaSnapshotJSON(element, options, frameOffset), { options: ariaOptions, frameOffset }));
 }
 
 async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
@@ -1165,32 +1167,18 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       // Note: the resolved frame might differ from the original |frame|.
       // See https://developer.mozilla.org/en-US/docs/Web/API/Document/body for body/frameset explanation.
       // Non-strict, because pages with nested framesets have multiple "frameset" elements.
-      const target = { selector: selector || documentRootSelector, strict: options.strict ?? !!selector };
-      if (options.boxes) {
-        const resolved = await progress.race(frame.selectors.callOnSelectorHandle(target, ({ elements }) => elements[0], {}));
-        if (!resolved) {
-          if (selector)
-            throw new NonRecoverableDOMError(`Selector "${selector}" does not match any element`);
-          return continuePolling;
-        }
-        using element = resolved.result;
-        return { ...await ariaSnapshotJSONForElement(progress, element, options), resolvedFrame: resolved.frame };
-      }
-      const resolved = await progress.race(frame.selectors.callOnSelector(target, ({ injected, elements }, ariaOptions) => {
-        return injected.ariaSnapshotJSON(elements[0], ariaOptions);
-      }, {
-        mode: options.mode ?? 'default',
-        doNotRenderActive: options.doNotRenderActive,
-        depth: options.depth,
-        boxes: options.boxes,
-      }));
+      const resolved = await progress.race(frame.selectors.callOnSelectorHandle({ selector: selector || documentRootSelector, strict: options.strict ?? !!selector }, ({ elements }) => elements[0], {}));
       if (!resolved) {
         if (selector)
           throw new NonRecoverableDOMError(`Selector "${selector}" does not match any element`);
         // Retry only for the main frame "body" being absent, so that `page.ariaSnapshotJSON()` does not fail.
         return continuePolling;
       }
-      return { ...resolved.result, resolvedFrame: resolved.frame };
+      using element = resolved.result;
+      const result = await ariaSnapshotJSONForElement(progress, element, options);
+      if (result === 'error:notconnected')
+        return continuePolling;
+      return { ...result, resolvedFrame: resolved.frame };
     } catch (e) {
       if (frame.isNonRetriableError(e))
         throw e;
