@@ -15,6 +15,9 @@
  */
 
 import * as z from 'zod';
+import { DEFAULT_PLAYWRIGHT_TIMEOUT, monotonicTime } from '@isomorphic/time';
+import { pollAgainstDeadline } from '@isomorphic/timeoutRunner';
+import { playwright } from '../../inprocess';
 import { defineTool } from './tool';
 
 const maxWaitSeconds = 30;
@@ -42,11 +45,27 @@ const wait = defineTool({
     const time = params.time ? Math.min(maxWaitSeconds, params.time) : undefined;
 
     if (params.text || params.textGone) {
-      const timeoutOptions = time ? { timeout: time * 1000 } : tab.actionTimeoutOptions;
+      const timeout = (time ? time * 1000 : tab.actionTimeoutOptions.timeout) ?? DEFAULT_PLAYWRIGHT_TIMEOUT;
       const waitForText = async (text: string, state: 'visible' | 'hidden') => {
-        await tab.page.getByText(text).first().waitFor({ state, ...timeoutOptions });
+        const { timedOut } = await pollAgainstDeadline(async () => {
+          const visible = await Promise.all(tab.page.frames().map(async frame => {
+            try {
+              return await frame.getByText(text).first().isVisible();
+            } catch (error) {
+              if (frame.isDetached() && !tab.page.isClosed())
+                return false;
+              throw error;
+            }
+          }));
+          return { continuePolling: visible.some(Boolean) !== (state === 'visible'), result: undefined };
+        }, timeout ? monotonicTime() + timeout : 0, [100]);
+        if (timedOut)
+          throw new playwright.errors.TimeoutError(`Timeout ${timeout}ms exceeded. Waiting for text ${JSON.stringify(text)} to be ${state} across frames.`);
         return {
-          code: `await page.getByText(${JSON.stringify(text)}).first().waitFor({ state: '${state}' });`,
+          code: `await expect.poll(async () => {
+  const visible = await Promise.all(page.frames().map(frame => frame.getByText(${JSON.stringify(text)}).first().isVisible()));
+  return visible.some(Boolean);
+}).toBe(${state === 'visible'});`,
           result: `Waited for ${text}`,
         };
       };

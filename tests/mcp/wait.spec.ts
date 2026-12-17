@@ -16,7 +16,8 @@
 
 import { test, expect } from './fixtures';
 
-test('browser_wait_for(text)', async ({ client, server }) => {
+test('browser_wait_for(text)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1911' } }, async ({ client, server }) => {
+  server.setContent('/frame', `<iframe srcdoc="<p>InnerSecret</p>"></iframe>`, 'text/html');
   server.setContent('/', `
     <script>
       function update() {
@@ -28,6 +29,7 @@ test('browser_wait_for(text)', async ({ client, server }) => {
     <body>
       <button onclick="update()">Click me</button>
       <div>Text to disappear</div>
+      <iframe src="${server.CROSS_PROCESS_PREFIX}/frame"></iframe>
     </body>
   `, 'text/html');
 
@@ -55,6 +57,21 @@ test('browser_wait_for(text)', async ({ client, server }) => {
     name: 'browser_snapshot',
   })).toHaveResponse({
     inlineSnapshot: expect.stringContaining(`- generic [ref=e3]: Text to appear`),
+  });
+
+  expect.soft(await client.callTool({
+    name: 'browser_wait_for',
+    arguments: { textGone: 'InnerSecret', time: 1 },
+  })).toHaveResponse({
+    error: expect.stringContaining('Timeout 1000ms exceeded.'),
+    isError: true,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_wait_for',
+    arguments: { text: 'InnerSecret', time: 1 },
+  })).toHaveResponse({
+    result: 'Waited for InnerSecret',
   });
 });
 
@@ -156,7 +173,10 @@ test('browser_wait_for(time, text) uses time as a timeout', async ({ startClient
     arguments: { text: 'Text to appear', time: 20 },
   })).toHaveResponse({
     result: `Waited for Text to appear`,
-    code: `await page.getByText("Text to appear").first().waitFor({ state: 'visible' });`,
+    code: `await expect.poll(async () => {
+  const visible = await Promise.all(page.frames().map(frame => frame.getByText("Text to appear").first().isVisible()));
+  return visible.some(Boolean);
+}).toBe(true);`,
   });
 });
 
@@ -197,6 +217,9 @@ test('browser_wait_for(text, textGone) waits for the first one', async ({ client
     arguments: { text: 'This text will never appear', textGone: 'Text to disappear' },
   })).toHaveResponse({
     result: `Waited for Text to disappear`,
-    code: `await page.getByText("Text to disappear").first().waitFor({ state: 'hidden' });`,
+    code: `await expect.poll(async () => {
+  const visible = await Promise.all(page.frames().map(frame => frame.getByText("Text to disappear").first().isVisible()));
+  return visible.some(Boolean);
+}).toBe(false);`,
   });
 });
