@@ -224,6 +224,9 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     this.emit(Events.BrowserContext.RequestFailed, request);
     if (page)
       page.emit(Events.Page.RequestFailed, request);
+    const response = request.existingResponse();
+    if (response)
+      response._finishedPromise.resolve(null);
   }
 
   private _onRequestFinished(params: channels.BrowserContextRequestFinishedEvent) {

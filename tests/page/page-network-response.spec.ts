@@ -145,6 +145,27 @@ it('NE-037 should wait until response completes', async ({ page, server }) => {
   expect(await responseText).toBe('hello world!');
 });
 
+it('NE-149 should finish when the page aborts a streaming response', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44843' },
+}, async ({ page, server }) => {
+  server.setRoute('/stream', (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.write('first chunk');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const responsePromise = page.waitForResponse(server.PREFIX + '/stream');
+  const failedPromise = page.waitForEvent('requestfailed');
+  await page.evaluate(async () => {
+    const controller = new AbortController();
+    const response = await fetch('/stream', { signal: controller.signal });
+    await response.body.getReader().read();
+    controller.abort();
+  });
+  const response = await responsePromise;
+  expect(await failedPromise).toBe(response.request());
+  expect(await response.finished()).toBe(null);
+});
+
 it('NE-038 should return json', async ({ page, server }) => {
   const response = await page.goto(server.PREFIX + '/simple.json');
   expect(await response.json()).toEqual({ foo: 'bar' });
