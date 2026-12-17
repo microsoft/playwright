@@ -1,3 +1,3 @@
 REMOTE_URL="https://github.com/mozilla-firefox/firefox"
 BASE_BRANCH="release"
-BASE_REVISION="e1faf9f52600559fe0ac1366c4f05c58cf746cd7"
+BASE_REVISION="ce6adfe35a9021167733ceda961c17a59df8928b"
