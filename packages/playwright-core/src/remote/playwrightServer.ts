@@ -281,7 +281,7 @@ export class PlaywrightServer {
     if (proxyValue) {
       socksProxy = new SocksProxy();
       socksProxy.setPattern(proxyValue);
-      launchOptions.socksProxyPort = await socksProxy.listen(0);
+      launchOptions.socksProxyPort = await socksProxy.listen(0, '127.0.0.1');
       debugLogger.log('server', `[${id}] started socks proxy on port ${launchOptions.socksProxyPort}`);
     } else {
       launchOptions.socksProxyPort = undefined;
