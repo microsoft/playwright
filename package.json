@@ -156,7 +156,7 @@
     "source-map-support": "0.5.21",
     "ssim.js": "3.5.0",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "vite-plugin-static-copy": "3.4.0",
     "ws": "8.23.1",
     "xml2js": "0.6.2",
