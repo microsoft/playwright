@@ -9,14 +9,14 @@
 //   node .claude/skills/playwright-audit-deps/audit-deps.mjs --apply    # change package.json / package-lock.json
 //
 // Options:
-//   --max-age-days=N   only pick versions published at least N days ago (default 8)
+//   --max-age-days=N   only pick versions published at least N days ago (default 8, minimum 7)
 //   --base=REF         git ref to diff package-lock.json against for the report (default HEAD)
 //   --allow-major      also roll root-pinned packages across a major version
 //   --report=FILE      also write the markdown report to FILE
 //   --severity=LEVEL   lowest severity to act on: low, moderate, high, critical (default moderate)
-//   --urgent-severity=LEVEL  advisories of this severity or above do not wait for --max-age-days:
+//   --urgent-severity=LEVEL  runtime advisories of this severity or above do not wait for --max-age-days:
 //                      when no version that is old enough fixes them, the oldest fixed version is picked
-//   --all              also act on packages that are not in a runtime bundle; needs no build
+//   --all              also act on dev-only packages, when explicitly requested
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,6 +32,8 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
 }));
 const apply = !!args.apply;
 const maxAgeDays = Number(args['max-age-days'] ?? 8);
+if (!Number.isFinite(maxAgeDays) || maxAgeDays < 7)
+  throw new Error('--max-age-days must be at least 7');
 const baseRef = args.base ?? 'HEAD';
 const allowMajor = !!args['allow-major'];
 const severities = ['low', 'moderate', 'high', 'critical'];
@@ -248,8 +250,8 @@ function pinDownNewcomers(baseJson, planned) {
     if (!after || !semver.valid(after) || publishTime(name, after) <= cutoff || planned.has(`${name}@${after}`))
       continue;
     const choice = chooseVersion({ name, current: before && semver.valid(before) ? before : '0.0.0', nodePath, badRanges: [], cons: (cons.get(nodePath) ?? []).filter(c => c.from !== ''), isRuntime: () => true });
-    if (!choice.version || choice.version === after)
-      continue;
+    if (!choice.version || choice.reason)
+      throw new Error(`Cannot pin ${nodePath}@${after} to a version at least ${maxAgeDays} days old: ${choice.reason}`);
     console.log(`  ${name}@${after} is newer than ${maxAgeDays} days, pinning ${nodePath} to ${choice.version}`);
     setLockVersion(nodePath, name, choice.version);
     changed = true;
@@ -261,12 +263,9 @@ function pinDownNewcomers(baseJson, planned) {
 
 async function main() {
   const audit = JSON.parse(npm(['audit', '--json']));
-  let isRuntime = () => true;
-  if (!all) {
-    const inlined = bundleInlinedPaths();
-    const workspaceDeps = workspaceRuntimeDeps();
-    isRuntime = nodePath => inlined.some(l => l.startsWith(nodePath + '/')) || (nodePath.split('node_modules/').length === 2 && workspaceDeps.has(nameOf(nodePath)));
-  }
+  const inlined = bundleInlinedPaths();
+  const workspaceDeps = workspaceRuntimeDeps();
+  const isRuntime = nodePath => inlined.some(l => l.startsWith(nodePath + '/')) || (nodePath.split('node_modules/').length === 2 && workspaceDeps.has(nameOf(nodePath)));
 
   const lockJson = lock();
   const cons = constraints(lockJson);
@@ -281,13 +280,13 @@ async function main() {
       continue;
     }
     for (const nodePath of vuln.nodes) {
-      if (!isRuntime(nodePath)) {
+      if (!all && !isRuntime(nodePath)) {
         skipped.push(`${nodePath} (not in a runtime bundle)`);
         continue;
       }
       const current = lockJson.packages[nodePath].version;
-      const urgentRanges = advisories.filter(a => severities.indexOf(a.severity) >= urgentSeverity).map(a => a.range);
-      const choice = chooseVersion({ name, current, nodePath, badRanges: advisories.map(a => a.range), urgentRanges, cons: cons.get(nodePath) ?? [], isRuntime });
+      const urgentRanges = isRuntime(nodePath) ? advisories.filter(a => severities.indexOf(a.severity) >= urgentSeverity).map(a => a.range) : [];
+      const choice = chooseVersion({ name, current, nodePath, badRanges: advisories.map(a => a.range), urgentRanges, cons: cons.get(nodePath) ?? [], isRuntime: all ? () => true : isRuntime });
       plan.push({ name, nodePath, current, severity: vuln.severity, advisories: advisories.map(a => a.url.replace('https://github.com/advisories/', '')), ...choice });
     }
   }
@@ -323,6 +322,8 @@ async function main() {
     npm(['install', '--no-audit', '--no-fund']);
     if (!pinDownNewcomers(baseJson, planned))
       break;
+    if (round === 4)
+      throw new Error('Could not reconcile dependency versions within the age limit after 5 installs');
   }
   checkInstalled(actionable.map(p => p.name));
 
