@@ -173,10 +173,7 @@ test('browser_wait_for(time, text) uses time as a timeout', async ({ startClient
     arguments: { text: 'Text to appear', time: 20 },
   })).toHaveResponse({
     result: `Waited for Text to appear`,
-    code: `await expect.poll(async () => {
-  const visible = await Promise.all(page.frames().map(frame => frame.getByText("Text to appear").first().isVisible()));
-  return visible.some(Boolean);
-}).toBe(true);`,
+    code: `await page.frameLocator(undefined).getByText("Text to appear").first().waitFor({ state: 'visible' });`,
   });
 });
 
@@ -217,9 +214,6 @@ test('browser_wait_for(text, textGone) waits for the first one', async ({ client
     arguments: { text: 'This text will never appear', textGone: 'Text to disappear' },
   })).toHaveResponse({
     result: `Waited for Text to disappear`,
-    code: `await expect.poll(async () => {
-  const visible = await Promise.all(page.frames().map(frame => frame.getByText("Text to disappear").first().isVisible()));
-  return visible.some(Boolean);
-}).toBe(false);`,
+    code: `await page.frameLocator(undefined).getByText("Text to disappear").first().waitFor({ state: 'hidden' });`,
   });
 });
