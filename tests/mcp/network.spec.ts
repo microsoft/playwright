@@ -66,6 +66,42 @@ test('browser_network_requests', async ({ client, server }) => {
   }
 });
 
+test('browser_network_requests does not duplicate popup requests during initialization', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1912' },
+}, async ({ client, server }) => {
+  server.setContent('/popup-data', 'data', 'text/plain');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
+
+  expect((await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async page => {
+        page.context().once('page', popup => {
+          const requests = popup.requests.bind(popup);
+          popup.requests = async () => {
+            // Complete live requests before initialization replays the request history.
+            await popup.evaluate(async () => {
+              await fetch('/popup-data');
+              await fetch('/popup-data');
+            });
+            return requests();
+          };
+        });
+        await page.evaluate(() => { window.open('about:blank'); });
+      }`,
+    },
+  })).isError).toBeFalsy();
+
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 1 } });
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: true },
+  })).toHaveResponse({
+    result: `1. [GET] ${server.PREFIX}/popup-data => [200] OK
+2. [GET] ${server.PREFIX}/popup-data => [200] OK`,
+  });
+});
+
 test('browser_network_requests filter', async ({ client, server }) => {
   server.setContent('/', '', 'text/html');
 

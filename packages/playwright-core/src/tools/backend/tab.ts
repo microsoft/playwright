@@ -223,7 +223,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     for (const message of await Tab.collectConsoleMessages(this.page))
       this._handleConsoleMessage(message);
     const requests = await this.page.requests().catch(() => []);
-    for (const request of requests.filter(r => r.existingResponse() || r.failure()))
+    const existingRequests = new Set(this._requests.map(entry => entry.request));
+    for (const request of requests.filter(r => !existingRequests.has(r) && (r.existingResponse() || r.failure())))
       this._addRequest(request);
     for (const initPage of this.context.config.browser?.initPage || []) {
       try {
