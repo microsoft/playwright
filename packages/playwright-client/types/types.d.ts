@@ -2197,9 +2197,11 @@ export interface Page {
   ariaSnapshot(options?: {
     /**
      * When `true`, appends each element's bounding box as `[box=x,y,width,height]` to the snapshot. Coordinates are
-     * relative to the viewport, in CSS pixels, as returned by
+     * relative to the element's frame viewport, in CSS pixels, as returned by
      * [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
-     * Defaults to `false`.
+     * For elements inside iframes, coordinates are not relative to the main frame's viewport. Use
+     * [locator.boundingBox([options])](https://playwright.dev/docs/api/class-locator#locator-bounding-box) for
+     * main-frame-relative coordinates. Defaults to `false`.
      */
     boxes?: boolean;
 
@@ -2245,9 +2247,11 @@ export interface Page {
   ariaSnapshotJSON(options?: {
     /**
      * When `true`, includes each element's bounding box as a `box` property with `x`, `y`, `width` and `height`.
-     * Coordinates are relative to the viewport, in CSS pixels, as returned by
+     * Coordinates are relative to the element's frame viewport, in CSS pixels, as returned by
      * [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
-     * Defaults to `false`.
+     * For elements inside iframes, coordinates are not relative to the main frame's viewport. Use
+     * [locator.boundingBox([options])](https://playwright.dev/docs/api/class-locator#locator-bounding-box) for
+     * main-frame-relative coordinates. Defaults to `false`.
      */
     boxes?: boolean;
 
@@ -14870,9 +14874,11 @@ export interface Locator {
   ariaSnapshot(options?: {
     /**
      * When `true`, appends each element's bounding box as `[box=x,y,width,height]` to the snapshot. Coordinates are
-     * relative to the viewport, in CSS pixels, as returned by
+     * relative to the element's frame viewport, in CSS pixels, as returned by
      * [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
-     * Defaults to `false`.
+     * For elements inside iframes, coordinates are not relative to the main frame's viewport. Use
+     * [locator.boundingBox([options])](https://playwright.dev/docs/api/class-locator#locator-bounding-box) for
+     * main-frame-relative coordinates. Defaults to `false`.
      */
     boxes?: boolean;
 
@@ -14939,9 +14945,11 @@ export interface Locator {
   ariaSnapshotJSON(options?: {
     /**
      * When `true`, includes each element's bounding box as a `box` property with `x`, `y`, `width` and `height`.
-     * Coordinates are relative to the viewport, in CSS pixels, as returned by
+     * Coordinates are relative to the element's frame viewport, in CSS pixels, as returned by
      * [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
-     * Defaults to `false`.
+     * For elements inside iframes, coordinates are not relative to the main frame's viewport. Use
+     * [locator.boundingBox([options])](https://playwright.dev/docs/api/class-locator#locator-bounding-box) for
+     * main-frame-relative coordinates. Defaults to `false`.
      */
     boxes?: boolean;
 

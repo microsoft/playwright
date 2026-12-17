@@ -158,17 +158,19 @@ it('AR-102 should mark clickable elements with cursor in ai mode', async ({ page
   expect(button?.cursor).toBe('pointer');
 });
 
-it('AR-103 should snapshot iframes in ai mode', async ({ page }) => {
+it('AR-103 should snapshot iframes in ai mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1910' } }, async ({ page }) => {
   await page.setContent(`
     <h1>Hello</h1>
-    <iframe srcdoc="<button>In frame</button>"></iframe>
+    <iframe style="position:absolute;left:400px;top:200px;border:0" srcdoc="<button style='width:80px;height:20px'>In frame</button>"></iframe>
   `);
-  const json = await page.ariaSnapshotJSON({ mode: 'ai' }) as NodeJSON[];
+  const json = await page.ariaSnapshotJSON({ mode: 'ai', boxes: true }) as NodeJSON[];
   const iframe = findNode(json, node => node.role === 'iframe');
   expect(iframe?.ref).toBeTruthy();
   const button = findNode(iframe!.children!, node => node.role === 'button');
   expect(button?.name).toBe('In frame');
   expect(button?.ref).toMatch(/^f\d+e\d+$/);
+  expect(button?.box).toEqual({ x: 8, y: 8, width: 80, height: 20 });
+  expect(await page.frameLocator('iframe').getByRole('button').boundingBox()).toEqual({ x: 408, y: 208, width: 80, height: 20 });
 });
 
 it('AR-104 should limit depth', async ({ page }) => {

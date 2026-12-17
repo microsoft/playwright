@@ -4514,7 +4514,9 @@ When specified, limits the depth of the snapshot.
 - `boxes` <[boolean]>
 
 When `true`, appends each element's bounding box as `[box=x,y,width,height]` to the snapshot. Coordinates are
-relative to the viewport, in CSS pixels, as returned by [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
+relative to the element's frame viewport, in CSS pixels, as returned by [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
+For elements inside iframes, coordinates are not relative to the main frame's viewport. Use [`method: Locator.boundingBox`]
+for main-frame-relative coordinates.
 Defaults to `false`.
 
 ## async method: Page.ariaSnapshotJSON
@@ -4555,7 +4557,9 @@ When specified, limits the depth of the snapshot.
 - `boxes` <[boolean]>
 
 When `true`, includes each element's bounding box as a `box` property with `x`, `y`, `width` and `height`. Coordinates are
-relative to the viewport, in CSS pixels, as returned by [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
+relative to the element's frame viewport, in CSS pixels, as returned by [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect).
+For elements inside iframes, coordinates are not relative to the main frame's viewport. Use [`method: Locator.boundingBox`]
+for main-frame-relative coordinates.
 Defaults to `false`.
 
 ## async method: Page.tap

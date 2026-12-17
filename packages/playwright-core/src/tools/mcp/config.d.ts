@@ -307,7 +307,8 @@ export type Config = {
 
     /**
      * Whether to include each element's bounding box as [box=x,y,width,height] in snapshots.
-     * Coordinates are viewport-relative, in CSS pixels (Element.getBoundingClientRect).
+     * Coordinates are relative to the element's frame viewport, in CSS pixels (Element.getBoundingClientRect).
+     * Boxes inside iframes are not relative to the main viewport; use element references to interact with them.
      */
     boxes?: boolean;
   };
