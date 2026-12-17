@@ -48,6 +48,41 @@ test('ER-014 should emit crash event when page crashes', {
   expect(crashedPage).toBe(page);
 });
 
+test('ER-024 should remove child frames after a crash', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44709' },
+}, async ({ page, crash, browserName, toImpl }) => {
+  await page.setContent('<iframe></iframe>');
+  const frameId = toImpl(page.frames()[1])._id;
+  crash();
+  await page.waitForEvent('crash');
+  if (browserName === 'chromium') {
+    // A renderer can still send lifecycle events after the frame tree was disposed.
+    toImpl(page).delegate._mainFrameSession._client.emit('Page.lifecycleEvent', {
+      frameId, loaderId: '', name: 'load', timestamp: 0,
+    });
+  }
+  expect(toImpl(page).frameManager.frame(frameId)).toBeNull();
+});
+
+test('ER-023 should report navigation after a crash', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44709' },
+}, async ({ page, crash, server, browserName, headless }) => {
+  test.skip(browserName !== 'chromium' || headless, 'Crashed tabs can recover in headed Chromium.');
+
+  await page.goto(server.EMPTY_PAGE);
+  const popupPromise = page.waitForEvent('popup');
+  await page.evaluate(url => window.open(url), server.CROSS_PROCESS_PREFIX + '/empty.html');
+  const popup = await popupPromise;
+  await popup.waitForLoadState();
+  crash();
+  await page.waitForEvent('crash');
+
+  const navigatedPromise = page.waitForEvent('framenavigated');
+  await popup.evaluate(url => window.opener.location.href = url, server.PREFIX + '/one-style.html');
+  expect(await navigatedPromise).toBe(page.mainFrame());
+  expect(page.url()).toBe(server.PREFIX + '/one-style.html');
+});
+
 test('ER-015 should throw on any action after page crashes', async ({ page, crash, server, browserName }) => {
   await page.setContent(`<div>This page should crash</div>`);
   crash();

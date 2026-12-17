@@ -149,6 +149,9 @@ export class FrameManager {
     for (const frame of this._frames.values()) {
       frame._onDetached(error);
       frame.invalidateNonStallingEvaluations(error);
+      // Keep the main frame to report navigations when a crashed tab recovers.
+      if (frame !== this._mainFrame)
+        this._frames.delete(frame._id);
     }
   }
 
