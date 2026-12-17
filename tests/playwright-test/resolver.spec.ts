@@ -40,6 +40,7 @@ test('should print tsconfig parsing error', async ({ runInlineTest }) => {
 test('should respect path resolver', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44473' } }, async ({ runInlineTest }) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/11656' });
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44799' });
+  test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44794' });
 
   const result = await runInlineTest({
     'playwright.config.ts': `
@@ -56,6 +57,7 @@ test('should respect path resolver', { annotation: { type: 'issue', description:
         "paths": {
           "util/*": ["./does-not-exist/*", "./foo/bar/util/*", "./other/util/*"],
           "util2/*": ["./foo/bar/util/*"],
+          "util3*": ["./other/util/b*"],
           "util3": ["./does-not-exist", "./foo/bar/util/b"],
         },
       },
@@ -69,9 +71,11 @@ test('should respect path resolver', { annotation: { type: 'issue', description:
     `,
     'b.test.mts': `
       import { foo } from 'util2/b';
+      import { foo as foo2 } from 'util3';
       import { test, expect } from '@playwright/test';
       test('test', ({}, testInfo) => {
         expect(testInfo.project.name).toBe(foo);
+        expect(testInfo.project.name).toBe(foo2);
       });
     `,
     'c.test.cts': `
