@@ -118,7 +118,7 @@ export class Keyboard {
     const delay = (options && options.delay) || undefined;
     for (const char of text) {
       if (usKeyboardLayout.has(char)) {
-        await this.press(progress, char, { delay });
+        await this._press(progress, char, { delay }, false /* allowCloseOnDown */);
       } else {
         if (delay)
           await progress.wait(delay);
@@ -133,6 +133,10 @@ export class Keyboard {
   }
 
   async press(progress: Progress, key: string, options: { delay?: number } = {}) {
+    await this._press(progress, key, options, true /* allowCloseOnDown */);
+  }
+
+  private async _press(progress: Progress, key: string, options: { delay?: number }, allowCloseOnDown: boolean) {
     function split(keyString: string) {
       const keys = [];
       let building = '';
@@ -152,7 +156,8 @@ export class Keyboard {
     key = tokens[tokens.length - 1];
     for (let i = 0; i < tokens.length - 1; ++i)
       await this.down(progress, tokens[i]);
-    await this.down(progress, key);
+    const downPromise = this.down(progress, key);
+    await (allowCloseOnDown ? downPromise.catch(allowTargetClosed) : downPromise);
     if (options.delay)
       await progress.wait(options.delay);
     await this.up(progress, key).catch(allowTargetClosed);

@@ -302,9 +302,7 @@ it('PO-031 should not throw when keyup closes popup', async ({ page, server }) =
 });
 
 for (const key of ['Enter', 'Space']) {
-  it(`PO-032 should not throw when ${key} clicks a button that closes popup`, async ({ browserName, page, server }) => {
-    it.fixme(browserName === 'firefox' && key === 'Enter', 'Enter clicks the button on keydown, and Firefox fails the keydown command when the page closes');
-
+  it(`PO-032 should not throw when ${key} clicks a button that closes popup`, async ({ page, server }) => {
     await page.goto(server.EMPTY_PAGE);
     const [popup] = await Promise.all([
       page.waitForEvent('popup'),
@@ -329,6 +327,32 @@ it('PO-033 should throw when the first click of dblclick closes popup', async ({
   // The delay gives the popup time to close before the second click.
   const error = await popup.getByRole('button').dblclick({ delay: 2000 }).catch(e => e);
   expect(error.message).toContain('locator.dblclick: ' + kTargetClosedErrorMessage);
+});
+
+it('PO-034 should not throw when keydown closes popup', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => {
+      const w = window.open('about:blank');
+      w.document.body.innerHTML = `<input onkeydown="window.close()">`;
+    }),
+  ]);
+  await popup.locator('input').press('a');
+});
+
+it('PO-035 should throw when typing the first character closes popup', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => {
+      const w = window.open('about:blank');
+      w.document.body.innerHTML = `<input onkeydown="window.close()">`;
+    }),
+  ]);
+  // The delay gives the popup time to close before the second character.
+  const error = await popup.locator('input').pressSequentially('ab', { delay: 2000 }).catch(e => e);
+  expect(error.message).toContain('locator.pressSequentially: ' + kTargetClosedErrorMessage);
 });
 
 async function waitForRafs(page: Page, count: number): Promise<void> {
