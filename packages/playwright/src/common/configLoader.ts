@@ -135,26 +135,12 @@ function validateConfig(file: string, config: Config) {
       throw errorWithFile(file, `config.forbidOnly must be a boolean`);
   }
 
-  if ('globalSetup' in config && config.globalSetup !== undefined) {
-    if (Array.isArray(config.globalSetup)) {
-      config.globalSetup.forEach((item, index) => {
-        if (typeof item !== 'string')
-          throw errorWithFile(file, `config.globalSetup[${index}] must be a string`);
-      });
-    } else if (typeof config.globalSetup !== 'string') {
-      throw errorWithFile(file, `config.globalSetup must be a string`);
-    }
-  }
+  validateScripts(file, config, 'config', 'globalSetup');
+  validateScripts(file, config, 'config', 'globalTeardown');
 
-  if ('globalTeardown' in config && config.globalTeardown !== undefined) {
-    if (Array.isArray(config.globalTeardown)) {
-      config.globalTeardown.forEach((item, index) => {
-        if (typeof item !== 'string')
-          throw errorWithFile(file, `config.globalTeardown[${index}] must be a string`);
-      });
-    } else if (typeof config.globalTeardown !== 'string') {
-      throw errorWithFile(file, `config.globalTeardown must be a string`);
-    }
+  for (const [prop, globalProp] of [['setupScript', 'globalSetup'], ['teardownScript', 'globalTeardown']]) {
+    if ((config as any)[prop] !== undefined)
+      throw errorWithFile(file, `config.${prop} is not supported, set it for a project in config.projects or use config.${globalProp} instead`);
   }
 
   if ('globalTimeout' in config && config.globalTimeout !== undefined) {
@@ -199,6 +185,8 @@ function validateConfig(file: string, config: Config) {
       throw errorWithFile(file, `config.projects must be an array`);
     config.projects.forEach((project, index) => {
       validateProject(file, project, `config.projects[${index}]`);
+      validateScripts(file, project, `config.projects[${index}]`, 'setupScript');
+      validateScripts(file, project, `config.projects[${index}]`, 'teardownScript');
     });
   }
 
@@ -251,6 +239,20 @@ function validateConfig(file: string, config: Config) {
       throw errorWithFile(file, `config.tsconfig must be a string`);
     if (!fs.existsSync(path.resolve(file, '..', config.tsconfig)))
       throw errorWithFile(file, `config.tsconfig does not exist`);
+  }
+}
+
+function validateScripts<T extends object>(file: string, object: T, title: string, prop: keyof T & string) {
+  const value = object[prop];
+  if (value === undefined)
+    return;
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      if (typeof item !== 'string')
+        throw errorWithFile(file, `${title}.${prop}[${index}] must be a string`);
+    });
+  } else if (typeof value !== 'string') {
+    throw errorWithFile(file, `${title}.${prop} must be a string`);
   }
 }
 

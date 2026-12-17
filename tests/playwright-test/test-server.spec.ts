@@ -17,6 +17,7 @@
 // @ts-nocheck
 
 import path from 'path';
+import fs from 'fs';
 import { stripVTControlCharacters } from 'util';
 
 import { test as baseTest, expect } from './ui-mode-fixtures';
@@ -262,7 +263,7 @@ test('stdio interception', async ({ startTestServer, writeFiles }) => {
   ]));
 });
 
-test('project web servers live until global teardown', {
+test('project web servers start and stop with each test run', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43853' },
 }, async ({ startTestServer, writeFiles }) => {
   const port = test.info().workerIndex * 2 + 12500;
@@ -305,19 +306,18 @@ test('project web servers live until global teardown', {
   const serverOutput = () => stripVTControlCharacters(connection.events.filter(e => e[0] === 'stdio').map(e => e[1].text || '').join(''));
   const serverIsRunning = () => fetch(`http://localhost:${port}/hello`).then(r => r.ok, () => false);
 
+  // Global setup does not start project servers.
+  expect(await serverIsRunning()).toBe(false);
   expect(await connection.runTests({ locations: [], testIds: [testId('production')] })).toEqual({ status: 'passed' });
-  expect(serverOutput().match(/\[WebServer\] listening/g)).toHaveLength(1);
-  expect(await connection.runTests({ locations: [], testIds: [testId('local')] })).toEqual({ status: 'passed' });
-  expect(serverOutput().match(/\[WebServer\] listening/g)).toHaveLength(1);
-  expect(await serverIsRunning()).toBe(true);
+  expect(serverOutput()).not.toContain('[WebServer]');
+  // The "local" test passes only when the server is up. The server stops at the end of each run.
   expect(await connection.runTests({ locations: [], projects: ['local'] })).toEqual({ status: 'passed' });
   expect(serverOutput().match(/\[WebServer\] listening/g)).toHaveLength(1);
-  expect((await connection.runGlobalTeardown({})).status).toBe('passed');
   await expect.poll(serverIsRunning).toBe(false);
-  expect((await connection.runGlobalSetup({})).status).toBe('passed');
-  expect(await serverIsRunning()).toBe(true);
-  expect((await connection.runGlobalTeardown({})).status).toBe('passed');
+  expect(await connection.runTests({ locations: [], projects: ['local'] })).toEqual({ status: 'passed' });
+  expect(serverOutput().match(/\[WebServer\] listening/g)).toHaveLength(2);
   await expect.poll(serverIsRunning).toBe(false);
+  expect((await connection.runGlobalTeardown({})).status).toBe('passed');
 
   await writeFiles({
     'playwright.config.ts': `
@@ -331,6 +331,234 @@ test('project web servers live until global teardown', {
   expect(invalid.report.map(e => e.method)).toEqual(['onConfigure', 'onError', 'onBegin', 'onEnd']);
   expect(invalid.report.find(e => e.method === 'onError').params.error.message).toContain(
       "Either 'port' or 'url' should be specified in projects[local].webServer.");
+});
+
+// Bun does not send the output of console.log() through process.stdout.write(), which the test server intercepts.
+const projectScripts = {
+  'playwright.config.ts': `
+    export default {
+      globalSetup: './global-setup.ts',
+      projects: [{ name: 'A', setupScript: './setup.ts', teardownScript: './teardown.ts' }],
+    };
+  `,
+  'global-setup.ts': `
+    export default async () => process.stdout.write('%%global-setup\\n');
+  `,
+  'setup.ts': `
+    export default async (config, project) => process.stdout.write('%%setup:' + project.name + '\\n');
+  `,
+  'teardown.ts': `
+    export default async (config, project) => process.stdout.write('%%teardown:' + project.name + '\\n');
+  `,
+};
+
+function scriptLines(connection: TestServerConnectionUnderTest) {
+  const output = connection.events.filter(e => e[0] === 'stdio').map(e => e[1].text || '').join('');
+  return output.match(/%%(global-setup|setup|teardown)[^\n]*/g) || [];
+}
+
+test('project setup and teardown scripts run with each test run', async ({ startTestServer, writeFiles }) => {
+  await writeFiles({
+    ...projectScripts,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('foo', () => {});
+    `,
+  });
+  const connection = await startTestServer();
+  await connection.initialize({ interceptStdio: true });
+
+  expect((await connection.runGlobalSetup({})).status).toBe('passed');
+  expect(scriptLines(connection)).toEqual(['%%global-setup']);
+  expect(await connection.runTests({ locations: [] })).toEqual({ status: 'passed' });
+  expect(scriptLines(connection)).toEqual(['%%global-setup', '%%setup:A', '%%teardown:A']);
+  expect(await connection.runTests({ locations: [] })).toEqual({ status: 'passed' });
+  expect(scriptLines(connection)).toEqual(['%%global-setup', '%%setup:A', '%%teardown:A', '%%setup:A', '%%teardown:A']);
+});
+
+test('project teardown script runs when tests are stopped', async ({ startTestServer, writeFiles }) => {
+  await writeFiles({
+    ...projectScripts,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('hang', async () => {
+        console.log('%%test-started');
+        await new Promise(() => {});
+      });
+    `,
+  });
+  const connection = await startTestServer();
+  await connection.initialize({ interceptStdio: true });
+
+  const promise = connection.runTests({ locations: [] });
+  await expect.poll(() => connection.events.some(e => e[0] === 'stdio' && e[1].text?.includes('%%test-started'))).toBe(true);
+  expect(scriptLines(connection)).toEqual(['%%setup:A']);
+  await connection.stopTests({});
+  expect(await promise).toEqual({ status: 'interrupted' });
+  expect(scriptLines(connection)).toEqual(['%%setup:A', '%%teardown:A']);
+});
+
+test('project setup script is up to date in each test run', async ({ startTestServer, writeFiles }) => {
+  await writeFiles({
+    ...projectScripts,
+    'setup.ts': `
+      import { value } from './helper';
+      export default async () => process.stdout.write('%%setup:' + value + '\\n');
+    `,
+    'helper.ts': `export const value = 'first';`,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('foo', () => {});
+    `,
+  });
+  const connection = await startTestServer();
+  await connection.initialize({ interceptStdio: true });
+
+  expect(await connection.runTests({ locations: [] })).toEqual({ status: 'passed' });
+  expect(scriptLines(connection)).toEqual(['%%setup:first', '%%teardown:A']);
+
+  await writeFiles({ 'helper.ts': `export const value = 'second';` });
+  expect(await connection.runTests({ locations: [] })).toEqual({ status: 'passed' });
+  expect(scriptLines(connection)).toEqual(['%%setup:first', '%%teardown:A', '%%setup:second', '%%teardown:A']);
+});
+
+test('second stop request aborts project teardown script', async ({ startTestServer, writeFiles }) => {
+  await writeFiles({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          { name: 'A', teardownScript: ['./hanging-teardown.ts', './teardown.ts'] },
+          { name: 'B' },
+        ],
+      };
+    `,
+    'hanging-teardown.ts': `
+      export default async () => {
+        process.stdout.write('%%teardown-hangs\\n');
+        await new Promise(() => {});
+      };
+    `,
+    'teardown.ts': projectScripts['teardown.ts'],
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('foo', () => {});
+    `,
+  });
+  const connection = await startTestServer();
+  await connection.initialize({ interceptStdio: true });
+
+  const runPromise = connection.runTests({ locations: [], projects: ['A'] });
+  await expect.poll(() => scriptLines(connection)).toEqual(['%%teardown-hangs']);
+  const stopPromise = connection.stopTests({});
+  await connection.stopTests({});
+  await stopPromise;
+  expect(await runPromise).toEqual({ status: 'interrupted' });
+  expect(scriptLines(connection)).toEqual(['%%teardown-hangs']);
+
+  expect(await connection.runTests({ locations: [], projects: ['B'] })).toEqual({ status: 'passed' });
+});
+
+test('project teardown script runs when the test server is interrupted', async ({ startCLICommand }) => {
+  test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
+
+  const testServerProcess = await startCLICommand({
+    'playwright.config.ts': `
+      export default {
+        projects: [{ name: 'A', teardownScript: './teardown.ts' }],
+      };
+    `,
+    'teardown.ts': `
+      import fs from 'fs';
+      export default async config => {
+        await new Promise(f => setTimeout(f, 500));
+        fs.writeFileSync(config.rootDir + '/torn-down.txt', '');
+      };
+    `,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('hang', async () => {
+        console.log('%%test-started');
+        await new Promise(() => {});
+      });
+    `,
+  }, 'test-server');
+  await testServerProcess.waitForOutput('Listening on');
+  const line = testServerProcess.output.split('\n').find(l => l.includes('Listening on'));
+  const connection = new TestServerConnectionUnderTest(line!.split(' ')[2]);
+  await connection.initialize({ interceptStdio: true });
+  connection.runTests({ locations: [] }).catch(() => {});
+  await expect.poll(() => connection.events.some(e => e[0] === 'stdio' && e[1].text?.includes('%%test-started'))).toBe(true);
+
+  process.kill(-testServerProcess.process.pid!, 'SIGINT');
+  await testServerProcess.exited;
+  expect(fs.existsSync(test.info().outputPath('torn-down.txt'))).toBe(true);
+});
+
+test('project web server url is not polled after the server has failed to start', async ({ startTestServer, writeFiles, server }) => {
+  let requestCount = 0;
+  server.setRoute('/check', (req, res) => {
+    ++requestCount;
+    res.statusCode = 500;
+    res.end();
+  });
+  await writeFiles({
+    'playwright.config.ts': `
+      export default {
+        projects: [{ name: 'A', webServer: { command: 'node -e "process.exit(1)"', url: '${server.PREFIX}/check' } }],
+      };
+    `,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('foo', () => {});
+    `,
+  });
+  const connection = await startTestServer();
+  await connection.initialize({ interceptStdio: true });
+  expect(await connection.runTests({ locations: [] })).toEqual({ status: 'failed' });
+
+  // One more request could be in progress.
+  await new Promise(f => setTimeout(f, 1100));
+  const lastRequestCount = requestCount;
+  await new Promise(f => setTimeout(f, 2000));
+  expect(requestCount).toBe(lastRequestCount);
+});
+
+test('project web server does not start after tests are stopped', async ({ startTestServer, writeFiles, server }) => {
+  // The first check whether the server is already running takes a while.
+  let finishCheck = () => {};
+  server.setRoute('/check', (req, res) => {
+    finishCheck = () => {
+      res.statusCode = 500;
+      res.end();
+    };
+  });
+  await writeFiles({
+    'playwright.config.ts': `
+      export default {
+        projects: [{ name: 'A', webServer: { command: 'node server.js', url: '${server.PREFIX}/check' } }],
+      };
+    `,
+    'server.js': `
+      require('fs').writeFileSync('started.txt', '');
+      setInterval(() => {}, 1000);
+    `,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('foo', () => {});
+    `,
+  });
+  const connection = await startTestServer();
+  await connection.initialize({ interceptStdio: true });
+
+  const requestPromise = server.waitForRequest('/check');
+  const runPromise = connection.runTests({ locations: [] });
+  await requestPromise;
+  await connection.stopTests({});
+  expect(await runPromise).toEqual({ status: 'interrupted' });
+  finishCheck();
+
+  await new Promise(f => setTimeout(f, 1000));
+  expect(fs.existsSync(test.info().outputPath('started.txt'))).toBe(false);
 });
 
 test('find related test files errors', async ({ startTestServer, writeFiles }) => {

@@ -20,6 +20,7 @@ import { ManualPromise } from '@isomorphic/manualPromise';
 import { setTimeOrigin } from '@isomorphic/time';
 import { setBoxedStackPrefixes } from '@utils/stackTrace';
 
+import { stdioChunkToParams } from './ipc';
 import { packageRoot } from '../package';
 import { serializeError } from '../util';
 
@@ -54,6 +55,29 @@ export class ProcessRunner {
   protected async sendMessageNoReply(method: string, params?: any) {
     void sendRequestToParent(method, params).catch(() => {});
   }
+
+  // Sends the output as "stdOut" and "stdErr" events. This way it arrives in order
+  // with other messages, and is not lost when the process exits.
+  protected redirectStdio(onChunk?: (type: 'stdout' | 'stderr', chunk: string | Buffer) => void) {
+    const redirect = (type: 'stdout' | 'stderr', event: 'stdOut' | 'stdErr') => {
+      process[type].write = (chunk: string | Buffer, cb?: any) => {
+        this.dispatchEvent(event, stdioChunkToParams(chunk));
+        onChunk?.(type, chunk);
+        if (typeof cb === 'function')
+          process.nextTick(cb);
+        return true;
+      };
+    };
+    redirect('stdout', 'stdOut');
+    if (!process.env.PW_RUNNER_DEBUG)
+      redirect('stderr', 'stdErr');
+  }
+}
+
+// Returns environment variables that have changed since startingEnv was captured.
+export function producedEnv(startingEnv: NodeJS.ProcessEnv): EnvProducedPayload {
+  const keys = new Set([...Object.keys(process.env), ...Object.keys(startingEnv)]);
+  return [...keys].filter(key => startingEnv[key] !== process.env[key]).map(key => [key, process.env[key] ?? null]);
 }
 
 let gracefullyCloseCalled = false;
@@ -78,9 +102,7 @@ export function startProcessRunner(create: (params: any) => ProcessRunner) {
       return;
     }
     if (message.method === '__stop__') {
-      const keys = new Set([...Object.keys(process.env), ...Object.keys(startingEnv)]);
-      const producedEnv: EnvProducedPayload = [...keys].filter(key => startingEnv[key] !== process.env[key]).map(key => [key, process.env[key] ?? null]);
-      sendMessageToParent({ method: '__env_produced__', params: producedEnv });
+      sendMessageToParent({ method: '__env_produced__', params: producedEnv(startingEnv) });
       await gracefullyCloseAndExit(false);
       return;
     }

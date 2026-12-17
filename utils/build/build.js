@@ -835,6 +835,7 @@ steps.push(new EsbuildStep({
     '../util',
     '../matchers/expect',
     '../loader/loaderProcessEntry.js',
+    '../projectScripts/projectScriptsProcessEntry.js',
     '../worker/workerProcessEntry.js',
     '../transform/babelBundle',
     '../transform/esmLoader',
@@ -864,6 +865,25 @@ steps.push(new EsbuildStep({
   bundle: true,
   entryPoints: [filePath('packages/playwright/src/loader/loaderProcessEntry.ts')],
   outfile: filePath('packages/playwright/lib/loader/loaderProcessEntry.js'),
+  external: [
+    'playwright-core',
+    'playwright-core/*',
+    '../common',
+    '../globals',
+    '../package',
+    '../util',
+    '../transform/esmLoader',
+  ],
+  plugins: [dynamicImportToRequirePlugin],
+}, [filePath('packages/playwright/src'), ...commonUtilsSrc]));
+
+// playwright/lib/projectScripts/projectScriptsProcessEntry.js — bundled entry
+// of the process that runs setup and teardown scripts of a project. Output sits
+// at the same depth as the source so '../X' externals resolve to lib/X.js naturally.
+steps.push(new EsbuildStep({
+  bundle: true,
+  entryPoints: [filePath('packages/playwright/src/projectScripts/projectScriptsProcessEntry.ts')],
+  outfile: filePath('packages/playwright/lib/projectScripts/projectScriptsProcessEntry.js'),
   external: [
     'playwright-core',
     'playwright-core/*',

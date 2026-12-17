@@ -748,7 +748,7 @@ class JobDispatcher {
   }
 }
 
-function chunkFromParams(params: ipc.TestOutputPayload): string | Buffer {
+export function chunkFromParams(params: ipc.TestOutputPayload): string | Buffer {
   if (typeof params.text === 'string')
     return params.text;
   const buffer = Buffer.from(params.buffer!, 'base64');

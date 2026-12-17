@@ -54,6 +54,8 @@ const DEFAULT_ENVIRONMENT_VARIABLES = {
 
 const debugWebServer = debug('pw:webserver');
 
+type Env = { [key: string]: string | undefined };
+
 export class WebServerPlugin implements TestRunnerPlugin {
   private _isAvailableCallback?: () => Promise<boolean>;
   private _killProcess?: () => Promise<void>;
@@ -61,33 +63,44 @@ export class WebServerPlugin implements TestRunnerPlugin {
   private _options: WebServerPluginOptions;
   private _checkPortOnly: boolean;
   private _configLabel: string;
+  private _env: Env;
+  private _isStopped = false;
   private _reporter?: ReporterV2;
   private _waitForStdioPromise: ManualPromise | undefined;
 
   name = 'playwright:webserver';
 
-  constructor(options: WebServerPluginOptions, checkPortOnly: boolean, configLabel = 'config.webServer') {
+  // The server gets variables from the env. Named groups of the "wait" option are added to the env.
+  constructor(options: WebServerPluginOptions, checkPortOnly: boolean, configLabel = 'config.webServer', env: Env = process.env) {
     this._options = options;
     this._checkPortOnly = checkPortOnly;
     this._configLabel = configLabel;
+    this._env = env;
   }
 
   public async setup(config: FullConfig, configDir: string, reporter: ReporterV2) {
     this._reporter = reporter;
+    this._isStopped = false;
     if (this._options.url)
       this._isAvailableCallback = getIsAvailableFunction(this._options.url, this._checkPortOnly, !!this._options.ignoreHTTPSErrors, this._reporter.onStdErr?.bind(this._reporter));
     this._options.cwd = this._options.cwd ? path.resolve(configDir, this._options.cwd) : configDir;
     try {
       await this._startProcess();
-      await this._waitForProcess();
+      if (!this._isStopped)
+        await this._waitForProcess();
     } catch (error) {
+      // An error is expected when the server is stopped while it is starting.
+      if (this._isStopped)
+        return;
       await this.teardown();
       throw error;
     }
   }
 
+  // Can be called while setup is in progress. In this case, setup does not leave the server running.
   public async teardown() {
     debugWebServer(`Terminating the WebServer`);
+    this._isStopped = true;
     await this._killProcess?.();
     debugWebServer(`Terminated the WebServer`);
   }
@@ -95,8 +108,11 @@ export class WebServerPlugin implements TestRunnerPlugin {
   private async _startProcess(): Promise<void> {
     let processExitedReject = (error: Error) => { };
     this._processExitedPromise = new Promise((_, reject) => processExitedReject = reject);
+    this._processExitedPromise.catch(() => {});
 
     const isAlreadyAvailable = await this._isAvailableCallback?.();
+    if (this._isStopped)
+      return;
     if (isAlreadyAvailable) {
       debugWebServer(`WebServer is already available`);
       if (this._options.reuseExistingServer)
@@ -114,6 +130,7 @@ export class WebServerPlugin implements TestRunnerPlugin {
       env: {
         ...DEFAULT_ENVIRONMENT_VARIABLES,
         ...process.env,
+        ...this._env,
         ...this._options.env,
       },
       cwd: this._options.cwd,
@@ -146,6 +163,10 @@ export class WebServerPlugin implements TestRunnerPlugin {
       tempDirectories: [],
     });
     this._killProcess = gracefullyClose;
+    if (this._isStopped) {
+      await this._killProcess();
+      return;
+    }
 
     debugWebServer(`Process started`);
 
@@ -181,7 +202,7 @@ export class WebServerPlugin implements TestRunnerPlugin {
         const result = this._options.wait[stdio].exec(stdioWaitCollectors[stdio]);
         if (result) {
           for (const [key, value] of Object.entries(result.groups || {}))
-            process.env[key.toUpperCase()] = value;
+            this._env[key.toUpperCase()] = value;
           resolveStdioPromise();
         }
       });
@@ -189,10 +210,8 @@ export class WebServerPlugin implements TestRunnerPlugin {
   }
 
   private async _waitForProcess() {
-    if (!this._isAvailableCallback && !this._waitForStdioPromise) {
-      this._processExitedPromise.catch(() => {});
+    if (!this._isAvailableCallback && !this._waitForStdioPromise)
       return;
-    }
 
     debugWebServer(`Waiting for availability...`);
     const launchTimeout = this._options.timeout || 60 * 1000;
@@ -205,8 +224,8 @@ export class WebServerPlugin implements TestRunnerPlugin {
     if (this._waitForStdioPromise)
       racingPromises.push(raceAgainstDeadline(() => this._waitForStdioPromise!, deadline));
 
-    const { timedOut } = await Promise.race(racingPromises);
-    cancellationToken.canceled = true;
+    // The race rejects when the process exits.
+    const { timedOut } = await Promise.race(racingPromises).finally(() => cancellationToken.canceled = true);
     if (timedOut)
       throw new Error(`Timed out waiting ${launchTimeout}ms from ${this._configLabel}.`);
     debugWebServer(`WebServer available`);
@@ -266,11 +285,11 @@ export const webServerPluginsForConfig = (config: FullConfigInternal): TestRunne
   return webServerPluginsForServers(config.webServers, !!config.config.webServer, 'config.webServer');
 };
 
-export const webServerPluginsForProject = (project: FullProject): TestRunnerPlugin[] => {
-  return webServerPluginsForServers(project.webServer, false, `projects[${project.name}].webServer`);
+export const webServerPluginsForProject = (project: FullProject, env: Env): TestRunnerPlugin[] => {
+  return webServerPluginsForServers(project.webServer, false, `projects[${project.name}].webServer`, env);
 };
 
-function webServerPluginsForServers(webServers: FullProject['webServer'], shouldSetBaseUrl: boolean, configLabel: string): TestRunnerPlugin[] {
+function webServerPluginsForServers(webServers: FullProject['webServer'], shouldSetBaseUrl: boolean, configLabel: string, env?: Env): TestRunnerPlugin[] {
   const webServerPlugins = [];
   for (const webServerConfig of webServers) {
     if (webServerConfig.port && webServerConfig.url)
@@ -284,7 +303,7 @@ function webServerPluginsForServers(webServers: FullProject['webServer'], should
       if (shouldSetBaseUrl && !webServerConfig.url)
         process.env.PLAYWRIGHT_TEST_BASE_URL = url;
     }
-    webServerPlugins.push(new WebServerPlugin({ ...webServerConfig,  url }, webServerConfig.port !== undefined, configLabel));
+    webServerPlugins.push(new WebServerPlugin({ ...webServerConfig,  url }, webServerConfig.port !== undefined, configLabel, env));
   }
 
   return webServerPlugins;

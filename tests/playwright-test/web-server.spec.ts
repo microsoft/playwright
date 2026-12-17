@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import fs from 'fs';
 import type http from 'http';
 import path from 'path';
 import { test, expect, parseTestRunnerOutput } from './playwright-test-fixtures';
@@ -719,8 +720,315 @@ test('should start servers only for projects in the run', {
 
   const emptyShard = await runInlineTest({}, { project: 'functional', shard: '2/2' });
   expect(emptyShard.exitCode).toBe(0);
-  expect(emptyShard.output).toContain('[Local] listening');
-  expect(emptyShard.output).toContain('[Mock] listening');
+  expect(emptyShard.output).toContain('[Shared] listening');
+  expect(emptyShard.output).not.toContain('[Local]');
+  expect(emptyShard.output).not.toContain('[Mock]');
+});
+
+test('should start project servers before setup script and stop them after teardown script', async ({ runInlineTest }, { workerIndex }) => {
+  const port = workerIndex * 3 + 11500;
+  const probe = (title: string) => `
+    export default async () => {
+      const isUp = await fetch('http://localhost:${port}/hello').then(r => r.ok, () => false);
+      console.log('\\n%%${title}: ' + (isUp ? 'up' : 'down'));
+    };
+  `;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        globalSetup: './global-setup.ts',
+        globalTeardown: './global-teardown.ts',
+        projects: [{
+          name: 'local',
+          webServer: {
+            command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+            url: 'http://localhost:${port}/hello',
+          },
+          setupScript: './setup.ts',
+          teardownScript: './teardown.ts',
+        }],
+      };
+    `,
+    'global-setup.ts': probe('global setup'),
+    'setup.ts': probe('setup'),
+    'teardown.ts': probe('teardown'),
+    'global-teardown.ts': probe('global teardown'),
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('connect', async ({ request }) => {
+        expect((await request.get('http://localhost:${port}/hello')).ok()).toBe(true);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(1);
+  expect(result.outputLines).toEqual([
+    'global setup: down',
+    'setup: up',
+    'teardown: up',
+    'global teardown: down',
+  ]);
+});
+
+test('should keep project servers until dependent projects finish', async ({ runInlineTest }, { workerIndex }) => {
+  const port = workerIndex * 3 + 11500;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          {
+            name: 'backend',
+            testMatch: 'no-tests-here',
+            webServer: {
+              command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+              url: 'http://localhost:${port}/hello',
+            },
+          },
+          { name: 'e2e', dependencies: ['backend'], teardown: 'cleanup' },
+          { name: 'cleanup' },
+          { name: 'unrelated' },
+        ],
+      };
+    `,
+    'test.spec.ts': `
+      import fs from 'fs';
+      import { test, expect } from '@playwright/test';
+      const isUp = () => fetch('http://localhost:${port}/hello').then(r => r.ok, () => false);
+      test('probe', async ({}, testInfo) => {
+        // The server stops while the unrelated project is still running.
+        const marker = testInfo.config.rootDir + '/unrelated-started.txt';
+        if (testInfo.project.name === 'unrelated') {
+          await expect.poll(isUp).toBe(true);
+          fs.writeFileSync(marker, '');
+          await expect.poll(isUp).toBe(false);
+        } else {
+          await expect.poll(() => fs.existsSync(marker)).toBe(true);
+        }
+        console.log('\\n%%' + testInfo.project.name + ': ' + (await isUp() ? 'up' : 'down'));
+      });
+    `,
+  }, { workers: 2 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(3);
+  expect(result.outputLines).toEqual([
+    'e2e: up',
+    'cleanup: up',
+    'unrelated: down',
+  ]);
+});
+
+test('should keep project server for the teardown project when project setup script fails', async ({ runInlineTest }, { workerIndex }) => {
+  const port = workerIndex * 3 + 11500;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          {
+            name: 'backend',
+            webServer: {
+              command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+              url: 'http://localhost:${port}/hello',
+            },
+            setupScript: './setup.ts',
+            teardown: 'cleanup',
+          },
+          { name: 'cleanup' },
+        ],
+      };
+    `,
+    'setup.ts': `
+      export default async () => {
+        throw new Error('Oh my!');
+      };
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('probe', async ({}, testInfo) => {
+        const isUp = await fetch('http://localhost:${port}/hello').then(r => r.ok, () => false);
+        console.log('\\n%%' + testInfo.project.name + ': ' + (isUp ? 'up' : 'down'));
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.passed).toBe(1);
+  expect(result.didNotRun).toBe(1);
+  expect(result.output).toContain('Error: Oh my!');
+  expect(result.outputLines).toEqual(['cleanup: up']);
+});
+
+test('should share a project server between projects that run at the same time', async ({ runInlineTest }, { workerIndex }) => {
+  const port = workerIndex * 3 + 11500;
+  const webServer = `{
+    command: 'node ${JSON.stringify(SIMPLE_SERVER_PATH)} ${port}',
+    url: 'http://localhost:${port}/hello',
+    reuseExistingServer: true,
+    stdout: 'pipe',
+  }`;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          { name: 'A', webServer: ${webServer}, teardown: 'after-A' },
+          { name: 'after-A' },
+          { name: 'B', webServer: ${webServer} },
+        ],
+      };
+    `,
+    'test.spec.ts': `
+      import fs from 'fs';
+      import { test, expect } from '@playwright/test';
+      test('test', async ({}, testInfo) => {
+        const marker = testInfo.config.rootDir + '/marker.txt';
+        if (testInfo.project.name === 'after-A')
+          fs.writeFileSync(marker, '');
+        if (testInfo.project.name === 'B') {
+          // Give project "A" some time to stop the server.
+          await expect.poll(() => fs.existsSync(marker)).toBe(true);
+          await new Promise(f => setTimeout(f, 1000));
+        }
+        expect((await fetch('http://localhost:${port}/hello')).ok).toBe(true);
+      });
+    `,
+  }, { workers: 2 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(3);
+  expect(result.output.match(/listening/g)).toHaveLength(1);
+  await expect(fetch(`http://localhost:${port}/hello`)).rejects.toThrow();
+});
+
+test('should gracefully stop project server upon global timeout', async ({ runInlineTest }, { workerIndex }) => {
+  test.skip(process.platform === 'win32', 'No graceful shutdown on Windows');
+  const port = workerIndex * 3 + 11500;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        globalTimeout: 4000,
+        projects: [{
+          name: 'A',
+          webServer: {
+            command: 'exec node server.js',
+            url: 'http://localhost:${port}/',
+            gracefulShutdown: { signal: 'SIGTERM', timeout: 10000 },
+          },
+        }],
+      };
+    `,
+    'server.js': `
+      const fs = require('fs');
+      require('http').createServer((req, res) => res.end('hello')).listen(${port});
+      process.on('SIGTERM', () => setTimeout(() => {
+        fs.writeFileSync('cleaned-up.txt', '');
+        process.exit(0);
+      }, 1000));
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({}) => {
+        await new Promise(() => {});
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain('Timed out waiting 4s for the test suite to run');
+  expect(fs.existsSync(test.info().outputPath('cleaned-up.txt'))).toBe(true);
+});
+
+test('should not share environment variables of project servers between unrelated projects', async ({ runInlineTest }) => {
+  const webServer = (value: string) => `{
+    command: 'node server.js',
+    env: { SERVER_VALUE: '${value}' },
+    wait: { stdout: /value is (?<server_name>\\w+)/ },
+  }`;
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          { name: 'A', webServer: ${webServer('first')} },
+          { name: 'B', webServer: ${webServer('second')} },
+          { name: 'C', dependencies: ['A'] },
+        ],
+      };
+    `,
+    'server.js': `
+      console.log('value is ' + process.env.SERVER_VALUE);
+      setInterval(() => {}, 1000);
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({}, testInfo) => {
+        console.log('\\n%%' + testInfo.project.name + ': ' + process.env.SERVER_NAME);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(3);
+  expect(result.outputLines.sort()).toEqual(['A: first', 'B: second', 'C: first']);
+});
+
+test('should pass environment variables from project setup script to servers of dependent projects', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          { name: 'A', setupScript: './setup.ts' },
+          { name: 'B', dependencies: ['A'], webServer: { command: 'node server.js', wait: { stdout: /value is (?<server_value>\\w+)/ } } },
+        ],
+      };
+    `,
+    'setup.ts': `
+      export default async () => {
+        process.env.FROM_SETUP = 'hello';
+      };
+    `,
+    'server.js': `
+      console.log('value is ' + process.env.FROM_SETUP);
+      setInterval(() => {}, 1000);
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({}, testInfo) => {
+        expect(process.env.SERVER_VALUE).toBe(testInfo.project.name === 'B' ? 'hello' : undefined);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(2);
+});
+
+test('should not run the project and its dependents when project server does not start', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: [
+          {
+            name: 'broken',
+            webServer: { command: 'node -e "process.exit(1)"', url: 'http://localhost:1/unused' },
+            setupScript: './setup.ts',
+            teardownScript: './teardown.ts',
+          },
+          { name: 'dependent', dependencies: ['broken'] },
+          { name: 'other' },
+        ],
+      };
+    `,
+    'setup.ts': `
+      export default async () => console.log('\\n%%setup');
+    `,
+    'teardown.ts': `
+      export default async () => console.log('\\n%%teardown');
+    `,
+    'test.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({}, testInfo) => {
+        console.log('\\n%%test: ' + testInfo.project.name);
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.passed).toBe(1);
+  expect(result.didNotRun).toBe(2);
+  expect(result.output).toContain('Process from projects[broken].webServer was not able to start. Exit code: 1');
+  expect(result.outputLines).toEqual(['test: other']);
 });
 
 test.describe('baseURL with plugins', () => {

@@ -32,6 +32,8 @@ Once you launch UI Mode you will see a list of all your test files. You can run 
 
 Filter tests by text or `@tag` or by passed, failed or skipped tests. You can also filter by [projects](./test-projects) as set in your `playwright.config` file. If you are using project dependencies make sure to run your setup tests first before running the tests that depend on them. The UI mode will not take into consideration the setup tests and therefore you will have to manually run them first.
 
+Web servers and setup scripts of the dependencies do run in UI mode, see [`property: TestProject.webServer`] and [`property: TestProject.setupScript`]. They are set up at the start of each run, and torn down at the end of it. If a setup test stores data in such a server, the data is gone in the next run. Use a setup script to prepare this data.
+
 <img src="https://github.com/microsoft/playwright/assets/13063165/6f05e589-036d-45d5-9078-38134e1261e4" alt="filtering tests in ui mode" width="3960" height="2326" />
 
 ## Timeline view

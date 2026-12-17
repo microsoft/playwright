@@ -149,6 +149,8 @@ Similarly, use `globalTeardown` to run something once after all the tests. Alter
 Beware that `globalSetup` and `globalTeardown` lack some features — see the [intro](#introduction) section for a detailed comparison. Consider using [project dependencies](#option-1-project-dependencies) instead to get full feature support.
 :::
 
+To run a setup file only when a certain project runs, use [`property: TestProject.setupScript`] and [`property: TestProject.teardownScript`]. See [setup and teardown scripts](./test-projects.md#setup-and-teardown-scripts).
+
 ```js title="playwright.config.ts"
 import { defineConfig } from '@playwright/test';
 
