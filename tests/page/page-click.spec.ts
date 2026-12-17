@@ -304,6 +304,28 @@ it('CL-025 should click on checkbox label and toggle', async ({ page, server }) 
   expect(await page.evaluate(() => window['result'].check)).toBe(false);
 });
 
+it('CL-124 should click a checkbox covered by its associated label', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1916' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <style>
+      div { position: relative; width: 36px; height: 36px; }
+      input, label { position: absolute; inset: 0; margin: 0; }
+      input { width: 100%; height: 100%; opacity: 0; }
+      label { display: grid; }
+    </style>
+    <div>
+      <input id="checkbox" type="checkbox" aria-label="Select all messages">
+      <label for="checkbox"><span aria-hidden="true">Select</span></label>
+    </div>
+  `);
+  const checkbox = page.getByRole('checkbox', { name: 'Select all messages' });
+  await checkbox.click();
+  await expect(checkbox).toBeChecked();
+  await checkbox.setChecked(false);
+  await expect(checkbox).not.toBeChecked();
+});
+
 it('CL-026 should scroll and click the button', async ({ page, server }) => {
   await page.goto(server.PREFIX + '/input/scrollable.html');
   await page.click('#button-5');

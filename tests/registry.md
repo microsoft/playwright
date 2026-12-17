@@ -1377,6 +1377,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CL-121` | `page/page-click-timeout-4.spec.ts` | should click for the second time after first timeout |
 | `CL-122` | `page/page-click-timeout-4.spec.ts` | should fail to click the button behind a large header after scrolling around |
 | `CL-123` | `page/page-click.spec.ts` | should click an inline element when its first child is visually hidden |
+| `CL-124` | `page/page-click.spec.ts` | should click a checkbox covered by its associated label |
 
 ### CM — Console messages
 

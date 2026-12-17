@@ -1031,7 +1031,7 @@ export class InjectedScript {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  expectHitTarget(hitPoint: { x: number, y: number }, targetElement: Element) {
+  expectHitTarget(hitPoint: { x: number, y: number }, targetElement: Element, allowLabels = false) {
     const roots: (Document | ShadowRoot)[] = [];
 
     // Get all component roots leading to the target element.
@@ -1097,6 +1097,16 @@ export class InjectedScript {
     if (hitElement === targetElement)
       return 'done';
 
+    if (allowLabels && targetElement.matches('input[type=checkbox], input[type=radio]')) {
+      for (const hitParent of hitParents) {
+        if (hitParent.nodeName === 'LABEL' && (hitParent as HTMLLabelElement).control === targetElement)
+          return 'done';
+        // Interactive descendants of a label do not activate its control.
+        if (hitParent.matches('a[href], audio[controls], button, details, embed, iframe, img[usemap], input, label, select, textarea, video[controls]'))
+          break;
+      }
+    }
+
     const hitTargetDescription = this.previewNode(hitParents[0] || this.document.documentElement);
     // Root is the topmost element in the hitTarget's chain that is not in the
     // element's chain. For example, it might be a dialog element that overlays
@@ -1152,10 +1162,11 @@ export class InjectedScript {
     if (!element || !element.isConnected)
       return 'error:notconnected';
 
+    const allowLabels = action === 'mouse' || action === 'tap';
     if (hitPoint) {
       // First do a preliminary check, to reduce the possibility of some iframe
       // intercepting the action.
-      const preliminaryResult = this.expectHitTarget(hitPoint, element);
+      const preliminaryResult = this.expectHitTarget(hitPoint, element, allowLabels);
       if (preliminaryResult !== 'done')
         return preliminaryResult.hitTargetDescription;
     }
@@ -1191,7 +1202,7 @@ export class InjectedScript {
       // Check that we hit the right element at the first event, and assume all
       // subsequent events will be fine.
       if (result === undefined && point)
-        result = this.expectHitTarget({ x: point.clientX, y: point.clientY }, element);
+        result = this.expectHitTarget({ x: point.clientX, y: point.clientY }, element, allowLabels);
 
       if (blockAllEvents || (result !== 'done' && result !== undefined)) {
         event.preventDefault();
