@@ -17,7 +17,7 @@
 type HeadersArray = { name: string, value: string }[];
 type HeadersObject = { [key: string]: string };
 
-export function headersObjectToArray(headers: HeadersObject, separator?: string, setCookieSeparator?: string): HeadersArray {
+export function headersObjectToArray(headers: HeadersObject, separator?: string, setCookieSeparator?: string | RegExp): HeadersArray {
   if (!setCookieSeparator)
     setCookieSeparator = separator;
   const result: HeadersArray = [];

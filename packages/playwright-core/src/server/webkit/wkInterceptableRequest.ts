@@ -42,7 +42,7 @@ const errorReasons: { [reason: string]: Protocol.Network.ResourceErrorType } = {
   'failed': 'General',
 };
 
-export const wkSetCookieSeparator = process.platform === 'darwin' ? ',' : 'playwright-set-cookie-separator';
+export const wkSetCookieSeparator = process.platform === 'darwin' ? /,(?=\s*[^;,=\s]+=)/ : 'playwright-set-cookie-separator';
 
 export class WKInterceptableRequest {
   private _session: WKSession;

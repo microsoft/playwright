@@ -317,8 +317,7 @@ it('HA-116 should read two-digit Expires year in set-cookies', {
   expect(log.entries[0].response.cookies).toEqual([{ name: 'name', value: 'value', expires: '2060-10-21T07:28:00.000Z' }]);
 });
 
-it('HA-018 should include set-cookies with comma', async ({ contextFactory, server, browserName }, testInfo) => {
-  it.fixme(browserName === 'webkit', 'We get "name1=val, ue1, name2=val, ue2" as a header value');
+it('HA-018 should include set-cookies with comma', async ({ contextFactory, server }, testInfo) => {
   const { page, getLog } = await pageWithHar(contextFactory, testInfo);
   server.setRoute('/empty.html', (req, res) => {
     res.setHeader('Set-Cookie', [
