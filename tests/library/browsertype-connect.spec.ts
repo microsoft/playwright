@@ -17,7 +17,8 @@
 
 import fs from 'fs';
 import type http from 'http';
-import type net from 'net';
+import net from 'net';
+import os from 'os';
 import * as path from 'path';
 import { remote, utils, getUserAgent, getPlaywrightVersion } from '../../packages/playwright-core/lib/coreBundle';
 import WebSocket from 'ws';
@@ -1222,4 +1223,31 @@ test('BT-096 should not retain closed browsers in launch mode', { annotation: { 
   } finally {
     await server.close();
   }
+});
+
+test('BT-111 should only listen for exposed network connections on loopback', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44848' } }, async ({ childProcess, connect, server }) => {
+  const address = Object.values(os.networkInterfaces()).flat().find(address => address?.family === 'IPv4' && !address.internal)?.address;
+  test.skip(!address, 'Requires a non-loopback IPv4 address');
+
+  const process = childProcess({
+    command: ['node', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'run-server'],
+    env: { DEBUG: 'pw:server' },
+  });
+  await process.waitForOutput('Listening on ');
+  const wsEndpoint = process.output.match(/Listening on (.*)/)![1].trim();
+  const browser = await connect(wsEndpoint, { exposeNetwork: '<loopback>' });
+  const page = await browser.newPage();
+  await page.goto(server.EMPTY_PAGE);
+
+  await process.waitForOutput('started socks proxy on port ');
+  const port = Number(process.output.match(/started socks proxy on port (\d+)/)![1]);
+  const error = await new Promise<NodeJS.ErrnoException | undefined>(resolve => {
+    const socket = net.connect(port, address);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(undefined);
+    });
+    socket.once('error', resolve);
+  });
+  expect(error).toMatchObject({ code: 'ECONNREFUSED' });
 });
