@@ -281,6 +281,24 @@ it('NE-044 should report multiple set-cookie headers', async ({ page, server, is
   expect(await response.headerValues('set-cookie')).toEqual(['a=b', 'c=d']);
 });
 
+it('NE-150 should not split set-cookie headers at a comma inside the value', async ({ page, server, isElectron, browserMajorVersion }) => {
+  it.skip(isElectron && browserMajorVersion < 99, 'This needs Chromium >= 99');
+
+  const cookies = [
+    'a=b; Expires=Wed, 21 Oct 2037 07:28:00 GMT; Path=/',
+    'c=d, e',
+    'f=g; Expires=Wed, 21 Oct 2037 07:28:00 GMT',
+  ];
+  server.setRoute('/headers', (req, res) => {
+    res.writeHead(200, { 'Set-Cookie': cookies });
+    res.end();
+  });
+
+  const response = await page.goto(server.PREFIX + '/headers');
+  expect(await response.headerValues('set-cookie')).toEqual(cookies);
+  expect(await response.headerValue('set-cookie')).toBe(cookies.join('\n'));
+});
+
 it('NE-045 should behave the same way for headers and allHeaders', async ({ page, server, browserName, platform }) => {
   it.skip(browserName === 'webkit' && platform === 'win32', 'libcurl does not support non-set-cookie multivalue headers');
   server.setRoute('/headers', (req, res) => {

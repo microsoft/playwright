@@ -4080,6 +4080,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NE-147` | `page/page-event-network.spec.ts` | should close WebSocket when the page navigates |
 | `NE-148` | `library/unit/helper.spec.ts` | should truncate large resource timings without integer overflow |
 | `NE-149` | `page/page-network-response.spec.ts` | should finish when the page aborts a streaming response |
+| `NE-150` | `page/page-network-response.spec.ts` | should not split set-cookie headers at a comma inside the value |
 
 ### OO — OOPIF
 
