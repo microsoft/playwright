@@ -67,20 +67,25 @@ test('install adds .playwright-cli/ to .gitignore', async ({ cli }, testInfo) =>
   expect(await fs.promises.readFile(testInfo.outputPath('.gitignore'), 'utf8')).toBe(expectedContent);
 });
 
-test('install workspace w/skills', async ({ cli }, testInfo) => {
+test('install workspace w/skills', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/568' } }, async ({ cli }, testInfo) => {
   const { output } = await cli('install', '--skills');
-  expect(output).toContain(`Skill installed to \`.claude${path.sep}skills${path.sep}playwright-cli\`.`);
+  expect(output).toContain(`Skill installed to \`.agents${path.sep}skills${path.sep}playwright-cli\`.`);
+  expect(fs.existsSync(testInfo.outputPath('.claude', 'skills', 'playwright-cli'))).toBe(false);
 
-  const skillFile = testInfo.outputPath('.claude', 'skills', 'playwright-cli', 'SKILL.md');
+  const skillFile = testInfo.outputPath('.agents', 'skills', 'playwright-cli', 'SKILL.md');
   expect(fs.existsSync(skillFile)).toBe(true);
   const skillContents = fs.readFileSync(skillFile, 'utf-8');
   expect(skillContents.match(/^allowed-tools: .*/gm)).toEqual([
     'allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)',
   ]);
 
-  const referencesDir = testInfo.outputPath('.claude', 'skills', 'playwright-cli', 'references');
+  const referencesDir = testInfo.outputPath('.agents', 'skills', 'playwright-cli', 'references');
   const references = await fs.promises.readdir(referencesDir);
   expect(references.length).toBeGreaterThan(0);
+
+  const claude = await cli('install', '--skills=claude');
+  expect(claude.output).toContain(`Skill installed to \`.claude${path.sep}skills${path.sep}playwright-cli\`.`);
+  expect(fs.readFileSync(testInfo.outputPath('.claude', 'skills', 'playwright-cli', 'SKILL.md'), 'utf-8')).toBe(skillContents);
 });
 
 test('install workspace w/--skills=agents', async ({ cli }, testInfo) => {
@@ -98,8 +103,9 @@ test('install w/--skills -g installs into the home directory', async ({ cli }, t
   expect(output).toContain('Skill installed to');
   expect(output).not.toContain('Workspace initialized');
 
-  const skillFile = path.join(fakeHome, '.claude', 'skills', 'playwright-cli', 'SKILL.md');
+  const skillFile = path.join(fakeHome, '.agents', 'skills', 'playwright-cli', 'SKILL.md');
   expect(fs.existsSync(skillFile)).toBe(true);
+  expect(fs.existsSync(path.join(fakeHome, '.claude', 'skills', 'playwright-cli'))).toBe(false);
 });
 
 test('install w/--skills=agents --global installs into the home directory', async ({ cli }, testInfo) => {

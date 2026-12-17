@@ -99,7 +99,7 @@ export async function initWorkspace(initSkills: string | undefined, initSkillsGl
 
   const skills = initSkillsGlobal ?? initSkills;
   if (skills) {
-    const target = skills === 'agents' ? 'agents' : 'claude';
+    const target = skills === 'claude' ? 'claude' : 'agents';
     try {
       await installSkills(['playwright-cli'], target, { global: globalSkills });
     } catch (error) {

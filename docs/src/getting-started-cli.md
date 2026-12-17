@@ -40,8 +40,8 @@ npx playwright cli --help
 Coding agents like Claude Code and GitHub Copilot can use locally installed skills for richer context about available commands:
 
 ```bash
-playwright-cli install --skills            # install into .claude/skills
-playwright-cli install --skills=agents     # install into .agents/skills, for other agents
+playwright-cli install --skills            # install into .agents/skills
+playwright-cli install --skills=claude     # install into .claude/skills, for Claude Code
 playwright-cli install --skills --global   # install into your home directory, for all projects
 ```
 
