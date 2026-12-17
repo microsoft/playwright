@@ -218,9 +218,17 @@ test('sse transport browser lifecycle (persistent)', async ({ serverEndpoint, se
     name: 'browser_navigate',
     arguments: { url: server.HELLO_WORLD },
   });
-  await client1.callTool({
+  // Chrome saves localStorage a few seconds after the write, and can lose it when the browser closes earlier.
+  // IndexedDB reports success only after the data is saved.
+  expect(await client1.callTool({
     name: 'browser_evaluate',
-    arguments: { function: '() => { localStorage.a = 42; }' },
+    arguments: { function: `() => new Promise((resolve, reject) => {
+      const request = indexedDB.open('db', 42);
+      request.onsuccess = () => resolve('saved');
+      request.onerror = () => reject(request.error);
+    })` },
+  })).toHaveResponse({
+    result: '"saved"',
   });
   await client1.close();
   // The server closes the browser after the session is gone. Wait for the browser process to exit,
@@ -236,9 +244,9 @@ test('sse transport browser lifecycle (persistent)', async ({ serverEndpoint, se
   });
   expect(await client2.callTool({
     name: 'browser_evaluate',
-    arguments: { function: '() => localStorage.a' },
+    arguments: { function: `async () => (await indexedDB.databases()).find(db => db.name === 'db')?.version` },
   })).toHaveResponse({
-    result: '"42"',
+    result: '42',
   });
   await client2.close();
 
