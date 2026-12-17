@@ -65,13 +65,19 @@ export function enclosingShadowRootOrDocument(element: Element): Document | Shad
     return node as Document | ShadowRoot;
 }
 
+const kLabelableTagNames = ['BUTTON', 'INPUT', 'METER', 'OUTPUT', 'PROGRESS', 'SELECT', 'TEXTAREA'];
+
 export function getAssociatedLabels(element: Element): HTMLLabelElement[] {
   // https://html.spec.whatwg.org/multipage/forms.html#category-label
-  const isNonHiddenInput = element.nodeName === 'INPUT' && (element as HTMLInputElement).type !== 'hidden';
-  if (['BUTTON', 'METER', 'OUTPUT', 'PROGRESS', 'SELECT', 'TEXTAREA'].includes(element.nodeName) || isNonHiddenInput)
-    return [...(element as HTMLInputElement).labels || []];
-  if (!element.localName.includes('-'))
+  const tagName = elementSafeTagName(element);
+  if (kLabelableTagNames.includes(tagName)) {
+    if (tagName === 'INPUT' && (element as HTMLInputElement).type === 'hidden')
+      return [];
+    if (!cacheLabelsByControl)
+      return [...(element as HTMLInputElement).labels || []];
+  } else if (!tagName.includes('-')) {
     return [];
+  }
 
   // Custom elements expose labels only through ElementInternals. Read the association from the labels instead.
   const root = element.getRootNode() as Document | DocumentFragment | Element;

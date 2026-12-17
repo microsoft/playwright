@@ -767,7 +767,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
   // However, browsers and and wpt test name_heading-combobox-focusable-alternative-manual.html follow this behavior,
   // and there is an issue filed for this: https://github.com/w3c/accname/issues/64
   if (!!options.embeddedInLabel || !!options.embeddedInLabelledBy || options.embeddedInTargetElement === 'descendant') {
-    const isOwnLabel = [...(element as (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement)).labels || []].includes(element as any);
+    const isOwnLabel = getAssociatedLabels(element).includes(element as any);
     const isOwnLabelledBy = (labelledBy || []).includes(element);
     if (!isOwnLabel && !isOwnLabelledBy) {
       // Searchbox is a subclass of textbox, so it is handled the same way.
@@ -854,7 +854,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
     // No browsers respect the title attribute, although w3c accname tests disagree. We follow browsers.
     if (tagName === 'INPUT' && (element as HTMLInputElement).type === 'file') {
       options.visitedElements.add(element);
-      const labels = (element as HTMLInputElement).labels || [];
+      const labels = getAssociatedLabels(element);
       if (labels.length && !options.embeddedInLabelledBy)
         return getAccessibleNameFromAssociatedLabels(labels, options);
       return compositeString('Choose File', element, options.collectElements);
@@ -866,7 +866,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
     // Spec says to ignore this when aria-labelledby is defined, but all browsers take it into account.
     if (tagName === 'INPUT' && (element as HTMLInputElement).type === 'image') {
       options.visitedElements.add(element);
-      const labels = (element as HTMLInputElement).labels || [];
+      const labels = getAssociatedLabels(element);
       if (labels.length && !options.embeddedInLabelledBy)
         return getAccessibleNameFromAssociatedLabels(labels, options);
       const alt = element.getAttribute('alt') || '';
@@ -883,7 +883,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
     // https://w3c.github.io/html-aam/#button-element-accessible-name-computation
     if (!labelledBy && tagName === 'BUTTON') {
       options.visitedElements.add(element);
-      const labels = (element as HTMLButtonElement).labels || [];
+      const labels = getAssociatedLabels(element);
       if (labels.length)
         return getAccessibleNameFromAssociatedLabels(labels, options);
       // From here, fallthrough to step 2f.
@@ -892,7 +892,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
     // https://w3c.github.io/html-aam/#output-element-accessible-name-computation
     if (!labelledBy && tagName === 'OUTPUT') {
       options.visitedElements.add(element);
-      const labels = (element as HTMLOutputElement).labels || [];
+      const labels = getAssociatedLabels(element);
       if (labels.length)
         return getAccessibleNameFromAssociatedLabels(labels, options);
       return compositeString(element.getAttribute('title') || '', element, options.collectElements);
@@ -905,7 +905,7 @@ function getTextAlternativeInternal(element: Element, options: AccessibleNameOpt
     // Note: WebKit does not follow the spec and uses placeholder when aria-labelledby is present.
     if (!labelledBy && (tagName === 'TEXTAREA' || tagName === 'SELECT' || tagName === 'INPUT' || tagName === 'METER' || tagName === 'PROGRESS')) {
       options.visitedElements.add(element);
-      const labels = (element as (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLMeterElement | HTMLProgressElement)).labels || [];
+      const labels = getAssociatedLabels(element);
       if (labels.length)
         return getAccessibleNameFromAssociatedLabels(labels, options);
 

@@ -47,13 +47,12 @@ export type AriaNode = AriaProps & {
   name: string;
   ref?: string;
   children: (AriaNode | string)[];
-  box: AriaBox;
-  receivesPointerEvents: boolean;
+  box?: AriaBox;
   props: Record<string, string>;
 };
 
 export function hasPointerCursor(ariaNode: AriaNode): boolean {
-  return ariaNode.box.cursor === 'pointer';
+  return ariaNode.box?.cursor === 'pointer';
 }
 
 export type AriaNodeJSON = {
