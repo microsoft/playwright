@@ -58,7 +58,21 @@ test.describe('crash recovery', () => {
     });
   });
 
-  test('lists only one tab', async ({ client }) => {
+  test('keeps the replacement tab in its isolated context', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1907' },
+  }, async ({ client, server }) => {
+    await client.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: `() => { document.cookie = 'user=default'; localStorage.setItem('user', 'default'); }` },
+    });
+    await client.callTool({
+      name: 'browser_tabs',
+      arguments: { action: 'new', url: server.HELLO_WORLD, isolatedContext: 'alice' },
+    });
+    await client.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: `() => { document.cookie = 'user=alice'; localStorage.setItem('user', 'alice'); }` },
+    });
     await client.callTool({
       name: 'browser_run_code_unsafe',
       arguments: {
@@ -75,7 +89,18 @@ test.describe('crash recovery', () => {
       name: 'browser_tabs',
       arguments: { action: 'list' },
     })).toHaveResponse({
-      result: `- 0: (current) [](about:blank)`,
+      result: `- 0: [Title](${server.HELLO_WORLD})\n- 1: (current) [](about:blank) [isolatedContext: alice]`,
+    });
+
+    await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    });
+    expect(await client.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: `() => ({ cookie: document.cookie, storage: localStorage.getItem('user') })` },
+    })).toHaveResponse({
+      result: JSON.stringify({ cookie: 'user=alice', storage: 'alice' }, null, 2),
     });
   });
 
