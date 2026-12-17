@@ -14,9 +14,9 @@
 //   --allow-major      also roll root-pinned packages across a major version
 //   --report=FILE      also write the markdown report to FILE
 //   --severity=LEVEL   lowest severity to act on: low, moderate, high, critical (default moderate)
-//   --urgent-severity=LEVEL  advisories of this severity or above do not wait for --max-age-days:
+//   --urgent-severity=LEVEL  runtime advisories of this severity or above do not wait for --max-age-days:
 //                      when no version that is old enough fixes them, the oldest fixed version is picked
-//   --all              also act on packages that are not in a runtime bundle; needs no build
+//   --all              also act on packages that are not in a runtime bundle
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -261,12 +261,9 @@ function pinDownNewcomers(baseJson, planned) {
 
 async function main() {
   const audit = JSON.parse(npm(['audit', '--json']));
-  let isRuntime = () => true;
-  if (!all) {
-    const inlined = bundleInlinedPaths();
-    const workspaceDeps = workspaceRuntimeDeps();
-    isRuntime = nodePath => inlined.some(l => l.startsWith(nodePath + '/')) || (nodePath.split('node_modules/').length === 2 && workspaceDeps.has(nameOf(nodePath)));
-  }
+  const inlined = bundleInlinedPaths();
+  const workspaceDeps = workspaceRuntimeDeps();
+  const isRuntime = nodePath => inlined.some(l => l.startsWith(nodePath + '/')) || (nodePath.split('node_modules/').length === 2 && workspaceDeps.has(nameOf(nodePath)));
 
   const lockJson = lock();
   const cons = constraints(lockJson);
@@ -281,13 +278,13 @@ async function main() {
       continue;
     }
     for (const nodePath of vuln.nodes) {
-      if (!isRuntime(nodePath)) {
+      if (!all && !isRuntime(nodePath)) {
         skipped.push(`${nodePath} (not in a runtime bundle)`);
         continue;
       }
       const current = lockJson.packages[nodePath].version;
-      const urgentRanges = advisories.filter(a => severities.indexOf(a.severity) >= urgentSeverity).map(a => a.range);
-      const choice = chooseVersion({ name, current, nodePath, badRanges: advisories.map(a => a.range), urgentRanges, cons: cons.get(nodePath) ?? [], isRuntime });
+      const urgentRanges = isRuntime(nodePath) ? advisories.filter(a => severities.indexOf(a.severity) >= urgentSeverity).map(a => a.range) : [];
+      const choice = chooseVersion({ name, current, nodePath, badRanges: advisories.map(a => a.range), urgentRanges, cons: cons.get(nodePath) ?? [], isRuntime: all ? () => true : isRuntime });
       plan.push({ name, nodePath, current, severity: vuln.severity, advisories: advisories.map(a => a.url.replace('https://github.com/advisories/', '')), ...choice });
     }
   }
