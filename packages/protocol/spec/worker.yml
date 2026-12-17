@@ -45,6 +45,7 @@ Worker:
           type: enum
           literals:
           - console
+          - webSocket
         enabled: boolean
 
   events:
@@ -54,3 +55,7 @@ Worker:
         $mixin: ConsoleMessage
 
     close:
+
+    webSocket:
+      parameters:
+        webSocket: WebSocket

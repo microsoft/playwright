@@ -32,7 +32,7 @@ import { APIResponse } from './fetch';
 import { Events } from './events';
 import { isTargetClosedError } from './errors';
 import { ChannelOwner, apiCall, internal } from './channelOwner';
-import { kNoTimeout } from './timeoutSettings';
+import { TimeoutSettings, kNoTimeout } from './timeoutSettings';
 
 import type { BrowserContext } from './browserContext';
 import type { EventEmitter } from './eventEmitter';
@@ -785,7 +785,8 @@ export class Response extends ChannelOwner<channels.ResponseChannel> implements 
 }
 
 export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implements api.WebSocket {
-  private _page: Page;
+  private _page: Page | undefined;
+  private _worker: Worker | undefined;
   private _isClosed: boolean;
 
   static from(webSocket: channels.WebSocketChannel): WebSocket {
@@ -795,7 +796,8 @@ export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implement
   constructor(parent: ChannelOwner, type: string, guid: string, initializer: channels.WebSocketInitializer) {
     super(parent, type, guid, initializer);
     this._isClosed = false;
-    this._page = parent as Page;
+    this._worker = parent instanceof Worker ? parent : undefined;
+    this._page = this._worker ? this._worker._page : parent as Page;
     this._channel.on('frameSent', event => {
       if (event.opcode === 1)
         this.emit(Events.WebSocket.FrameSent, { payload: event.data });
@@ -825,7 +827,8 @@ export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implement
 
   @apiCall()
   async waitForEvent(event: string, optionsOrPredicate: WaitForEventOptions = {}): Promise<any> {
-    const timeoutOptions = this._page._timeoutSettings.timeout(typeof optionsOrPredicate === 'function' ? {} : optionsOrPredicate);
+    const timeoutSettings = this._page?._timeoutSettings ?? this._worker?._context?._timeoutSettings ?? new TimeoutSettings();
+    const timeoutOptions = timeoutSettings.timeout(typeof optionsOrPredicate === 'function' ? {} : optionsOrPredicate);
     const predicate = typeof optionsOrPredicate === 'function' ? optionsOrPredicate : optionsOrPredicate.predicate;
     const waiter = Waiter.createForEvent(this, event);
     waiter.rejectOnTimeout(timeoutOptions, `Timeout ${timeoutOptions.timeout}ms exceeded while waiting for event "${event}"`);
@@ -833,7 +836,10 @@ export class WebSocket extends ChannelOwner<channels.WebSocketChannel> implement
       waiter.rejectOnEvent(this, Events.WebSocket.Error, new Error('Socket error'));
     if (event !== Events.WebSocket.Close)
       waiter.rejectOnEvent(this, Events.WebSocket.Close, new Error('Socket closed'));
-    waiter.rejectOnEvent(this._page, Events.Page.Close, () => this._page._closeErrorWithReason());
+    if (this._page)
+      waiter.rejectOnEvent(this._page, Events.Page.Close, () => this._page!._closeErrorWithReason());
+    if (this._worker)
+      waiter.rejectOnEvent(this._worker, Events.Worker.Close, () => this._worker!._closeErrorWithReason());
     const result = await waiter.waitForEvent(this, event, predicate as any);
     waiter.dispose();
     return result;

@@ -777,6 +777,78 @@ export class Response extends SdkObject {
   }
 }
 
+export class WebSocketManager {
+  private _webSockets = new Map<string, WebSocket>();
+  private _parent: SdkObject;
+  private _onWebSocket: (webSocket: WebSocket) => void;
+
+  constructor(parent: SdkObject, onWebSocket: (webSocket: WebSocket) => void) {
+    this._parent = parent;
+    this._onWebSocket = onWebSocket;
+  }
+
+  clear(worker?: pages.Worker) {
+    for (const [requestId, ws] of this._webSockets) {
+      if (worker && ws.attribution.worker !== worker)
+        continue;
+      ws.closed();
+      this._webSockets.delete(requestId);
+    }
+  }
+
+  onWebSocketCreated(requestId: string, url: string, worker?: pages.Worker) {
+    this._webSockets.set(requestId, new WebSocket(worker ?? this._parent, url));
+  }
+
+  onWebSocketRequest(requestId: string, requestData: { headers: types.HeadersArray, wallTimeMs?: number }) {
+    const ws = this._webSockets.get(requestId);
+    if (!ws)
+      return;
+    ws.setWallTimeMs(requestData.wallTimeMs);
+    this._notify(ws);
+    ws.requestSent(requestData.headers);
+  }
+
+  onWebSocketResponse(requestId: string, responseData: { status: number, statusText: string, headers: types.HeadersArray }) {
+    const ws = this._webSockets.get(requestId);
+    if (!ws)
+      return;
+    ws.responseReceived(responseData.status, responseData.statusText, responseData.headers);
+    if (responseData.status >= 400)
+      ws.error(`${responseData.statusText}: ${responseData.status}`);
+  }
+
+  onWebSocketFrameSent(requestId: string, opcode: number, data: string, wallTimeMs: number) {
+    this._webSockets.get(requestId)?.frameSent(opcode, data, wallTimeMs);
+  }
+
+  webSocketFrameReceived(requestId: string, opcode: number, data: string, wallTimeMs: number) {
+    this._webSockets.get(requestId)?.frameReceived(opcode, data, wallTimeMs);
+  }
+
+  webSocketClosed(requestId: string) {
+    const ws = this._webSockets.get(requestId);
+    if (ws) {
+      this._notify(ws);
+      ws.closed();
+    }
+    this._webSockets.delete(requestId);
+  }
+
+  webSocketError(requestId: string, errorMessage: string) {
+    const ws = this._webSockets.get(requestId);
+    if (ws) {
+      this._notify(ws);
+      ws.error(errorMessage);
+    }
+  }
+
+  private _notify(ws: WebSocket) {
+    if (ws.markAsNotified())
+      this._onWebSocket(ws);
+  }
+}
+
 export class WebSocket extends SdkObject {
   private _url: string;
   private _notified = false;

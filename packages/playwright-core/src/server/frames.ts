@@ -36,7 +36,7 @@ import { helper } from './helper';
 import { SdkObject } from './instrumentation';
 import * as js from './javascript';
 import * as network from './network';
-import { Page, ariaSnapshotJSONForFrame } from './page';
+import { Page, Worker, ariaSnapshotJSONForFrame } from './page';
 import { isAbortError, nullProgress, ProgressController, raceUncancellableOperationWithCleanup } from './progress';
 import * as types from './types';
 import { isSessionClosedError } from './protocolError';
@@ -123,12 +123,17 @@ export class FrameManager {
   private _mainFrame: Frame;
   readonly _consoleMessageTags = new Map<string, ConsoleTagHandler>();
   readonly _signalBarriers = new Set<SignalBarrier>();
-  private _webSockets = new Map<string, network.WebSocket>();
+  readonly webSockets: network.WebSocketManager;
   private _nextFrameSeq = 0;
 
   constructor(page: Page) {
     this._page = page;
     this._mainFrame = undefined as any as Frame;
+    this.webSockets = new network.WebSocketManager(page, webSocket => {
+      webSocket.attribution.worker?.emit(Worker.Events.WebSocket, webSocket);
+      page.emit(Page.Events.WebSocket, webSocket);
+      page.browserContext.emit(BrowserContext.Events.WebSocket, webSocket, page);
+    });
   }
 
   _allocateFrameSeq() {
@@ -424,74 +429,7 @@ export class FrameManager {
     // TODO: attribute sockets to frames.
     if (frame.parentFrame())
       return;
-    for (const ws of this._webSockets.values())
-      ws.closed();
-    this._webSockets.clear();
-  }
-
-  onWebSocketCreated(requestId: string, url: string) {
-    const ws = new network.WebSocket(this._page, url);
-    this._webSockets.set(requestId, ws);
-  }
-
-  onWebSocketRequest(requestId: string, requestData: { headers: types.HeadersArray, wallTimeMs?: number }) {
-    const ws = this._webSockets.get(requestId);
-    if (!ws)
-      return;
-
-    ws.setWallTimeMs(requestData.wallTimeMs);
-
-    if (ws.markAsNotified()) {
-      this._page.emit(Page.Events.WebSocket, ws);
-      this._page.browserContext.emit(BrowserContext.Events.WebSocket, ws, this._page);
-    }
-
-    ws.requestSent(requestData.headers);
-  }
-
-  onWebSocketResponse(requestId: string, responseData: { status: number, statusText: string, headers: types.HeadersArray }) {
-    const ws = this._webSockets.get(requestId);
-    if (!ws)
-      return;
-
-    ws.responseReceived(responseData.status, responseData.statusText, responseData.headers);
-    if (responseData.status >= 400)
-      ws.error(`${responseData.statusText}: ${responseData.status}`);
-  }
-
-  onWebSocketFrameSent(requestId: string, opcode: number, data: string, wallTimeMs: number) {
-    const ws = this._webSockets.get(requestId);
-    if (ws)
-      ws.frameSent(opcode, data, wallTimeMs);
-  }
-
-  webSocketFrameReceived(requestId: string, opcode: number, data: string, wallTimeMs: number) {
-    const ws = this._webSockets.get(requestId);
-    if (ws)
-      ws.frameReceived(opcode, data, wallTimeMs);
-  }
-
-  webSocketClosed(requestId: string) {
-    const ws = this._webSockets.get(requestId);
-    if (ws) {
-      if (ws.markAsNotified()) {
-        this._page.emit(Page.Events.WebSocket, ws);
-        this._page.browserContext.emit(BrowserContext.Events.WebSocket, ws, this._page);
-      }
-      ws.closed();
-    }
-    this._webSockets.delete(requestId);
-  }
-
-  webSocketError(requestId: string, errorMessage: string): void {
-    const ws = this._webSockets.get(requestId);
-    if (ws) {
-      if (ws.markAsNotified()) {
-        this._page.emit(Page.Events.WebSocket, ws);
-        this._page.browserContext.emit(BrowserContext.Events.WebSocket, ws, this._page);
-      }
-      ws.error(errorMessage);
-    }
+    this.webSockets.clear();
   }
 
   private _fireInternalFrameNavigation(frame: Frame, event: NavigationEvent) {

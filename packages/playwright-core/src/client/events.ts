@@ -102,6 +102,7 @@ export const Events = {
   Worker: {
     Close: 'close',
     Console: 'console',
+    WebSocket: 'websocket',
   },
 
   ElectronApplication: {

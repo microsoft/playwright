@@ -64,6 +64,13 @@ Emitted when this dedicated [WebWorker](https://developer.mozilla.org/en-US/docs
 
 Emitted when JavaScript within the worker calls one of console API methods, e.g. `console.log` or `console.dir`.
 
+## event: Worker.webSocket
+* since: v1.67
+- argument: <[WebSocket]>
+
+Emitted when the worker creates a WebSocket connection. The [WebSocket] object can be used to inspect sent and received
+frames, errors, and closure.
+
 ## async method: Worker.evaluate
 * since: v1.8
 - returns: <[Serializable]>
@@ -206,3 +213,34 @@ Either a predicate that receives an event or an options object. Optional.
 ### option: Worker.waitForEvent.timeout = %%-wait-for-event-timeout-%%
 * since: v1.57
 ### option: Worker.waitForEvent.signal = %%-wait-for-event-signal-%%
+
+## async method: Worker.waitForWebSocket
+* since: v1.67
+* langs: java, python, csharp
+  - alias-python: expect_websocket
+  - alias-csharp: RunAndWaitForWebSocket
+- returns: <[WebSocket]>
+
+Performs action and waits for a new [WebSocket]. If a predicate is provided, waits for it to return a truthy value.
+Throws an error if the worker closes before the event is fired.
+
+## async method: Worker.waitForWebSocket
+* since: v1.67
+* langs: python
+- returns: <[EventContextManager]<[WebSocket]>>
+
+### param: Worker.waitForWebSocket.action = %%-csharp-wait-for-event-action-%%
+* since: v1.67
+
+### option: Worker.waitForWebSocket.predicate
+* since: v1.67
+- `predicate` <[function]\([WebSocket]\):[boolean]>
+
+Receives the [WebSocket] object and resolves to true when the waiting should resolve.
+
+### option: Worker.waitForWebSocket.timeout = %%-wait-for-event-timeout-%%
+* since: v1.67
+### option: Worker.waitForWebSocket.signal = %%-wait-for-event-signal-%%
+
+### param: Worker.waitForWebSocket.callback = %%-java-wait-for-event-callback-%%
+* since: v1.67

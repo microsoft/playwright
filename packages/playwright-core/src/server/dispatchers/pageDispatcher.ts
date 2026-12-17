@@ -124,7 +124,7 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     this.addObjectListener(Page.Events.FrameAttached, frame => this._onFrameAttached(frame));
     this.addObjectListener(Page.Events.FrameDetached, frame => this._onFrameDetached(frame));
     this.addObjectListener(Page.Events.LocatorHandlerTriggered, (uid: number) => this._dispatchEvent('locatorHandlerTriggered', { uid }));
-    this.addObjectListener(Page.Events.WebSocket, webSocket => this._dispatchEvent('webSocket', { webSocket: new WebSocketDispatcher(this, webSocket) }));
+    this.addObjectListener(Page.Events.WebSocket, webSocket => this._dispatchEvent('webSocket', { webSocket: WebSocketDispatcher.from(this, webSocket) }));
     this.addObjectListener(Page.Events.Worker, worker => this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) }));
     // Ensure client knows about all frames.
     const frames = page.frameManager.frames();
@@ -588,6 +588,11 @@ export class WorkerDispatcher extends Dispatcher<Worker, channels.WorkerChannel,
     this.addObjectListener(Worker.Events.Close, () => {
       this._dispatchEvent('close');
       this._dispose();
+    });
+    this.addObjectListener(Worker.Events.WebSocket, webSocket => {
+      if (!this._subscriptions.has('webSocket'))
+        return;
+      this._dispatchEvent('webSocket', { webSocket: WebSocketDispatcher.from(this, webSocket) });
     });
   }
 

@@ -3389,6 +3389,9 @@ scheme.WorkerConsoleEvent = tObject({
   timestamp: tFloat,
 });
 scheme.WorkerCloseEvent = tOptional(tObject({}));
+scheme.WorkerWebSocketEvent = tObject({
+  webSocket: tChannel(['WebSocket']),
+});
 scheme.WorkerEvaluateExpressionParams = tObject({
   expression: tString,
   arg: tType('SerializedArgument'),
@@ -3408,7 +3411,7 @@ scheme.WorkerEvaluateExpressionHandleResult = tObject({
   handle: tChannel(['ElementHandle', 'JSHandle']),
 });
 scheme.WorkerUpdateSubscriptionParams = tObject({
-  event: tEnum(['console']),
+  event: tEnum(['console', 'webSocket']),
   enabled: tBoolean,
 });
 scheme.WorkerUpdateSubscriptionResult = tOptional(tObject({}));

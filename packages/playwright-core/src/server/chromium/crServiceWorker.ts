@@ -29,6 +29,7 @@ import type { Protocol } from './protocol';
 
 export class CRServiceWorker extends Worker {
   readonly browserContext: CRBrowserContext;
+  readonly webSockets = new network.WebSocketManager(this, webSocket => this.emit(Worker.Events.WebSocket, webSocket));
   private readonly _networkManager?: CRNetworkManager;
   private _session: CRSession;
 
@@ -80,6 +81,7 @@ export class CRServiceWorker extends Worker {
   override didClose() {
     this._networkManager?.removeSession(this._session);
     this._session.dispose();
+    this.webSockets.clear();
     super.didClose();
   }
 

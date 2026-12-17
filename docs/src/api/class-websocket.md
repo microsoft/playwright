@@ -1,7 +1,9 @@
 # class: WebSocket
 * since: v1.8
 
-The [WebSocket] class represents WebSocket connections within a page. It provides the ability to inspect and manipulate the data being transmitted and received.
+The [WebSocket] class represents WebSocket connections within a page or worker. It provides the ability to inspect the data being transmitted and received.
+
+Use [`event: Page.webSocket`] or [`event: Worker.webSocket`] to observe new connections.
 
 If you want to intercept or modify WebSocket frames, consider using [WebSocketRoute].
 

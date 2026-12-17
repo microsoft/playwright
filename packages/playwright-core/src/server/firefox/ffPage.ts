@@ -126,7 +126,8 @@ export class FFPage implements PageDelegate {
   }
 
   _onWebSocketCreated(event: Protocol.Page.webSocketCreatedPayload) {
-    this._page.frameManager.onWebSocketCreated(webSocketId(event.frameId, event.wsid), event.requestURL);
+    const worker = event.workerId ? this._page.worker(event.workerId) : undefined;
+    this._page.frameManager.webSockets.onWebSocketCreated(webSocketId(event.frameId, event.wsid), event.requestURL, worker);
   }
 
   _onWebSocketRequestWillBeSent(requestId: string, url: string, headers: types.HeadersArray) {
@@ -152,10 +153,10 @@ export class FFPage implements PageDelegate {
       assert(url);
       url.protocol = url.protocol === 'https' ? 'wss' : 'ws';
 
-      this._page.frameManager.onWebSocketCreated(requestId, url.toString());
-      this._page.frameManager.onWebSocketRequest(requestId, request);
-      this._page.frameManager.onWebSocketResponse(requestId, response);
-      this._page.frameManager.webSocketClosed(requestId);
+      this._page.frameManager.webSockets.onWebSocketCreated(requestId, url.toString());
+      this._page.frameManager.webSockets.onWebSocketRequest(requestId, request);
+      this._page.frameManager.webSockets.onWebSocketResponse(requestId, response);
+      this._page.frameManager.webSockets.webSocketClosed(requestId);
       return;
     }
   }
@@ -170,22 +171,22 @@ export class FFPage implements PageDelegate {
     this._webSocketRequests.delete(event.requestId);
     this._webSocketResponses.delete(event.requestId);
 
-    this._page.frameManager.onWebSocketRequest(webSocketId(event.frameId, event.wsid), request);
-    this._page.frameManager.onWebSocketResponse(webSocketId(event.frameId, event.wsid), response);
+    this._page.frameManager.webSockets.onWebSocketRequest(webSocketId(event.frameId, event.wsid), request);
+    this._page.frameManager.webSockets.onWebSocketResponse(webSocketId(event.frameId, event.wsid), response);
   }
 
   _onWebSocketClosed(event: Protocol.Page.webSocketClosedPayload) {
     if (event.error)
-      this._page.frameManager.webSocketError(webSocketId(event.frameId, event.wsid), event.error);
-    this._page.frameManager.webSocketClosed(webSocketId(event.frameId, event.wsid));
+      this._page.frameManager.webSockets.webSocketError(webSocketId(event.frameId, event.wsid), event.error);
+    this._page.frameManager.webSockets.webSocketClosed(webSocketId(event.frameId, event.wsid));
   }
 
   _onWebSocketFrameReceived(event: Protocol.Page.webSocketFrameReceivedPayload) {
-    this._page.frameManager.webSocketFrameReceived(webSocketId(event.frameId, event.wsid), event.opcode, event.data, event.timestamp * 1000);
+    this._page.frameManager.webSockets.webSocketFrameReceived(webSocketId(event.frameId, event.wsid), event.opcode, event.data, event.timestamp * 1000);
   }
 
   _onWebSocketFrameSent(event: Protocol.Page.webSocketFrameSentPayload) {
-    this._page.frameManager.onWebSocketFrameSent(webSocketId(event.frameId, event.wsid), event.opcode, event.data, event.timestamp * 1000);
+    this._page.frameManager.webSockets.onWebSocketFrameSent(webSocketId(event.frameId, event.wsid), event.opcode, event.data, event.timestamp * 1000);
   }
 
   _onExecutionContextCreated(payload: Protocol.Runtime.executionContextCreatedPayload) {

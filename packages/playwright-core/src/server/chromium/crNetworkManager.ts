@@ -28,7 +28,7 @@ import type { Protocol } from './protocol';
 import type { RegisteredListener } from '@utils/eventsHelper';
 import type * as contexts from '../browserContext';
 import type * as frames from '../frames';
-import type { Page } from '../page';
+import type { Page, Worker } from '../page';
 import type * as types from '../types';
 import type { HttpCredentials } from '@protocol/structs';
 import type { CRServiceWorker } from './crServiceWorker';
@@ -63,8 +63,9 @@ export class CRNetworkManager {
     this._serviceWorker = serviceWorker;
   }
 
-  async addSession(session: CRSession, workerFrame?: frames.Frame, isMain?: boolean) {
+  async addSession(session: CRSession, workerFrame?: frames.Frame, isMain?: boolean, worker?: Worker) {
     const sessionInfo: SessionInfo = { session, isMain, workerFrame, eventListeners: [] };
+    const webSockets = this._serviceWorker?.webSockets ?? this._page!.frameManager.webSockets;
     sessionInfo.eventListeners = [
       eventsHelper.addEventListener(session, 'Fetch.requestPaused', this._onRequestPaused.bind(this, sessionInfo)),
       eventsHelper.addEventListener(session, 'Fetch.authRequired', this._onAuthRequired.bind(this, sessionInfo)),
@@ -75,22 +76,18 @@ export class CRNetworkManager {
       eventsHelper.addEventListener(session, 'Network.responseReceivedExtraInfo', this._onResponseReceivedExtraInfo.bind(this)),
       eventsHelper.addEventListener(session, 'Network.loadingFinished', this._onLoadingFinished.bind(this, sessionInfo)),
       eventsHelper.addEventListener(session, 'Network.loadingFailed', this._onLoadingFailed.bind(this, sessionInfo)),
+      eventsHelper.addEventListener(session, 'Network.webSocketCreated', e => webSockets.onWebSocketCreated(e.requestId, e.url, worker)),
+      eventsHelper.addEventListener(session, 'Network.webSocketWillSendHandshakeRequest', event => this._onWebSocketWillSendHandshakeRequest(webSockets, event)),
+      eventsHelper.addEventListener(session, 'Network.webSocketHandshakeResponseReceived', e => webSockets.onWebSocketResponse(e.requestId, {
+        status: e.response.status,
+        statusText: e.response.statusText,
+        headers: headersObjectToArray(e.response.headers, '\n'),
+      })),
+      eventsHelper.addEventListener(session, 'Network.webSocketFrameSent', e => e.response.payloadData && webSockets.onWebSocketFrameSent(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
+      eventsHelper.addEventListener(session, 'Network.webSocketFrameReceived', e => e.response.payloadData && webSockets.webSocketFrameReceived(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
+      eventsHelper.addEventListener(session, 'Network.webSocketClosed', event => this._onWebSocketClosed(webSockets, event)),
+      eventsHelper.addEventListener(session, 'Network.webSocketFrameError', e => webSockets.webSocketError(e.requestId, e.errorMessage)),
     ];
-    if (this._page) {
-      sessionInfo.eventListeners.push(...[
-        eventsHelper.addEventListener(session, 'Network.webSocketCreated', e => this._page!.frameManager.onWebSocketCreated(e.requestId, e.url)),
-        eventsHelper.addEventListener(session, 'Network.webSocketWillSendHandshakeRequest', event => this._onWebSocketWillSendHandshakeRequest(event)),
-        eventsHelper.addEventListener(session, 'Network.webSocketHandshakeResponseReceived', e => this._page!.frameManager.onWebSocketResponse(e.requestId, {
-          status: e.response.status,
-          statusText: e.response.statusText,
-          headers: headersObjectToArray(e.response.headers, '\n'),
-        })),
-        eventsHelper.addEventListener(session, 'Network.webSocketFrameSent', e => e.response.payloadData && this._page!.frameManager.onWebSocketFrameSent(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
-        eventsHelper.addEventListener(session, 'Network.webSocketFrameReceived', e => e.response.payloadData && this._page!.frameManager.webSocketFrameReceived(e.requestId, e.response.opcode, e.response.payloadData, this._timestampToWallTimeMsForWebSocket(e.requestId, e.timestamp))),
-        eventsHelper.addEventListener(session, 'Network.webSocketClosed', event => this._onWebSocketClosed(event)),
-        eventsHelper.addEventListener(session, 'Network.webSocketFrameError', e => this._page!.frameManager.webSocketError(e.requestId, e.errorMessage)),
-      ]);
-    }
     this._sessions.set(session, sessionInfo);
     await Promise.all([
       session.send('Network.enable'),
@@ -559,18 +556,18 @@ export class CRNetworkManager {
     (this._page?.frameManager || this._serviceWorker)!.requestFailed(request.request, !!event.canceled);
   }
 
-  _onWebSocketWillSendHandshakeRequest(event: Protocol.Network.webSocketWillSendHandshakeRequestPayload) {
+  private _onWebSocketWillSendHandshakeRequest(webSockets: network.WebSocketManager, event: Protocol.Network.webSocketWillSendHandshakeRequestPayload) {
     const wallTimeMs = event.wallTime * 1000;
     this._timestampBaselineForWebSocket.set(event.requestId, wallTimeMs - event.timestamp * 1000);
-    this._page!.frameManager.onWebSocketRequest(event.requestId, {
+    webSockets.onWebSocketRequest(event.requestId, {
       headers: headersObjectToArray(event.request.headers, '\n'),
       wallTimeMs,
     });
   }
 
-  _onWebSocketClosed(event: Protocol.Network.webSocketClosedPayload) {
+  private _onWebSocketClosed(webSockets: network.WebSocketManager, event: Protocol.Network.webSocketClosedPayload) {
     this._timestampBaselineForWebSocket.delete(event.requestId);
-    this._page!.frameManager.webSocketClosed(event.requestId);
+    webSockets.webSocketClosed(event.requestId);
   }
 
   _timestampToWallTimeMsForWebSocket(requestId: string, timestamp: number): number {

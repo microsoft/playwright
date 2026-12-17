@@ -174,10 +174,14 @@ export class RouteDispatcher extends Dispatcher<Route, channels.RouteChannel, Re
   }
 }
 
-export class WebSocketDispatcher extends Dispatcher<WebSocket, channels.WebSocketChannel, PageDispatcher> implements channels.WebSocketChannel {
+export class WebSocketDispatcher extends Dispatcher<WebSocket, channels.WebSocketChannel, PageDispatcher | WorkerDispatcher> implements channels.WebSocketChannel {
   _type_WebSocket = true;
 
-  constructor(scope: PageDispatcher, webSocket: WebSocket) {
+  static from(scope: PageDispatcher | WorkerDispatcher, webSocket: WebSocket): WebSocketDispatcher {
+    return scope.connection.existingDispatcher<WebSocketDispatcher>(webSocket) || new WebSocketDispatcher(scope, webSocket);
+  }
+
+  private constructor(scope: PageDispatcher | WorkerDispatcher, webSocket: WebSocket) {
     super(scope, webSocket, 'WebSocket', {
       url: webSocket.url(),
     });
