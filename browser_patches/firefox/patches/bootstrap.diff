@@ -1,5 +1,5 @@
 diff --git a/browser/app/winlauncher/LauncherProcessWin.cpp b/browser/app/winlauncher/LauncherProcessWin.cpp
-index 3734e1d3eba29d4e939bce3346a9e8e7590420ce..c46b5a7670b10e308a4e1096aa710cac90056d55 100644
+index 3734e1d3eba29d4e939bce3346a9e8e7590420ce..d657675cfe0be6dbd08e29fd5dec9f0d27fc1372 100644
 --- a/browser/app/winlauncher/LauncherProcessWin.cpp
 +++ b/browser/app/winlauncher/LauncherProcessWin.cpp
 @@ -20,6 +20,7 @@
@@ -10,11 +10,9 @@ index 3734e1d3eba29d4e939bce3346a9e8e7590420ce..c46b5a7670b10e308a4e1096aa710cac
  #include <windows.h>
  #include <processthreadsapi.h>
  #include <shlwapi.h>
-@@ -577,8 +578,18 @@ Maybe<int> LauncherMain(int& argc, wchar_t* argv[]) {
-   HANDLE stdHandles[] = {::GetStdHandle(STD_INPUT_HANDLE),
-                          ::GetStdHandle(STD_OUTPUT_HANDLE),
+@@ -579,6 +580,17 @@ Maybe<int> LauncherMain(int& argc, wchar_t* argv[]) {
                           ::GetStdHandle(STD_ERROR_HANDLE)};
--
+ 
    attrs.AddInheritableHandles(stdHandles);
 +  // Playwright pipe installation.
 +  bool hasJugglerPipe =
@@ -29,6 +27,20 @@ index 3734e1d3eba29d4e939bce3346a9e8e7590420ce..c46b5a7670b10e308a4e1096aa710cac
 +  }
  
    DWORD creationFlags = CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+ 
+@@ -615,6 +627,13 @@ Maybe<int> LauncherMain(int& argc, wchar_t* argv[]) {
+     siex.StartupInfo.lpTitle = currentStartupInfo.lpTitle;
+   }
+ 
++  if (hasJugglerPipe && inheritHandles) {
++    // Pass on the file descriptors that the C runtime of this process got from
++    // its parent, so that the pipe is at 3 and 4 in the browser process too.
++    siex.StartupInfo.cbReserved2 = currentStartupInfo.cbReserved2;
++    siex.StartupInfo.lpReserved2 = currentStartupInfo.lpReserved2;
++  }
++
+   PROCESS_INFORMATION pi = {};
+   BOOL createOk;
  
 diff --git a/browser/installer/allowed-dupes.mn b/browser/installer/allowed-dupes.mn
 index 0ac0567aa0fca6ccc2ff7e8d05e3365f510db547..615b39c8d540d1b67f483485d6ef9787442471c8 100644
@@ -1376,22 +1388,6 @@ index 30ca5460270a85687a4ebdd1188719b5c64ac47b..049725c879da947e0f48ec3d949e460d
  #ifdef ENABLE_WEBDRIVER
    nsCOMPtr<nsIMarionette> marionette = do_GetService(NS_MARIONETTE_CONTRACTID);
    if (marionette) {
-diff --git a/startupcache/StartupCache.cpp b/startupcache/StartupCache.cpp
-index 33c6f93f292f335bfed6a73dffc818e27dd3a4d4..68b2c8330d9b2aa4315e018e3e136f8f5324da60 100644
---- a/startupcache/StartupCache.cpp
-+++ b/startupcache/StartupCache.cpp
-@@ -673,7 +673,10 @@ void StartupCache::CountAllowedInvalidation() { mAllowedInvalidationsCount++; }
- void StartupCache::MaybeKickOffInitialWrite() {
-   if (gWantInitialWrite) {
-     gWantInitialWrite = false;
--    MaybeWriteOffMainThread(WriteType::InitialWrite);
-+    // As during shutdown, throttling a write holding mTableLock can starve
-+    // main-thread GetBuffer() calls while startup tasks are still loading.
-+    MaybeWriteOffMainThread(WriteType::InitialWrite,
-+                           /* aUseLowPriorityIO */ false);
-   }
- }
- 
 diff --git a/toolkit/components/browser/nsIWebBrowserChrome.idl b/toolkit/components/browser/nsIWebBrowserChrome.idl
 index 8c646556c5340fe397abb3350eab6b7b9080ae8f..b9e86f16027a93fd14241171eb8afe64c3592292 100644
 --- a/toolkit/components/browser/nsIWebBrowserChrome.idl
@@ -1464,41 +1460,6 @@ index 2a7187af1eebbb86542e415eb5cf093e728cd07a..7b3ffc40869f81b1772d3ff17070fb72
          "/toolkit/components/telemetry/tests/marionette",
      ]
  
-diff --git a/toolkit/xre/nsWindowsWMain.cpp b/toolkit/xre/nsWindowsWMain.cpp
-index b7c376eadc1460b0f4e378ca3047eb82a079c19c..44385776349e13f7452d7c1b382cf73880e40c32 100644
---- a/toolkit/xre/nsWindowsWMain.cpp
-+++ b/toolkit/xre/nsWindowsWMain.cpp
-@@ -14,8 +14,10 @@
- #endif
- 
- #include "mozilla/Char16.h"
-+#include "mozilla/CmdLineAndEnvUtils.h"
- #include "nsUTF8Utils.h"
- 
-+#include <io.h>
- #include <windows.h>
- 
- #ifdef __MINGW32__
-@@ -114,6 +116,19 @@ static void FreeAllocStrings(int argc, char** argv) {
- int wmain(int argc, WCHAR** argv) {
-   SanitizeEnvironmentVariables();
-   SetDllDirectoryW(L"");
-+  bool hasJugglerPipe =
-+      mozilla::CheckArg(argc, argv, "juggler-pipe", nullptr,
-+                        mozilla::CheckArgFlag::None) == mozilla::ARG_FOUND;
-+  if (hasJugglerPipe && !mozilla::EnvHasValue("PW_PIPE_READ")) {
-+    intptr_t stdio3 = _get_osfhandle(3);
-+    intptr_t stdio4 = _get_osfhandle(4);
-+    CHAR stdio3str[20];
-+    CHAR stdio4str[20];
-+    itoa(stdio3, stdio3str, 10);
-+    itoa(stdio4, stdio4str, 10);
-+    SetEnvironmentVariableA("PW_PIPE_READ", stdio3str);
-+    SetEnvironmentVariableA("PW_PIPE_WRITE", stdio4str);
-+  }
- 
-   // Only run this code if LauncherProcessWin.h was included beforehand, thus
-   // signalling that the hosting process should support launcher mode.
 diff --git a/uriloader/base/nsDocLoader.cpp b/uriloader/base/nsDocLoader.cpp
 index e25ac2b962b128a943579060d45a740cdd088701..73c1b3bd07fd301d2fa4c3743287b689d9dd6eb6 100644
 --- a/uriloader/base/nsDocLoader.cpp
@@ -1550,7 +1511,7 @@ diff --git a/widget/cocoa/NativeKeyBindings.mm b/widget/cocoa/NativeKeyBindings.
 index 4246b5ab669ecad8d2c24777c67470d1ece91d50..9b173d81b571d4aa25a57ca424e0ec6396ab5441 100644
 --- a/widget/cocoa/NativeKeyBindings.mm
 +++ b/widget/cocoa/NativeKeyBindings.mm
-@@ -635,6 +635,10 @@ void NativeKeyBindings::GetEditCommandsForTests(
+@@ -635,6 +635,10 @@
        break;
      case KEY_NAME_INDEX_ArrowUp:
        if (aEvent.IsControl()) {
@@ -1561,7 +1522,7 @@ index 4246b5ab669ecad8d2c24777c67470d1ece91d50..9b173d81b571d4aa25a57ca424e0ec63
          break;
        }
        if (aEvent.IsMeta()) {
-@@ -672,6 +676,10 @@ void NativeKeyBindings::GetEditCommandsForTests(
+@@ -672,6 +676,10 @@
        break;
      case KEY_NAME_INDEX_ArrowDown:
        if (aEvent.IsControl()) {

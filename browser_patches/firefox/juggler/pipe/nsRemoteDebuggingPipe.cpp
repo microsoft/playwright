@@ -28,12 +28,12 @@ StaticRefPtr<nsRemoteDebuggingPipe> gPipe;
 
 const size_t kWritePacketSize = 1 << 16;
 
+const int readFD = 3;
+const int writeFD = 4;
+
 #if defined(_WIN32)
 HANDLE readHandle;
 HANDLE writeHandle;
-#else
-const int readFD = 3;
-const int writeFD = 4;
 #endif
 
 size_t ReadBytes(void* buffer, size_t size, bool exact_size)
@@ -108,12 +108,10 @@ nsresult nsRemoteDebuggingPipe::Init(nsIRemoteDebuggingPipeClient* aClient) {
   MOZ_ALWAYS_SUCCEEDS(NS_NewNamedThread("Pipe Writer", getter_AddRefs(mWriterThread)));
 
 #if defined(_WIN32)
-  CHAR pipeReadStr[20];
-  CHAR pipeWriteStr[20];
-  GetEnvironmentVariableA("PW_PIPE_READ", pipeReadStr, 20);
-  GetEnvironmentVariableA("PW_PIPE_WRITE", pipeWriteStr, 20);
-  readHandle = reinterpret_cast<HANDLE>(atoi(pipeReadStr));
-  writeHandle = reinterpret_cast<HANDLE>(atoi(pipeWriteStr));
+  // The launcher process passes its file descriptors on to the browser
+  // process, see LauncherProcessWin.cpp.
+  readHandle = reinterpret_cast<HANDLE>(_get_osfhandle(readFD));
+  writeHandle = reinterpret_cast<HANDLE>(_get_osfhandle(writeFD));
 #endif
 
   MOZ_ALWAYS_SUCCEEDS(mReaderThread->Dispatch(NewRunnableMethod(
