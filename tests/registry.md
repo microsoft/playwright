@@ -4075,6 +4075,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NE-146` | `page/page-network-request.spec.ts` | should report cookie header when a route that does not match is registered |
 | `NE-147` | `page/page-event-network.spec.ts` | should close WebSocket when the page navigates |
 | `NE-148` | `library/unit/helper.spec.ts` | should truncate large resource timings without integer overflow |
+| `NE-149` | `page/page-network-response.spec.ts` | should finish when the page aborts a streaming response |
 
 ### OO — OOPIF
 
