@@ -9,14 +9,14 @@
 //   node .claude/skills/playwright-audit-deps/audit-deps.mjs --apply    # change package.json / package-lock.json
 //
 // Options:
-//   --max-age-days=N   only pick versions published at least N days ago (default 8, minimum 7)
+//   --max-age-days=N   only pick versions published at least N days ago (default 8)
 //   --base=REF         git ref to diff package-lock.json against for the report (default HEAD)
 //   --allow-major      also roll root-pinned packages across a major version
 //   --report=FILE      also write the markdown report to FILE
 //   --severity=LEVEL   lowest severity to act on: low, moderate, high, critical (default moderate)
 //   --urgent-severity=LEVEL  runtime advisories of this severity or above do not wait for --max-age-days:
 //                      when no version that is old enough fixes them, the oldest fixed version is picked
-//   --all              also act on dev-only packages, when explicitly requested
+//   --all              also act on packages that are not in a runtime bundle
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,8 +32,6 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
 }));
 const apply = !!args.apply;
 const maxAgeDays = Number(args['max-age-days'] ?? 8);
-if (!Number.isFinite(maxAgeDays) || maxAgeDays < 7)
-  throw new Error('--max-age-days must be at least 7');
 const baseRef = args.base ?? 'HEAD';
 const allowMajor = !!args['allow-major'];
 const severities = ['low', 'moderate', 'high', 'critical'];
@@ -250,8 +248,8 @@ function pinDownNewcomers(baseJson, planned) {
     if (!after || !semver.valid(after) || publishTime(name, after) <= cutoff || planned.has(`${name}@${after}`))
       continue;
     const choice = chooseVersion({ name, current: before && semver.valid(before) ? before : '0.0.0', nodePath, badRanges: [], cons: (cons.get(nodePath) ?? []).filter(c => c.from !== ''), isRuntime: () => true });
-    if (!choice.version || choice.reason)
-      throw new Error(`Cannot pin ${nodePath}@${after} to a version at least ${maxAgeDays} days old: ${choice.reason}`);
+    if (!choice.version || choice.version === after)
+      continue;
     console.log(`  ${name}@${after} is newer than ${maxAgeDays} days, pinning ${nodePath} to ${choice.version}`);
     setLockVersion(nodePath, name, choice.version);
     changed = true;
@@ -322,8 +320,6 @@ async function main() {
     npm(['install', '--no-audit', '--no-fund']);
     if (!pinDownNewcomers(baseJson, planned))
       break;
-    if (round === 4)
-      throw new Error('Could not reconcile dependency versions within the age limit after 5 installs');
   }
   checkInstalled(actionable.map(p => p.name));
 

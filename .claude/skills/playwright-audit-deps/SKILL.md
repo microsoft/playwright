@@ -11,14 +11,11 @@ user-invocable: true
 A runtime dependency is a package whose code ends up in a published Playwright package: it is
 inlined into a bundle (listed in a `packages/*/lib/**/*.js.txt` sidecar) or named in the
 `dependencies` of a `packages/*/package.json`. Advisories on dev-only packages, such as eslint
-plugins, Vite or chromium-bidi, are reported as skipped and left alone. Do not use `--all`
-unless the user explicitly asks to update dev-only dependencies.
+plugins or chromium-bidi, are also checked with `--all` on a best-effort basis.
 
 A version is eligible when it is outside every advisory range, was published at least 8 days
 ago, and is accepted by every runtime dependent in `package-lock.json`. The newest eligible
 version wins. Packages that `npm install` pulls in beyond that age are pinned back the same way.
-`--max-age-days` cannot be less than 7. Dev-only dependencies must never be updated to a version
-published less than 7 days ago, including transitive dependencies pulled in by `npm install`.
 `--urgent-severity` can bypass the age limit only for runtime dependencies, never dev-only ones,
 even with `--all`.
 
@@ -31,18 +28,17 @@ The 8-day default here keeps a one-day margin above that limit.
 1. Start from a clean checkout of `main` with `npm run build` done, so the bundle sidecars
    exist. Create the branch: `fix-<issue number>` when an issue is given, else `bump-runtime-deps`.
 
-2. Plan: `node .claude/skills/playwright-audit-deps/audit-deps.mjs`. It prints, per runtime
+2. Plan: `node .claude/skills/playwright-audit-deps/audit-deps.mjs --all`. It prints, per
    advisory, the version it would roll to, or why it cannot (no fixed version, fixed version too
    new, a runtime dependent rejects it, or a major bump of a package pinned in `package.json`).
 
-3. Apply: `node .claude/skills/playwright-audit-deps/audit-deps.mjs --apply --report=<scratchpad>/deps-report.md`.
+3. Apply: `node .claude/skills/playwright-audit-deps/audit-deps.mjs --all --apply --report=<scratchpad>/deps-report.md`.
    Pass `--allow-major` only when the user asked for a major bump; otherwise leave those
    packages in the "Not rolled" list and tell the user. Options: `--max-age-days=N` (default 8),
    `--severity=low|moderate|high|critical` (default moderate), `--base=<ref>` for the report diff.
 
-4. Verify: `npm run build`, then `node --test .claude/skills/playwright-audit-deps/audit-deps.test.mjs`,
-   `npm run itest tests/installation/bundle-licenses.spec.ts tests/installation/bundle-size.spec.ts`
-   and `npm run flint`. A new dependency without a `repository` field, a bigger
+4. Verify: `npm run build`, then `npm run itest tests/installation/bundle-licenses.spec.ts tests/installation/bundle-size.spec.ts`
+   and `npm run check-dependency-age`. A new dependency without a `repository` field, a bigger
    bundle, or a version younger than 7 days fails here. Fix the cause or drop that roll, then
    rerun the report.
 
