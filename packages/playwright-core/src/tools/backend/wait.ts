@@ -38,6 +38,7 @@ const wait = defineTool({
     if (!params.text && !params.textGone && !params.time)
       throw new Error('Either time, text or textGone must be provided');
 
+    await context.ensureBrowserContext();
     const tab = context.currentTabOrDie();
     const time = params.time ? Math.min(maxWaitSeconds, params.time) : undefined;
 

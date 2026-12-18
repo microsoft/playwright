@@ -482,6 +482,35 @@ test('http transport shared context', { annotation: { type: 'issue', description
   });
 });
 
+for (const { name, args, result } of [
+  { name: 'browser_wait_for', args: { text: 'Hello, world!' }, result: 'Waited for Hello, world!' },
+  { name: 'browser_video_chapter', args: { title: 'Intro', duration: 1 }, result: "Chapter 'Intro' added." },
+  { name: 'browser_video_show_actions', args: {}, result: 'Action annotations enabled.' },
+  { name: 'browser_video_hide_actions', args: {}, result: 'Action annotations disabled.' },
+]) {
+  test(`http transport shared context initializes tabs for ${name}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44869' },
+  }, async ({ serverEndpoint, server, mcpBrowser }) => {
+    const { url } = await serverEndpoint({ args: ['--shared-browser-context', '--caps=devtools', `--browser=${mcpBrowser}`] });
+    const client1 = await connectClient(url, 'test1');
+    expect(await client1.client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })).toHaveResponse({
+      snapshot: expect.stringContaining('Hello, world!'),
+    });
+
+    const client2 = await connectClient(url, 'test2');
+    expect(await client2.client.callTool({
+      name,
+      arguments: args,
+    })).toHaveResponse({ result });
+
+    await client1.close();
+    await client2.close();
+  });
+}
+
 test('http transport shared context refuses browser_close', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42363' } }, async ({ serverEndpoint, server }) => {
   const { url, stderr } = await serverEndpoint({ args: ['--shared-browser-context'] });
 
