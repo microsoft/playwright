@@ -16,7 +16,7 @@
  */
 // @ts-check
 
-// Moves a dist-tag (next, beta or latest) to the packages that publish_all_packages.sh published
+// Moves a dist-tag (next or latest) to the packages that publish_all_packages.sh published
 // under "<tag>-pending", once all of them are live. npm processes a package after accepting it,
 // and that took up to 110 minutes, so this waits for hours before giving up.
 //

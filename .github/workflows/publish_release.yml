@@ -1,17 +1,12 @@
-name: "Daily: publish canary and beta - npm, trace viewer"
+name: "Daily: publish canary - npm, trace viewer"
 
-# Publishes the pre-release versions:
-# - canary (@next) from main, every day and on a manual run from main
-# - beta (@beta) on each push to a release branch
+# Publishes the canary version (@next) from main, every day and on a manual run from main.
 # publish_manual.yml publishes the releases.
 
 on:
   workflow_dispatch:
   schedule:
     - cron: "10 5 * * *"
-  push:
-    branches:
-      - release-*
 
 jobs:
   publish-npm:
@@ -43,11 +38,6 @@ jobs:
       run: |
         node utils/build/update_canary_version.js --alpha --today-date
         utils/publish_all_packages.sh --alpha
-    - name: "@beta: publish with commit timestamp (triggered automatically)"
-      if: contains(github.ref, 'release') && github.event_name == 'push'
-      run: |
-        node utils/build/update_canary_version.js --beta --commit-timestamp
-        utils/publish_all_packages.sh --beta
     # promote-npm reads it to move the dist-tag once all packages are live.
     - name: Upload the list of published packages
       id: manifest
@@ -57,10 +47,9 @@ jobs:
         path: npm-publish.json
         if-no-files-found: ignore
 
-  # publish-npm publishes every package under "<tag>-pending" (next-pending or beta-pending) and
-  # leaves <tag> where it is. This moves <tag> to the new version once npm has made all of the
-  # packages live, so next and beta never point at a package whose dependency is still missing. It
-  # is a job of this workflow because the trusted publisher of the packages on npm is
+  # publish-npm publishes every package under "next-pending" and leaves "next" where it is. This
+  # moves "next" to the new version once npm has made all of the packages live, so it never points
+  # at a package whose dependency is still missing. It is a job of this workflow because the trusted publisher of the packages on npm is
   # publish_release.yml: npm refuses the OIDC login of another workflow. To retry, re-run the job.
   promote-npm:
     name: "move the npm dist-tag"
@@ -105,10 +94,5 @@ jobs:
     - name: Deploy Canary
       if: contains(github.ref, 'main') && github.event.schedule
       run: bash utils/build/deploy-trace-viewer.sh --canary
-      env:
-        GH_SERVICE_ACCOUNT_TOKEN: ${{ steps.app-token.outputs.token }}
-    - name: Deploy Beta
-      if: contains(github.ref, 'release') && github.event_name == 'push'
-      run: bash utils/build/deploy-trace-viewer.sh --beta
       env:
         GH_SERVICE_ACCOUNT_TOKEN: ${{ steps.app-token.outputs.token }}

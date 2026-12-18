@@ -3,7 +3,7 @@
 set -e
 
 if [[ ($1 == '--help') || ($1 == '-h') ]]; then
-  echo "usage: $(basename $0) {--stable,--beta,--canary}"
+  echo "usage: $(basename $0) {--stable,--canary}"
   echo
   echo "Build the Trace Viewer and push it to the GitHub repository."
   echo
@@ -49,10 +49,6 @@ elif [[ "${RELEASE_CHANNEL}" == "--canary" ]]; then
   rm -rf trace.playwright.dev/docs/next/
   cp -r packages/playwright-core/lib/vite/traceViewer/ trace.playwright.dev/docs/next/
   echo "Updated canary version"
-elif [[ "${RELEASE_CHANNEL}" == "--beta" ]]; then
-  rm -rf trace.playwright.dev/docs/beta/
-  cp -r packages/playwright-core/lib/vite/traceViewer/ trace.playwright.dev/docs/beta/
-  echo "Updated beta version"
 else
   echo "ERROR: unknown environment - ${RELEASE_CHANNEL}"
   exit 1

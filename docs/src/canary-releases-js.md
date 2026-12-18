@@ -27,7 +27,6 @@ You can see on [npm](https://www.npmjs.com/package/@playwright/test?activeTab=ve
 
 - `latest`: stable releases
 - `next`: next releases, published daily
-- `beta`: after a release-branch was cut, usually a week before a stable release each commit gets published under this tag
 
 ## Using a Canary Release
 
