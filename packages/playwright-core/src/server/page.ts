@@ -1180,7 +1180,7 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       const frameOffsets: Record<number, types.Point> = {};
       for (const { frame: resolvedFrame } of resolvedFrames)
         frameOffsets[resolvedFrame.seq] = await frameOffsetForAriaSnapshot(progress, resolvedFrame, options);
-      const resolved = await progress.race(frame.selectors.callOnSelector(target, ({ injected, elements }, { ariaOptions, frameOffsets }) => {
+      const resolved = await progress.race(frame.selectors.callOnSelector({ ...target, resolvedFrames }, ({ injected, elements }, { ariaOptions, frameOffsets }) => {
         return injected.ariaSnapshotJSON(elements[0], ariaOptions, frameOffsets[injected.frameSeq]);
       }, {
         ariaOptions: { ...options, mode: options.mode ?? 'default' },

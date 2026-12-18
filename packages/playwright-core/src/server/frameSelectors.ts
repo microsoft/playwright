@@ -231,12 +231,12 @@ export class FrameSelectors {
   }
 
   private async _callOnSelectorInternal<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean, callWithoutMatches?: boolean, markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean, callWithoutMatches?: boolean, markTargets?: 'all' | 'first' | 'none', resolvedFrames?: SelectorInFrame[] },
     pageFunction: MatchedElementsCallback<Arg, R>,
     arg: Arg,
     returnByValue: boolean,
   ): Promise<{ frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R | SmartHandle<R> } | null> {
-    const resolved = await this.resolveFramesForSelector(target);
+    const resolved = target.resolvedFrames ?? await this.resolveFramesForSelector(target);
     let aggregatedResult: { frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R | SmartHandle<R> } | null = null;
     const noStall = resolved.length > 1;
     for (const { frame, info, scope, frameVisible } of resolved) {
@@ -285,8 +285,9 @@ export class FrameSelectors {
     return aggregatedResult;
   }
 
+  // Pass the result of resolveFramesForSelector() for the same target as |resolvedFrames| to not resolve the selector again.
   async callOnSelector<Arg, R>(
-    target: types.SelectorTarget & { mainWorld?: boolean, callWithoutMatches?: boolean, markTargets?: 'all' | 'first' | 'none' },
+    target: types.SelectorTarget & { mainWorld?: boolean, callWithoutMatches?: boolean, markTargets?: 'all' | 'first' | 'none', resolvedFrames?: SelectorInFrame[] },
     pageFunction: MatchedElementsCallback<Arg, R>,
     arg: Arg,
   ): Promise<{ frame: Frame, info: SelectorInfo, frameVisible: boolean, result: R } | null> {
