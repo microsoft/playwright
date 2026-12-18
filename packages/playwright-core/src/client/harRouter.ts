@@ -17,14 +17,24 @@
 import path from 'path';
 
 import { debugLogger } from '@utils/debugLogger';
+import { kNoTimeout } from './timeoutSettings';
 
 import type { BrowserContext } from './browserContext';
 import type { LocalUtils } from './localUtils';
-import type { Route } from './network';
+import type { Route, RouteHandlerCallback } from './network';
 import type { Page } from './page';
+import type { Tracing } from './tracing';
 import type { URLMatch } from '@isomorphic/urlMatch';
 
 type HarNotFoundAction = 'abort' | 'fallback';
+
+export async function createHarUpdateHandler(tracing: Tracing, har: string, page: Page | null, options: { url?: string | RegExp, updateContent?: 'attach' | 'embed', updateMode?: 'minimal' | 'full' }): Promise<RouteHandlerCallback> {
+  const harId = await tracing._recordIntoHAR(har, page, { ...options, recordOnRoute: true });
+  return async route => {
+    await tracing._channel.harRecordRequest({ harId, request: route.request()._channel }, kNoTimeout).catch(() => {});
+    await route.fallback();
+  };
+}
 
 export class HarRouter {
   private _localUtils: LocalUtils;

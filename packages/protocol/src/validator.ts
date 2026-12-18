@@ -3132,6 +3132,7 @@ scheme.RecordHarOptions = tObject({}, {
   urlRegexFlags: tString,
   harPath: tString,
   resourcesDir: tString,
+  recordOnRoute: tBoolean,
 });
 scheme.CDPSessionInitializer = tOptional(tObject({}));
 scheme.CDPSessionEventEvent = tObject({
@@ -3361,7 +3362,6 @@ scheme.TracingHarStartParams = tObject({
   options: tType('RecordHarOptions'),
 }, {
   page: tChannel(['Page']),
-  recordOnRoute: tBoolean,
 });
 scheme.TracingHarStartResult = tObject({
   harId: tString,

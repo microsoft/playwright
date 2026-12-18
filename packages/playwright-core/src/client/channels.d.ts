@@ -5294,12 +5294,10 @@ export type TracingTracingStopOptions = {};
 export type TracingTracingStopResult = void;
 export type TracingHarStartParams = {
   page?: PageChannel,
-  recordOnRoute?: boolean,
   options: RecordHarOptions,
 };
 export type TracingHarStartOptions = {
   page?: PageChannel,
-  recordOnRoute?: boolean,
 };
 export type TracingHarStartResult = {
   harId: string,

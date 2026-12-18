@@ -390,6 +390,7 @@ RecordHarOptions:
     urlRegexFlags: string?
     harPath: string?
     resourcesDir: string?
+    recordOnRoute: boolean?
 
 CDPSession:
   type: interface

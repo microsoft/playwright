@@ -66,12 +66,12 @@ export class TracingDispatcher extends Dispatcher<Tracing, channels.TracingChann
   }
 
   async harStart(params: channels.TracingHarStartParams, progress: Progress): Promise<channels.TracingHarStartResult> {
-    const harId = this._object.harStart(params.page ? (params.page as PageDispatcher)._object : null, params.options, params.recordOnRoute);
+    const harId = this._object.harStart(params.page ? (params.page as PageDispatcher)._object : null, params.options);
     return { harId };
   }
 
   async harRecordRequest(params: channels.TracingHarRecordRequestParams, progress: Progress): Promise<channels.TracingHarRecordRequestResult> {
-    this._object.harRecordRequest(params.harId, (params.request as RequestDispatcher)._object);
+    this._object.harRecorders.get(params.harId)?.recordRequest((params.request as RequestDispatcher)._object);
   }
 
   async harExport(params: channels.TracingHarExportParams, progress: Progress): Promise<channels.TracingHarExportResult> {
