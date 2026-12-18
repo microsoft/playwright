@@ -275,7 +275,8 @@ class SocksConnection {
   }
 
   error(error: string) {
-    this._socket.destroy(new Error(error));
+    debugLogger.log('socks', `[${this._uid}] <= network socket error ${error}`);
+    this._socket.resetAndDestroy();
   }
 }
 

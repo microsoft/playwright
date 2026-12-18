@@ -725,6 +725,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-041` | `library/client-certificates.spec.ts` | browser › persistentContext › should pass with matching certificates |
 | `CC-042` | `library/client-certificates.spec.ts` | browser › should reject self-signed cert of non-matching origin by default |
 | `CC-043` | `library/client-certificates.spec.ts` | browser › should reject request to server with self-signed cert by default |
+| `CC-044` | `library/client-certificates.spec.ts` | browser › should propagate a connection reset during an HTTP/2 session |
 
 ### CD — CDP
 
