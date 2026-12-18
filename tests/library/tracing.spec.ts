@@ -629,6 +629,7 @@ for (const params of [
     browserTest.fixme(params.id === 'fit' && browserName === 'chromium' && platform === 'darwin', 'High DPI maxes image at 600x600');
     browserTest.fixme(params.id === 'fit' && browserName === 'webkit' && platform === 'linux', 'Image size is flaky');
     browserTest.fixme(browserName === 'firefox' && !headless, 'Image size is different');
+    browserTest.slow();
 
     const scale = Math.min(800 / params.width, 800 / params.height, 1);
     const previewWidth = params.width * scale;

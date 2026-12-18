@@ -434,6 +434,7 @@ test('CD-012 should connect over a ws endpoint', async ({ browserType, server },
 
 test('CD-013 should send extra headers with connect request', async ({ browserType, server }, testInfo) => {
   {
+    server.onceWebSocketConnection(ws => ws.once('message', () => ws.close()));
     const [request] = await Promise.all([
       server.waitForWebSocketConnectionRequest(),
       browserType.connectOverCDP({
@@ -442,7 +443,6 @@ test('CD-013 should send extra headers with connect request', async ({ browserTy
           'User-Agent': 'Playwright',
           'foo': 'bar',
         },
-        timeout: 100,
       }).catch(() => {})
     ]);
     expect(request.headers['user-agent']).toBe('Playwright');
@@ -457,7 +457,6 @@ test('CD-013 should send extra headers with connect request', async ({ browserTy
           'User-Agent': 'Playwright',
           'foo': 'bar',
         },
-        timeout: 100,
       }).catch(() => {})
     ]);
     expect(request.headers['user-agent']).toBe('Playwright');
@@ -491,6 +490,7 @@ test('CD-015 should append /json/version with a slash if there isnt one', {
 
 test('CD-016 should send default User-Agent header with connect request', async ({ browserType, server }, testInfo) => {
   {
+    server.onceWebSocketConnection(ws => ws.once('message', () => ws.close()));
     const [request] = await Promise.all([
       server.waitForWebSocketConnectionRequest(),
       browserType.connectOverCDP({
@@ -498,7 +498,6 @@ test('CD-016 should send default User-Agent header with connect request', async 
         headers: {
           'foo': 'bar',
         },
-        timeout: 100,
       }).catch(() => {})
     ]);
     expect(request.headers['user-agent']).toBe(getUserAgent());

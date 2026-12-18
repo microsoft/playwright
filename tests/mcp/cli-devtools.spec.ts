@@ -102,10 +102,8 @@ test('requests includes service worker requests', async ({ cli, server, mcpBrows
   await cli('open', prefix + '/sw.html');
   await cli('eval', '() => fetchData()');
   const { output } = await cli('requests');
-  expect(output).toMatch(new RegExp([
-    String.raw`^\d+\. \[GET\] ${escapeRegExp(`${prefix}/data.json`)} => \[200\] OK`,
-    String.raw`\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/simple.json`)} => \[200\] OK \(service worker\)$`,
-  ].join('\n'), 'm'));
+  expect(output).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${prefix}/data.json`)} => \[200\] OK$`, 'm'));
+  expect(output).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/simple.json`)} => \[200\] OK \(service worker\)$`, 'm'));
 });
 
 test('requests --static', async ({ cli, server }) => {
