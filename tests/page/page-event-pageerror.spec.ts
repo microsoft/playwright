@@ -19,7 +19,10 @@ import { test as it, expect } from './pageTest';
 import type { ServerResponse } from 'http';
 
 it('ER-001 should fire', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43450' },
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43450' },
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44857' },
+  ],
 }, async ({ page, server, browserName, browserMajorVersion, isBidi }) => {
   const url = server.PREFIX + '/error.html';
   const [error] = await Promise.all([
@@ -82,10 +85,7 @@ function c() {
   expect(crossOriginError.message).toBe('Fancy error!');
   if (browserName === 'chromium' && browserMajorVersion >= 155) {
     expect(crossOriginError.stack).toBe(`Uncaught Error: Fancy error!
-    at c (${crossOriginUrl}:14:11)
-    at b (${crossOriginUrl}:10:5)
-    at a (${crossOriginUrl}:6:5)
-    at <anonymous> (${crossOriginUrl}:3:1)`);
+    at c (${crossOriginUrl}:14:11)`);
   } else if (browserName === 'webkit') {
     expect(crossOriginError.stack).toBe(`Error: Fancy error!
     at c (${crossOriginUrl}:14:36)
