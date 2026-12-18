@@ -219,6 +219,40 @@ it('BC-006 should propagate default viewport to the page', async ({ browser }) =
   await context.close();
 });
 
+it('BC-085 should not let form history in another context consume key events', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44886' },
+}, async ({ contextFactory, server }) => {
+  server.setRoute('/form.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`
+      <form onsubmit="event.preventDefault()">
+        <label>Username <input name="username"></label>
+        <button>Sign in</button>
+      </form>
+      <script>
+        window.keys = [];
+        document.addEventListener('keydown', event => window.keys.push(event.key), true);
+      </script>
+    `);
+  });
+  const firstContext = await contextFactory();
+  const firstPage = await firstContext.newPage();
+  await firstPage.goto(server.PREFIX + '/form.html');
+  await firstPage.getByLabel('Username').fill('jdoe.smith');
+  await firstPage.getByRole('button', { name: 'Sign in' }).click();
+  // Form history is saved asynchronously by the browser.
+  await firstPage.waitForTimeout(1000);
+
+  const secondContext = await contextFactory();
+  const secondPage = await secondContext.newPage();
+  await secondPage.goto(server.PREFIX + '/form.html');
+  await secondPage.getByLabel('Username').fill('jdoe');
+  // Allow any native autocomplete popup to open before pressing Escape.
+  await secondPage.waitForTimeout(500);
+  await secondPage.keyboard.press('Escape');
+  expect(await secondPage.evaluate(() => window['keys'])).toEqual(['Escape']);
+});
+
 it('BC-007 should make a copy of default viewport', async ({ browser }) => {
   const viewport = { width: 456, height: 789 };
   const context = await browser.newContext({ viewport });
