@@ -204,6 +204,8 @@ Timeout:  200ms`);
   });
 
   test('EX-200 pass nested', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44800' } }, async ({ page }) => {
+    test.skip(process.env.PW_CLOCK === 'frozen', 'The property is set after 1 second.');
+
     await page.setContent('<div></div>');
     await page.$eval('div', e => {
       Object.assign(e, { foo: null });
@@ -407,8 +409,9 @@ Timeout:  10000ms
   test('EX-220 resolve predicate after retries', async ({ page }) => {
     await page.goto('data:text/html,<div>A</div>');
     const expectPromise = expect(page).toHaveURL(url => url.href === 'data:text/html,<div>B</div>', { timeout: 1000 });
-    setTimeout(() => page.goto('data:text/html,<div>B</div>'), 500);
+    const gotoPromise = new Promise(f => setTimeout(f, 500)).then(() => page.goto('data:text/html,<div>B</div>'));
     await expectPromise;
+    await gotoPromise;
   });
 
   test('EX-221 support ignoreCase', async ({ page }) => {

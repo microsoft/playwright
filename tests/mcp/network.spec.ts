@@ -260,10 +260,8 @@ test('browser_network_requests includes service worker requests', async ({ clien
   const response = parseResponse(await client.callTool({
     name: 'browser_network_requests',
   }));
-  expect(response.result).toMatch(new RegExp([
-    String.raw`^\d+\. \[GET\] ${escapeRegExp(`${prefix}/data.json`)} => \[200\] OK`,
-    String.raw`\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/simple.json`)} => \[200\] OK \(service worker\)$`,
-  ].join('\n'), 'm'));
+  expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${prefix}/data.json`)} => \[200\] OK$`, 'm'));
+  expect(response.result).toMatch(new RegExp(String.raw`^\d+\. \[GET\] ${escapeRegExp(`${server.PREFIX}/simple.json`)} => \[200\] OK \(service worker\)$`, 'm'));
 });
 
 test('browser_network_requests does not number service worker requests of other origins', async ({ client, server, mcpBrowser }) => {

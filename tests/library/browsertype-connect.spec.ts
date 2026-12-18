@@ -285,13 +285,13 @@ for (const kind of ['launchServer', 'run-server'] as const) {
     test('BT-048 should send default User-Agent and X-Playwright-Browser headers with connect request', async ({ connect, browserName, server, isFrozenWebkit }) => {
       test.skip(isFrozenWebkit);
 
+      server.onceWebSocketConnection(ws => ws.close());
       const [request] = await Promise.all([
         server.waitForWebSocketConnectionRequest(),
         connect(`ws://localhost:${server.PORT}/ws`, {
           headers: {
             'foo': 'bar',
           },
-          timeout: 100,
         }).catch(() => {})
       ]);
       expect(request.headers['user-agent']).toBe(getUserAgent());

@@ -216,8 +216,9 @@ test('LE-016 setInputFiles should not leak', {
 
 test('LE-017 setInputFiles with directory should not leak', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44708' },
-}, async ({ page, mode }, testInfo) => {
+}, async ({ page, mode, isAndroid }, testInfo) => {
   test.skip(mode !== 'default');
+  test.skip(isAndroid, 'Directory upload is not supported on Android');
 
   const dir = testInfo.outputPath('upload-dir');
   await fs.promises.mkdir(dir, { recursive: true });
