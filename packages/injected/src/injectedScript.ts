@@ -101,7 +101,7 @@ export class InjectedScript {
   private _highlight: Highlight | undefined;
   readonly isUnderTest: boolean;
   private _sdkLanguage: Language;
-  private _frameSeq: number;
+  readonly frameSeq: number;
   private _testIdAttributeNameForStrictErrorAndConsoleCodegen: string = 'data-testid';
   readonly window: Window & typeof globalThis;
   readonly document: Document;
@@ -144,7 +144,7 @@ export class InjectedScript {
     // inside a trace viewer snapshot, where "window" differs from "globalThis".
     this.utils.builtins = new UtilityScript(window, options.isUnderTest).builtins;
     this._sdkLanguage = options.sdkLanguage;
-    this._frameSeq = options.frameSeq;
+    this.frameSeq = options.frameSeq;
     this._testIdAttributeNameForStrictErrorAndConsoleCodegen = options.testIdAttributeName;
     this._evaluator = new SelectorEvaluatorImpl();
     this.consoleApi = new ConsoleAPI(this);
@@ -321,12 +321,12 @@ export class InjectedScript {
     return renderAriaSnapshotAsYaml(json, { convertStringsToRegex: options.mode === 'codegen' });
   }
 
-  ariaSnapshotJSON(node: Node, options: AriaTreeOptions & { depth?: number }): { json: AriaSnapshotJSON, iframeRefs: string[], iframeDepths: Record<string, number>, baseURI: string } {
+  ariaSnapshotJSON(node: Node, options: AriaTreeOptions & { depth?: number }, frameOffset?: Point): { json: AriaSnapshotJSON, iframeRefs: string[], iframeDepths: Record<string, number>, baseURI: string } {
     if (node.nodeType !== Node.ELEMENT_NODE)
       throw this.createStacklessError('Can only capture aria snapshot of Element nodes.');
-    options = { ...options, refPrefix: this._frameSeq && options.mode === 'ai' ? 'f' + this._frameSeq : '' };
+    options = { ...options, refPrefix: this.frameSeq && options.mode === 'ai' ? 'f' + this.frameSeq : '' };
     const ariaSnapshot = generateAriaTree(node as Element, options);
-    const rendered = renderAriaTreeAsJSON(ariaSnapshot, options);
+    const rendered = renderAriaTreeAsJSON(ariaSnapshot, options, frameOffset);
     this._lastAriaSnapshotForQuery = ariaSnapshot;
     return { json: rendered.json, iframeRefs: ariaSnapshot.iframeRefs, iframeDepths: rendered.iframeDepths, baseURI: node.ownerDocument!.baseURI };
   }
@@ -661,7 +661,11 @@ export class InjectedScript {
       if (defaultView.getComputedStyle(e).transform !== 'none')
         return 'transformed';
     }
-    const iframeStyle = defaultView.getComputedStyle(iframe);
+    return this.getIFrameContentOffset(iframe);
+  }
+
+  getIFrameContentOffset(iframe: Element): { left: number, top: number } {
+    const iframeStyle = iframe.ownerDocument.defaultView!.getComputedStyle(iframe);
     return {
       left: parseInt(iframeStyle.borderLeftWidth || '', 10) + parseInt(iframeStyle.paddingLeft || '', 10),
       top: parseInt(iframeStyle.borderTopWidth || '', 10) + parseInt(iframeStyle.paddingTop || '', 10),

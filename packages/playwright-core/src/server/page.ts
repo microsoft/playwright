@@ -1144,6 +1144,30 @@ export async function ariaSnapshotJSONForFrame(progress: Progress, frame: frames
   return (await ariaSnapshotWithBaseURIForFrame(progress, frame, selector, options)).json;
 }
 
+export async function ariaSnapshotJSONForElement(progress: Progress, element: dom.ElementHandle, options: AriaSnapshotOptions) {
+  const ariaOptions = { ...options, mode: options.mode ?? 'default' };
+  const frameOffset = await frameOffsetForAriaSnapshot(progress, element._frame, options);
+  return await progress.race(element.evaluateInUtility(([injected, element, { options, frameOffset }]) => injected.ariaSnapshotJSON(element, options, frameOffset), { options: ariaOptions, frameOffset }));
+}
+
+async function frameOffsetForAriaSnapshot(progress: Progress, frame: frames.Frame, options: AriaSnapshotOptions): Promise<types.Point> {
+  if (!options.boxes || !frame.parentFrame())
+    return { x: 0, y: 0 };
+  try {
+    using frameElement = await frame.frameElement(progress) as dom.ElementHandle<Element>;
+    const box = await frameElement.boundingBox(progress);
+    if (!box)
+      return { x: 0, y: 0 };
+    const offset = await progress.race(frameElement.evaluateInUtility(([injected, iframe]) => injected.getIFrameContentOffset(iframe), {}));
+    if (offset === 'error:notconnected')
+      return { x: 0, y: 0 };
+    return { x: box.x + offset.left, y: box.y + offset.top };
+  } catch (e) {
+    debugLogger.log('error', e);
+    return { x: 0, y: 0 };
+  }
+}
+
 async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
   const documentRootSelector = 'body,frameset,:root:not(html)';
   const snapshot = await frame.retryWithProgressAndTimeouts(progress, [1000, 2000, 4000, 8000], async (progress, continuePolling) => {
@@ -1151,13 +1175,16 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       // Note: the resolved frame might differ from the original |frame|.
       // See https://developer.mozilla.org/en-US/docs/Web/API/Document/body for body/frameset explanation.
       // Non-strict, because pages with nested framesets have multiple "frameset" elements.
-      const resolved = await progress.race(frame.selectors.callOnSelector({ selector: selector || documentRootSelector, strict: options.strict ?? !!selector }, ({ injected, elements }, ariaOptions) => {
-        return injected.ariaSnapshotJSON(elements[0], ariaOptions);
+      const target = { selector: selector || documentRootSelector, strict: options.strict ?? !!selector };
+      const resolvedFrames = await progress.race(frame.selectors.resolveFramesForSelector(target));
+      const frameOffsets: Record<number, types.Point> = {};
+      for (const { frame: resolvedFrame } of resolvedFrames)
+        frameOffsets[resolvedFrame.seq] = await frameOffsetForAriaSnapshot(progress, resolvedFrame, options);
+      const resolved = await progress.race(frame.selectors.callOnSelector({ ...target, resolvedFrames }, ({ injected, elements }, { ariaOptions, frameOffsets }) => {
+        return injected.ariaSnapshotJSON(elements[0], ariaOptions, frameOffsets[injected.frameSeq]);
       }, {
-        mode: options.mode ?? 'default',
-        doNotRenderActive: options.doNotRenderActive,
-        depth: options.depth,
-        boxes: options.boxes,
+        ariaOptions: { ...options, mode: options.mode ?? 'default' },
+        frameOffsets,
       }));
       if (!resolved) {
         if (selector)

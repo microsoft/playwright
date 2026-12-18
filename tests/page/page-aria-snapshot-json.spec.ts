@@ -158,17 +158,54 @@ it('AR-102 should mark clickable elements with cursor in ai mode', async ({ page
   expect(button?.cursor).toBe('pointer');
 });
 
-it('AR-103 should snapshot iframes in ai mode', async ({ page }) => {
+it('AR-103 should snapshot iframes in ai mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1910' } }, async ({ page, server }) => {
+  server.setRoute('/outer.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`
+      <button style="position:absolute;left:10px;top:15px;width:80px;height:20px">In frame</button>
+      <iframe style="position:absolute;left:30px;top:40px;width:200px;height:100px;border:3px solid;padding:9px"
+        src="${server.CROSS_PROCESS_PREFIX}/inner.html"></iframe>
+    `);
+  });
+  server.setRoute('/inner.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<button style="position:absolute;left:8px;top:8px;width:80px;height:20px" onclick="this.textContent='Clicked'">Nested</button>`);
+  });
   await page.setContent(`
     <h1>Hello</h1>
-    <iframe srcdoc="<button>In frame</button>"></iframe>
+    <iframe style="position:absolute;left:400px;top:200px;width:300px;height:200px;border:5px solid;padding:7px"
+      src="${server.PREFIX}/outer.html"></iframe>
   `);
-  const json = await page.ariaSnapshotJSON({ mode: 'ai' }) as NodeJSON[];
+  const json = await page.ariaSnapshotJSON({ mode: 'ai', boxes: true }) as NodeJSON[];
   const iframe = findNode(json, node => node.role === 'iframe');
   expect(iframe?.ref).toBeTruthy();
   const button = findNode(iframe!.children!, node => node.role === 'button');
   expect(button?.name).toBe('In frame');
   expect(button?.ref).toMatch(/^f\d+e\d+$/);
+  expect(button?.box).toEqual({ x: 422, y: 227, width: 80, height: 20 });
+  const nested = findNode(iframe!.children!, node => node.name === 'Nested');
+  expect(nested?.box).toEqual({ x: 462, y: 272, width: 80, height: 20 });
+  const aiLocatorSnapshot = await page.getByRef(nested!.ref!).ariaSnapshotJSON({ mode: 'ai', boxes: true }) as NodeJSON[];
+  expect(findNode(aiLocatorSnapshot, node => node.role === 'button')?.box).toEqual(nested!.box);
+  const locatorSnapshot = await page.getByRef(nested!.ref!).ariaSnapshotJSON({ boxes: true }) as NodeJSON[];
+  expect(findNode(locatorSnapshot, node => node.role === 'button')?.box).toEqual(nested!.box);
+  await page.mouse.click(nested!.box.x + nested!.box.width / 2, nested!.box.y + nested!.box.height / 2);
+  await expect(page.frameLocator('iframe').frameLocator('iframe').getByRole('button')).toHaveText('Clicked');
+});
+
+it('AR-180 should snapshot boxes when the frame has no bounding box', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1910' } }, async ({ page }) => {
+  await page.setContent(`<iframe srcdoc="<button style='position:absolute;left:10px;top:15px;width:80px;height:20px'>In frame</button>"></iframe>`);
+  const button = page.frameLocator('iframe').locator('button');
+  await expect(button).toHaveCount(1);
+  await page.locator('iframe').evaluate(iframe => iframe.style.display = 'none');
+  expect(await page.locator('iframe').boundingBox()).toBeNull();
+  for (const mode of ['default', 'ai'] as const) {
+    const withoutBoxes = await button.ariaSnapshotJSON({ mode });
+    const json = await button.ariaSnapshotJSON({ mode, boxes: true, timeout: 2000 }) as NodeJSON[];
+    expect(json.map(({ box, ...node }) => node)).toEqual(withoutBoxes);
+    if (json.length)
+      expect(json[0].box).toEqual({ x: 10, y: 15, width: 80, height: 20 });
+  }
 });
 
 it('AR-104 should limit depth', async ({ page }) => {

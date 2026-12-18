@@ -490,7 +490,7 @@ function matchesNodeDeep(root: aria.AriaNode, template: aria.AriaTemplateNode, c
   return results;
 }
 
-export function renderAriaTreeAsJSON(ariaSnapshot: AriaSnapshot, publicOptions: AriaTreeOptions): { json: aria.AriaSnapshotJSON, iframeDepths: Record<string, number> } {
+export function renderAriaTreeAsJSON(ariaSnapshot: AriaSnapshot, publicOptions: AriaTreeOptions, frameOffset: { x: number, y: number } = { x: 0, y: 0 }): { json: aria.AriaSnapshotJSON, iframeDepths: Record<string, number> } {
   const options = toInternalOptions(publicOptions);
   const iframeDepths: Record<string, number> = {};
 
@@ -528,7 +528,7 @@ export function renderAriaTreeAsJSON(ariaSnapshot: AriaSnapshot, publicOptions: 
       const element = ariaNodeElement(ariaNode);
       if (element) {
         const r = element.getBoundingClientRect();
-        node.box = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
+        node.box = { x: Math.round(r.x + frameOffset.x), y: Math.round(r.y + frameOffset.y), width: Math.round(r.width), height: Math.round(r.height) };
       }
     }
     if (ariaNode.props.url !== undefined)

@@ -316,6 +316,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-177` | `library/role-utils.spec.ts` | should fall back to aria-label when aria-labelledby gives only whitespace |
 | `AR-178` | `page/to-match-aria-snapshot.spec.ts` | active attribute |
 | `AR-179` | `page/to-match-aria-snapshot.spec.ts` | should distinguish empty and omitted accessible names |
+| `AR-180` | `page/page-aria-snapshot-json.spec.ts` | should snapshot boxes when the frame has no bounding box |
 
 ### AT — Add script and style tags
 

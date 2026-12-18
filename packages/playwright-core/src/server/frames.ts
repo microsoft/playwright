@@ -36,7 +36,7 @@ import { helper } from './helper';
 import { SdkObject } from './instrumentation';
 import * as js from './javascript';
 import * as network from './network';
-import { Page, Worker, ariaSnapshotJSONForFrame } from './page';
+import { Page, Worker, ariaSnapshotJSONForElement, ariaSnapshotJSONForFrame } from './page';
 import { isAbortError, nullProgress, ProgressController, raceUncancellableOperationWithCleanup } from './progress';
 import * as types from './types';
 import { isSessionClosedError } from './protocolError';
@@ -1798,7 +1798,8 @@ export class Frame extends SdkObject<FrameEventMap> {
     if (options.selector && options.mode !== 'ai') {
       // Non-ai locator snapshot is auto-waiting and does not include iframes.
       const snapshot = await this._retryWithProgressIfNotConnected(progress, { selector: options.selector, strict: true }, { waitForFrameVisible: false }, async (progress, handle) => {
-        return await progress.race(handle.evaluateInUtility(([injected, element, opts]) => injected.ariaSnapshotJSON(element, opts).json, { mode: 'default' as const, depth: options.depth, boxes: options.boxes }));
+        const result = await ariaSnapshotJSONForElement(progress, handle, { mode: 'default', depth: options.depth, boxes: options.boxes });
+        return result === 'error:notconnected' ? result : result.json;
       });
       return { snapshot };
     }
