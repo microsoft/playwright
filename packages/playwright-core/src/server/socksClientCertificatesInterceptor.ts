@@ -179,6 +179,7 @@ class SocksProxyConnection {
   private _establishTlsTunnel(browserEncrypted: stream.Duplex, clientHello: Buffer) {
     const browserALPNProtocols = parseALPNFromClientHello(clientHello) || ['http/1.1'];
     debugLogger.log('client-certificates', `Browser->Proxy ${this.host}:${this.port} offers ALPN ${browserALPNProtocols}`);
+    let serverResponded = false;
 
     const serverDecrypted = tls.connect({
       socket: this._serverEncrypted,
@@ -191,6 +192,8 @@ class SocksProxyConnection {
     }, async () => {
       const browserDecrypted = await this._upgradeToTLSIfNeeded(browserEncrypted, serverDecrypted.alpnProtocol);
       debugLogger.log('client-certificates', `Proxy->Server ${this.host}:${this.port} chooses ALPN ${browserDecrypted.alpnProtocol}`);
+      // TLS 1.3 can still reject the client certificate after secureConnect, before any application data.
+      serverDecrypted.once('data', () => serverResponded = true);
       browserDecrypted.pipe(serverDecrypted);
       serverDecrypted.pipe(browserDecrypted);
 
@@ -205,6 +208,11 @@ class SocksProxyConnection {
         serverDecrypted.destroy();
     });
     serverDecrypted.once('error', async (error: Error) => {
+      if (serverResponded) {
+        debugLogger.log('client-certificates', `connection to server lost: ${error.message.replaceAll('\n', ' ')}`);
+        this._browserEncrypted.destroy(error);
+        return;
+      }
       debugLogger.log('client-certificates', `error when connecting to server: ${error.message.replaceAll('\n', ' ')}`);
 
       // Once we receive an error, we manually close the server connection.

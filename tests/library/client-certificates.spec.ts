@@ -33,6 +33,8 @@ type TestOptions = {
     enableHTTP1FallbackWhenUsingHttp2?: boolean;
     useFakeLocalhost?: boolean;
     rejectUnauthorized?: boolean;
+    onConnection?: (socket: net.Socket) => void;
+    onRequest?: (req: http.IncomingMessage | http2.Http2ServerRequest, res: http.ServerResponse | http2.Http2ServerResponse) => void;
   }): Promise<string>,
 };
 
@@ -51,6 +53,10 @@ const test = base.extend<TestOptions>({
         rejectUnauthorized: options?.rejectUnauthorized ?? false,
         allowHTTP1: options?.enableHTTP1FallbackWhenUsingHttp2,
       }, (req: (http2.Http2ServerRequest | http.IncomingMessage), res: http2.Http2ServerResponse | http.ServerResponse) => {
+        if (options?.onRequest) {
+          options.onRequest(req, res);
+          return;
+        }
         const tlsSocket = req.socket as import('tls').TLSSocket;
         const parts: { key: string, value: any }[] = [];
         parts.push({ key: 'alpn-protocol', value: tlsSocket.alpnProtocol });
@@ -68,6 +74,8 @@ const test = base.extend<TestOptions>({
         }
         res.end(parts.map(({ key, value }) => `<div data-testid="${key}">${value}</div>`).join(''));
       });
+      if (options?.onConnection)
+        server.on('connection', options.onConnection);
       await new Promise<void>(f => server.listen(0, '127.0.0.1', () => f()));
       const host = options?.useFakeLocalhost ? 'local.playwright' : '127.0.0.1';
       return `https://${host}:${(server.address() as net.AddressInfo).port}/`;
@@ -906,6 +914,45 @@ test.describe('browser', () => {
       await expect(page.getByTestId('alpn-protocol')).toHaveText('h2');
     }
     await page.close();
+  });
+
+  test('CC-044 should propagate a connection reset during an HTTP/2 session', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44866' },
+  }, async ({ browser, startCCServer, asset, browserName, isMac }) => {
+    const sockets = new Set<net.Socket>();
+    const serverURL = await startCCServer({
+      http2: true,
+      onConnection: socket => sockets.add(socket),
+      onRequest: (req, res) => {
+        if (req.url === '/reset') {
+          for (const socket of sockets)
+            socket.resetAndDestroy();
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<title>Ready</title>');
+      },
+    });
+    const errors: string[] = [];
+    for (const useClientCertificates of [false, true]) {
+      const url = useClientCertificates && browserName === 'webkit' && isMac ? serverURL.replace('127.0.0.1', 'local.playwright') : serverURL;
+      const page = await browser.newPage({
+        ignoreHTTPSErrors: true,
+        clientCertificates: useClientCertificates ? [{
+          origin: new URL(url).origin,
+          certPath: asset('client-certificates/client/trusted/cert.pem'),
+          keyPath: asset('client-certificates/client/trusted/key.pem'),
+        }] : undefined,
+      });
+      await page.goto(url);
+      const [request] = await Promise.all([
+        page.waitForEvent('requestfailed'),
+        page.evaluate(() => fetch('/reset', { method: 'POST' }).catch(() => {})),
+      ]);
+      errors.push(request.failure().errorText);
+      await page.close();
+    }
+    expect(errors[1]).toBe(errors[0]);
   });
 
   test('CC-037 support http2 if the browser only supports http1.1', async ({ browserType, browserName, startCCServer, asset }) => {
