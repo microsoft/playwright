@@ -157,8 +157,6 @@ jobs:
       env:
         VERSION: ${{ steps.version.outputs.version }}
         GH_TOKEN: ${{ github.token }}
-    # A push with the workflow token does not start other workflows, so publish_release.yml does not
-    # publish a beta version for this commit.
     - name: Commit the version
       id: commit
       run: |

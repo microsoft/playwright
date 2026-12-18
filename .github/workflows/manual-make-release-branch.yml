@@ -53,8 +53,6 @@ jobs:
       run: |
         ./utils/workspace.js --set-version "$VERSION.0"
         npm run doc
-    # A push with the workflow token does not start other workflows, so publish_release.yml does not
-    # publish a beta version for this commit.
     - name: Commit the version and push the branch
       run: |
         git config user.name "microsoft-playwright-automation[bot]"
