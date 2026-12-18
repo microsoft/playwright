@@ -70,6 +70,23 @@ export type WorkerInitParams = {
   pauseAtEnd: boolean;
 };
 
+export type ProjectScriptsInitParams = {
+  projectId: string;
+  filteredProjectIds: string[];
+  config: SerializedConfig;
+};
+
+export type ProjectScriptParams = {
+  // Identifies the script, because the same file can be listed multiple times.
+  id: number;
+  file: string;
+};
+
+export type ProjectScriptResult = {
+  errors: TestInfoErrorPayload[];
+  producedEnv: EnvProducedPayload;
+};
+
 export type TestBeginPayload = {
   testId: string;
   startWallTime: number;  // milliseconds since unix epoch

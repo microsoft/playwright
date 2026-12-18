@@ -35,10 +35,14 @@ export class TaskRunner<Context> {
   private _interrupted = false;
   private _isTearDown = false;
   private _globalTimeoutForError: number;
+  private _isNested: boolean;
 
-  constructor(reporter: InternalReporter, globalTimeoutForError: number) {
+  // A nested runner works inside a task of another runner. It does not watch for SIGINT,
+  // the outer runner does that and cancels the nested one.
+  constructor(reporter: InternalReporter, globalTimeoutForError: number, options: { isNested?: boolean } = {}) {
     this._reporter = reporter;
     this._globalTimeoutForError = globalTimeoutForError;
+    this._isNested = !!options.isNested;
   }
 
   addTask(task: Task<Context>) {
@@ -52,9 +56,9 @@ export class TaskRunner<Context> {
   }
 
   async runDeferCleanup(context: Context, deadline: number, cancelPromise = new ManualPromise<void>()): Promise<{ status: FullResult['status'], cleanup: () => Promise<FullResult['status']> }> {
-    const sigintWatcher = new SigIntWatcher();
+    const sigintWatcher = this._isNested ? undefined : new SigIntWatcher();
     const timeoutWatcher = new TimeoutWatcher(deadline);
-    const teardownRunner = new TaskRunner<Context>(this._reporter, this._globalTimeoutForError);
+    const teardownRunner = new TaskRunner<Context>(this._reporter, this._globalTimeoutForError, { isNested: this._isNested });
     teardownRunner._isTearDown = true;
 
     let currentTaskName: string | undefined;
@@ -89,18 +93,18 @@ export class TaskRunner<Context> {
     await Promise.race([
       taskLoop(),
       cancelPromise,
-      sigintWatcher.promise(),
+      ...(sigintWatcher ? [sigintWatcher.promise()] : []),
       timeoutWatcher.promise,
     ]);
 
-    sigintWatcher.disarm();
+    sigintWatcher?.disarm();
     timeoutWatcher.disarm();
 
     // Prevent subsequent tasks from running.
     this._interrupted = true;
 
     let status: FullResult['status'] = 'passed';
-    if (sigintWatcher.hadSignal() || cancelPromise?.isDone()) {
+    if (sigintWatcher?.hadSignal() || cancelPromise?.isDone()) {
       status = 'interrupted';
     } else if (timeoutWatcher.timedOut()) {
       this._reporter.onError?.({ message: colors.red(`Timed out waiting ${this._globalTimeoutForError / 1000}s for the ${currentTaskName} to run`) });

@@ -77,25 +77,7 @@ export class WorkerMain extends ProcessRunner {
 
     process.on('unhandledRejection', reason => this.unhandledError(reason));
     process.on('uncaughtException', error => this.unhandledError(error));
-    // eslint-disable-next-line no-restricted-properties
-    process.stdout.write = (chunk: string | Buffer, cb?: any) => {
-      this.dispatchEvent('stdOut', ipc.stdioChunkToParams(chunk));
-      this._currentTest?._tracing.appendStdioToTrace('stdout', chunk);
-      if (typeof cb === 'function')
-        process.nextTick(cb);
-      return true;
-    };
-
-    if (!process.env.PW_RUNNER_DEBUG) {
-      // eslint-disable-next-line no-restricted-properties
-      process.stderr.write = (chunk: string | Buffer, cb?: any) => {
-        this.dispatchEvent('stdErr', ipc.stdioChunkToParams(chunk));
-        this._currentTest?._tracing.appendStdioToTrace('stderr', chunk);
-        if (typeof cb === 'function')
-          process.nextTick(cb);
-        return true;
-      };
-    }
+    this.redirectStdio((type, chunk) => this._currentTest?._tracing.appendStdioToTrace(type, chunk));
   }
 
   private _stop(): Promise<void> {

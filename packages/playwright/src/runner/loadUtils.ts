@@ -319,21 +319,12 @@ function buildItemLocation(rootDir: string, testOrSuite: testNs.Suite | testNs.T
   return `${path.relative(rootDir, testOrSuite.location.file)}:${testOrSuite.location.line}`;
 }
 
-async function requireOrImportDefaultFunction(file: string, expectConstructor: boolean) {
-  let func = await transform.requireOrImport(file);
-  if (func && typeof func === 'object' && ('default' in func))
-    func = func['default'];
-  if (typeof func !== 'function')
-    throw errorWithFile(file, `file must export a single ${expectConstructor ? 'class' : 'function'}.`);
-  return func;
-}
-
 export function loadGlobalHook(config: FullConfigInternal, file: string): Promise<(config: FullConfig) => any> {
-  return requireOrImportDefaultFunction(path.resolve(config.config.rootDir, file), false);
+  return transform.requireOrImportDefaultFunction(path.resolve(config.config.rootDir, file), false);
 }
 
 export function loadReporter(config: FullConfigInternal | null, file: string): Promise<new (arg?: any) => Reporter> {
-  return requireOrImportDefaultFunction(config ? path.resolve(config.config.rootDir, file) : file, true);
+  return transform.requireOrImportDefaultFunction(config ? path.resolve(config.config.rootDir, file) : file, true);
 }
 
 function sourceMapSources(file: string, cache: Map<string, string[]>): string[] {

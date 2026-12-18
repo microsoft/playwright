@@ -24,14 +24,15 @@ import { removeFolders } from '@utils/fileUtils';
 
 import { Dispatcher } from './dispatcher';
 import { collectProjectsAndTestFiles, createRootSuite, loadFileSuites, loadGlobalHook, loadTestList } from './loadUtils';
-import { buildDependentProjects, buildProjectsClosure, buildTeardownToSetupsMap, filterProjects } from './projectUtils';
+import { ProjectScriptsHost } from './projectScriptsHost';
+import { ProjectWebServers } from './projectWebServers';
+import { buildDependentProjects, buildTeardownToSetupsMap, filterProjects } from './projectUtils';
 import { applySuggestedRebaselines, clearSuggestedRebaselines } from './rebase';
 import { TaskRunner } from './taskRunner';
 import { detectChangedTestFiles } from './vcs';
 import { cc, config as commonConfig, FullConfigInternal, suiteUtils, test as testNs } from '../common';
 import { createTestGroups, shuffleTestGroups } from '../runner/testGroups';
 import { createTitleMatcher, forceRegExp, removeDirAndLogToConsole } from '../util';
-import { webServerPluginsForProject } from '../plugins/webServerPlugin';
 
 import type { TestGroup } from '../runner/testGroups';
 import type { Env } from './dispatcher';
@@ -50,6 +51,11 @@ type ProjectToRun = {
   setups: commonConfig.FullProjectInternal[];
   // The projects that must finish before this project starts.
   runAfter: commonConfig.FullProjectInternal[];
+  // Out of these, the projects that must also be torn down before this project starts.
+  // The others stay set up, because this project or its teardown uses them.
+  runAfterTeardown: commonConfig.FullProjectInternal[];
+  // The projects that depend on this project, and its teardown. This project stays set up for them.
+  usedBy: commonConfig.FullProjectInternal[];
 };
 
 export type TestRunOptions = {
@@ -90,8 +96,14 @@ export class TestRun {
   projectSuites: Map<commonConfig.FullProjectInternal, testNs.Suite[]> = new Map();
   topLevelProjects: commonConfig.FullProjectInternal[] = [];
   hasWorkerErrors = false;
+  // Project web servers, setup or teardown scripts have failed.
+  hasProjectErrors = false;
   failedTestCount = 0;
   testCountBeforeSharding = 0;
+  // The time when the global timeout expires, or zero.
+  deadline = 0;
+  // Resolves when the test run must stop without waiting for the project teardown.
+  readonly forceStopped = new ManualPromise<void>();
   readonly loadFileFilters: Matcher[] = [];
   readonly preOnlyTestFilters: TestCaseFilter[] = [];
   readonly postShardTestFilters: TestCaseFilter[] = [];
@@ -116,12 +128,13 @@ export class TestRun {
   result(): 'failed' | 'passed' {
     const hasFailedTests = this.rootSuite?.allTests().some(test => !test.ok());
     const hasFlakyTests = this.rootSuite?.allTests().some(test => test.outcome() === 'flaky');
-    return this.hasWorkerErrors || this.reporter.hasReporterErrors() || this.hasReachedMaxFailures() || hasFailedTests || (this.config.config.failOnFlakyTests && hasFlakyTests) ? 'failed' : 'passed';
+    return this.hasWorkerErrors || this.hasProjectErrors || this.reporter.hasReporterErrors() || this.hasReachedMaxFailures() || hasFailedTests || (this.config.config.failOnFlakyTests && hasFlakyTests) ? 'failed' : 'passed';
   }
 }
 
 export async function runTasks(testRun: TestRun, tasks: Task<TestRun>[], globalTimeout?: number, cancelPromise?: ManualPromise<void>) {
   const deadline = globalTimeout ? monotonicTime() + globalTimeout : 0;
+  testRun.deadline = deadline;
   const taskRunner = new TaskRunner<TestRun>(testRun.reporter, globalTimeout || 0);
   for (const task of tasks)
     taskRunner.addTask(task);
@@ -159,7 +172,6 @@ export function createGlobalSetupTasks(config: FullConfigInternal) {
     ...createPluginSetupTasks(config),
     ...config.globalTeardowns.map(file => createGlobalTeardownTask(file, config)).reverse(),
     ...config.globalSetups.map(file => createGlobalSetupTask(file, config)),
-    ...createProjectWebServerSetupTasks(config),
   ];
 }
 
@@ -169,26 +181,6 @@ export function createRunTestsTasks(config: FullConfigInternal) {
     createReportBeginTask(),
     createRunTestsTask(),
   ];
-}
-
-function createProjectWebServerSetupTasks(config: FullConfigInternal): Task<TestRun>[] {
-  return config.projects.flatMap(project => webServerPluginsForProject(project.project).map(plugin => {
-    let started = false;
-    return {
-      title: 'project web server setup',
-      setup: async ({ filteredProjects, reporter }) => {
-        const projects = buildProjectsClosure(filteredProjects);
-        if (!projects.has(project))
-          return;
-        started = true;
-        await plugin.setup?.(config.config, config.configDir, reporter);
-      },
-      teardown: async () => {
-        if (started)
-          await plugin.teardown?.();
-      },
-    };
-  }));
 }
 
 export function createClearCacheTask(config: FullConfigInternal): Task<TestRun> {
@@ -257,6 +249,29 @@ function createGlobalTeardownTask(file: string, config: FullConfigInternal): Tas
       await teardownHook(config.config);
     },
   };
+}
+
+// Tests of the project, and of the projects that use it, run between setup and teardown of these tasks.
+// Web servers and scripts get variables from the env, and add the variables that they produce.
+function createProjectSetupTasks(project: commonConfig.FullProjectInternal, env: Env, testRun: TestRun, webServers: ProjectWebServers): Task<TestRun>[] {
+  const scripts = new ProjectScriptsHost(project, env, testRun.reporter);
+  void testRun.forceStopped.then(() => scripts.abort());
+  return [
+    ...webServers.createSetupTasks(project, env),
+    {
+      title: 'project scripts process',
+      teardown: (_, errors) => scripts.stop(errors),
+    },
+    ...project.teardownScripts.map((file, id): Task<TestRun> => ({
+      title: `project teardown script (${file})`,
+      teardown: (_, errors) => scripts.runTeardownScript({ id, file }, errors),
+    })).reverse(),
+    ...project.setupScripts.map((file, id): Task<TestRun> => ({
+      title: `project setup script (${file})`,
+      setup: (_, errors) => scripts.runSetupScript({ id, file }, errors),
+      teardown: (_, errors) => scripts.runReturnedFunction({ id, file }, errors),
+    })),
+  ];
 }
 
 function createRemoveOutputDirsTask(): Task<TestRun> {
@@ -395,19 +410,25 @@ function createProjectsToRunTask(): Task<TestRun> {
       const allProjects = [...projectToSuite.keys()];
       const teardownToSetups = buildTeardownToSetupsMap(allProjects);
 
+      // For each project, the project itself and all the projects that use it.
+      const closures = new Map(allProjects.map(project => [project, buildDependentProjects([project], allProjects)]));
+
       const projectsToRun: ProjectToRun[] = [];
       for (const [project, projectSuite] of projectToSuite) {
         const setups = teardownToSetups.get(project) || [];
         // Teardown runs after its setups and all the projects that depend on these setups.
         const runAfter = new Set([...project.deps, ...buildDependentProjects(setups, allProjects)]);
+        const closure = closures.get(project)!;
         // Do not wait for the project itself, and for the projects that run after it, for example its own teardown.
-        for (const p of buildDependentProjects([project], allProjects))
+        for (const p of closure)
           runAfter.delete(p);
+        const runAfterTeardown = [...runAfter].filter(p => ![...closures.get(p)!].some(user => closure.has(user)));
+        const usedBy = [...closure].filter(p => p !== project);
         const testGroups = createTestGroups(projectSuite, testRun.config.config.workers);
         // Shuffle each project separately, so that the order does not depend on which projects start together.
         if (testRun.config.configCLIOverrides.shuffle)
           shuffleTestGroups(testGroups, testRun.config.configCLIOverrides.shuffle);
-        projectsToRun.push({ project, projectSuite, testGroups, setups, runAfter: [...runAfter] });
+        projectsToRun.push({ project, projectSuite, testGroups, setups, runAfter: [...runAfter], runAfterTeardown, usedBy });
       }
 
       // Put each project after the projects that it runs after.
@@ -468,46 +489,97 @@ function maxConcurrentTestGroups(projectsToRun: ProjectToRun[], workers: number)
 
 function createRunTestsTask(): Task<TestRun> {
   let dispatcher: Dispatcher | undefined;
+  let finished: Promise<void> | undefined;
+  const stopped = new ManualPromise<void>();
+
+  const runAllProjects = async (testRun: TestRun, dispatcher: Dispatcher) => {
+    // A project that did not pass prevents the projects that depend on it from running.
+    // Environment variables go to the projects that depend on this one, and to its teardown.
+    type Outcome = { ok: boolean, env: Env };
+    const outcomes = new Map<commonConfig.FullProjectInternal, Promise<Outcome>>();
+    const outcomeOf = (project: commonConfig.FullProjectInternal) => outcomes.get(project)!;
+    const cleanups = new Map<commonConfig.FullProjectInternal, () => Promise<FullResult['status']>>();
+    const teardowns = new Map<commonConfig.FullProjectInternal, Promise<void>>();
+    const webServers = new ProjectWebServers();
+
+    const setUpProject = async (project: commonConfig.FullProjectInternal, env: Env): Promise<boolean> => {
+      const taskRunner = new TaskRunner<TestRun>(testRun.reporter, 0, { isNested: true });
+      for (const task of createProjectSetupTasks(project, env, testRun, webServers))
+        taskRunner.addTask(task);
+      // Each runner resolves its promise, so do not share the promise between projects.
+      const cancelPromise = new ManualPromise<void>();
+      void stopped.then(() => cancelPromise.resolve());
+      const { status, cleanup } = await taskRunner.runDeferCleanup(testRun, 0, cancelPromise);
+      cleanups.set(project, cleanup);
+      if (status === 'failed')
+        testRun.hasProjectErrors = true;
+      return status === 'passed';
+    };
+
+    const runProject = async ({ project, projectSuite, testGroups, setups, runAfter, runAfterTeardown }: ProjectToRun): Promise<Outcome> => {
+      // Each project starts as soon as all the projects it runs after have finished.
+      await Promise.all(runAfter.map(outcomeOf));
+      await Promise.all(runAfterTeardown.map(p => teardowns.get(p)));
+      const deps = await Promise.all(project.deps.map(outcomeOf));
+      const setupOutcomes = await Promise.all(setups.map(outcomeOf));
+      const env: Env = Object.assign({}, ...[...deps, ...setupOutcomes].map(outcome => outcome.env));
+      // Do not run a project when any of its dependencies has failed.
+      if (deps.some(dep => !dep.ok))
+        return { ok: false, env };
+      // Teardown projects keep running after maxFailures, so that cleanup is not skipped.
+      const ignoreMaxFailures = !!setups.length;
+      // Do not set up a project when its tests are not going to start.
+      if (stopped.isDone() || (!ignoreMaxFailures && testRun.hasReachedMaxFailures()))
+        return { ok: false, env };
+      if (!await setUpProject(project, env))
+        return { ok: false, env };
+      const { producedEnv, hasWorkerErrors } = await dispatcher.run({
+        testGroups,
+        project,
+        env,
+        pauseAtEnd: !!testRun.options.pauseAtEnd && testRun.topLevelProjects.includes(project),
+        workerLimit: project.project.workers,
+        ignoreMaxFailures,
+      });
+      // If the worker broke, we have no way of knowing whether the project did its job.
+      const ok = !hasWorkerErrors && projectSuite.allTests().every(test => test.ok());
+      return { ok, env: { ...env, ...producedEnv } };
+    };
+
+    const tearDownProject = async ({ project, usedBy }: ProjectToRun) => {
+      await outcomeOf(project);
+      // The projects that use this one are torn down first.
+      await Promise.all(usedBy.map(p => teardowns.get(p)));
+      // There is no cleanup after the global timeout. Web servers stop when the runner exits.
+      if (testRun.deadline && monotonicTime() >= testRun.deadline)
+        return;
+      // A project that failed to set up stays as is until now, because its teardown project still runs.
+      const status = await cleanups.get(project)?.();
+      if (status === 'failed')
+        testRun.hasProjectErrors = true;
+    };
+
+    for (const projectToRun of testRun.projectsToRun)
+      outcomes.set(projectToRun.project, runProject(projectToRun));
+    for (const projectToRun of testRun.projectsToRun)
+      teardowns.set(projectToRun.project, tearDownProject(projectToRun));
+    await Promise.all(teardowns.values());
+  };
+
   return {
     title: 'test suite',
     setup: async testRun => {
       dispatcher = new Dispatcher(testRun);
-      // A project that did not pass prevents the projects that depend on it from running.
-      // Environment variables go to the projects that depend on this one, and to its teardown.
-      type Outcome = { ok: boolean, env: Env };
-      const outcomes = new Map<commonConfig.FullProjectInternal, Promise<Outcome>>();
-      const outcomeOf = (project: commonConfig.FullProjectInternal) => outcomes.get(project)!;
-
-      const runProject = async ({ project, projectSuite, testGroups, setups, runAfter }: ProjectToRun): Promise<Outcome> => {
-        // Each project starts as soon as all the projects it runs after have finished.
-        await Promise.all(runAfter.map(outcomeOf));
-        const deps = await Promise.all(project.deps.map(outcomeOf));
-        const setupOutcomes = await Promise.all(setups.map(outcomeOf));
-        const env: Env = Object.assign({}, ...[...deps, ...setupOutcomes].map(outcome => outcome.env));
-        // Do not run a project when any of its dependencies has failed.
-        if (deps.some(dep => !dep.ok))
-          return { ok: false, env };
-        const { producedEnv, hasWorkerErrors } = await dispatcher!.run({
-          testGroups,
-          project,
-          env,
-          pauseAtEnd: !!testRun.options.pauseAtEnd && testRun.topLevelProjects.includes(project),
-          workerLimit: project.project.workers,
-          // Teardown projects keep running after maxFailures, so that cleanup is not skipped.
-          ignoreMaxFailures: !!setups.length,
-        });
-        // If the worker broke, we have no way of knowing whether the project did its job.
-        const ok = !hasWorkerErrors && projectSuite.allTests().every(test => test.ok());
-        return { ok, env: { ...env, ...producedEnv } };
-      };
-
-      for (const projectToRun of testRun.projectsToRun)
-        outcomes.set(projectToRun.project, runProject(projectToRun));
-      await Promise.all(outcomes.values());
+      finished = runAllProjects(testRun, dispatcher);
+      await finished;
       await dispatcher.stop();
     },
     teardown: async () => {
+      // When the test run is stopped, the setup above is still in progress. Cancel everything
+      // that runs now, and wait until all projects are torn down.
+      stopped.resolve();
       await dispatcher?.stop();
+      await finished?.catch(() => {});
     },
   };
 }

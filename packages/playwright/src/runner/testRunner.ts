@@ -96,7 +96,7 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
   private _ignoredProjectOutputs = new Set<string>();
   private _watchedTestDependencies = new Set<string>();
 
-  private _testRun: { run: Promise<reporterTypes.FullResult['status']>, stop: ManualPromise<void> } | undefined;
+  private _testRun: { run: Promise<reporterTypes.FullResult['status']>, stop: ManualPromise<void>, forceStop: ManualPromise<void>, isStopRequested: boolean } | undefined;
   private _queue = Promise.resolve();
   private _globalSetup: { cleanup: () => Promise<any> } | undefined;
   private _plugins: TestRunnerPluginRegistration[] | undefined;
@@ -342,7 +342,7 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
       this._testRun = undefined;
       return status;
     });
-    this._testRun = { run, stop };
+    this._testRun = { run, stop, forceStop: testRun.forceStopped, isStopRequested: false };
     return { status: await run };
   }
 
@@ -380,7 +380,17 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
   }
 
   async stopTests() {
-    this._testRun?.stop?.resolve();
+    if (!this._testRun)
+      return;
+    // The second request does not wait for the project teardown, because it can hang.
+    if (this._testRun.isStopRequested)
+      this._testRun.forceStop.resolve();
+    this._testRun.isStopRequested = true;
+    await this._stopTestRun();
+  }
+
+  private async _stopTestRun() {
+    this._testRun?.stop.resolve();
     await this._testRun?.run;
   }
 
@@ -389,6 +399,8 @@ export class TestRunner extends EventEmitter<TestRunnerEventMap> {
   }
 
   async stop() {
+    // Tear down the projects first.
+    await this._stopTestRun();
     await this.runGlobalTeardown();
   }
 

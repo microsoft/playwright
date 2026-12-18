@@ -22,7 +22,7 @@ import crypto from 'crypto';
 import sourceMapSupport from 'source-map-support';
 import { loadTsConfig } from './tsconfig-loader';
 import { libPath, packageJSON } from '../package';
-import { createFileMatcher, debugTest, fileIsModule, resolveImportSpecifierAfterMapping } from '../util';
+import { createFileMatcher, debugTest, errorWithFile, fileIsModule, resolveImportSpecifierAfterMapping } from '../util';
 import * as cc from './compilationCache';
 import * as esmLoaderSync from './esmLoaderSync';
 import { addHook } from './pirates';
@@ -321,6 +321,15 @@ export async function requireOrImport(file: string) {
     }
   }
   return result;
+}
+
+export async function requireOrImportDefaultFunction(file: string, expectConstructor: boolean) {
+  let func = await requireOrImport(file);
+  if (func && typeof func === 'object' && ('default' in func))
+    func = func['default'];
+  if (typeof func !== 'function')
+    throw errorWithFile(file, `file must export a single ${expectConstructor ? 'class' : 'function'}.`);
+  return func;
 }
 
 let transformInstalled = false;
