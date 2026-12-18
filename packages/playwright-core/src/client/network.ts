@@ -365,7 +365,7 @@ export class Route extends ChannelOwner<channels.RouteChannel> implements api.Ro
 
   @apiCall()
   async fetch(options: FallbackOverrides & { maxRedirects?: number, maxRetries?: number, timeout?: number, signal?: AbortSignal } = {}): Promise<APIResponse> {
-    return await this._context.request._innerFetch({ request: this.request(), data: options.postData, ...options });
+    return await this._context.request._innerFetch({ request: this.request(), data: options.postData, ...options }, this.request());
   }
 
   async fulfill(options: { response?: api.APIResponse, status?: number, headers?: Headers, contentType?: string, body?: string | Buffer, json?: any, path?: string } = {}) {

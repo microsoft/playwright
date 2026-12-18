@@ -598,6 +598,7 @@ export interface APIRequestContextChannel extends APIRequestContextEventTarget, 
 }
 export type APIRequestContextFetchParams = {
   url: string,
+  browserRequest?: RequestChannel,
   encodedParams?: string,
   params?: NameValue[],
   method?: string,
@@ -612,6 +613,7 @@ export type APIRequestContextFetchParams = {
   maxRetries?: number,
 };
 export type APIRequestContextFetchOptions = {
+  browserRequest?: RequestChannel,
   encodedParams?: string,
   params?: NameValue[],
   method?: string,

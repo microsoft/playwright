@@ -41,7 +41,7 @@ import type net from 'net';
 
 import type { Playwright } from './playwright';
 import type { Progress } from './progress';
-import type { ClearCookiesOptions } from './network';
+import type { ClearCookiesOptions, Request } from './network';
 import type * as types from './types';
 import type { HeadersArray, ProxySettings } from './types';
 import type { HttpCredentials } from '@protocol/structs';
@@ -67,6 +67,7 @@ type FetchRequestOptions = {
 type HeadersObject = Readonly<{ [name: string]: string }>;
 
 export type APIRequestEvent = {
+  browserRequest?: Request,
   url: URL,
   method: string,
   headers: HeadersObject,
@@ -90,6 +91,7 @@ export type APIRequestFinishedEvent = {
 };
 
 type SendRequestOptions = Omit<https.RequestOptions, 'agent'> & {
+  browserRequest?: Request,
   maxRedirects: number,
   headers: HeadersObject,
   __testHookLookup?: (hostname: string) => LookupAddress[]
@@ -194,7 +196,7 @@ export abstract class APIRequestContext extends SdkObject {
     return uid;
   }
 
-  async fetch(progress: Progress, params: channels.APIRequestContextFetchParams): Promise<channels.APIResponse> {
+  async fetch(progress: Progress, params: channels.APIRequestContextFetchParams, browserRequest?: Request): Promise<channels.APIResponse> {
     const defaults = this._defaultOptions();
     const headers: HeadersObject = {
       'user-agent': defaults.userAgent,
@@ -232,6 +234,7 @@ export abstract class APIRequestContext extends SdkObject {
     maxRedirects = maxRedirects === 0 ? -1 : maxRedirects;
 
     const options: SendRequestOptions = {
+      browserRequest,
       method,
       headers,
       maxRedirects,
@@ -338,6 +341,7 @@ export abstract class APIRequestContext extends SdkObject {
 
     const requestCookies = getHeader(options.headers, 'cookie')?.split(';').map(parseCookieNameValue) || [];
     const requestEvent: APIRequestEvent = {
+      browserRequest: options.browserRequest,
       url,
       method: options.method!,
       headers: options.headers,
@@ -477,6 +481,7 @@ export abstract class APIRequestContext extends SdkObject {
 
 
           const redirectOptions: SendRequestOptions = {
+            browserRequest: options.browserRequest,
             method,
             headers,
             maxRedirects: options.maxRedirects - 1,

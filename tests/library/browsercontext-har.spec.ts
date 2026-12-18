@@ -456,6 +456,41 @@ it('HA-091 should update har.zip for context', async ({ contextFactory, server }
   await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
 });
 
+it('HA-118 should round-trip route.fetch overrides when updating har', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44867' },
+}, async ({ contextFactory, server }, testInfo) => {
+  server.setRoute('/api/items', (req, res) => res.end(req.headers['x-sequence']));
+  const harPath = testInfo.outputPath('har.har');
+  const context1 = await contextFactory();
+  const page1 = await context1.newPage();
+  await page1.goto(server.EMPTY_PAGE);
+  await page1.routeFromHAR(harPath, { url: '**/api/**', update: true, updateContent: 'embed' });
+  let sequence = 0;
+  await page1.route('**/api/**', async route => {
+    const response = await route.fetch({
+      url: server.PREFIX + '/api/items',
+      headers: { ...route.request().headers(), 'x-sequence': String(++sequence) },
+    });
+    await route.fulfill({ response });
+  });
+  const fetchFunction = async () => (await fetch('/api/original')).text();
+  expect(await page1.evaluate(fetchFunction)).toBe('1');
+  expect(await page1.evaluate(fetchFunction)).toBe('2');
+  await context1.close();
+
+  const context2 = await contextFactory();
+  const page2 = await context2.newPage();
+  await page2.goto(server.EMPTY_PAGE);
+  await page2.routeFromHAR(harPath);
+  sequence = 0;
+  await page2.route('**/api/**', route => route.fallback({
+    url: server.PREFIX + '/api/items',
+    headers: { ...route.request().headers(), 'x-sequence': String(++sequence) },
+  }));
+  expect(await page2.evaluate(fetchFunction)).toBe('1');
+  expect(await page2.evaluate(fetchFunction)).toBe('2');
+});
+
 it('HA-092 should ignore boundary when matching multipart/form-data body', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' }
 }, async ({ contextFactory, server }, testInfo) => {

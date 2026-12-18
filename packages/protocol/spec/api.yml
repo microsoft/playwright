@@ -28,6 +28,7 @@ APIRequestContext:
       - method
       parameters:
         url: string
+        browserRequest: Request?
         encodedParams: string?
         params:
           type: array?

@@ -317,6 +317,7 @@ scheme.APIRequestContextInitializer = tObject({
 scheme.APIRequestContextFetchParams = tObject({
   url: tString,
 }, {
+  browserRequest: tChannel(['Request']),
   encodedParams: tString,
   params: tArray(tType('NameValue')),
   method: tString,

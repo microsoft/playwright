@@ -31,7 +31,7 @@ import { TimeoutSettings, kNoTimeout } from './timeoutSettings';
 
 import type { ApiCallOptions } from './channelOwner';
 import type { Playwright } from './playwright';
-import type { ClearNetworkCookieOptions, NetworkCookie, ResourceTiming, SetNetworkCookieParam } from './network';
+import type { ClearNetworkCookieOptions, NetworkCookie, Request, ResourceTiming, SetNetworkCookieParam } from './network';
 import type { ClientCertificate, FilePayload, Headers, RemoteAddr, SecurityDetails, SetStorageState, StorageState, TimeoutOptions } from './types';
 import type { HttpCredentials } from '@protocol/structs';
 import type { Serializable } from '../../types/structs';
@@ -196,7 +196,7 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
     return await this._innerFetch({ url, request, ...options });
   }
 
-  async _innerFetch(options: FetchOptions & { url?: string, request?: api.Request } = {}): Promise<APIResponse> {
+  async _innerFetch(options: FetchOptions & { url?: string, request?: api.Request } = {}, browserRequest?: Request): Promise<APIResponse> {
     if (this._closeReason)
       throw new TargetClosedError(this._closeReason);
     assert(options.request || typeof options.url === 'string', 'First argument must be either URL string or Request');
@@ -270,6 +270,7 @@ export class APIRequestContext extends ChannelOwner<channels.APIRequestContextCh
     };
     const result = await this._channel.fetch({
       url,
+      browserRequest: browserRequest?._channel,
       params: typeof options.params === 'object' ? objectToArray(options.params) : undefined,
       encodedParams,
       method,

@@ -123,10 +123,12 @@ export class HarTracer {
       for (const page of this._context.pages())
         this._createPageEntryIfNeeded(page);
     }
-    if (this._context instanceof APIRequestContext) {
+    // Include route.fetch in HAR recordings, but keep trace network streams separate.
+    const apiRequestContext = this._context instanceof APIRequestContext ? this._context : this._options.recordRequestOverrides ? this._context.fetchRequest : undefined;
+    if (apiRequestContext) {
       this._eventListeners.push(
-          eventsHelper.addEventListener(this._context, APIRequestContext.Events.Request, (event: APIRequestEvent) => this._onAPIRequest(event)),
-          eventsHelper.addEventListener(this._context, APIRequestContext.Events.RequestFinished, (event: APIRequestFinishedEvent) => this._onAPIRequestFinished(event)),
+          eventsHelper.addEventListener(apiRequestContext, APIRequestContext.Events.Request, (event: APIRequestEvent) => this._onAPIRequest(event)),
+          eventsHelper.addEventListener(apiRequestContext, APIRequestContext.Events.RequestFinished, (event: APIRequestFinishedEvent) => this._onAPIRequestFinished(event)),
       );
     }
   }
@@ -223,10 +225,16 @@ export class HarTracer {
   }
 
   private _onAPIRequest(event: APIRequestEvent) {
+    if (this._context instanceof BrowserContext) {
+      if (!event.browserRequest)
+        return;
+      if (this._page && event.browserRequest.frame()?._page !== this._page)
+        return;
+    }
     if (!this._shouldIncludeEntryWithUrl(event.url.toString()))
       return;
     const harEntry = createHarEntry(undefined, event.method, event.url, undefined, this._options);
-    harEntry._apiRequestRef = this._context.guid;
+    harEntry._apiRequestRef = this._context instanceof APIRequestContext ? this._context.guid : this._context.fetchRequest.guid;
     if (!this._options.omitCookies)
       harEntry.request.cookies = event.cookies;
     harEntry.request.headers = Object.entries(event.headers).map(([name, value]) => ({ name, value }));

@@ -237,7 +237,7 @@ export class APIRequestContextDispatcher extends Dispatcher<APIRequestContext, c
   }
 
   async fetch(params: channels.APIRequestContextFetchParams, progress: Progress): Promise<channels.APIRequestContextFetchResult> {
-    const response = await this._object.fetch(progress, params);
+    const response = await this._object.fetch(progress, params, params.browserRequest ? (params.browserRequest as RequestDispatcher)._object : undefined);
     return { response };
   }
 
