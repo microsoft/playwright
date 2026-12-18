@@ -446,6 +446,12 @@ Returns the buffer with trace data.
 
 Unbinds the browser server previously bound with [`method: Browser.bind`].
 
+## method: Browser.userAgent
+* since: v1.67
+- returns: <[string]>
+
+Returns the browser's default user agent. This value is not affected by user agent overrides in browser contexts.
+
 ## method: Browser.version
 * since: v1.8
 - returns: <[string]>

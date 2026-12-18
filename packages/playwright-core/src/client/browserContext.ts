@@ -354,7 +354,7 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._channel.setExtraHTTPHeaders({ headers: headersObjectToArray(headers) }, kNoTimeout);
   }
 
-  async _setUserAgent(userAgent: string): Promise<void> {
+  async setUserAgent(userAgent: string): Promise<void> {
     await this._channel.setUserAgent({ userAgent }, kNoTimeout);
     this._options.userAgent = userAgent;
   }

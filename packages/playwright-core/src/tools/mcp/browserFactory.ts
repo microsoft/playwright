@@ -138,7 +138,7 @@ async function createIsolatedBrowser(config: FullConfig, clientInfo: ClientInfo)
     throwIfExecutableMissing(error, config.browser.launchOptions?.channel ?? config.browser.browserName, config.skillMode);
     throw error;
   });
-  await configureUserAgent(browser, config);
+  configureUserAgent(browser, config);
   return browser;
 }
 
@@ -230,9 +230,9 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
   try {
     const browserContext = await browserType.launchPersistentContext(userDataDir, launchOptions);
     const browser = browserContext.browser()!;
-    const userAgent = await configureUserAgent(browser, config);
+    const userAgent = configureUserAgent(browser, config);
     if (userAgent !== undefined)
-      await browserContext._setUserAgent(userAgent);
+      await browserContext.setUserAgent(userAgent);
     return browser;
   } catch (error: any) {
     throwIfExecutableMissing(error, config.browser.launchOptions?.channel ?? config.browser.browserName, config.skillMode);
@@ -246,18 +246,12 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
   }
 }
 
-async function configureUserAgent(browser: playwrightTypes.Browser, config: FullConfig): Promise<string | undefined> {
+function configureUserAgent(browser: playwrightTypes.Browser, config: FullConfig): string | undefined {
   if (config.browser.browserName !== 'chromium' || !config.browser.launchOptions.headless || config.browser.contextOptions.userAgent !== undefined)
     return;
-  const session = await browser.newBrowserCDPSession();
-  try {
-    const { userAgent } = await session.send('Browser.getVersion');
-    const headedUserAgent = userAgent.replace('HeadlessChrome/', 'Chrome/');
-    config.browser.contextOptions.userAgent = headedUserAgent;
-    return headedUserAgent;
-  } finally {
-    await session.detach();
-  }
+  const userAgent = browser.userAgent().replace('HeadlessChrome/', 'Chrome/');
+  config.browser.contextOptions.userAgent = userAgent;
+  return userAgent;
 }
 
 async function createUserDataDir(config: FullConfig, clientInfo: ClientInfo) {

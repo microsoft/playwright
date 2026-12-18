@@ -521,8 +521,7 @@ it('BC-029 should emulate media in cross-process iframe', async ({ browser, serv
 
 it('BC-030 default user agent', async ({ launchPersistent, browser, page, mode }) => {
   it.skip(mode !== 'default');
-  const { userAgent } = await (browser as any)._channel.defaultUserAgentForTest();
-  expect(await page.evaluate(() => navigator.userAgent)).toBe(userAgent);
+  expect(await page.evaluate(() => navigator.userAgent)).toBe(browser.userAgent());
 });
 
 it('BC-031 should create two pages in parallel in various contexts', {

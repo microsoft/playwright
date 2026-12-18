@@ -441,6 +441,7 @@ scheme.WritableStreamCloseResult = tOptional(tObject({}));
 scheme.BrowserInitializer = tObject({
   version: tString,
   name: tString,
+  userAgent: tString,
   browserName: tEnum(['chromium', 'firefox', 'webkit']),
 });
 scheme.BrowserContextEvent = tObject({
@@ -466,10 +467,6 @@ scheme.BrowserCloseParams = tObject({}, {
 scheme.BrowserCloseResult = tOptional(tObject({}));
 scheme.BrowserKillForTestsParams = tOptional(tObject({}));
 scheme.BrowserKillForTestsResult = tOptional(tObject({}));
-scheme.BrowserDefaultUserAgentForTestParams = tOptional(tObject({}));
-scheme.BrowserDefaultUserAgentForTestResult = tObject({
-  userAgent: tString,
-});
 scheme.BrowserNewContextParams = tObject({}, {
   noDefaultViewport: tBoolean,
   viewport: tObject({

@@ -115,7 +115,8 @@ BrowserContext:
         testIdAttributeName: string
 
     setUserAgent:
-      internal: true
+      title: Set user agent
+      group: configuration
       parameters:
         userAgent: string
 

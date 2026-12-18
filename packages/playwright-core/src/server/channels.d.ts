@@ -821,6 +821,7 @@ export interface WritableStreamEvents {
 export type BrowserInitializer = {
   version: string,
   name: string,
+  userAgent: string,
   browserName: 'chromium' | 'firefox' | 'webkit',
 };
 export interface BrowserEventTarget {
@@ -833,7 +834,6 @@ export interface BrowserChannel extends BrowserEventTarget, Channel {
   stopServer(params: BrowserStopServerParams, progress: Progress): Promise<BrowserStopServerResult>;
   close(params: BrowserCloseParams, progress: Progress): Promise<BrowserCloseResult>;
   killForTests(params: BrowserKillForTestsParams, progress: Progress): Promise<BrowserKillForTestsResult>;
-  defaultUserAgentForTest(params: BrowserDefaultUserAgentForTestParams, progress: Progress): Promise<BrowserDefaultUserAgentForTestResult>;
   newContext(params: BrowserNewContextParams, progress: Progress): Promise<BrowserNewContextResult>;
   newContextForReuse(params: BrowserNewContextForReuseParams, progress: Progress): Promise<BrowserNewContextForReuseResult>;
   disconnectFromReusedContext(params: BrowserDisconnectFromReusedContextParams, progress: Progress): Promise<BrowserDisconnectFromReusedContextResult>;
@@ -874,11 +874,6 @@ export type BrowserCloseResult = void;
 export type BrowserKillForTestsParams = {};
 export type BrowserKillForTestsOptions = {};
 export type BrowserKillForTestsResult = void;
-export type BrowserDefaultUserAgentForTestParams = {};
-export type BrowserDefaultUserAgentForTestOptions = {};
-export type BrowserDefaultUserAgentForTestResult = {
-  userAgent: string,
-};
 export type BrowserNewContextParams = {
   noDefaultViewport?: boolean,
   viewport?: {
