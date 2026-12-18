@@ -1248,13 +1248,13 @@ class FrameSession {
     return frameId;
   }
 
-  async _getBoundingBox(handle: dom.ElementHandle): Promise<types.Rect | null> {
+  async _getBoundingBox(handle: dom.ElementHandle, box: 'border' | 'content' = 'border'): Promise<types.Rect | null> {
     const result = await this._client._sendMayFail('DOM.getBoxModel', {
       objectId: handle._objectId
     });
     if (!result)
       return null;
-    const quad = result.model.border;
+    const quad = result.model[box];
     const x = Math.min(quad[0], quad[2], quad[4], quad[6]);
     const y = Math.min(quad[1], quad[3], quad[5], quad[7]);
     const width = Math.max(quad[0], quad[2], quad[4], quad[6]) - x;
@@ -1272,8 +1272,7 @@ class FrameSession {
     if (frame === this._page.mainFrame())
       return { x: 0, y: 0 };
     using element = await frame.frameElement(nullProgress);
-    const box = await element.boundingBox(nullProgress);
-    return box;
+    return await this._crPage._sessionForFrame(element._context.frame)._getBoundingBox(element, 'content');
   }
 
   async _scrollRectIntoViewIfNeeded(handle: dom.ElementHandle, rect?: types.Rect): Promise<'error:notvisible' | 'error:notconnected' | 'done'> {

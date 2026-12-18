@@ -287,19 +287,24 @@ it('OO-018 should report google.com frame with headed', async ({ browserType, se
   await browser.close();
 });
 
-it('OO-019 ElementHandle.boundingBox() should work', async function({ page, browser, server }) {
+it('OO-019 ElementHandle.boundingBox() should work', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44876' } }, async function({ page, browser, server }) {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await page.$eval('iframe', iframe => {
     iframe.style.width = '520px';
     iframe.style.height = '520px';
     iframe.style.marginLeft = '42px';
     iframe.style.marginTop = '17px';
+    iframe.style.border = '5px solid';
+    iframe.style.padding = '7px';
   });
   await page.frames()[1].goto(page.frames()[1].url());
 
   await assertOOPIFCount(browser, 1);
   const handle1 = await page.frames()[1].$('.box:nth-of-type(13)');
-  await expect.poll(() => handle1!.boundingBox()).toEqual({ x: 100 + 42, y: 50 + 17, width: 50, height: 50 });
+  await expect.poll(() => handle1!.boundingBox()).toEqual({ x: 100 + 42 + 12, y: 50 + 17 + 12, width: 50, height: 50 });
+  await handle1!.evaluate(element => window.addEventListener('click', event => element.textContent = `${event.clientX},${event.clientY}`));
+  await handle1!.click();
+  expect(await handle1!.textContent()).toBe('125,75');
 
   await Promise.all([
     page.frames()[1].waitForNavigation(),
@@ -307,7 +312,7 @@ it('OO-019 ElementHandle.boundingBox() should work', async function({ page, brow
   ]);
   await assertOOPIFCount(browser, 0);
   const handle2 = await page.frames()[1].$('.box:nth-of-type(13)');
-  await expect.poll(() => handle2!.boundingBox()).toEqual({ x: 100 + 42, y: 50 + 17, width: 50, height: 50 });
+  await expect.poll(() => handle2!.boundingBox()).toEqual({ x: 100 + 42 + 12, y: 50 + 17 + 12, width: 50, height: 50 });
 });
 
 it('OO-020 should click', async function({ page, browser, server }) {
