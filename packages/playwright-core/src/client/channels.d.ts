@@ -820,6 +820,7 @@ export interface WritableStreamEvents {
 export type BrowserInitializer = {
   version: string,
   name: string,
+  userAgent: string,
   browserName: 'chromium' | 'firefox' | 'webkit',
 };
 export interface BrowserEventTarget {
@@ -832,7 +833,6 @@ export interface BrowserChannel extends BrowserEventTarget, Channel {
   stopServer(params: BrowserStopServerParams, options: TimeoutOptions): Promise<BrowserStopServerResult>;
   close(params: BrowserCloseParams, options: TimeoutOptions): Promise<BrowserCloseResult>;
   killForTests(params: BrowserKillForTestsParams, options: TimeoutOptions): Promise<BrowserKillForTestsResult>;
-  defaultUserAgentForTest(params: BrowserDefaultUserAgentForTestParams, options: TimeoutOptions): Promise<BrowserDefaultUserAgentForTestResult>;
   newContext(params: BrowserNewContextParams, options: TimeoutOptions): Promise<BrowserNewContextResult>;
   newContextForReuse(params: BrowserNewContextForReuseParams, options: TimeoutOptions): Promise<BrowserNewContextForReuseResult>;
   disconnectFromReusedContext(params: BrowserDisconnectFromReusedContextParams, options: TimeoutOptions): Promise<BrowserDisconnectFromReusedContextResult>;
@@ -873,11 +873,6 @@ export type BrowserCloseResult = void;
 export type BrowserKillForTestsParams = {};
 export type BrowserKillForTestsOptions = {};
 export type BrowserKillForTestsResult = void;
-export type BrowserDefaultUserAgentForTestParams = {};
-export type BrowserDefaultUserAgentForTestOptions = {};
-export type BrowserDefaultUserAgentForTestResult = {
-  userAgent: string,
-};
 export type BrowserNewContextParams = {
   noDefaultViewport?: boolean,
   viewport?: {
@@ -1328,6 +1323,7 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
   newPage(params: BrowserContextNewPageParams, options: TimeoutOptions): Promise<BrowserContextNewPageResult>;
   registerSelectorEngine(params: BrowserContextRegisterSelectorEngineParams, options: TimeoutOptions): Promise<BrowserContextRegisterSelectorEngineResult>;
   setTestIdAttributeName(params: BrowserContextSetTestIdAttributeNameParams, options: TimeoutOptions): Promise<BrowserContextSetTestIdAttributeNameResult>;
+  setUserAgent(params: BrowserContextSetUserAgentParams, options: TimeoutOptions): Promise<BrowserContextSetUserAgentResult>;
   setExtraHTTPHeaders(params: BrowserContextSetExtraHTTPHeadersParams, options: TimeoutOptions): Promise<BrowserContextSetExtraHTTPHeadersResult>;
   setGeolocation(params: BrowserContextSetGeolocationParams, options: TimeoutOptions): Promise<BrowserContextSetGeolocationResult>;
   setHTTPCredentials(params: BrowserContextSetHTTPCredentialsParams, options: TimeoutOptions): Promise<BrowserContextSetHTTPCredentialsResult>;
@@ -1525,6 +1521,13 @@ export type BrowserContextSetTestIdAttributeNameOptions = {
 
 };
 export type BrowserContextSetTestIdAttributeNameResult = void;
+export type BrowserContextSetUserAgentParams = {
+  userAgent: string,
+};
+export type BrowserContextSetUserAgentOptions = {
+
+};
+export type BrowserContextSetUserAgentResult = void;
 export type BrowserContextSetExtraHTTPHeadersParams = {
   headers: NameValue[],
 };

@@ -10940,6 +10940,12 @@ export interface BrowserContext {
   }): Promise<void>;
 
   /**
+   * Changes the user agent for all existing pages and pages created later in this browser context.
+   * @param userAgent The user agent to use in this browser context.
+   */
+  setUserAgent(userAgent: string): Promise<void>;
+
+  /**
    * Returns storage state for this browser context, contains current cookies, local storage snapshot, IndexedDB
    * snapshot, origin private file system snapshot and virtual WebAuthn credentials.
    * @param options
@@ -12126,6 +12132,11 @@ export interface Browser {
    * [browser.bind(title[, options])](https://playwright.dev/docs/api/class-browser#browser-bind).
    */
   unbind(): Promise<void>;
+
+  /**
+   * Returns the browser's default user agent. This value is not affected by user agent overrides in browser contexts.
+   */
+  userAgent(): string;
 
   /**
    * Returns the browser version.

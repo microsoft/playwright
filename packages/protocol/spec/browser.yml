@@ -18,6 +18,7 @@ Browser:
   initializer:
     version: string
     name: string
+    userAgent: string
     browserName:
       type: enum
       literals:
@@ -50,11 +51,6 @@ Browser:
 
     killForTests:
       internal: true
-
-    defaultUserAgentForTest:
-      internal: true
-      returns:
-        userAgent: string
 
     newContext:
       title: Create context

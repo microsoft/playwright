@@ -41,7 +41,7 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
   private _isolatedContexts = new Set<BrowserContext>();
 
   constructor(scope: BrowserTypeDispatcher, browser: Browser, options: BrowserDispatcherOptions = {}) {
-    super(scope, browser, 'Browser', { version: browser.version(), name: browser.options.name, browserName: browser.options.browserType });
+    super(scope, browser, 'Browser', { version: browser.version(), name: browser.options.name, browserName: browser.options.browserType, userAgent: browser.userAgent() });
     this._options = options;
 
     if (!options.isolateContexts) {
@@ -103,10 +103,6 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     if (this._options.ignoreStopAndKill)
       return;
     await this._object.killForTests(progress);
-  }
-
-  async defaultUserAgentForTest(): Promise<channels.BrowserDefaultUserAgentForTestResult> {
-    return { userAgent: this._object.userAgent() };
   }
 
   async newBrowserCDPSession(params: channels.BrowserNewBrowserCDPSessionParams, progress: Progress): Promise<channels.BrowserNewBrowserCDPSessionResult> {

@@ -133,6 +133,10 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     return this._initializer.version;
   }
 
+  userAgent(): string {
+    return this._initializer.userAgent;
+  }
+
   async bind(title: string, options: { workspaceDir?: string, metadata?: Record<string, any>, host?: string, port?: number } = {}): Promise<{ endpoint: string }> {
     const { endpoint } = await this._channel.startServer({ title, ...options }, kNoTimeout);
     return { endpoint };

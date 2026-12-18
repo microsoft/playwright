@@ -36,6 +36,7 @@ test('config user data dir', {
     outputDir: 'artifacts',
     browser: {
       userDataDir: 'user-data-dir',
+      contextOptions: { userAgent: 'Custom HeadlessChrome/1.0' },
     },
   };
   const configPath = path.join(configDir, 'config.json');
@@ -49,6 +50,12 @@ test('config user data dir', {
     snapshot: expect.stringContaining(`Hello, world!`),
   });
   expect((await client.callTool({ name: 'browser_take_screenshot' })).isError).toBeFalsy();
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: '() => navigator.userAgent' },
+  })).toHaveResponse({
+    result: '"Custom HeadlessChrome/1.0"',
+  });
 
   const artifacts = await fs.promises.readdir(path.join(configDir, 'artifacts'));
   expect(artifacts).toEqual(expect.arrayContaining([expect.stringMatching(/\.yml$/), expect.stringMatching(/\.png$/)]));

@@ -5367,6 +5367,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `UA-005` | `library/browsercontext-user-agent.spec.ts` | custom user agent for download |
 | `UA-006` | `library/browsercontext-user-agent.spec.ts` | should work for navigator.userAgentData and sec-ch-ua headers |
 | `UA-007` | `library/browsercontext-user-agent.spec.ts` | should preserve custom user agent in route.fetch |
+| `UA-008` | `library/browsercontext-user-agent.spec.ts` | should change user agent for existing and new pages |
 
 ### VI — Video
 

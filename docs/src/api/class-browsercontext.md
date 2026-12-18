@@ -1651,6 +1651,17 @@ await context.SetStorageStateAsync("state.json");
 * since: v1.59
 * langs: csharp, java
 
+## async method: BrowserContext.setUserAgent
+* since: v1.67
+
+Changes the user agent for all existing pages and pages created later in this browser context.
+
+### param: BrowserContext.setUserAgent.userAgent
+* since: v1.67
+- `userAgent` <[string]>
+
+The user agent to use in this browser context.
+
 ## property: BrowserContext.tracing
 * since: v1.12
 - type: <[Tracing]>

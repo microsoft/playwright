@@ -138,6 +138,7 @@ async function createIsolatedBrowser(config: FullConfig, clientInfo: ClientInfo)
     throwIfExecutableMissing(error, config.browser.launchOptions?.channel ?? config.browser.browserName, config.skillMode);
     throw error;
   });
+  configureUserAgent(browser, config);
   return browser;
 }
 
@@ -229,6 +230,9 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
   try {
     const browserContext = await browserType.launchPersistentContext(userDataDir, launchOptions);
     const browser = browserContext.browser()!;
+    const userAgent = configureUserAgent(browser, config);
+    if (userAgent !== undefined)
+      await browserContext.setUserAgent(userAgent);
     return browser;
   } catch (error: any) {
     throwIfExecutableMissing(error, config.browser.launchOptions?.channel ?? config.browser.browserName, config.skillMode);
@@ -240,6 +244,14 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
       throw new Error(`Browser is already in use for ${userDataDir}, use --isolated to run multiple instances of the same browser`);
     throw error;
   }
+}
+
+function configureUserAgent(browser: playwrightTypes.Browser, config: FullConfig): string | undefined {
+  if (config.browser.browserName !== 'chromium' || !config.browser.launchOptions.headless || config.browser.contextOptions.userAgent !== undefined)
+    return;
+  const userAgent = browser.userAgent().replace('HeadlessChrome/', 'Chrome/');
+  config.browser.contextOptions.userAgent = userAgent;
+  return userAgent;
 }
 
 async function createUserDataDir(config: FullConfig, clientInfo: ClientInfo) {

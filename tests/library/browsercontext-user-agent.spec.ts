@@ -55,6 +55,33 @@ it('UA-007 should preserve custom user agent in route.fetch', {
   expect(serverRequest.headers['user-agent']).toBe('my-custom-user-agent');
 });
 
+it('UA-008 should change user agent for existing and new pages', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1915' },
+}, async ({ contextFactory, browser, server }) => {
+  const context = await contextFactory({ userAgent: 'original-user-agent' });
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  const defaultUserAgent = browser.userAgent();
+  await context.setUserAgent('updated-user-agent');
+  expect(await page.evaluate(() => navigator.userAgent)).toBe('updated-user-agent');
+
+  const newPage = await context.newPage();
+  for (const p of [page, newPage]) {
+    const [request] = await Promise.all([
+      server.waitForRequest('/empty.html'),
+      p.goto(server.EMPTY_PAGE),
+    ]);
+    expect(request.headers['user-agent']).toBe('updated-user-agent');
+    expect(await p.evaluate(() => navigator.userAgent)).toBe('updated-user-agent');
+  }
+  const [request] = await Promise.all([
+    server.waitForRequest('/empty.html'),
+    context.request.get(server.EMPTY_PAGE),
+  ]);
+  expect(request.headers['user-agent']).toBe('updated-user-agent');
+  expect(browser.userAgent()).toBe(defaultUserAgent);
+});
+
 it('UA-002 should work for subframes', async ({ browser, server }) => {
   {
     const context = await browser.newContext();

@@ -312,6 +312,7 @@ export class FFBrowserContext extends BrowserContext {
   }
 
   async setUserAgent(userAgent: string | undefined): Promise<void> {
+    this._options.userAgent = userAgent;
     await this._browser.session.send('Browser.setUserAgentOverride', { browserContextId: this._browserContextId, userAgent: userAgent || null });
   }
 

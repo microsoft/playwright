@@ -16,7 +16,9 @@
 
 import { test, expect } from './fixtures';
 
-test('do not falsely advertise user agent as a test driver', async ({ client, server, mcpBrowser }) => {
+test('do not falsely advertise user agent as a test driver', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1915' },
+}, async ({ client, server, mcpBrowser }) => {
   test.skip(mcpBrowser === 'firefox');
   test.skip(mcpBrowser === 'webkit');
   server.setRoute('/', (req, res) => {
@@ -24,17 +26,23 @@ test('do not falsely advertise user agent as a test driver', async ({ client, se
     res.end(`
       <body></body>
       <script>
-        document.body.textContent = 'webdriver: ' + navigator.webdriver;
+        document.body.textContent = 'webdriver: ' + navigator.webdriver + ', userAgent: ' + navigator.userAgent;
       </script>
     `);
   });
 
-  expect(await client.callTool({
+  const request = server.waitForRequest('/');
+  const response = await client.callTool({
     name: 'browser_navigate',
     arguments: {
       url: server.PREFIX,
     },
-  })).toHaveResponse({
+  });
+  expect(response).toHaveResponse({
     snapshot: expect.stringContaining(`webdriver: false`),
   });
+  expect(response).toHaveResponse({
+    snapshot: expect.not.stringContaining('HeadlessChrome'),
+  });
+  expect((await request).headers['user-agent']).not.toContain('HeadlessChrome');
 });

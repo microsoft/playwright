@@ -41,7 +41,7 @@ for (const mcpHeadless of [false, true]) {
       });
 
       expect(response).toHaveResponse({
-        snapshot: (mcpHeadless ? expect : expect.not).stringContaining(`HeadlessChrome`),
+        snapshot: expect.not.stringContaining(`HeadlessChrome`),
       });
     });
   });

@@ -261,9 +261,8 @@ it('DC-037 should support har option', async ({ launchPersistent, asset }) => {
 });
 
 it('DC-038 user agent is up to date', async ({ launchPersistent, browser }) => {
-  const { userAgent } = await (browser as any)._channel.defaultUserAgentForTest();
   const { context, page } = await launchPersistent();
-  expect(await page.evaluate(() => navigator.userAgent)).toBe(userAgent);
+  expect(await page.evaluate(() => navigator.userAgent)).toBe(browser.userAgent());
   await context.close();
 });
 
