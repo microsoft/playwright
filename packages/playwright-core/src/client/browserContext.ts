@@ -407,7 +407,11 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     if (!localUtils)
       throw new Error('Route from har is not supported in thin clients');
     if (options.update) {
-      await this.tracing._recordIntoHAR(har, null, options);
+      const harId = await this.tracing._recordIntoHAR(har, null, { ...options, recordOnRoute: true });
+      await this.route(options.url || '**/*', async route => {
+        await this.tracing._recordHarRequest(harId, route.request());
+        await route.fallback();
+      });
       return;
     }
     const harRouter = await HarRouter.create(localUtils, har, options.notFound || 'abort', { urlMatch: options.url });

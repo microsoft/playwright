@@ -19,7 +19,7 @@ import { Dispatcher } from './dispatcher';
 import { nullProgress } from '../progress';
 
 import type { BrowserContextDispatcher } from './browserContextDispatcher';
-import type { APIRequestContextDispatcher } from './networkDispatchers';
+import type { APIRequestContextDispatcher, RequestDispatcher } from './networkDispatchers';
 import type { PageDispatcher } from './pageDispatcher';
 import type { Tracing } from '../trace/recorder/tracing';
 import type * as channels from '../channels';
@@ -66,8 +66,12 @@ export class TracingDispatcher extends Dispatcher<Tracing, channels.TracingChann
   }
 
   async harStart(params: channels.TracingHarStartParams, progress: Progress): Promise<channels.TracingHarStartResult> {
-    const harId = this._object.harStart(params.page ? (params.page as PageDispatcher)._object : null, params.options);
+    const harId = this._object.harStart(params.page ? (params.page as PageDispatcher)._object : null, params.options, params.recordOnRoute);
     return { harId };
+  }
+
+  async harRecordRequest(params: channels.TracingHarRecordRequestParams, progress: Progress): Promise<channels.TracingHarRecordRequestResult> {
+    this._object.harRecordRequest(params.harId, (params.request as RequestDispatcher)._object);
   }
 
   async harExport(params: channels.TracingHarExportParams, progress: Progress): Promise<channels.TracingHarExportResult> {

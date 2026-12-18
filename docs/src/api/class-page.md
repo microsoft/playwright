@@ -4008,6 +4008,8 @@ Defaults to abort.
 
 If specified, updates the given HAR with the actual network information instead of serving from file. The file is written to disk when [`method: BrowserContext.close`] is called.
 
+Only requests that reach this handler in the route chain are recorded. Requests handled by another route before reaching this handler are not recorded. See [`method: Route.fallback`] for the order of the handlers.
+
 ### option: Page.routeFromHAR.url
 * since: v1.23
 - `url` <[string]|[RegExp]>

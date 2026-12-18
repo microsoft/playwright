@@ -582,7 +582,11 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
     if (!localUtils)
       throw new Error('Route from har is not supported in thin clients');
     if (options.update) {
-      await this._browserContext.tracing._recordIntoHAR(har, this, options);
+      const harId = await this._browserContext.tracing._recordIntoHAR(har, this, { ...options, recordOnRoute: true });
+      await this.route(options.url || '**/*', async route => {
+        await this._browserContext.tracing._recordHarRequest(harId, route.request());
+        await route.fallback();
+      });
       return;
     }
     const harRouter = await HarRouter.create(localUtils, har, options.notFound || 'abort', { urlMatch: options.url });

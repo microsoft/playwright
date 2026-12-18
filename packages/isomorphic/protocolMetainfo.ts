@@ -346,6 +346,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['Tracing.tracingStopChunk', { title: 'Stop tracing', group: 'configuration', }],
   ['Tracing.tracingStop', { title: 'Stop tracing', group: 'configuration', }],
   ['Tracing.harStart', { internal: true, }],
+  ['Tracing.harRecordRequest', { internal: true, }],
   ['Tracing.harExport', { internal: true, }],
   ['Worker.evaluateExpression', { title: 'Evaluate', }],
   ['Worker.evaluateExpressionHandle', { title: 'Evaluate', }],

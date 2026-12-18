@@ -20,8 +20,10 @@ import { isRegExp, isString } from '@isomorphic/rtti';
 import { Artifact } from './artifact';
 import { ChannelOwner, apiCall, internal } from './channelOwner';
 import { DisposableStub } from './disposable';
+import { isTargetClosedError } from './errors';
 import { kNoTimeout } from './timeoutSettings';
 
+import type { Request } from './network';
 import type { Page } from './page';
 import type * as api from '../../types/types';
 import type * as channels from './channels';
@@ -128,12 +130,13 @@ export class Tracing extends ChannelOwner<channels.TracingChannel> implements ap
     await this._exportHAR(harId);
   }
 
-  async _recordIntoHAR(har: string, page: Page | null, options: { url?: string | RegExp, updateContent?: 'attach' | 'embed' | 'omit', updateMode?: 'minimal' | 'full', resourcesDir?: string } = {}): Promise<string> {
+  async _recordIntoHAR(har: string, page: Page | null, options: { url?: string | RegExp, updateContent?: 'attach' | 'embed' | 'omit', updateMode?: 'minimal' | 'full', resourcesDir?: string, recordOnRoute?: boolean } = {}): Promise<string> {
     har = path.resolve(har);
     const resourcesDir = options.resourcesDir ? path.resolve(options.resourcesDir) : undefined;
     const isZip = /\.zip$/i.test(har);
     const { harId } = await this._channel.harStart({
       page: page?._channel,
+      recordOnRoute: options.recordOnRoute,
       options: {
         content: options.updateContent ?? 'attach',
         urlGlob: isString(options.url) ? options.url : undefined,
@@ -146,6 +149,15 @@ export class Tracing extends ChannelOwner<channels.TracingChannel> implements ap
     }, kNoTimeout);
     this._harRecorders.set(harId, { path: har, resourcesDir });
     return harId;
+  }
+
+  async _recordHarRequest(harId: string, request: Request): Promise<void> {
+    try {
+      await this._channel.harRecordRequest({ harId, request: request._channel }, kNoTimeout);
+    } catch (error) {
+      if (!isTargetClosedError(error))
+        throw error;
+    }
   }
 
   async _exportHAR(harId: string): Promise<void> {

@@ -81,9 +81,16 @@ Tracing:
       internal: true
       parameters:
         page: Page?
+        recordOnRoute: boolean?
         options: RecordHarOptions
       returns:
         harId: string
+
+    harRecordRequest:
+      internal: true
+      parameters:
+        harId: string
+        request: Request
 
     harExport:
       internal: true

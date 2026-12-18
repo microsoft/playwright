@@ -3361,10 +3361,16 @@ scheme.TracingHarStartParams = tObject({
   options: tType('RecordHarOptions'),
 }, {
   page: tChannel(['Page']),
+  recordOnRoute: tBoolean,
 });
 scheme.TracingHarStartResult = tObject({
   harId: tString,
 });
+scheme.TracingHarRecordRequestParams = tObject({
+  harId: tString,
+  request: tChannel(['Request']),
+});
+scheme.TracingHarRecordRequestResult = tOptional(tObject({}));
 scheme.TracingHarExportParams = tObject({
   mode: tEnum(['archive', 'entries']),
 }, {

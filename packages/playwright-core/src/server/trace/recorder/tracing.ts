@@ -49,6 +49,7 @@ import type { APIRequestContext } from '../../fetch';
 import type { HarTracerDelegate } from '../../har/harTracer';
 import type { CallMetadata, InstrumentationListener } from '../../instrumentation';
 import type { PageError } from '../../page';
+import type { Request } from '../../network';
 import type { RecordHarOptions, StackFrame, TracingTracingStopChunkParams } from '../../channels';
 import type * as har from '@isomorphic/trace/versions/har';
 import type * as trace from '@isomorphic/trace/trace';
@@ -383,11 +384,15 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     await this._fs.sync();
   }
 
-  harStart(page: Page | null, options: RecordHarOptions): string {
+  harStart(page: Page | null, options: RecordHarOptions, recordOnRoute = false): string {
     const harId = createGuid();
     const artifactsDir = this._context instanceof BrowserContext ? this._context._browser.options.artifactsDir : this._createTracesDirIfNeeded();
-    this.harRecorders.set(harId, new HarRecorder(this._context, artifactsDir, harId, page, options));
+    this.harRecorders.set(harId, new HarRecorder(this._context, artifactsDir, harId, page, options, recordOnRoute));
     return harId;
+  }
+
+  harRecordRequest(harId: string, request: Request) {
+    this.harRecorders.get(harId)!.recordRequest(request);
   }
 
   async harExport(progress: Progress, harId: string | undefined, mode: 'archive' | 'entries'): Promise<{ artifact?: Artifact, entries?: NameValue[] }> {
