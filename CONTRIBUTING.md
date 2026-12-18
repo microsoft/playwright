@@ -1,19 +1,27 @@
 # Contributing
 
-## Choosing an Issue
+## How we work
 
-To maintain project quality and focus, Playwright **requires a corresponding issue** for every contribution, with the exception of minor documentation fixes.
+If you would like to see a change in Playwright, whether it is a bug fix or a new feature, **please [file an issue](https://github.com/microsoft/playwright/issues/new/choose)**. A good issue is the most valuable contribution you can make. You do not need to write any code.
 
-If you would like to address a bug or feature that isn't currently listed, **please file a new issue first**. This allows the community and maintainers to provide early feedback and facilitates a discussion before you invest time in developing a pull request.
+1. **You file an issue.** For a bug, include a minimal reproduction. For a feature, describe your use case.
+1. **A core team member looks at it.** They ask questions if something is unclear.
+1. **The core team member assigns the issue to our coding agent.** The agent writes the code and opens a pull request.
+1. **A core team member reviews the agent's pull request and lands it.**
 
-When submitting an issue, please state clearly if you intend to work on it. Once triaged and approved, the maintainers will determine the best path forward—whether the task should be handled by the **core team**, an **automated agent**, or a **community contributor**. If the issue is assigned to you, you may then proceed with your changes and submit a PR.
+Sometimes a core team member will join the conversation and invite you, the issue reporter, to fix the issue yourself. If you accept, follow the rest of this guide to prepare your pull request.
 
-### Submission Policy
-To ensure the maintainability of the project, please note the following:
+### Sending your own fix
 
-* **Unsolicited PRs:** Pull requests submitted without a linked issue or prior approval will be closed.
-* **Low-Quality AI Contributions:** PRs that do not meet our quality standards or lack human oversight (including low-quality agentic submissions) will be closed without explanation.
-* **Approval Required:** Only proceed with a PR once the issue has been officially assigned to you or approved for community contribution.
+If you believe you have a perfect fix for the issue you are reporting, go ahead and upload a pull request along with your issue. You do not need to wait for an approval.
+
+A core team member will still assign the issue to the agent. If your change looks better than the agent's, we will land your pull request and discard the agent's. Otherwise, we will land the agent's pull request and close yours.
+
+### Pull request policy
+
+* **Every pull request needs an issue.** Pull requests without a linked issue will be closed. Minor documentation fixes are the only exception.
+* **We only expect pull requests from the issue reporter.** Please do not pick up issues filed by other people, and do not point your coding agent at them. We already run an agent on these issues, so additional pull requests only add to the review work. If you have more information about someone else's issue, such as a better reproduction, please add a comment there.
+* **You are responsible for the quality of your pull request.** You can use AI tools, but you should review and understand the change before you upload it. Low-quality pull requests will be closed without explanation.
 
 ## Make a change
 
@@ -119,7 +127,9 @@ All submissions, including submissions by project members, require review. We us
 Make sure to keep your PR (diff) small and readable. If necessary, split your contribution into multiple PRs.
 Consult [GitHub Help](https://help.github.com/articles/about-pull-requests/) for more information on using pull requests.
 
-After a successful code review, one of the maintainers will merge your pull request. Congratulations!
+Link the issue that you have reported in the pull request description, for example `Fixes #123`.
+
+A core team member will review your pull request. If our agent also has a pull request for the same issue, we will land the better one. See [Sending your own fix](#sending-your-own-fix) for details.
 
 ## More details
 
