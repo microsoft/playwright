@@ -24,14 +24,14 @@
     },
     {
       "name": "webkit",
-      "revision": "2413",
+      "revision": "2414",
       "installByDefault": true,
       "revisionOverrides": {
         "mac14": "2251",
         "mac14-arm64": "2251"
       },
       "browserVersion": "27.2",
-      "baseHash": "89ba57fa07876230a8da067603e79e30281af544",
+      "baseHash": "fa176f93fdacbbb879672506a80b2ce09cf85a7a",
       "title": "WebKit"
     },
     {

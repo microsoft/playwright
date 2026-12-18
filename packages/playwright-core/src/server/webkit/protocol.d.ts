@@ -438,6 +438,10 @@ export namespace Protocol {
        * Matches of CSS rules matching the ancestor node in the style inheritance chain.
        */
       matchedCSSRules: RuleMatch[];
+      /**
+       * The node in the style inheritance chain this entry belongs to. The chain follows the flat tree, which can differ from the DOM tree in shadow DOM.
+       */
+      nodeId?: DOM.NodeId;
     }
     /**
      * Match data for a CSS rule.
