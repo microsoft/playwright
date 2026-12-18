@@ -44,9 +44,9 @@ const wait = defineTool({
     if (params.text || params.textGone) {
       const timeoutOptions = time ? { timeout: time * 1000 } : tab.actionTimeoutOptions;
       const waitForText = async (text: string, state: 'visible' | 'hidden') => {
-        await tab.page.getByText(text).first().waitFor({ state, ...timeoutOptions });
+        await tab.page.frameLocator(undefined).getByText(text).first().waitFor({ state, ...timeoutOptions });
         return {
-          code: `await page.getByText(${JSON.stringify(text)}).first().waitFor({ state: '${state}' });`,
+          code: `await page.frameLocator(undefined).getByText(${JSON.stringify(text)}).first().waitFor({ state: '${state}' });`,
           result: `Waited for ${text}`,
         };
       };
