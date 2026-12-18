@@ -76,6 +76,7 @@ export class TeleReporterEmitter implements ReporterV2 {
       testId: test.id,
       expectedStatus: test.expectedStatus,
       timeout: test.timeout,
+      retries: test.retries,
       annotations: []
     };
     this._sendNewAttachments(result, test.id);
