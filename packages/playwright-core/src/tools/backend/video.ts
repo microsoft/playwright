@@ -96,6 +96,7 @@ const videoChapter = defineTool({
   },
 
   handle: async (context, params, response) => {
+    await context.ensureBrowserContext();
     const tab = context.currentTabOrDie();
     await tab.page.screencast.showChapter(params.title, {
       description: params.description,
@@ -129,6 +130,7 @@ const videoShowActions = defineTool({
   },
 
   handle: async (context, params, response) => {
+    await context.ensureBrowserContext();
     const tab = context.currentTabOrDie();
     await tab.page.screencast.showActions({
       duration: params.duration,
@@ -152,6 +154,7 @@ const videoHideActions = defineTool({
   },
 
   handle: async (context, params, response) => {
+    await context.ensureBrowserContext();
     const tab = context.currentTabOrDie();
     await tab.page.screencast.hideActions();
     response.addTextResult('Action annotations disabled.');
