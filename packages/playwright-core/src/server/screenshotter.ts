@@ -20,9 +20,11 @@ import { helper } from './helper';
 
 import type * as dom from './dom';
 import type { Frame } from './frames';
+import type { ExecutionContext, JSHandle } from './javascript';
 import type { Page } from './page';
 import type { Progress } from './progress';
 import type * as types from './types';
+import type { InjectedScript } from '@injected/injectedScript';
 import type { Rect } from '@isomorphic/types';
 
 
@@ -279,11 +281,30 @@ export class Screenshotter {
     const cleanup = () => this._page.highlightController.hideHighlights();
     try {
       await progress.race(this._page.highlightController.hideHighlights());
-      await progress.race(Promise.all((options.mask || []).map(async ({ frame, selector }) => {
-        await frame.selectors.callOnSelector({ selector, strict: false }, ({ injected, elements }, color) => {
-          injected.addMaskedElements(elements, color);
-        }, options.maskColor || '#F0F');
-      })));
+      const masks = options.mask.map(({ frame, selector }) =>
+        frame.selectors.callOnSelectorHandle({ selector, strict: false }, ({ injected, elements }) => ({ injected, elements }), {}));
+      try {
+        await progress.race(Promise.all(masks).then(async results => {
+          const perContext = new Map<ExecutionContext, JSHandle<{ injected: InjectedScript, elements: Element[] }>[]>();
+          for (const resolved of results) {
+            if (!resolved)
+              continue;
+            const handle = resolved.result;
+            let list = perContext.get(handle._context);
+            if (!list) {
+              list = [];
+              perContext.set(handle._context, list);
+            }
+            list.push(handle);
+          }
+          await Promise.all([...perContext.values()].map(handles => handles[0].evaluate((_, { masks, color }) => {
+            masks[0].injected.addMaskedElements(masks.flatMap(mask => mask.elements), color);
+          }, { masks: handles, color: options.maskColor || '#F0F' })));
+        }));
+      } finally {
+        for (const mask of masks)
+          mask.then(resolved => resolved?.result.dispose(), () => {});
+      }
       return cleanup;
     } catch (error) {
       cleanup().catch(() => {});
