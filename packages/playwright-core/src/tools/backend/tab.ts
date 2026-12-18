@@ -82,6 +82,12 @@ type RequestEntry = {
   request: playwright.Request;
 };
 
+type PendingNavigation = {
+  request: playwright.Request;
+  requestIndex: number;
+  serviceWorkerMessageIndex: number;
+};
+
 type ServiceWorkerMessageEntry = {
   index: number;
   message: ConsoleMessage;
@@ -132,6 +138,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _requests: RequestEntry[] = [];
   private _lastRequestIndex = 0;
   private _navigationRequestIndex = 0;
+  private _pendingNavigation: PendingNavigation | undefined;
+  private _navigating = false;
   private _serviceWorkerMessages: ServiceWorkerMessageEntry[] = [];
   private _lastServiceWorkerMessageIndex = 0;
   private _navigationServiceWorkerMessageIndex = 0;
@@ -175,8 +183,15 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         });
       }),
       eventsHelper.addEventListener(p, 'framenavigated', frame => {
-        if (frame === p.mainFrame())
+        if (frame === p.mainFrame()) {
           this._modalStates = [];
+          const navigation = this._pendingNavigation;
+          this._pendingNavigation = undefined;
+          if (navigation?.request.url().split('#')[0] === frame.url().split('#')[0])
+            this._clearCollectedArtifacts(navigation);
+          else if (this._navigating)
+            this._clearCollectedArtifacts();
+        }
       }),
       eventsHelper.addEventListener(p, 'dialog', dialog => this._dialogShown(dialog)),
       eventsHelper.addEventListener(p, 'dialogclosed', dialog => this._dialogClosed(dialog)),
@@ -280,12 +295,13 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._addLogEntry({ type: 'download-finish', wallTime: Date.now(), download: entry });
   }
 
-  private _clearCollectedArtifacts() {
+  private _clearCollectedArtifacts(navigation?: PendingNavigation) {
     this._webmcpTools = undefined;
     this._downloads.length = 0;
-    this._markRequestsNavigation();
-    this._navigationServiceWorkerMessageIndex = this._lastServiceWorkerMessageIndex;
-    this._mainDocumentStatus = undefined;
+    this._markRequestsNavigation(navigation?.requestIndex ?? this._lastRequestIndex);
+    this._navigationServiceWorkerMessageIndex = navigation?.serviceWorkerMessageIndex ?? this._lastServiceWorkerMessageIndex;
+    const response = navigation?.request.existingResponse();
+    this._mainDocumentStatus = response ? { status: response.status(), statusText: response.statusText() } : undefined;
     this._recentEventEntries.length = 0;
     this._resetLogs();
   }
@@ -302,11 +318,11 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       this._requests.shift();
   }
 
-  private _markRequestsNavigation() {
-    const earlierRequestCount = this._requests.length;
+  private _markRequestsNavigation(requestIndex: number) {
+    const earlierRequestCount = this._requests.filter(entry => entry.index <= requestIndex).length;
     if (earlierRequestCount > kMaxEarlierNavigationRequests)
       this._requests.splice(0, earlierRequestCount - kMaxEarlierNavigationRequests);
-    this._navigationRequestIndex = this._lastRequestIndex;
+    this._navigationRequestIndex = requestIndex;
   }
 
   // The client sends service worker console messages to the pages under the worker script directory. Requests follow the same rule.
@@ -333,9 +349,16 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   }
 
   private _handleRequest(request: playwright.Request) {
-    if (request.isNavigationRequest() && request.frame() === this.page.mainFrame() && !request.redirectedFrom()) {
-      this._markRequestsNavigation();
-      this._navigationServiceWorkerMessageIndex = this._lastServiceWorkerMessageIndex;
+    if (request.isNavigationRequest() && request.frame() === this.page.mainFrame()) {
+      if (request.redirectedFrom() && this._pendingNavigation) {
+        this._pendingNavigation.request = request;
+      } else {
+        this._pendingNavigation = {
+          request,
+          requestIndex: this._lastRequestIndex,
+          serviceWorkerMessageIndex: this._lastServiceWorkerMessageIndex,
+        };
+      }
     }
     this._addRequest(request);
     // TODO: request start time is not available for fetch() before the
@@ -346,14 +369,14 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   private _handleResponse(response: playwright.Response) {
     const request = response.request();
-    if (request.isNavigationRequest() && response.frame() === this.page.mainFrame() && !request.redirectedTo())
-      this._mainDocumentStatus = { status: response.status(), statusText: response.statusText() };
     const timing = request.timing();
     const wallTime = timing.responseStart + timing.startTime;
     this._addLogEntry({ type: 'request', wallTime, request });
   }
 
   private _handleRequestFailed(request: playwright.Request) {
+    if (this._pendingNavigation?.request === request)
+      this._pendingNavigation = undefined;
     const timing = request.timing();
     const wallTime = timing.responseEnd + timing.startTime;
     this._addLogEntry({ type: 'request', wallTime, request });
@@ -441,13 +464,16 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async navigate(url: string) {
     await this._initializedPromise;
 
-    this._clearCollectedArtifacts();
-
     const { promise: downloadEvent, abort: abortDownloadEvent } = eventWaiter<playwright.Download>(this.page, 'download', 3000);
     let modalStates: ModalState[];
     try {
       modalStates = await this.raceAgainstNewModalState(async () => {
-        await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
+        this._navigating = true;
+        try {
+          await this.page.goto(url, { waitUntil: 'domcontentloaded', ...this.navigationTimeoutOptions });
+        } finally {
+          this._navigating = false;
+        }
       });
       abortDownloadEvent();
     } catch (_e: unknown) {
