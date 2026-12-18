@@ -429,10 +429,20 @@ for (const retryStrategy of ['isolated', 'deferred']) {
   });
 }
 
-test('should retry based on error condition', async ({ runInlineTest }) => {
+test('should retry based on error condition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44865' } }, async ({ runInlineTest, mergeReports }) => {
   const result = await runInlineTest({
     'playwright.config.js': `
-      module.exports = { retries: [{ count: 1 }, { count: 3, condition: /flaky infra/ }] };
+      module.exports = {
+        retries: [{ count: 0 }, { count: 3, condition: /flaky infra/ }],
+        reporter: [['list'], ['./retries-reporter.js'], ['blob']],
+      };
+    `,
+    'retries-reporter.js': `
+      module.exports = class {
+        onTestEnd(test, result) {
+          console.log('%%' + test.title + ': retry=' + result.retry + ', retries=' + test.retries);
+        }
+      };
     `,
     'a.test.js': `
       import { test, expect } from '@playwright/test';
@@ -452,7 +462,21 @@ test('should retry based on error condition', async ({ runInlineTest }) => {
   expect(result.flaky).toBe(1);
   expect(result.failed).toBe(2);
   const specs = result.report.suites[0].specs;
-  expect(specs.map(spec => [spec.title, spec.tests[0].results.length])).toEqual([['infra', 4], ['bug', 2], ['mixed', 2]]);
+  expect(specs.map(spec => [spec.title, spec.tests[0].results.length])).toEqual([['infra', 4], ['bug', 1], ['mixed', 2]]);
+  expect(result.outputLines).toEqual([
+    'infra: retry=0, retries=3',
+    'infra: retry=1, retries=3',
+    'infra: retry=2, retries=3',
+    'infra: retry=3, retries=3',
+    'bug: retry=0, retries=0',
+    'mixed: retry=0, retries=3',
+    'mixed: retry=1, retries=0',
+  ]);
+  const merged = await mergeReports(test.info().outputPath('blob-report'), {}, {
+    additionalArgs: ['--reporter', test.info().outputPath('retries-reporter.js')],
+  });
+  expect(merged.exitCode).toBe(0);
+  expect(merged.outputLines).toEqual(result.outputLines);
 });
 
 test('should apply retry condition from test.describe.configure', async ({ runInlineTest }) => {
