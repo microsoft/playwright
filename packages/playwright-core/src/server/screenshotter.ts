@@ -16,15 +16,16 @@
  */
 
 import { assert } from '@isomorphic/assert';
+import { NonRecoverableDOMError } from './dom';
+import { EvaluationStalledError } from './errors';
 import { helper } from './helper';
 
 import type * as dom from './dom';
+import type { SelectorInfo } from './frameSelectors';
 import type { Frame } from './frames';
-import type { ExecutionContext, JSHandle } from './javascript';
 import type { Page } from './page';
 import type { Progress } from './progress';
 import type * as types from './types';
-import type { InjectedScript } from '@injected/injectedScript';
 import type { Rect } from '@isomorphic/types';
 
 
@@ -281,30 +282,52 @@ export class Screenshotter {
     const cleanup = () => this._page.highlightController.hideHighlights();
     try {
       await progress.race(this._page.highlightController.hideHighlights());
-      const masks = options.mask.map(({ frame, selector }) =>
-        frame.selectors.callOnSelectorHandle({ selector, strict: false }, ({ injected, elements }) => ({ injected, elements }), {}));
-      try {
-        await progress.race(Promise.all(masks).then(async results => {
-          const perContext = new Map<ExecutionContext, JSHandle<{ injected: InjectedScript, elements: Element[] }>[]>();
-          for (const resolved of results) {
-            if (!resolved)
-              continue;
-            const handle = resolved.result;
-            let list = perContext.get(handle._context);
-            if (!list) {
-              list = [];
-              perContext.set(handle._context, list);
-            }
-            list.push(handle);
+      const perFrame = new Map<Frame, Map<types.World, { info: SelectorInfo, index: number, noStall: boolean }[]>>();
+      await progress.race(Promise.all(options.mask.map(async ({ frame, selector }, index) => {
+        const resolved = await frame.selectors.resolveFramesForSelector({ selector, strict: false });
+        for (const { frame, info } of resolved) {
+          let perWorld = perFrame.get(frame);
+          if (!perWorld) {
+            perWorld = new Map();
+            perFrame.set(frame, perWorld);
           }
-          await Promise.all([...perContext.values()].map(handles => handles[0].evaluate((_, { masks, color }) => {
-            masks[0].injected.addMaskedElements(masks.flatMap(mask => mask.elements), color);
-          }, { masks: handles, color: options.maskColor || '#F0F' })));
-        }));
-      } finally {
-        for (const mask of masks)
-          mask.then(resolved => resolved?.result.dispose(), () => {});
-      }
+          let masks = perWorld.get(info.world);
+          if (!masks) {
+            masks = [];
+            perWorld.set(info.world, masks);
+          }
+          masks.push({ info, index, noStall: resolved.length > 1 });
+        }
+      })));
+      const matchedMasks = new Set<number>();
+      await progress.race(Promise.all([...perFrame].flatMap(([frame, perWorld]) => [...perWorld].map(async ([world, masks]) => {
+        const noStall = masks.every(mask => mask.noStall);
+        if (noStall && !frame.existingContext(world))
+          return;
+        const drawMasks = () => frame.selectors.callOnSelector({ selector: ':root', strict: false, mainWorld: world === 'main', callWithoutMatches: true }, ({ injected }, { masks, color }) => {
+          const matched: number[] = [];
+          const elements = masks.flatMap(({ info, index }) => {
+            const matches = injected.querySelectorAll(info.parsed, document);
+            injected.checkDeprecatedSelectorUsage(info.parsed, matches);
+            if (matches.length)
+              matched.push(index);
+            return matches;
+          });
+          if (elements.length)
+            injected.addMaskedElements(elements, color);
+          return matched;
+        }, { masks, color: options.maskColor || '#F0F' });
+        const result = noStall ? await frame.raceAgainstEvaluationStallingEvents(drawMasks).catch(error => {
+          if (error instanceof EvaluationStalledError)
+            return null;
+          throw error;
+        }) : await drawMasks();
+        for (const index of result?.result || []) {
+          if (matchedMasks.has(index))
+            throw new NonRecoverableDOMError('frameLocator() matched elements in multiple frames.');
+          matchedMasks.add(index);
+        }
+      }))));
       return cleanup;
     } catch (error) {
       cleanup().catch(() => {});
