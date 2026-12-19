@@ -109,7 +109,7 @@ async function open(command: string, host: string = '127.0.0.1', port: number = 
 }
 
 function encodeMessage(message: string): Buffer {
-  let lenHex = (message.length).toString(16);
+  let lenHex = Buffer.byteLength(message).toString(16);
   lenHex = '0'.repeat(4 - lenHex.length) + lenHex;
   return Buffer.from(lenHex + message);
 }
