@@ -377,6 +377,7 @@ const discouragedXMLCharacters = /[\u0000-\u0008\u000b-\u000c\u000e-\u001f\u007f
 function escape(text: string, stripANSIControlSequences: boolean, isCharacterData: boolean): string {
   if (stripANSIControlSequences)
     text = stripAnsiEscapes(text);
+  text = text.replace(discouragedXMLCharacters, '');
 
   if (isCharacterData) {
     text = '<![CDATA[' + text.replace(/]]>/g, ']]&gt;') + ']]>';
@@ -385,7 +386,6 @@ function escape(text: string, stripANSIControlSequences: boolean, isCharacterDat
     text = text.replace(escapeRe, c => ({ '&': '&amp;', '"': '&quot;', "'": '&apos;', '<': '&lt;', '>': '&gt;' }[c]!));
   }
 
-  text = text.replace(discouragedXMLCharacters, '');
   return text;
 }
 
