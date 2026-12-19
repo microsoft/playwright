@@ -983,7 +983,7 @@ it('AR-089 should not remove generic nodes with title', async ({ page }) => {
   `);
 });
 
-it('AR-090 should limit depth', async ({ page }) => {
+it('AR-090 should limit depth', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44889' } }, async ({ page }) => {
   await page.setContent(`
     <ul>
       <li>item1</li>
@@ -1042,6 +1042,9 @@ it('AR-090 should limit depth', async ({ page }) => {
       - listitem [ref=e7]: item2
       - listitem [ref=e8]
   `);
+  await expect(page.getByRef('e7')).toHaveText('item2');
+  await page.getByRef('e3').click();
+  await expect(page.getByRef('e3')).toHaveText('item1');
 });
 
 it('AR-091 should annotate aria-hidden elements', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42223' } }, async ({ page }) => {
