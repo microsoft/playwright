@@ -584,6 +584,7 @@ class FrameSession {
       this._client.send('Log.enable', {}),
       lifecycleEventsEnabled = this._client.send('Page.setLifecycleEventsEnabled', { enabled: true }),
       this._client.send('Runtime.enable', {}),
+      this._client.send('Runtime.setMaxCallStackSizeToCapture', { size: 10 }),
       this._client.send('Page.addScriptToEvaluateOnNewDocument', {
         source: '',
         worldName: this._crPage.utilityWorldName,
@@ -647,6 +648,7 @@ class FrameSession {
           break;
         await this._client._sendMayFail('Runtime.disable');
         await this._client._sendMayFail('Runtime.enable');
+        await this._client._sendMayFail('Runtime.setMaxCallStackSizeToCapture', { size: 10 });
         await new Promise(f => setTimeout(f, 250));
       }
     }
@@ -894,6 +896,7 @@ class FrameSession {
       worker.workerScriptLoaded();
     // This might fail if the target is closed before we initialize.
     void session._sendMayFail('Runtime.enable');
+    void session._sendMayFail('Runtime.setMaxCallStackSizeToCapture', { size: 10 });
     // Dedicated workers inherit the user agent, but not the Accept-Language and
     // navigator.languages that the page's user agent override sets from the locale.
     const options = this._crPage._browserContext._options;
