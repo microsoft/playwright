@@ -461,8 +461,8 @@ await page.route('https://dog.ceo/api/breeds/list/all', async route => {
 page.route("https://dog.ceo/api/breeds/list/all", route -> {
   APIResponse response = route.fetch();
   JsonObject json = new Gson().fromJson(response.text(), JsonObject.class);
-  JsonObject message = itemObj.get("json").getAsJsonObject();
-  message.set("big_red_dog", new JsonArray());
+  JsonObject message = json.getAsJsonObject("message");
+  message.add("big_red_dog", new JsonArray());
   route.fulfill(new Route.FulfillOptions()
     .setResponse(response)
     .setBody(json.toString()));
