@@ -250,7 +250,7 @@ test('snapshot', { annotation: { type: 'issue', description: 'https://github.com
     expect(output).toContain('.playwright-cli' + path.sep + 'page-');
     const lines = snapshot!.split('\n').length;
     expect(output).toContain(
-        `): full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot!.length} characters. Read or grep this file for page details. Run snapshot only if you cannot access the file, or if the page has changed or is still loading.`
+        `): full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot!.length} characters. Read or grep this file for page details. Run snapshot only if you cannot access the file, or if the page has changed or loaded more since then.`
     );
   }
   {
@@ -457,6 +457,7 @@ test('--raw on command without output', async ({ cli, server }) => {
   const { output } = await cli('click', '--raw', 'e2');
   expect(output).not.toContain('### ');
   expect(output).not.toContain('Page URL');
+  expect(output).toMatch(/^- \[Snapshot\]\([^)]+\.yml\)$/);
 });
 
 test('tool error exits with non-zero code', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42028' } }, async ({ cli, server }) => {

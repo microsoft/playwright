@@ -338,11 +338,11 @@ export class Response {
           const resolvedFile = await this.resolveClientOutputFile({ prefix: 'page', ext: 'yml', suggestedFilename }, 'Snapshot');
           await this._writeFile(resolvedFile, ariaSnapshot);
           let link = resolvedFile.printableLink;
-          if (this._includeSnapshot !== 'explicit' && !this._json) {
+          if (this._includeSnapshot !== 'explicit' && !this._json && !this._raw) {
             const snapshot = this._context.redactSecrets(ariaSnapshot);
             const lines = snapshot ? snapshot.split('\n').length : 0;
             const hint = this._context.config.skillMode ? 'Run snapshot' : 'Call browser_snapshot';
-            link += `: full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot.length} characters. Read or grep this file for page details. ${hint} only if you cannot access the file, or if the page has changed or is still loading.`;
+            link += `: full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot.length} characters. Read or grep this file for page details. ${hint} only if you cannot access the file, or if the page has changed or loaded more since then.`;
           }
           addSection(title, [link], undefined, 'snapshot');
         } else {

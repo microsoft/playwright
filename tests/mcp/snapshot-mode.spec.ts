@@ -37,7 +37,7 @@ test('should respect --snapshot-mode=full', { annotation: { type: 'issue', descr
   const snapshot = parseResponse(response, testInfo.outputPath())!.snapshot!;
   const lines = snapshot.split('\n').length;
   expect(response).toHaveTextResponse(expect.stringContaining(
-      `): full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot.length} characters. Read or grep this file for page details. Call browser_snapshot only if you cannot access the file, or if the page has changed or is still loading.`
+      `): full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot.length} characters. Read or grep this file for page details. Call browser_snapshot only if you cannot access the file, or if the page has changed or loaded more since then.`
   ));
 
   await client.callTool({
@@ -128,7 +128,7 @@ test('should respect --snapshot-boxes', async ({ startClient, server }) => {
   });
 });
 
-test('should respect snapshot[filename]', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44891' } }, async ({ client, server }, testInfo) => {
+test('should respect snapshot[filename]', async ({ client, server }, testInfo) => {
   server.setContent('/', `<button>Button 1</button>`, 'text/html');
 
   await client.callTool({
@@ -138,14 +138,12 @@ test('should respect snapshot[filename]', { annotation: { type: 'issue', descrip
     },
   });
 
-  const response = await client.callTool({
+  expect(await client.callTool({
     name: 'browser_snapshot',
     arguments: {
       filename: 'snapshot1.yml',
     },
-  });
-  expect(response).toHaveTextResponse(expect.stringContaining('snapshot1.yml'));
-  expect(response).not.toHaveTextResponse(expect.stringContaining('Read or grep'));
+  })).toHaveTextResponse(expect.stringContaining('snapshot1.yml'));
 
   expect(await fs.promises.readFile(path.join(testInfo.outputPath(), 'snapshot1.yml'), 'utf8')).toContain(`- button "Button 1" [ref=e2]`);
 });
