@@ -113,6 +113,9 @@ it('EV-011 should transfer typed arrays', async ({ page }) => {
     const result = await page.evaluate(a => a, typedArray);
     expect(result).toEqual(typedArray);
   }
+
+  const slice = await page.evaluate(() => new Uint16Array([1, 256, 65535, 4]).subarray(1, 3));
+  expect(slice).toEqual(new Uint16Array([256, 65535]));
 });
 
 it('EV-012 should transfer bigint', async ({ page }) => {

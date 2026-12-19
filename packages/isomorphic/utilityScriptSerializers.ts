@@ -134,14 +134,13 @@ const typedArrayConstructors: Record<TypedArrayKind, Function> = {
   bui64: BigUint64Array,
 };
 
-export function typedArrayToBase64(array: any) {
-  /**
-   * Firefox does not support iterating over typed arrays, so we use `.toBase64`.
-   * Error: 'Accessing TypedArray data over Xrays is slow, and forbidden in order to encourage performant code. To copy TypedArrays across origin boundaries, consider using Components.utils.cloneInto().'
-   */
-  if ('toBase64' in array)
-    return array.toBase64();
-  const binary = Array.from(new Uint8Array(array.buffer, array.byteOffset, array.byteLength)).map(b => String.fromCharCode(b)).join('');
+export function typedArrayToBase64(array: ArrayBufferView) {
+  // Read the view's bytes without converting its values or including bytes outside a subarray.
+  const bytes = array instanceof Uint8Array ? array : new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+  // Firefox forbids iterating over typed arrays through Xray wrappers.
+  if (typeof bytes.toBase64 === 'function')
+    return bytes.toBase64();
+  const binary = Array.from(bytes).map(b => String.fromCharCode(b)).join('');
   return btoa(binary);
 }
 
