@@ -19,6 +19,7 @@ import { test, expect } from './pageTest';
 test('SE-050 should detect roles', async ({ page }) => {
   await page.setContent(`
     <button>Hello</button>
+    <button role="">Empty role</button>
     <select multiple="" size="2"></select>
     <select></select>
     <h3>Heading</h3>
@@ -27,6 +28,7 @@ test('SE-050 should detect roles', async ({ page }) => {
   `);
   expect(await page.locator(`role=button`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<button>Hello</button>`,
+    `<button role="">Empty role</button>`,
   ]);
   expect(await page.locator(`role=listbox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<select multiple="" size="2"></select>`,

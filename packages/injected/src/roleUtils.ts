@@ -269,7 +269,10 @@ const validRoles: AriaRole[] = ['alert', 'alertdialog', 'application', 'article'
 
 function getExplicitAriaRole(element: Element): AriaRole | null {
   // https://www.w3.org/TR/wai-aria-1.2/#document-handling_author-errors_roles
-  const roles = (element.getAttribute('role') || '').toLowerCase().split(' ').map(role => role.trim());
+  const roleAttribute = element.getAttribute('role');
+  if (!roleAttribute)
+    return null;
+  const roles = roleAttribute.toLowerCase().split(' ').map(role => role.trim());
   return roles.find(role => validRoles.includes(role as any)) as AriaRole || null;
 }
 
