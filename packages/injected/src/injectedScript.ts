@@ -327,6 +327,12 @@ export class InjectedScript {
     options = { ...options, refPrefix: this.frameSeq && options.mode === 'ai' ? 'f' + this.frameSeq : '' };
     const ariaSnapshot = generateAriaTree(node as Element, options);
     const rendered = renderAriaTreeAsJSON(ariaSnapshot, options, frameOffset);
+    if (node !== this.document.body && node !== this.document.documentElement) {
+      for (const [ref, info] of this._lastAriaSnapshotForQuery?.info ?? []) {
+        if (info.element.isConnected && !isInsideScope(node, info.element))
+          ariaSnapshot.info.set(ref, info);
+      }
+    }
     this._lastAriaSnapshotForQuery = ariaSnapshot;
     return { json: rendered.json, iframeRefs: ariaSnapshot.iframeRefs, iframeDepths: rendered.iframeDepths, baseURI: node.ownerDocument!.baseURI };
   }
