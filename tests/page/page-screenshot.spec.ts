@@ -623,7 +623,7 @@ it.describe('page screenshot', () => {
       })).toMatchSnapshot('mask-should-work-with-elementhandle.png');
     });
 
-    it('SS-043 should mask multiple elements', async ({ page, server }) => {
+    it('SS-043 should mask multiple elements', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44863' } }, async ({ page, server, browserName }) => {
       await page.setViewportSize({ width: 500, height: 500 });
       await page.goto(server.PREFIX + '/grid.html');
       expect(await page.screenshot({
@@ -632,6 +632,20 @@ it.describe('page screenshot', () => {
           page.locator('div').nth(12),
         ],
       })).toMatchSnapshot('should-mask-multiple-elements.png');
+
+      const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined;
+      await session?.send('Performance.enable');
+      const layoutCount = async () => {
+        const result = await session!.send('Performance.getMetrics');
+        return result.metrics.find(metric => metric.name === 'LayoutCount')!.value;
+      };
+      const before = session ? await layoutCount() : 0;
+      const screenshot = await page.screenshot({
+        mask: Array.from({ length: 200 }, (_, i) => page.locator('div').nth(i)),
+      });
+      if (session)
+        expect(await layoutCount() - before).toBeLessThan(10);
+      expect(screenshot.equals(await page.screenshot({ mask: [page.locator('div')] }))).toBe(true);
     });
 
     it('SS-044 should mask inside iframe', async ({ page, server }) => {
