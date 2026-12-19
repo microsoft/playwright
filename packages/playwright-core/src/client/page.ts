@@ -37,7 +37,7 @@ import { AbortError, PlaywrightError, TargetClosedError, isTargetClosedError, pa
 import { Events } from './events';
 import { FileChooser } from './fileChooser';
 import { Frame, verifyLoadState } from './frame';
-import { HarRouter } from './harRouter';
+import { HarRouter, createHarUpdateHandler } from './harRouter';
 import { Keyboard, Mouse, Touchscreen } from './input';
 import { WebStorage } from './webStorage';
 import { assertEvaluateOptions, assertMaxArguments, parseResult, serializeArgument } from './jsHandle';
@@ -582,7 +582,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
     if (!localUtils)
       throw new Error('Route from har is not supported in thin clients');
     if (options.update) {
-      await this._browserContext.tracing._recordIntoHAR(har, this, options);
+      await this.route(options.url || '**/*', await createHarUpdateHandler(this._browserContext.tracing, har, this, options));
       return;
     }
     const harRouter = await HarRouter.create(localUtils, har, options.notFound || 'abort', { urlMatch: options.url });

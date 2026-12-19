@@ -5231,6 +5231,7 @@ export interface TracingChannel extends TracingEventTarget, Channel {
   tracingStopChunk(params: TracingTracingStopChunkParams, progress: Progress): Promise<TracingTracingStopChunkResult>;
   tracingStop(params: TracingTracingStopParams, progress: Progress): Promise<TracingTracingStopResult>;
   harStart(params: TracingHarStartParams, progress: Progress): Promise<TracingHarStartResult>;
+  harRecordRequest(params: TracingHarRecordRequestParams, progress: Progress): Promise<TracingHarRecordRequestResult>;
   harExport(params: TracingHarExportParams, progress: Progress): Promise<TracingHarExportResult>;
 }
 export type TracingTracingStartParams = {
@@ -5305,6 +5306,14 @@ export type TracingHarStartOptions = {
 export type TracingHarStartResult = {
   harId: string,
 };
+export type TracingHarRecordRequestParams = {
+  harId: string,
+  request: RequestChannel,
+};
+export type TracingHarRecordRequestOptions = {
+
+};
+export type TracingHarRecordRequestResult = void;
 export type TracingHarExportParams = {
   harId?: string,
   mode: 'archive' | 'entries',

@@ -565,6 +565,133 @@ it('HA-095 should update har.zip for page', async ({ contextFactory, server }, t
   await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
 });
 
+it('HA-118 should only update har for requests reaching the page route', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44879' }
+}, async ({ contextFactory, server }, testInfo) => {
+  const harPath = testInfo.outputPath('test.har');
+  const context = await contextFactory();
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  await page.routeFromHAR(harPath, { url: '**/api/**', update: true, updateContent: 'embed' });
+  server.setRoute('/api/recorded', (req, res) => res.end('recorded'));
+  await page.route('**/api/**', route => {
+    if (route.request().url().endsWith('/mocked'))
+      return route.fulfill({ body: 'mocked' });
+    return route.fallback();
+  });
+  expect(await page.evaluate(() => fetch('/api/mocked').then(r => r.text()))).toBe('mocked');
+  expect(await page.evaluate(() => fetch('/api/recorded').then(r => r.text()))).toBe('recorded');
+  await context.close();
+  const { log } = JSON.parse(fs.readFileSync(harPath, 'utf8'));
+  expect(log.entries.map(entry => entry.request.url)).toEqual([server.PREFIX + '/api/recorded']);
+});
+
+it('HA-119 should update and replay a mock after the har route', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44879' }
+}, async ({ contextFactory, server }, testInfo) => {
+  const harPath = testInfo.outputPath('test.har');
+  const context1 = await contextFactory();
+  const page1 = await context1.newPage();
+  await page1.route('**/api/mocked', route => route.fulfill({ body: 'mocked', contentType: 'text/plain' }));
+  await page1.routeFromHAR(harPath, { url: '**/api/**', update: true, updateContent: 'embed' });
+  await page1.goto(server.EMPTY_PAGE);
+  expect(await page1.evaluate(() => fetch('/api/mocked').then(r => r.text()))).toBe('mocked');
+  await context1.close();
+  const { log } = JSON.parse(fs.readFileSync(harPath, 'utf8'));
+  expect(log.entries.map(entry => entry.response.content.text)).toEqual(['mocked']);
+
+  const context2 = await contextFactory();
+  const page2 = await context2.newPage();
+  await page2.routeFromHAR(harPath, { url: '**/api/**' });
+  await page2.goto(server.EMPTY_PAGE);
+  expect(await page2.evaluate(() => fetch('/api/mocked').then(r => r.text()))).toBe('mocked');
+});
+
+it('HA-120 should update and replay har with fallback URL and header overrides', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44879' }
+}, async ({ contextFactory, server }, testInfo) => {
+  server.setRoute('/api/echo', (req, res) => res.end(req.headers['x-value']));
+  const harPath = testInfo.outputPath('test.har');
+  for (const update of [true, false]) {
+    const context = await contextFactory();
+    const page = await context.newPage();
+    await page.routeFromHAR(harPath, { url: '**/api/**', update, updateContent: 'embed' });
+    await page.route('**/original/*', route => route.fallback({
+      url: server.PREFIX + '/api/echo',
+      headers: { ...route.request().headers(), 'x-value': route.request().url().split('/').pop()! },
+    }));
+    await page.goto(server.EMPTY_PAGE);
+    expect(await page.evaluate(() => fetch('/original/first').then(r => r.text()))).toBe('first');
+    expect(await page.evaluate(() => fetch('/original/second').then(r => r.text()))).toBe('second');
+    await context.close();
+    server.setRoute('/api/echo', (req, res) => res.end('not from HAR'));
+  }
+});
+
+it('HA-121 should update and replay har redirect chains', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44879' }
+}, async ({ contextFactory, server }, testInfo) => {
+  server.setRedirect('/api/redirect', '/api/target');
+  server.setRoute('/api/target', (req, res) => res.end('redirected'));
+  const harPath = testInfo.outputPath('test.har');
+  const context1 = await contextFactory();
+  const page1 = await context1.newPage();
+  await page1.routeFromHAR(harPath, { url: '**/api/**', update: true, updateContent: 'embed' });
+  await page1.goto(server.EMPTY_PAGE);
+  expect(await page1.evaluate(() => fetch('/api/redirect').then(r => r.text()))).toBe('redirected');
+  await context1.close();
+  const { log } = JSON.parse(fs.readFileSync(harPath, 'utf8'));
+  expect(log.entries.map(entry => entry.request.url)).toEqual([
+    server.PREFIX + '/api/redirect',
+    server.PREFIX + '/api/target',
+  ]);
+  server.reset();
+  const context2 = await contextFactory();
+  const page2 = await context2.newPage();
+  await page2.routeFromHAR(harPath, { url: '**/api/**' });
+  await page2.goto(server.EMPTY_PAGE);
+  expect(await page2.evaluate(() => fetch('/api/redirect').then(r => r.text()))).toBe('redirected');
+});
+
+it('HA-122 should only update context har for requests falling back from page routes', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44879' }
+}, async ({ contextFactory, server }, testInfo) => {
+  const harPath = testInfo.outputPath('test.har');
+  const context = await contextFactory();
+  await context.routeFromHAR(harPath, { url: '**/api/**', update: true, updateContent: 'embed' });
+  const page = await context.newPage();
+  await page.route('**/api/mocked', route => route.fulfill({ body: 'mocked' }));
+  server.setRoute('/api/recorded', (req, res) => res.end('recorded'));
+  await page.goto(server.EMPTY_PAGE);
+  expect(await page.evaluate(() => fetch('/api/mocked').then(r => r.text()))).toBe('mocked');
+  expect(await page.evaluate(() => fetch('/api/recorded').then(r => r.text()))).toBe('recorded');
+  await context.close();
+  const { log } = JSON.parse(fs.readFileSync(harPath, 'utf8'));
+  expect(log.entries.map(entry => entry.request.url)).toEqual([server.PREFIX + '/api/recorded']);
+});
+
+it('HA-123 should not attach request bodies for requests bypassing the har route', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44879' }
+}, async ({ contextFactory, server }, testInfo) => {
+  const harPath = testInfo.outputPath('har', 'test.har');
+  const context = await contextFactory();
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  await page.routeFromHAR(harPath, { url: '**/api/**', update: true, updateContent: 'attach' });
+  await page.route('**/api/mocked', route => route.fulfill({ body: 'mocked' }));
+  server.setRoute('/api/recorded', (req, res) => res.end('recorded'));
+  await page.evaluate(() => fetch('/api/mocked', { method: 'POST', body: 'unrecorded body' }).then(r => r.text()));
+  await page.evaluate(() => fetch('/api/recorded', { method: 'POST', body: 'recorded body' }).then(r => r.text()));
+  await context.close();
+  const { log } = JSON.parse(fs.readFileSync(harPath, 'utf8'));
+  expect(log.entries).toHaveLength(1);
+  expect(fs.readdirSync(path.dirname(harPath)).sort()).toEqual([
+    'test.har',
+    log.entries[0].request.postData._file,
+    log.entries[0].response.content._file,
+  ].sort());
+});
+
 it('HA-096 should update har.zip for page with different options', async ({ contextFactory, server }, testInfo) => {
   const harPath = testInfo.outputPath('har.zip');
   const context1 = await contextFactory();

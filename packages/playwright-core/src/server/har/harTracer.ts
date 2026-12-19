@@ -56,6 +56,7 @@ type HarTracerOptions = {
   recordRequestOverrides: boolean;
   waitForContentOnStop: boolean;
   urlFilter?: string | RegExp;
+  recordOnRoute?: boolean;
   slimMode?: boolean;
   omitSecurityDetails?: boolean;
   omitCookies?: boolean;
@@ -291,8 +292,18 @@ export class HarTracer {
   }
 
   private _onRequest(request: network.Request) {
+    if (this._options.recordOnRoute) {
+      // Redirects do not go through route handlers.
+      const redirectedFrom = request.redirectedFrom();
+      if (!redirectedFrom || !this._entryForRequest(redirectedFrom))
+        return;
+    }
     if (!this._shouldIncludeEntryWithUrl(request.url()))
       return;
+    this.recordRequest(request);
+  }
+
+  recordRequest(request: network.Request) {
     const page = request.frame()?._page;
     if (this._page && page !== this._page)
       return;

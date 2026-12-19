@@ -85,6 +85,12 @@ Tracing:
       returns:
         harId: string
 
+    harRecordRequest:
+      internal: true
+      parameters:
+        harId: string
+        request: Request
+
     harExport:
       internal: true
       parameters:

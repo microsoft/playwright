@@ -4633,6 +4633,11 @@ export interface Page {
      * written to disk when
      * [browserContext.close([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-close) is
      * called.
+     *
+     * Only requests that reach this handler in the route chain are recorded. Requests handled by another route before
+     * reaching this handler are not recorded. See
+     * [route.fallback([options])](https://playwright.dev/docs/api/class-route#route-fallback) for the order of the
+     * handlers.
      */
     update?: boolean;
 
@@ -10683,6 +10688,11 @@ export interface BrowserContext {
      * written to disk when
      * [browserContext.close([options])](https://playwright.dev/docs/api/class-browsercontext#browser-context-close) is
      * called.
+     *
+     * Only requests that reach this handler in the route chain are recorded. Requests handled by another route before
+     * reaching this handler are not recorded. See
+     * [route.fallback([options])](https://playwright.dev/docs/api/class-route#route-fallback) for the order of the
+     * handlers.
      */
     update?: boolean;
 

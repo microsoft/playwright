@@ -3206,6 +3206,12 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-115` | `library/har.spec.ts` | tracing.startHar › should wait for response bodies added while flushing |
 | `HA-116` | `library/har.spec.ts` | should read two-digit Expires year in set-cookies |
 | `HA-117` | `library/har.spec.ts` | should calculate HTTPS time |
+| `HA-118` | `library/browsercontext-har.spec.ts` | should only update har for requests reaching the page route |
+| `HA-119` | `library/browsercontext-har.spec.ts` | should update and replay a mock after the har route |
+| `HA-120` | `library/browsercontext-har.spec.ts` | should update and replay har with fallback URL and header overrides |
+| `HA-121` | `library/browsercontext-har.spec.ts` | should update and replay har redirect chains |
+| `HA-122` | `library/browsercontext-har.spec.ts` | should only update context har for requests falling back from page routes |
+| `HA-123` | `library/browsercontext-har.spec.ts` | should not attach request bodies for requests bypassing the har route |
 
 ### HE — Headful
 

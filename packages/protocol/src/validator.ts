@@ -3133,6 +3133,7 @@ scheme.RecordHarOptions = tObject({}, {
   urlRegexFlags: tString,
   harPath: tString,
   resourcesDir: tString,
+  recordOnRoute: tBoolean,
 });
 scheme.CDPSessionInitializer = tOptional(tObject({}));
 scheme.CDPSessionEventEvent = tObject({
@@ -3366,6 +3367,11 @@ scheme.TracingHarStartParams = tObject({
 scheme.TracingHarStartResult = tObject({
   harId: tString,
 });
+scheme.TracingHarRecordRequestParams = tObject({
+  harId: tString,
+  request: tChannel(['Request']),
+});
+scheme.TracingHarRecordRequestResult = tOptional(tObject({}));
 scheme.TracingHarExportParams = tObject({
   mode: tEnum(['archive', 'entries']),
 }, {

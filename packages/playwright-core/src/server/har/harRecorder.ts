@@ -24,6 +24,7 @@ import type { APIRequestContext } from '../fetch';
 import type { BrowserContext } from '../browserContext';
 import type { HarTracerDelegate } from './harTracer';
 import type { Page } from '../page';
+import type { Request } from '../network';
 import type { NameValue } from '@isomorphic/types';
 import type * as channels from '../channels';
 import type * as har from '@isomorphic/trace/versions/har';
@@ -63,9 +64,14 @@ export class HarRecorder implements HarTracerDelegate {
       recordRequestOverrides: true,
       waitForContentOnStop: true,
       urlFilter: urlFilterRe ?? options.urlGlob,
+      recordOnRoute: options.recordOnRoute,
     });
     this._tracer.setOmitWebSocketFrames(!!process.env.PLAYWRIGHT_HAR_NO_WEBSOCKET_FRAMES);
     this._tracer.start({ omitScripts: false });
+  }
+
+  recordRequest(request: Request) {
+    this._tracer.recordRequest(request);
   }
 
   onEntryStarted(entry: har.Entry) {

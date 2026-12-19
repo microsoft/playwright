@@ -128,7 +128,7 @@ export class Tracing extends ChannelOwner<channels.TracingChannel> implements ap
     await this._exportHAR(harId);
   }
 
-  async _recordIntoHAR(har: string, page: Page | null, options: { url?: string | RegExp, updateContent?: 'attach' | 'embed' | 'omit', updateMode?: 'minimal' | 'full', resourcesDir?: string } = {}): Promise<string> {
+  async _recordIntoHAR(har: string, page: Page | null, options: { url?: string | RegExp, updateContent?: 'attach' | 'embed' | 'omit', updateMode?: 'minimal' | 'full', resourcesDir?: string, recordOnRoute?: boolean } = {}): Promise<string> {
     har = path.resolve(har);
     const resourcesDir = options.resourcesDir ? path.resolve(options.resourcesDir) : undefined;
     const isZip = /\.zip$/i.test(har);
@@ -142,6 +142,7 @@ export class Tracing extends ChannelOwner<channels.TracingChannel> implements ap
         mode: options.updateMode ?? 'minimal',
         harPath: isZip ? undefined : har,
         resourcesDir,
+        recordOnRoute: options.recordOnRoute,
       },
     }, kNoTimeout);
     this._harRecorders.set(harId, { path: har, resourcesDir });

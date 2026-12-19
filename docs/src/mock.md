@@ -232,6 +232,8 @@ The options object can contain the URL so that only requests with the URL matchi
 
 Setting `update` option to true will create or update the HAR file with the actual network information instead of serving the requests from the HAR file. Use it when creating a test to populate the HAR with real data.
 
+Only requests that reach `routeFromHAR` in the route chain are recorded. A route handler that calls [`method: Route.fulfill`], [`method: Route.abort`] or [`method: Route.continue`] before the request reaches `routeFromHAR` prevents it from being recorded. Call [`method: Route.fallback`] to pass the request to the next handler; see that method for the order of the handlers.
+
 ####
 * langs: js
 
