@@ -22,6 +22,8 @@ jobs:
         with:
           node-version: lts/*
       - run: npm ci
+      # The audit script finds the runtime dependencies in the bundle reports that the build writes.
+      - run: npm run build
       # Low and moderate advisories wait until the fixed version is 7 days old.
       # High and critical advisories do not wait.
       - name: Roll dependencies
