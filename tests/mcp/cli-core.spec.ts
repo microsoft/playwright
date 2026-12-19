@@ -244,10 +244,14 @@ test('resize', async ({ cli, server }) => {
   expect(output).toContain('480x320');
 });
 
-test('snapshot', async ({ cli, server }, testInfo) => {
+test('snapshot', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44891' } }, async ({ cli, server }, testInfo) => {
   {
-    const { output } = await cli('open', server.HELLO_WORLD);
+    const { output, snapshot } = await cli('open', server.HELLO_WORLD);
     expect(output).toContain('.playwright-cli' + path.sep + 'page-');
+    const lines = snapshot!.split('\n').length;
+    expect(output).toContain(
+        `): full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot!.length} characters. Read or grep this file for page details. Run snapshot only if you cannot access the file, or if the page has changed or is still loading.`
+    );
   }
   {
     const nested = testInfo.outputPath('nested');
