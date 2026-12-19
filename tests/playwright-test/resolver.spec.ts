@@ -123,6 +123,34 @@ test('should respect path resolver', { annotation: { type: 'issue', description:
   expect(result.output).not.toContain(`Could not`);
 });
 
+test('should not match wildcard tsconfig path when prefix and suffix overlap', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44898' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'tsconfig.json': `{
+      "compilerOptions": {
+        "paths": {
+          "src/*/index": ["./mapped/*/index"],
+          "src/*": ["./fallback/*"]
+        }
+      }
+    }`,
+    'mapped/index.ts': `export const value = 'mapped:empty';`,
+    'mapped/foo/index.ts': `export const value = 'mapped:foo';`,
+    'fallback/index.ts': `export const value = 'fallback';`,
+    'a.test.ts': `
+      import { value as overlap } from 'src/index';
+      import { value as nested } from 'src/foo/index';
+      import { test, expect } from '@playwright/test';
+      test('test', () => {
+        expect(overlap).toBe('fallback');
+        expect(nested).toBe('mapped:foo');
+      });
+    `,
+  });
+
+  expect(result.passed).toBe(1);
+  expect(result.exitCode).toBe(0);
+});
+
 test('should respect baseurl', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
