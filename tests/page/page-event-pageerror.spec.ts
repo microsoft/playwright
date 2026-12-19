@@ -85,7 +85,10 @@ function c() {
   expect(crossOriginError.message).toBe('Fancy error!');
   if (browserName === 'chromium' && browserMajorVersion >= 155) {
     expect(crossOriginError.stack).toBe(`Uncaught Error: Fancy error!
-    at c (${crossOriginUrl}:14:11)`);
+    at c (${crossOriginUrl}:14:11)
+    at b (${crossOriginUrl}:10:5)
+    at a (${crossOriginUrl}:6:5)
+    at <anonymous> (${crossOriginUrl}:3:1)`);
   } else if (browserName === 'webkit') {
     expect(crossOriginError.stack).toBe(`Error: Fancy error!
     at c (${crossOriginUrl}:14:36)
@@ -312,4 +315,35 @@ it('ER-022 should not fire for a caught fetch rejected by a pending navigation',
   ]);
   expect(error.message).toBe('genuine error');
   expect(errors).toEqual(['genuine error']);
+});
+
+it('ER-025 should capture ten frames for cross-origin errors', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44857' },
+}, async ({ page, server, browserName, browserMajorVersion }) => {
+  it.skip(browserName !== 'chromium' || browserMajorVersion < 155, 'Chromium reports cross-origin errors without an exception object.');
+
+  const scriptUrl = server.CROSS_PROCESS_PREFIX + '/deep-error.js';
+  server.setRoute('/deep-error.js', (req, res) => {
+    res.setHeader('Content-Type', 'text/javascript');
+    res.end(`function recurse(depth) {
+  if (depth)
+    recurse(depth - 1);
+  else
+    throw new Error('Deep error');
+}
+recurse(20);`);
+  });
+  server.setRoute('/deep-error.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end(`<script src="${scriptUrl}"></script>`);
+  });
+  const [error] = await Promise.all([
+    page.waitForEvent('pageerror'),
+    page.goto(server.PREFIX + '/deep-error.html'),
+  ]);
+  expect(error.stack).toBe([
+    'Uncaught Error: Deep error',
+    `    at recurse (${scriptUrl}:5:11)`,
+    ...Array(9).fill(`    at recurse (${scriptUrl}:3:5)`),
+  ].join('\n'));
 });

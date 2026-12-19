@@ -2094,6 +2094,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ER-022` | `page/page-event-pageerror.spec.ts` | should not fire for a caught fetch rejected by a pending navigation |
 | `ER-023` | `library/page-event-crash.spec.ts` | should report navigation after a crash |
 | `ER-024` | `library/page-event-crash.spec.ts` | should remove child frames after a crash |
+| `ER-025` | `page/page-event-pageerror.spec.ts` | should capture ten frames for cross-origin errors |
 
 ### ES — Eval on selector
 

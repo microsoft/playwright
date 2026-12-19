@@ -69,7 +69,7 @@ export class CRServiceWorker extends Worker {
     });
 
     session.send('Runtime.enable', {}).catch(e => {});
-    void session._sendMayFail('Runtime.setMaxCallStackSizeToCapture', { size: 1 });
+    void session._sendMayFail('Runtime.setMaxCallStackSizeToCapture', { size: 10 });
     if (browserContext._options.timezoneId)
       emulateTimezone(session, browserContext._options.timezoneId).catch(error => debugLogger.log('error', error));
     session.send('Runtime.runIfWaitingForDebugger').catch(e => {});
