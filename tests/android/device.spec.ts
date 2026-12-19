@@ -23,7 +23,9 @@ test('androidDevice.shell', async function({ androidDevice }) {
   expect(output.toString()).toBe('123\n');
 });
 
-test('androidDevice.shell should handle non-ASCII characters', async function({ androidDevice }) {
+test('androidDevice.shell should handle non-ASCII characters', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44900' },
+}, async function({ androidDevice }) {
   const output = await androidDevice.shell('echo こんにちは café 😀');
   expect(output.toString()).toBe('こんにちは café 😀\n');
 });
@@ -38,7 +40,9 @@ test('androidDevice.open', async function({ androidDevice }) {
   await closedPromise;
 });
 
-test('androidDevice.open should handle non-ASCII characters', async function({ androidDevice }) {
+test('androidDevice.open should handle non-ASCII characters', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44900' },
+}, async function({ androidDevice }) {
   const socket = await androidDevice.open('shell:read line; echo こんにちは café 😀; /bin/cat');
   await socket.write(Buffer.from('\n'));
   const output = await new Promise(resolve => socket.on('data', resolve));
