@@ -16,23 +16,29 @@
 
 import fs from 'fs';
 import path from 'path';
-import { test, expect } from './fixtures';
+import { test, expect, parseResponse } from './fixtures';
 
-test('should respect --snapshot-mode=full', async ({ startClient, server }) => {
+test('should respect --snapshot-mode=full', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44891' } }, async ({ startClient, server }, testInfo) => {
   server.setContent('/', `<button>Button 1</button>`, 'text/html');
 
   const { client } = await startClient({
     args: ['--snapshot-mode=full'],
   });
 
-  expect(await client.callTool({
+  const response = await client.callTool({
     name: 'browser_navigate',
     arguments: {
       url: server.PREFIX,
     },
-  })).toHaveResponse({
+  });
+  expect(response).toHaveResponse({
     snapshot: expect.stringContaining(`- button "Button 1" [ref=e2]`),
   });
+  const snapshot = parseResponse(response, testInfo.outputPath())!.snapshot!;
+  const lines = snapshot.split('\n').length;
+  expect(response).toHaveTextResponse(expect.stringContaining(
+      `): full page snapshot with all refs, ${lines} line${lines === 1 ? '' : 's'}, ${snapshot.length} characters. Read or grep this file for page details. Call browser_snapshot only if you cannot access the file, or if the page has changed or loaded more since then.`
+  ));
 
   await client.callTool({
     name: 'browser_evaluate',
