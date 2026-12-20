@@ -3992,7 +3992,7 @@ Playwright will not serve requests intercepted by Service Worker from the HAR fi
 * since: v1.23
 - `har` <[path]>
 
-Path to a [HAR](http://www.softwareishard.com/blog/har-12-spec) file with prerecorded network data. If `path` is a relative path, then it is resolved relative to the current working directory.
+Path to a [HAR](https://www.softwareishard.com/blog/har-12-spec) file with prerecorded network data. If `path` is a relative path, then it is resolved relative to the current working directory.
 
 ### option: Page.routeFromHAR.notFound
 * since: v1.23
