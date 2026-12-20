@@ -844,7 +844,7 @@ Logger sink for Playwright logging.
   - `mode` "HarMode" ?<"full"|"minimal"> When set to `minimal`, only record information necessary for routing from HAR. This omits sizes, timing, page, cookies, security and other types of HAR information that are not used when replaying from HAR. Defaults to `full`.
   - `urlFilter` ?<[string]|[RegExp]> A glob or regex pattern to filter requests that are stored in the HAR. When a [`option: Browser.newContext.baseURL`] via the context options was provided and the passed URL is a path, it gets merged via the [`new URL()`](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) constructor. Defaults to none.
 
-Enables [HAR](http://www.softwareishard.com/blog/har-12-spec) recording for all pages into `recordHar.path` file. If not
+Enables [HAR](https://www.softwareishard.com/blog/har-12-spec) recording for all pages into `recordHar.path` file. If not
 specified, the HAR is not recorded. Make sure to await [`method: BrowserContext.close`] for the HAR to be
 saved.
 
@@ -853,7 +853,7 @@ saved.
   - alias-python: record_har_path
 - `recordHarPath` <[path]>
 
-Enables [HAR](http://www.softwareishard.com/blog/har-12-spec) recording for all pages into the
+Enables [HAR](https://www.softwareishard.com/blog/har-12-spec) recording for all pages into the
 specified HAR file on the filesystem. If not specified, the HAR is not recorded. Make sure to
 call [`method: BrowserContext.close`] for the HAR to be saved.
 
