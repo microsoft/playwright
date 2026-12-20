@@ -33,6 +33,19 @@ it('BC-001 should create new context @smoke', async function({ browser }) {
   await context2.close();
 });
 
+it('BC-090 should navigate in sequential browser contexts', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44908' },
+}, async ({ contextFactory, server }) => {
+  it.slow();
+  for (let i = 0; i < 100; ++i) {
+    const context = await contextFactory();
+    const page = await context.newPage();
+    const response = await page.goto(server.EMPTY_PAGE, { timeout: 10_000 });
+    expect(response.status()).toBe(200);
+    await context.close();
+  }
+});
+
 it('BC-002 should be able to click across browser contexts', async function({ browser }) {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29096' });
   expect(browser.contexts().length).toBe(0);
