@@ -28,8 +28,8 @@ const listPage = `
   <button>Add to cart</button>
 `;
 
-test('browser_find by text', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1920' } }, async ({ client, server }) => {
-  server.setContent('/', listPage + '<a href="/api/users">/api/users</a>', 'text/html');
+test('browser_find by text', async ({ client, server }) => {
+  server.setContent('/', listPage, 'text/html');
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
 
   const response = await client.callTool({
@@ -45,13 +45,6 @@ test('browser_find by text', { annotation: { type: 'issue', description: 'https:
   });
   expect(response).toHaveResponse({
     result: expect.stringContaining('Cherries'),
-  });
-
-  expect(await client.callTool({
-    name: 'browser_find',
-    arguments: { text: '/api/users' },
-  })).toHaveResponse({
-    result: expect.stringContaining('Found 1 match for "/api/users":'),
   });
 });
 
@@ -162,6 +155,18 @@ test('browser_find by regex', async ({ client, server }) => {
     arguments: { regex: 'Bananas|Cherries' },
   })).toHaveResponse({
     result: expect.stringContaining(`Found 2 matches for /Bananas|Cherries/:`),
+  });
+});
+
+test('browser_find by regex containing slashes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1920' } }, async ({ client, server }) => {
+  server.setContent('/', '<a href="/api/users/i">/api/users/i</a>', 'text/html');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+
+  expect(await client.callTool({
+    name: 'browser_find',
+    arguments: { regex: '/api/users' },
+  })).toHaveResponse({
+    result: expect.stringContaining('Found 1 match for /\\/api\\/users/:'),
   });
 });
 

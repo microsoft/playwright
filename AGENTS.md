@@ -90,7 +90,7 @@ npm run ctest-mcp snapshot                             # By file name part
 
 ### Test Scope
 
-- **Same use case, same test**: if an existing test covers the exact same use case, does not require new staging (extra page.goto or page.setContent), add the new assertion to that test. In all other cases, write a new test.
+- **Same use case, same test**: add an assertion to an existing test only when it checks the result of an existing operation. If a case needs another tool call, user action, page.goto, or page.setContent, write a separate test. Do not combine separate cases in one test.
 - **One aspect, one test**: never put different aspects of the same feature into the same test. Write a separate test for each aspect.
 
 ### Regression tests
