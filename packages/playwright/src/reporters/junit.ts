@@ -378,6 +378,8 @@ function escape(text: string, stripANSIControlSequences: boolean, isCharacterDat
   if (stripANSIControlSequences)
     text = stripAnsiEscapes(text);
 
+  text = text.replace(discouragedXMLCharacters, '');
+
   if (isCharacterData) {
     text = '<![CDATA[' + text.replace(/]]>/g, ']]&gt;') + ']]>';
   } else {
@@ -385,7 +387,6 @@ function escape(text: string, stripANSIControlSequences: boolean, isCharacterDat
     text = text.replace(escapeRe, c => ({ '&': '&amp;', '"': '&quot;', "'": '&apos;', '<': '&lt;', '>': '&gt;' }[c]!));
   }
 
-  text = text.replace(discouragedXMLCharacters, '');
   return text;
 }
 
