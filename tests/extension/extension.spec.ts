@@ -22,7 +22,7 @@ import { chromium } from 'playwright';
 
 import { test as base, expect } from './harness';
 import { extensionId, clickAllow } from './extension-fixtures';
-import { utils } from '../../packages/playwright-core/lib/coreBundle';
+import { inprocess, utils } from '../../packages/playwright-core/lib/coreBundle';
 
 const { defaultUserDataDirForChannel } = utils;
 
@@ -168,6 +168,27 @@ test('client evaluates in the web worker of each tab', async ({ user, connect, s
   // The session of the worker must go to the second tab, not to the first one.
   await client.openTab('Second');
   expect(await client.runCode(readWorkerName)).toContain('worker-2');
+});
+
+test('client lets a service worker start without a browser debugger session', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44915' },
+}, async ({ user, connectWithToken, server }) => {
+  server.setContent('/sw.js', `
+    self.addEventListener('install', () => self.skipWaiting());
+    self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+  `, 'application/javascript');
+  await user.token();
+  // The user's browser connection must not resume workers on behalf of the extension.
+  const browser = inprocess.playwright._connection.toImpl(user.browserContext)._browser;
+  await browser._session.send('Target.setAutoAttach', { autoAttach: false, waitForDebuggerOnStart: false, flatten: true });
+
+  const client = await connectWithToken('worker');
+  await client.navigate('Alpha');
+  expect(await client.mcp.callTool({ name: 'browser_run_code_unsafe', arguments: { code: `page => page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    return 'registered';
+  })` } })).toHaveResponse({ result: '"registered"' });
 });
 
 test('client lists the cookies of the browser', {
