@@ -85,10 +85,10 @@ type RequestEntry = {
 type PendingNavigation = {
   request: playwright.Request;
   requestIndex: number;
-  serviceWorkerMessageIndex: number;
+  extraMessageIndex: number;
 };
 
-type ServiceWorkerMessageEntry = {
+type ExtraMessageEntry = {
   index: number;
   message: ConsoleMessage;
 };
@@ -97,7 +97,7 @@ type ServiceWorkerMessageEntry = {
 const kMaxRequests = 1000;
 const kMaxRecentEventEntries = 1000;
 const kMaxEarlierNavigationRequests = 200;
-const kMaxServiceWorkerMessages = 200;
+const kMaxExtraMessages = 200;
 
 
 export type TabHeader = {
@@ -140,9 +140,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _navigationRequestIndex = 0;
   private _pendingNavigation: PendingNavigation | undefined;
   private _navigating = false;
-  private _serviceWorkerMessages: ServiceWorkerMessageEntry[] = [];
-  private _lastServiceWorkerMessageIndex = 0;
-  private _navigationServiceWorkerMessageIndex = 0;
+  private _extraMessages: ExtraMessageEntry[] = [];
+  private _lastExtraMessageIndex = 0;
+  private _navigationExtraMessageIndex = 0;
   private _mainDocumentStatus: { status: number, statusText: string } | undefined;
   private _onPageClose: (tab: Tab) => void;
   crashed = false;
@@ -152,8 +152,6 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _webmcpTools: WebMCPListing | undefined;
   private _lastPageSnapshot: PageSnapshot | undefined;
   private _consoleLog: LogFile;
-  private _eventHandlerErrors: ConsoleMessage[] = [];
-  private _navigationEventHandlerErrorIndex = 0;
   private _disposables: Disposable[];
   readonly actionTimeoutOptions: { timeout?: number; };
   readonly navigationTimeoutOptions: { timeout?: number; };
@@ -300,8 +298,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._webmcpTools = undefined;
     this._downloads.length = 0;
     this._markRequestsNavigation(navigation?.requestIndex ?? this._lastRequestIndex);
-    this._navigationServiceWorkerMessageIndex = navigation?.serviceWorkerMessageIndex ?? this._lastServiceWorkerMessageIndex;
-    this._navigationEventHandlerErrorIndex = this._eventHandlerErrors.length;
+    this._navigationExtraMessageIndex = navigation?.extraMessageIndex ?? this._lastExtraMessageIndex;
     const response = navigation?.request.existingResponse();
     this._mainDocumentStatus = response ? { status: response.status(), statusText: response.statusText() } : undefined;
     this._recentEventEntries.length = 0;
@@ -336,17 +333,20 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _handlePageConsoleMessage(message: playwright.ConsoleMessage) {
     const consoleMessage = messageToConsoleMessage(message);
     // page.consoleMessages() does not keep service worker messages.
-    if (!message.page()) {
-      this._serviceWorkerMessages.push({ index: ++this._lastServiceWorkerMessageIndex, message: consoleMessage });
-      if (this._serviceWorkerMessages.length > kMaxServiceWorkerMessages)
-        this._serviceWorkerMessages.shift();
-    }
+    if (!message.page())
+      this._addExtraMessage(consoleMessage);
     this._handleConsoleMessage(consoleMessage);
   }
 
-  private _serviceWorkerConsoleMessages(all?: boolean): ConsoleMessage[] {
-    return this._serviceWorkerMessages
-        .filter(entry => all || entry.index > this._navigationServiceWorkerMessageIndex)
+  private _addExtraMessage(message: ConsoleMessage) {
+    this._extraMessages.push({ index: ++this._lastExtraMessageIndex, message });
+    if (this._extraMessages.length > kMaxExtraMessages)
+      this._extraMessages.shift();
+  }
+
+  private _extraConsoleMessages(all?: boolean): ConsoleMessage[] {
+    return this._extraMessages
+        .filter(entry => all || entry.index > this._navigationExtraMessageIndex)
         .map(entry => entry.message);
   }
 
@@ -358,7 +358,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         this._pendingNavigation = {
           request,
           requestIndex: this._lastRequestIndex,
-          serviceWorkerMessageIndex: this._lastServiceWorkerMessageIndex,
+          extraMessageIndex: this._lastExtraMessageIndex,
         };
       }
     }
@@ -397,16 +397,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
   logError(error: unknown) {
     const message = pageErrorToConsoleMessage(error);
-    this._eventHandlerErrors.push(message);
-    if (this._eventHandlerErrors.length > 200) {
-      this._eventHandlerErrors.shift();
-      this._navigationEventHandlerErrorIndex = Math.max(0, this._navigationEventHandlerErrorIndex - 1);
-    }
+    this._addExtraMessage(message);
     this._handleConsoleMessage(message);
-  }
-
-  private _eventHandlerConsoleMessages(all?: boolean): ConsoleMessage[] {
-    return all ? this._eventHandlerErrors : this._eventHandlerErrors.slice(this._navigationEventHandlerErrorIndex);
   }
 
   private _addLogEntry(entry: EventEntry) {
@@ -529,10 +521,9 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async consoleMessageCount(all?: boolean): Promise<{ total: number, errors: number, warnings: number }> {
     await this._initializedPromise;
     const filter = all ? 'all' : 'since-navigation';
-    const messages = [...(await this.page.consoleMessages({ filter })).map(message => message.type()), ...this._serviceWorkerConsoleMessages(all).map(message => message.type)];
+    const messages = [...(await this.page.consoleMessages({ filter })).map(message => message.type()), ...this._extraConsoleMessages(all).map(message => message.type)];
     const pageErrors = await this.page.pageErrors({ filter });
-    const eventHandlerErrors = this._eventHandlerConsoleMessages(all);
-    let errors = pageErrors.length + eventHandlerErrors.length;
+    let errors = pageErrors.length;
     let warnings = 0;
     for (const type of messages) {
       if (type === 'error')
@@ -540,29 +531,26 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       else if (type === 'warning')
         warnings++;
     }
-    return { total: messages.length + pageErrors.length + eventHandlerErrors.length, errors, warnings };
+    return { total: messages.length + pageErrors.length, errors, warnings };
   }
 
   async consoleMessages(level: ConsoleMessageLevel, all?: boolean): Promise<ConsoleMessage[]> {
     await this._initializedPromise;
     const messages = (await this.page.consoleMessages({ filter: all ? 'all' : 'since-navigation' })).map(messageToConsoleMessage);
-    const result = [...messages, ...this._serviceWorkerConsoleMessages(all)]
+    const result = [...messages, ...this._extraConsoleMessages(all)]
         .sort((a, b) => a.timestamp - b.timestamp)
         .filter(message => shouldIncludeMessage(level, message.type));
     if (shouldIncludeMessage(level, 'error')) {
       const errors = await this.page.pageErrors({ filter: all ? 'all' : 'since-navigation' });
       for (const error of errors)
         result.push(pageErrorToConsoleMessage(error));
-      result.push(...this._eventHandlerConsoleMessages(all));
     }
     return result;
   }
 
   async clearConsoleMessages() {
     await this._initializedPromise;
-    this._eventHandlerErrors.length = 0;
-    this._navigationEventHandlerErrorIndex = 0;
-    this._serviceWorkerMessages.length = 0;
+    this._extraMessages.length = 0;
     await Promise.all([
       this.page.clearConsoleMessages(),
       this.page.clearPageErrors()
