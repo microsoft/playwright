@@ -15,7 +15,10 @@
  */
 
 import * as z from 'zod';
+import { DEFAULT_PLAYWRIGHT_TIMEOUT, monotonicTime } from '@isomorphic/time';
 import { defineTool } from './tool';
+
+import type * as playwright from '../../..';
 
 const maxWaitSeconds = 30;
 
@@ -43,11 +46,11 @@ const wait = defineTool({
     const time = params.time ? Math.min(maxWaitSeconds, params.time) : undefined;
 
     if (params.text || params.textGone) {
-      const timeoutOptions = time ? { timeout: time * 1000 } : tab.actionTimeoutOptions;
+      const timeout = time ? time * 1000 : tab.actionTimeoutOptions.timeout ?? DEFAULT_PLAYWRIGHT_TIMEOUT;
       const waitForText = async (text: string, state: 'visible' | 'hidden') => {
-        await tab.page.getByText(text).first().waitFor({ state, ...timeoutOptions });
+        await waitForTextInAnyFrame(tab.page, text, state, timeout);
         return {
-          code: `await page.getByText(${JSON.stringify(text)}).first().waitFor({ state: '${state}' });`,
+          code: `await page.frameLocator().getByText(${JSON.stringify(text)}).visible().first().waitFor({ state: '${state}' });`,
           result: `Waited for ${text}`,
         };
       };
@@ -72,6 +75,30 @@ const wait = defineTool({
     response.setIncludeSnapshot();
   },
 });
+
+async function waitForTextInAnyFrame(page: playwright.Page, text: string, state: 'visible' | 'hidden', timeout: number) {
+  const locator = page.frameLocator().getByText(text).visible().first();
+  const deadline = monotonicTime() + timeout;
+  let remaining = timeout;
+  while (true) {
+    try {
+      await locator.waitFor({ state, timeout: remaining });
+      return;
+    } catch (e) {
+      // frameLocator() matches in a single frame, and throws when several frames show the text.
+      if (!e.message.includes('matched elements in multiple frames'))
+        throw e;
+    }
+    if (state === 'visible')
+      return;
+    await new Promise(f => setTimeout(f, 100));
+    if (!timeout)
+      continue;
+    remaining = Math.ceil(deadline - monotonicTime());
+    if (remaining <= 0)
+      throw new Error(`Timeout ${timeout}ms exceeded.`);
+  }
+}
 
 export default [
   wait,

@@ -156,7 +156,7 @@ test('browser_wait_for(time, text) uses time as a timeout', async ({ startClient
     arguments: { text: 'Text to appear', time: 20 },
   })).toHaveResponse({
     result: `Waited for Text to appear`,
-    code: `await page.getByText("Text to appear").first().waitFor({ state: 'visible' });`,
+    code: `await page.frameLocator().getByText("Text to appear").visible().first().waitFor({ state: 'visible' });`,
   });
 });
 
@@ -197,6 +197,113 @@ test('browser_wait_for(text, textGone) waits for the first one', async ({ client
     arguments: { text: 'This text will never appear', textGone: 'Text to disappear' },
   })).toHaveResponse({
     result: `Waited for Text to disappear`,
-    code: `await page.getByText("Text to disappear").first().waitFor({ state: 'hidden' });`,
+    code: `await page.frameLocator().getByText("Text to disappear").visible().first().waitFor({ state: 'hidden' });`,
+  });
+});
+
+test('browser_wait_for(text) waits for text in an iframe', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1911' },
+}, async ({ client, server }) => {
+  server.setContent('/', `<iframe src="/frame.html"></iframe>`, 'text/html');
+  server.setContent('/frame.html', `
+    <div>Loading</div>
+    <script>
+      setTimeout(() => document.querySelector('div').textContent = 'Text to appear', 1000);
+    </script>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_wait_for',
+    arguments: { text: 'Text to appear', time: 20 },
+  })).toHaveResponse({
+    result: `Waited for Text to appear`,
+    code: `await page.frameLocator().getByText("Text to appear").visible().first().waitFor({ state: 'visible' });`,
+  });
+});
+
+test('browser_wait_for(textGone) waits for text in an iframe to disappear', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1911' },
+}, async ({ client, server }) => {
+  server.setContent('/', `<iframe src="/frame.html"></iframe>`, 'text/html');
+  server.setContent('/frame.html', `
+    <div>Text to disappear</div>
+    <script>
+      setTimeout(() => document.querySelector('div').textContent = 'Text to appear', 1000);
+    </script>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_wait_for',
+    arguments: { textGone: 'Text to disappear', time: 20 },
+  })).toHaveResponse({
+    result: `Waited for Text to disappear`,
+    code: `await page.frameLocator().getByText("Text to disappear").visible().first().waitFor({ state: 'hidden' });`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+  })).toHaveResponse({
+    inlineSnapshot: expect.stringContaining(`Text to appear`),
+  });
+});
+
+test('browser_wait_for(text) accepts text in several frames', async ({ client, server }) => {
+  server.setContent('/', `<div>Same text</div><iframe src="/frame.html"></iframe>`, 'text/html');
+  server.setContent('/frame.html', `<div>Same text</div>`, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_wait_for',
+    arguments: { text: 'Same text' },
+  })).toHaveResponse({
+    result: `Waited for Same text`,
+  });
+});
+
+test('browser_wait_for(textGone) waits for text to disappear in several frames', async ({ client, server }) => {
+  server.setContent('/', `
+    <div>Loading</div>
+    <iframe src="/frame.html"></iframe>
+    <script>
+      setTimeout(() => document.querySelector('div').textContent = 'Main is ready', 2000);
+    </script>
+  `, 'text/html');
+  server.setContent('/frame.html', `
+    <div>Loading</div>
+    <script>
+      setTimeout(() => document.querySelector('div').textContent = 'Frame is ready', 3000);
+    </script>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_wait_for',
+    arguments: { textGone: 'Loading', time: 20 },
+  })).toHaveResponse({
+    result: `Waited for Loading`,
+  });
+
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+  })).toHaveResponse({
+    inlineSnapshot: expect.stringContaining(`Frame is ready`),
   });
 });
