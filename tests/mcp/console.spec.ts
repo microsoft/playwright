@@ -434,23 +434,47 @@ test('browser_console_messages all option', async ({ client, server }) => {
   expect(allResponse.result).toContain('page2 message');
 });
 
-test('browser_console_messages all option for page errors', async ({ client, server }) => {
+test('browser_console_messages all option for page errors', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1921' } }, async ({ startClient, server }, testInfo) => {
+  const initPagePath = testInfo.outputPath('init-page.ts');
+  await fs.promises.writeFile(initPagePath, `
+    export default async ({ page }) => {
+      page.on('pageerror', error => {
+        throw new Error('Event handler: ' + error.message);
+      });
+    };
+  `);
+  const { client } = await startClient({ args: [`--init-page=${initPagePath}`] });
   server.setContent('/page1', `<html><script>throw new Error('page1 error');</script></html>`, 'text/html');
   server.setContent('/page2', `<html><script>throw new Error('page2 error');</script></html>`, 'text/html');
+  server.setContent('/clean', '<!DOCTYPE html><title>Clean page</title>', 'text/html');
 
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/page1' } });
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/page2' } });
 
   const defaultResponse = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
+  expect(defaultResponse.result).toContain('Total messages: 2 (Errors: 2, Warnings: 0)');
   expect(defaultResponse.result).toContain('page2 error');
+  expect(defaultResponse.result).toContain('Event handler: page2 error');
   expect(defaultResponse.result).not.toContain('page1 error');
 
   const allResponse = parseResponse(await client.callTool({
     name: 'browser_console_messages',
     arguments: { all: true },
   }));
+  expect(allResponse.result).toContain('Total messages: 4 (Errors: 4, Warnings: 0)');
   expect(allResponse.result).toContain('page1 error');
   expect(allResponse.result).toContain('page2 error');
+  expect(allResponse.result).toContain('Event handler: page1 error');
+  expect(allResponse.result).toContain('Event handler: page2 error');
+
+  const navigation = parseResponse(await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/clean' } }));
+  expect(navigation.page).not.toContain('Console:');
+  expect(await client.callTool({ name: 'browser_console_messages' })).toHaveResponse({
+    result: 'Total messages: 0 (Errors: 0, Warnings: 0)',
+  });
+  expect(await client.callTool({ name: 'browser_console_messages', arguments: { all: true } })).toHaveResponse({
+    result: expect.stringContaining('Total messages: 4 (Errors: 4, Warnings: 0)'),
+  });
 });
 
 test('console log is updated without taking snapshots', async ({ startClient, server }, testInfo) => {

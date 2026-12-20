@@ -153,6 +153,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _lastPageSnapshot: PageSnapshot | undefined;
   private _consoleLog: LogFile;
   private _eventHandlerErrors: ConsoleMessage[] = [];
+  private _navigationEventHandlerErrorIndex = 0;
   private _disposables: Disposable[];
   readonly actionTimeoutOptions: { timeout?: number; };
   readonly navigationTimeoutOptions: { timeout?: number; };
@@ -300,6 +301,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     this._downloads.length = 0;
     this._markRequestsNavigation(navigation?.requestIndex ?? this._lastRequestIndex);
     this._navigationServiceWorkerMessageIndex = navigation?.serviceWorkerMessageIndex ?? this._lastServiceWorkerMessageIndex;
+    this._navigationEventHandlerErrorIndex = this._eventHandlerErrors.length;
     const response = navigation?.request.existingResponse();
     this._mainDocumentStatus = response ? { status: response.status(), statusText: response.statusText() } : undefined;
     this._recentEventEntries.length = 0;
@@ -396,9 +398,15 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   logError(error: unknown) {
     const message = pageErrorToConsoleMessage(error);
     this._eventHandlerErrors.push(message);
-    if (this._eventHandlerErrors.length > 200)
+    if (this._eventHandlerErrors.length > 200) {
       this._eventHandlerErrors.shift();
+      this._navigationEventHandlerErrorIndex = Math.max(0, this._navigationEventHandlerErrorIndex - 1);
+    }
     this._handleConsoleMessage(message);
+  }
+
+  private _eventHandlerConsoleMessages(all?: boolean): ConsoleMessage[] {
+    return all ? this._eventHandlerErrors : this._eventHandlerErrors.slice(this._navigationEventHandlerErrorIndex);
   }
 
   private _addLogEntry(entry: EventEntry) {
@@ -523,7 +531,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const filter = all ? 'all' : 'since-navigation';
     const messages = [...(await this.page.consoleMessages({ filter })).map(message => message.type()), ...this._serviceWorkerConsoleMessages(all).map(message => message.type)];
     const pageErrors = await this.page.pageErrors({ filter });
-    const eventHandlerErrors = this._eventHandlerErrors;
+    const eventHandlerErrors = this._eventHandlerConsoleMessages(all);
     let errors = pageErrors.length + eventHandlerErrors.length;
     let warnings = 0;
     for (const type of messages) {
@@ -545,7 +553,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       const errors = await this.page.pageErrors({ filter: all ? 'all' : 'since-navigation' });
       for (const error of errors)
         result.push(pageErrorToConsoleMessage(error));
-      result.push(...this._eventHandlerErrors);
+      result.push(...this._eventHandlerConsoleMessages(all));
     }
     return result;
   }
@@ -553,6 +561,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   async clearConsoleMessages() {
     await this._initializedPromise;
     this._eventHandlerErrors.length = 0;
+    this._navigationEventHandlerErrorIndex = 0;
     this._serviceWorkerMessages.length = 0;
     await Promise.all([
       this.page.clearConsoleMessages(),
