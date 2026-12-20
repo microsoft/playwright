@@ -175,6 +175,8 @@ export function resolveHook(filename: string, specifier: string): string | undef
         // * <MatchedStar> denotes part of the module name between <prefix> and <suffix>.
         // * If module name can be matches with multiple patterns then pattern with the longest prefix will be picked.
         // https://github.com/microsoft/TypeScript/blob/f82d0cb3299c04093e3835bc7e29f5b40475f586/src/compiler/moduleNameResolver.ts#L1049
+        if (specifier.length < keyPrefix.length + keySuffix.length)
+          continue;
         if (keyPrefix) {
           if (!specifier.startsWith(keyPrefix))
             continue;

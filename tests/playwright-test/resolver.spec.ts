@@ -258,7 +258,7 @@ test('should use the location of the tsconfig as the paths root when no baseUrl 
   expect(result.output).not.toContain(`Could not`);
 });
 
-test('should respect complex path resolver', async ({ runInlineTest }) => {
+test('should respect complex path resolver', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44898' } }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.ts': `
       export default {
@@ -280,6 +280,8 @@ test('should respect complex path resolver', async ({ runInlineTest }) => {
           "longest-pre*": ["./this-is-the-longest-prefix"],
           "*bar": ["./*bar"],
           "*[bar]": ["*foo"],
+          "src/*/index": ["./mapped/*/index"],
+          "src/*": ["./fallback/*"],
         },
       },
     }`,
@@ -358,9 +360,24 @@ test('should respect complex path resolver', async ({ runInlineTest }) => {
     'foo/foo.ts': `
       export const foo: string = 'foo';
     `,
+    'h.spec.ts': `
+      import { foo } from 'src/index';
+      import { foo as emptyMatch } from 'src//index';
+      import { test, expect } from '@playwright/test';
+      test('test', ({}, testInfo) => {
+        expect(testInfo.project.name).toBe(foo);
+        expect(emptyMatch).toBe('mapped');
+      });
+    `,
+    'mapped/index.ts': `
+      export const foo: string = 'mapped';
+    `,
+    'fallback/index.ts': `
+      export const foo: string = 'foo';
+    `,
   });
 
-  expect(result.passed).toBe(7);
+  expect(result.passed).toBe(8);
   expect(result.exitCode).toBe(0);
   expect(result.output).not.toContain(`Could not`);
 });
