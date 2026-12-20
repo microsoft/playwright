@@ -16,9 +16,10 @@
 
 import { test, expect } from './pageTest';
 
-test('SE-050 should detect roles', async ({ page }) => {
+test('SE-050 should detect roles', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44904' } }, async ({ page }) => {
   await page.setContent(`
     <button>Hello</button>
+    <button role="">Empty role</button>
     <select multiple="" size="2"></select>
     <select></select>
     <h3>Heading</h3>
@@ -27,7 +28,24 @@ test('SE-050 should detect roles', async ({ page }) => {
   `);
   expect(await page.locator(`role=button`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<button>Hello</button>`,
+    `<button role="">Empty role</button>`,
   ]);
+  expect(await page.$eval('body', () => {
+    const toLowerCase = String.prototype.toLowerCase;
+    let emptyRoleNormalizations = 0;
+    String.prototype.toLowerCase = function() {
+      if (String(this) === '')
+        ++emptyRoleNormalizations;
+      return toLowerCase.call(this);
+    };
+    try {
+      const injected = (window as any).__injectedScript;
+      const roles = Array.from(document.querySelectorAll('button'), element => injected.utils.getAriaRole(element));
+      return { roles, emptyRoleNormalizations };
+    } finally {
+      String.prototype.toLowerCase = toLowerCase;
+    }
+  })).toEqual({ roles: ['button', 'button'], emptyRoleNormalizations: 0 });
   expect(await page.locator(`role=listbox`).evaluateAll(els => els.map(e => e.outerHTML))).toEqual([
     `<select multiple="" size="2"></select>`,
   ]);
