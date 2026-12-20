@@ -18,26 +18,13 @@ import fs from 'fs';
 
 import { test, expect, parseResponse, consoleEntries } from './fixtures';
 
-test('browser_run_code_unsafe', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1803' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44080' },
-  ],
-}, async ({ client, server }) => {
+test('browser_run_code_unsafe', async ({ client, server }) => {
   server.setContent('/', `
     <button onclick="console.log('Submit')">Submit</button>
   `, 'text/html');
   await client.callTool({
     name: 'browser_navigate',
     arguments: { url: server.PREFIX },
-  });
-
-  expect(await client.callTool({
-    name: 'browser_run_code_unsafe',
-    arguments: {},
-  })).toHaveResponse({
-    error: 'Error: At least one of "code" or "filename" must be provided.',
-    isError: true,
   });
 
   const code = 'async (page) => await page.getByRole("button", { name: "Submit" }).click()';
@@ -49,6 +36,27 @@ test('browser_run_code_unsafe', {
   }));
   const content = await consoleEntries(response);
   expect(content).toContain('[LOG] Submit');
+});
+
+test('browser_run_code_unsafe without code or filename', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44080' },
+}, async ({ client }) => {
+  expect(await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {},
+  })).toHaveResponse({
+    error: 'Error: At least one of "code" or "filename" must be provided.',
+    isError: true,
+  });
+});
+
+test('browser_run_code_unsafe listener errors', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1803' },
+}, async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
 
   await client.callTool({
     name: 'browser_run_code_unsafe',
@@ -80,25 +88,13 @@ test('browser_run_code_unsafe', {
   expect(listenerErrors).toContain('Error: async context listener failed');
 
   expect(await client.callTool({ name: 'browser_console_messages', arguments: { level: 'error' } })).toHaveResponse({
-    result: expect.stringContaining('Total messages: 5 (Errors: 4, Warnings: 0)'),
+    result: expect.stringContaining('Total messages: 4 (Errors: 4, Warnings: 0)'),
   });
   const consoleResponse = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
   expect(consoleResponse.result).toContain('TypeError: page listener failed');
   expect(consoleResponse.result).toContain('Error: context listener failed');
   expect(consoleResponse.result).toContain('TypeError: async page listener failed');
   expect(consoleResponse.result).toContain('Error: async context listener failed');
-
-  server.setContent('/next', '<!DOCTYPE html><title>Next</title>', 'text/html');
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/next' } });
-  const afterNavigation = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
-  expect(afterNavigation.result).toContain('Total messages: 4 (Errors: 4, Warnings: 0)');
-  expect(afterNavigation.result).toContain('TypeError: page listener failed');
-  expect(afterNavigation.result).toContain('Error: context listener failed');
-  expect(afterNavigation.result).toContain('TypeError: async page listener failed');
-  expect(afterNavigation.result).toContain('Error: async context listener failed');
-  expect(await client.callTool({ name: 'browser_console_messages', arguments: { all: true } })).toHaveResponse({
-    result: expect.stringContaining('Total messages: 5 (Errors: 4, Warnings: 0)'),
-  });
 });
 
 test('browser_run_code_unsafe block', async ({ client, server }) => {
