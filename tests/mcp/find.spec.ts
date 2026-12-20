@@ -146,8 +146,15 @@ test('browser_find is case-insensitive for text', async ({ client, server }) => 
   });
 });
 
-test('browser_find by regex', async ({ client, server }) => {
-  server.setContent('/', listPage, 'text/html');
+test('browser_find by regex', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1920' } }, async ({ client, server }) => {
+  server.setContent('/', listPage + `
+    <ul>
+      <li>/api/users</li>
+      <li>/api/gg</li>
+      <li>/api/uv</li>
+      <li>/api/items/</li>
+    </ul>
+  `, 'text/html');
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
 
   expect(await client.callTool({
@@ -156,6 +163,15 @@ test('browser_find by regex', async ({ client, server }) => {
   })).toHaveResponse({
     result: expect.stringContaining(`Found 2 matches for /Bananas|Cherries/:`),
   });
+
+  for (const regex of ['/api/users', '/api/gg', '/api/uv', '/api/items\\/']) {
+    expect(await client.callTool({
+      name: 'browser_find',
+      arguments: { regex },
+    })).toHaveResponse({
+      result: expect.stringContaining(`Found 1 match for ${new RegExp(regex)}:`),
+    });
+  }
 });
 
 test('browser_find regex is case-sensitive by default', async ({ client, server }) => {
@@ -177,6 +193,13 @@ test('browser_find regex honors /i flag', async ({ client, server }) => {
   expect(await client.callTool({
     name: 'browser_find',
     arguments: { regex: '/apples/i' },
+  })).toHaveResponse({
+    result: expect.stringContaining(`Found 1 match for /apples/i:`),
+  });
+
+  expect(await client.callTool({
+    name: 'browser_find',
+    arguments: { regex: '/apples/gi' },
   })).toHaveResponse({
     result: expect.stringContaining(`Found 1 match for /apples/i:`),
   });
