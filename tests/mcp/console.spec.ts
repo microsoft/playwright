@@ -453,6 +453,35 @@ test('browser_console_messages all option for page errors', async ({ client, ser
   expect(allResponse.result).toContain('page2 error');
 });
 
+test('browser_console_messages all option for listener errors', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1921' } }, async ({ client, server }) => {
+  server.setContent('/page1', `<html><script>throw new Error('page1 error');</script></html>`, 'text/html');
+  server.setContent('/page2', `<html><script>throw new Error('page2 error');</script></html>`, 'text/html');
+  await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `(page) => {
+        page.on('pageerror', error => { throw new Error('Listener: ' + error.message); });
+      }`,
+    },
+  });
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/page1' } });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX + '/page2' } });
+
+  const defaultResponse = parseResponse(await client.callTool({ name: 'browser_console_messages' }));
+  expect(defaultResponse.result).toContain('Total messages: 2 (Errors: 2, Warnings: 0)');
+  expect(defaultResponse.result).toContain('Listener: page2 error');
+  expect(defaultResponse.result).not.toContain('page1 error');
+
+  const allResponse = parseResponse(await client.callTool({
+    name: 'browser_console_messages',
+    arguments: { all: true },
+  }));
+  expect(allResponse.result).toContain('Total messages: 4 (Errors: 4, Warnings: 0)');
+  expect(allResponse.result).toContain('Listener: page1 error');
+  expect(allResponse.result).toContain('Listener: page2 error');
+});
+
 test('console log is updated without taking snapshots', async ({ startClient, server }, testInfo) => {
   const outputDir = testInfo.outputPath('output');
   const { client } = await startClient({
