@@ -95,9 +95,18 @@ it.describe('runFor', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('CK-007 triggers event when some throw', {
+  it('CK-007 triggers event when some throw', async ({ page, calls }) => {
+    await page.evaluate(async () => {
+      setTimeout(() => { throw new Error(); }, 100);
+      setTimeout(window.stub, 120);
+    });
+    await expect(page.clock.runFor(120)).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('CK-224 reports all callback errors to the page', {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44933' },
-  }, async ({ page, calls }) => {
+  }, async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', error => pageErrors.push(error.message));
     const windowErrors = await page.evaluateHandle(() => {
@@ -108,10 +117,8 @@ it.describe('runFor', () => {
     await page.evaluate(async () => {
       setTimeout(() => { throw new Error('first'); }, 100);
       setTimeout(() => { throw new Error('second'); }, 110);
-      setTimeout(window.stub, 120);
     });
     await expect(page.clock.runFor(120)).rejects.toThrow('first');
-    expect(calls).toHaveLength(1);
     await expect.poll(() => pageErrors).toEqual(['first', 'second']);
     expect(await windowErrors.jsonValue()).toHaveLength(2);
   });

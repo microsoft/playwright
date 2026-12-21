@@ -1256,6 +1256,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CK-221` | `library/unit/clock.spec.ts` | runFor › should wait for an in-progress timer after replay pauses the clock |
 | `CK-222` | `library/unit/clock.spec.ts` | stubTimers › should keep EventTarget methods on performance |
 | `CK-223` | `library/page-clock.spec.ts` | while running › should report callback errors while running |
+| `CK-224` | `library/page-clock.spec.ts` | runFor › reports all callback errors to the page |
 
 ### CL — Click
 
