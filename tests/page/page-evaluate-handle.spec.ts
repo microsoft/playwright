@@ -16,10 +16,6 @@
  */
 
 import { test as it, expect } from './pageTest';
-import { server as coreServer } from '../../packages/playwright-core/lib/coreBundle';
-
-const { nullProgress } = coreServer;
-type Page = coreServer.Page;
 
 it('EV-101 should work', async ({ page }) => {
   const windowHandle = await page.evaluateHandle(() => window);
@@ -107,13 +103,18 @@ it('EV-111 should work with primitives', async ({ page }) => {
 
 it('EV-149 should reject when the page closes before a handle is dispatched', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44918' },
-}, async ({ page, toImpl, mode }) => {
+}, async ({ page, mode }) => {
   it.skip(mode !== 'default');
 
-  const serverPage = toImpl(page) as Page;
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => window['__popup'] = window.open('about:blank')),
+  ]);
   const __testHookAfterEvaluateHandle = async () => {
-    // Close outside the client API so the pending call is not aborted.
-    await serverPage.close(nullProgress);
+    await Promise.all([
+      popup.waitForEvent('close'),
+      page.evaluate(() => window['__popup'].close()),
+    ]);
   };
-  await expect(page.evaluateHandle(() => document.body, undefined, { __testHookAfterEvaluateHandle } as any)).rejects.toThrow('Target page, context or browser has been closed');
+  await expect(popup.evaluateHandle(() => document.body, undefined, { __testHookAfterEvaluateHandle } as any)).rejects.toThrow('Target page, context or browser has been closed');
 });
