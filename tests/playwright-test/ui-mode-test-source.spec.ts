@@ -122,7 +122,7 @@ test('should show top-level errors in file', async ({ runUITest }) => {
   await expect(
       traceFrame(page).locator('.CodeMirror-linewidget')
   ).toHaveText([
-    /TypeError: Assignment to constant variable.|This assignment will throw because "a" is a constant/
+    /TypeError: Assignment to constant variable.|This assignment will throw because "a" is a constant|TypeError: Attempted to assign to readonly property./
   ]);
 });
 
