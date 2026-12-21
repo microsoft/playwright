@@ -22,7 +22,7 @@ import { chromium } from 'playwright';
 
 import { test as base, expect } from './harness';
 import { extensionId, clickAllow } from './extension-fixtures';
-import { inprocess, utils } from '../../packages/playwright-core/lib/coreBundle';
+import { utils } from '../../packages/playwright-core/lib/coreBundle';
 
 const { defaultUserDataDirForChannel } = utils;
 
@@ -112,6 +112,36 @@ test('client starts the browser when it is not running', async ({ browserWithExt
   expect(await navigateResponse).toHaveResponse({ snapshot: expect.stringContaining('Hello, world!') });
 });
 
+test('service worker starts when the client is the only debugger of the browser', {
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44915' },
+    { type: 'issue', description: 'https://issues.chromium.org/issues/578112291' },
+  ],
+}, async ({ browserWithExtension, startClient, server }) => {
+  server.setContent('/sw.js', `
+    addEventListener('install', () => skipWaiting());
+    addEventListener('activate', event => event.waitUntil(clients.claim()));
+  `, 'application/javascript');
+  const { client } = await startClient({
+    args: ['--extension'],
+    env: { ...browserWithExtension.chromeStubEnv, PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir },
+  });
+  const navigateResponse = client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
+  const browserContext = await browserWithExtension.connect();
+  const connectPage = () => browserContext.pages().find(page => page.url().startsWith(`chrome-extension://${extensionId}/connect.html`));
+  await expect.poll(connectPage).toBeTruthy();
+  await clickAllow(connectPage()!);
+  await navigateResponse;
+  // The connection of the test resumes service workers too. The browser of a user has no such connection.
+  await browserWithExtension.disconnect();
+
+  expect(await client.callTool({ name: 'browser_evaluate', arguments: { function: `async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    return 'registered';
+  }` } })).toHaveResponse({ result: '"registered"' });
+});
+
 test('client controls the tab that the user picks', async ({ user, connect }) => {
   await user.openTab('Alpha');
   await user.openTab('Beta');
@@ -168,27 +198,6 @@ test('client evaluates in the web worker of each tab', async ({ user, connect, s
   // The session of the worker must go to the second tab, not to the first one.
   await client.openTab('Second');
   expect(await client.runCode(readWorkerName)).toContain('worker-2');
-});
-
-test('client lets a service worker start without a browser debugger session', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44915' },
-}, async ({ user, connectWithToken, server }) => {
-  server.setContent('/sw.js', `
-    self.addEventListener('install', () => self.skipWaiting());
-    self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
-  `, 'application/javascript');
-  await user.token();
-  // The user's browser connection must not resume workers on behalf of the extension.
-  const browser = inprocess.playwright._connection.toImpl(user.browserContext)._browser;
-  await browser._session.send('Target.setAutoAttach', { autoAttach: false, waitForDebuggerOnStart: false, flatten: true });
-
-  const client = await connectWithToken('worker');
-  await client.navigate('Alpha');
-  expect(await client.mcp.callTool({ name: 'browser_run_code_unsafe', arguments: { code: `page => page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
-    return 'registered';
-  })` } })).toHaveResponse({ result: '"registered"' });
 });
 
 test('client lists the cookies of the browser', {

@@ -32,6 +32,8 @@ export type BrowserWithExtension = {
   launch: (mode?: 'disable-extension', additionalExtensions?: string[]) => Promise<BrowserContext>;
   // Connects to the browser that the Chrome stub started.
   connect: () => Promise<BrowserContext>;
+  // Disconnects from that browser. After this, the client is the only debugger of the browser.
+  disconnect: () => Promise<void>;
   // The arguments of each start of the Chrome stub.
   chromeStubArgs: () => Promise<string[][]>;
 };
@@ -101,6 +103,10 @@ export const test = base.extend<TestFixtures>({
         await expect.poll(async () => port = await debuggingPort()).toBeTruthy();
         stubBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
         return stubBrowser.contexts()[0];
+      },
+      disconnect: async () => {
+        await stubBrowser?.close();
+        stubBrowser = undefined;
       },
       chromeStubArgs: async () => {
         const log = await fs.readFile(path.join(userDataDir, 'chrome-stub.log'), 'utf8').catch(() => '');
