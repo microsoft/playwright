@@ -761,7 +761,10 @@ export class Frame extends SdkObject<FrameEventMap> {
   }
 
   async evaluateExpressionHandle(progress: Progress, expression: string, options: { isFunction?: boolean, world?: types.World } = {}, arg?: any): Promise<js.JSHandle<any>> {
-    return await progress.race(this._evaluateExpressionHandle(expression, options, arg));
+    const handle = await progress.race(this._evaluateExpressionHandle(expression, options, arg));
+    if ((options as any).__testHookAfterEvaluateHandle)
+      await (options as any).__testHookAfterEvaluateHandle();
+    return handle;
   }
 
   private async _evaluateExpressionHandle(expression: string, options: { isFunction?: boolean, world?: types.World } = {}, arg?: any): Promise<js.JSHandle<any>> {

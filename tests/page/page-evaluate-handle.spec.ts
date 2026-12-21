@@ -100,3 +100,21 @@ it('EV-111 should work with primitives', async ({ page }) => {
   });
   expect(await page.evaluate(e => e['FOO'], aHandle)).toBe(123);
 });
+
+it('EV-149 should reject when the page closes before a handle is dispatched', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44918' },
+}, async ({ page, mode }) => {
+  it.skip(mode !== 'default');
+
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => window['__popup'] = window.open('about:blank')),
+  ]);
+  const __testHookAfterEvaluateHandle = async () => {
+    await Promise.all([
+      popup.waitForEvent('close'),
+      page.evaluate(() => window['__popup'].close()),
+    ]);
+  };
+  await expect(popup.evaluateHandle(() => document.body, undefined, { __testHookAfterEvaluateHandle } as any)).rejects.toThrow('Target page, context or browser has been closed');
+});

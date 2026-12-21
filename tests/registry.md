@@ -2289,6 +2289,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EV-146` | `page/page-evaluate.spec.ts` | should return a typed array with redefined properties |
 | `EV-147` | `page/page-evaluate.spec.ts` | should return a typed array over a shared buffer |
 | `EV-148` | `page/page-evaluate.spec.ts` | should transfer typed arrays in a browser without base64 methods |
+| `EV-149` | `page/page-evaluate-handle.spec.ts` | should reject when the page closes before a handle is dispatched |
 
 ### EX — Expect
 
