@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-type TypedArrayKind = 'i8' | 'ui8' | 'ui8c' | 'i16' | 'ui16' | 'i32' | 'ui32' | 'f32' | 'f64' | 'bi64' | 'bui64';
+import { bytesToArrayBuffer, typedArrayBytes, typedArrayFromBytes, typedArrayKind, webBase64 } from './typedArrays';
+
+import type { Base64Codec, TypedArrayKind } from './typedArrays';
 
 // Name prefix of the page bindings backing the functions passed to evaluate()
 // as arguments. Only functions carrying this prefix serialize as { fn },
@@ -52,6 +54,7 @@ type VisitorInfo = {
   visited: Map<object, number>;
   lastId: number;
   extendedSerialization?: boolean;
+  base64: Base64Codec;
 };
 
 function isRegExp(obj: any): obj is RegExp {
@@ -87,14 +90,6 @@ function isError(obj: any): obj is Error {
   }
 }
 
-function isTypedArray(obj: any, constructor: Function): boolean {
-  try {
-    return obj instanceof constructor || Object.prototype.toString.call(obj) === `[object ${constructor.name}]`;
-  } catch (error) {
-    return false;
-  }
-}
-
 function isArrayBuffer(obj: any): obj is ArrayBuffer {
   try {
     return obj instanceof ArrayBuffer || Object.prototype.toString.call(obj) === '[object ArrayBuffer]';
@@ -119,43 +114,10 @@ function isSet(obj: any): obj is Set<unknown> {
   }
 }
 
-const typedArrayConstructors: Record<TypedArrayKind, Function> = {
-  i8: Int8Array,
-  ui8: Uint8Array,
-  ui8c: Uint8ClampedArray,
-  i16: Int16Array,
-  ui16: Uint16Array,
-  i32: Int32Array,
-  ui32: Uint32Array,
-  // TODO: add Float16Array once it's in baseline
-  f32: Float32Array,
-  f64: Float64Array,
-  bi64: BigInt64Array,
-  bui64: BigUint64Array,
-};
-
-export function typedArrayToBase64(array: any) {
-  /**
-   * Firefox does not support iterating over typed arrays, so we use `.toBase64`.
-   * Error: 'Accessing TypedArray data over Xrays is slow, and forbidden in order to encourage performant code. To copy TypedArrays across origin boundaries, consider using Components.utils.cloneInto().'
-   */
-  if ('toBase64' in array)
-    return array.toBase64();
-  const binary = Array.from(new Uint8Array(array.buffer, array.byteOffset, array.byteLength)).map(b => String.fromCharCode(b)).join('');
-  return btoa(binary);
-}
-
-function base64ToTypedArray(base64: string, TypedArrayConstructor: any) {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++)
-    bytes[i] = binary.charCodeAt(i);
-  return new TypedArrayConstructor(bytes.buffer);
-}
-
 // |refs| has the arrays, objects, maps and sets that are parsed so far, in the order of serialization.
 // Arrays are filled by index, because the page can break Array.prototype.push.
-export function parseEvaluationResultValue(value: SerializedValue, handles: any[] = [], refs: object[] = []): any {
+// Node.js callers pass |nodeBase64|, it is much faster there than the default.
+export function parseEvaluationResultValue(value: SerializedValue, handles: any[] = [], refs: object[] = [], base64: Base64Codec = webBase64): any {
   if (Object.is(value, undefined))
     return undefined;
   if (Array.isArray(value)) {
@@ -164,7 +126,7 @@ export function parseEvaluationResultValue(value: SerializedValue, handles: any[
       const result: any[] = [];
       refs[refs.length] = result;
       for (let i = 1; i < value.length; i++)
-        result[i - 1] = parseEvaluationResultValue(value[i], handles, refs);
+        result[i - 1] = parseEvaluationResultValue(value[i], handles, refs, base64);
       return result;
     }
     if (tag === 'o') {
@@ -173,7 +135,7 @@ export function parseEvaluationResultValue(value: SerializedValue, handles: any[
       for (let i = 1; i < value.length; i += 2) {
         const k = value[i] as string;
         // Parse the value in any case, to keep the numbers in sync with the serializer.
-        const v = parseEvaluationResultValue(value[i + 1], handles, refs);
+        const v = parseEvaluationResultValue(value[i + 1], handles, refs, base64);
         if (k !== '__proto__')
           result[k] = v;
       }
@@ -183,8 +145,8 @@ export function parseEvaluationResultValue(value: SerializedValue, handles: any[
       const result = new Map();
       refs[refs.length] = result;
       for (let i = 1; i < value.length; i += 2) {
-        const k = parseEvaluationResultValue(value[i], handles, refs);
-        result.set(k, parseEvaluationResultValue(value[i + 1], handles, refs));
+        const k = parseEvaluationResultValue(value[i], handles, refs, base64);
+        result.set(k, parseEvaluationResultValue(value[i + 1], handles, refs, base64));
       }
       return result;
     }
@@ -192,7 +154,7 @@ export function parseEvaluationResultValue(value: SerializedValue, handles: any[
       const result = new Set();
       refs[refs.length] = result;
       for (let i = 1; i < value.length; i++)
-        result.add(parseEvaluationResultValue(value[i], handles, refs));
+        result.add(parseEvaluationResultValue(value[i], handles, refs, base64));
       return result;
     }
     return undefined;
@@ -239,15 +201,16 @@ export function parseEvaluationResultValue(value: SerializedValue, handles: any[
       return (...args: any[]) => (globalThis as any)[kBindingsControllerProperty].callBinding(name, ...args);
     }
     if ('ta' in value)
-      return base64ToTypedArray(value.ta.b, typedArrayConstructors[value.ta.k]);
+      return typedArrayFromBytes(value.ta.k, base64.decode(value.ta.b));
     if ('ab' in value)
-      return base64ToTypedArray(value.ab.b, Uint8Array).buffer;
+      return bytesToArrayBuffer(base64.decode(value.ab.b));
   }
   return value;
 }
 
-export function serializeAsCallArgument(value: any, handleSerializer: (value: any) => HandleOrValue, options: { extendedSerialization?: boolean } = {}): SerializedValue {
-  return serialize(value, handleSerializer, { visited: new Map(), lastId: 0, extendedSerialization: options.extendedSerialization });
+// Node.js callers pass |nodeBase64|, it is much faster there than the default.
+export function serializeAsCallArgument(value: any, handleSerializer: (value: any) => HandleOrValue, options: { extendedSerialization?: boolean, base64?: Base64Codec } = {}): SerializedValue {
+  return serialize(value, handleSerializer, { visited: new Map(), lastId: 0, extendedSerialization: options.extendedSerialization, base64: options.base64 ?? webBase64 });
 }
 
 function serialize(value: any, handleSerializer: (value: any) => HandleOrValue, visitorInfo: VisitorInfo): SerializedValue {
@@ -312,12 +275,11 @@ function innerSerialize(value: any, handleSerializer: (value: any) => HandleOrVa
     return { u: value.toJSON() };
   if (isRegExp(value))
     return { r: { p: value.source, f: value.flags } };
-  for (const [k, ctor] of Object.entries(typedArrayConstructors) as [TypedArrayKind, Function][]) {
-    if (isTypedArray(value, ctor))
-      return { ta: { b: typedArrayToBase64(value), k } };
-  }
+  const kind = typedArrayKind(value);
+  if (kind)
+    return { ta: { b: visitorInfo.base64.encode(typedArrayBytes(value)), k: kind } };
   if (isArrayBuffer(value))
-    return { ab: { b: typedArrayToBase64(new Uint8Array(value)) } };
+    return { ab: { b: visitorInfo.base64.encode(new Uint8Array(value)) } };
 
   const id = visitorInfo.visited.get(value);
   if (id)

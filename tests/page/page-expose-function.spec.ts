@@ -184,6 +184,20 @@ it('EF-013 should work with complex objects', async ({ page, server }) => {
   expect(result.x).toBe(7);
 });
 
+it('EF-030 should transfer typed arrays', async ({ page }) => {
+  let received: any;
+  await page.exposeFunction('reverse', (array: Float32Array) => {
+    received = array;
+    return array.slice().reverse();
+  });
+  const result = await page.evaluate(async () => {
+    const reversed = await window['reverse'](new Float32Array([0.5, 1.5, 2.5, 3.5]).subarray(1));
+    return [reversed.constructor.name, ...reversed];
+  });
+  expect(received).toEqual(new Float32Array([1.5, 2.5, 3.5]));
+  expect(result).toEqual(['Float32Array', 3.5, 2.5, 1.5]);
+});
+
 it('EF-014 should throw for duplicate registrations', async ({ page }) => {
   await page.exposeFunction('foo', () => {});
   const error = await page.exposeFunction('foo', () => {}).catch(e => e);

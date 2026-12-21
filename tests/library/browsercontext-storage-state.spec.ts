@@ -735,6 +735,52 @@ for (const restore of ['newContext', 'setStorageState'] as const) {
   });
 }
 
+it('ST-034 should round-trip typed arrays in IndexedDB', async ({ page, server, contextFactory }) => {
+  const names = ['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float16Array', 'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array'];
+  await page.goto(server.EMPTY_PAGE);
+  await page.evaluate(names => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('typed-arrays', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('store');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction('store', 'readwrite');
+      const store = transaction.objectStore('store');
+      for (const name of names) {
+        const items = name.startsWith('Big') ? [1n, 2n, 3n] : [1, 2, 3];
+        // The array starts at the second item of its buffer.
+        store.put(new (window as any)[name](items).subarray(1), name);
+      }
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }), names);
+
+  const storageState = await page.context().storageState({ indexedDB: true });
+  const context = await contextFactory({ storageState });
+  const restoredPage = await context.newPage();
+  await restoredPage.goto(server.EMPTY_PAGE);
+  const entries = await restoredPage.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('typed-arrays', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const transaction = db.transaction('store', 'readonly');
+    const store = transaction.objectStore('store');
+    transaction.oncomplete = () => db.close();
+    const [keys, values] = await Promise.all([store.getAllKeys(), store.getAll()].map(request => new Promise<any[]>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    })));
+    return keys.map((key, i) => [key, values[i].constructor.name, [...values[i]].join()]);
+  });
+  expect(entries).toEqual(names.sort().map(name => [name, name, '2,3']));
+});
+
 it('ST-033 should read IndexedDB values in the encoding of older versions', async ({ contextFactory, server }) => {
   const storageState = {
     cookies: [],

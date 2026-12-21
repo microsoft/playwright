@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { nodeBase64 } from '@isomorphic/typedArrays';
 import { parseEvaluationResultValue, serializeAsCallArgument } from '@isomorphic/utilityScriptSerializers';
 import { LongStandingScope } from '@isomorphic/manualPromise';
 import { isUnderTest } from '@utils/debug';
@@ -88,7 +89,7 @@ export class ExecutionContext extends SdkObject {
   async _callUtilityScript(functionDeclaration: string, returnByValue: boolean, handles: JSHandle[]): Promise<any> {
     const utilityScript = await this._utilityScript();
     const result = await this.raceAgainstContextDestroyed(this.delegate.callFunction(functionDeclaration, returnByValue, utilityScript, handles));
-    return returnByValue ? parseEvaluationResultValue(result) : result;
+    return returnByValue ? parseEvaluationResultValue(result, [], [], nodeBase64) : result;
   }
 
   getProperties(object: JSHandle): Promise<Map<string, JSHandle>> {
@@ -276,7 +277,7 @@ export async function evaluateExpression(context: ExecutionContext, expression: 
       return { h: pushHandle(adopted) };
     }
     return { fallThrough: handle };
-  }));
+  }, { base64: nodeBase64 }));
 
   const utilityScriptObjects: JSHandle[] = [];
   for (const handle of await Promise.all(handles)) {
