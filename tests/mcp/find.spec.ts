@@ -182,6 +182,30 @@ test('browser_find regex honors /i flag', async ({ client, server }) => {
   });
 });
 
+test('browser_find regex unescapes slashes in /pattern/ notation', async ({ client, server }) => {
+  server.setContent('/', `<ul><li>1/2 cup of sugar</li><li>2 cups of flour</li></ul>`, 'text/html');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+
+  expect(await client.callTool({
+    name: 'browser_find',
+    arguments: { regex: '/1\\/2 CUP/i' },
+  })).toHaveResponse({
+    result: expect.stringContaining(`Found 1 match for /1\\/2 CUP/i:`),
+  });
+});
+
+test('browser_find reads an invalid /pattern/flags notation as a plain regex', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1920' } }, async ({ client, server }) => {
+  server.setContent('/', `<ul><li>/api/users</li><li>/api/orders</li></ul>`, 'text/html');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+
+  expect(await client.callTool({
+    name: 'browser_find',
+    arguments: { regex: '/api/users' },
+  })).toHaveResponse({
+    result: expect.stringContaining(`Found 1 match for /\\/api\\/users/:`),
+  });
+});
+
 test('browser_find reports no matches', async ({ client, server }) => {
   server.setContent('/', listPage, 'text/html');
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });

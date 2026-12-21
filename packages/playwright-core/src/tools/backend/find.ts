@@ -126,9 +126,15 @@ const find = defineTabTool({
 
 function compileRegex(source: string): RegExp {
   const literal = /^\/(.*)\/([a-z]*)$/.exec(source);
-  const pattern = literal ? literal[1] : source;
-  const flags = literal ? literal[2].replace(/g/g, '') : '';
-  return new RegExp(pattern, flags);
+  if (literal) {
+    try {
+      const pattern = literal[1].replace(/\\(.)/g, (escape, char) => char === '/' ? '/' : escape);
+      const regex = new RegExp(pattern, literal[2]);
+      return new RegExp(regex, regex.flags.replace('g', ''));
+    } catch {
+    }
+  }
+  return new RegExp(source);
 }
 
 function isValidRegex(source: string): boolean {
