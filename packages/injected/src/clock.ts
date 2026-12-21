@@ -46,6 +46,7 @@ interface Embedder {
   setTimeout(task: () => void, timeout?: number): () => void;
   setInterval(task: () => void, delay: number): () => void;
   postTask(task: () => void): void;
+  reportError(error: unknown): void;
 }
 
 type Ticks = number & { readonly __brand: 'Ticks' };
@@ -248,8 +249,7 @@ export class ClockController {
         if (this._currentRealTimeTimer !== realTimeTimer)
           return;
         this._syncRealTime();
-        // eslint-disable-next-line no-console
-        realTimeTimer.promise = this._runTo(this._now.ticks).catch(e => console.error(e));
+        realTimeTimer.promise = this._runTo(this._now.ticks).catch(() => {});
         void realTimeTimer.promise.then(() => {
           if (this._currentRealTimeTimer !== realTimeTimer)
             return;
@@ -375,6 +375,7 @@ export class ClockController {
           // eslint-disable-next-line no-restricted-globals
           (() => { globalThis.eval(timer.func); })();
         } catch (e) {
+          this._embedder.reportError(e);
           error = e;
         }
         await new Promise<void>(f => this._embedder.postTask(f));
@@ -391,6 +392,7 @@ export class ClockController {
       try {
         timer.func.apply(null, args);
       } catch (e) {
+        this._embedder.reportError(e);
         error = e;
       }
       await new Promise<void>(f => this._embedder.postTask(f));
@@ -824,6 +826,7 @@ export function createClock(globalObject: WindowOrWorkerGlobalScope, config: Ins
   const tasks: (() => void)[] = [];
   let channel: MessageChannel | undefined;
   const embedder: Embedder = {
+    reportError: globalObject.reportError ? globalObject.reportError.bind(globalObject) : () => {},
     dateNow: () => originals.raw.Date.now(),
     performanceNow: () => Math.ceil(originals.raw.performance!.now()) as EmbedderTicks,
     setTimeout: (task: () => void, timeout?: number) => {

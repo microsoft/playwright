@@ -104,6 +104,25 @@ it.describe('runFor', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('CK-224 reports all callback errors to the page', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44933' },
+  }, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    const windowErrors = await page.evaluateHandle(() => {
+      const errors: string[] = [];
+      window.addEventListener('error', event => errors.push(event.message));
+      return errors;
+    });
+    await page.evaluate(async () => {
+      setTimeout(() => { throw new Error('first'); }, 100);
+      setTimeout(() => { throw new Error('second'); }, 110);
+    });
+    await expect(page.clock.runFor(120)).rejects.toThrow('first');
+    await expect.poll(() => pageErrors).toEqual(['first', 'second']);
+    expect(await windowErrors.jsonValue()).toHaveLength(2);
+  });
+
   it('CK-008 creates updated Date while ticking', async ({ page, calls }) => {
     await page.clock.setSystemTime(0);
     await page.evaluate(async () => {
@@ -425,6 +444,24 @@ it.describe('setFixedTime', () => {
 });
 
 it.describe('while running', () => {
+  it('CK-223 should report callback errors while running', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44933' },
+  }, async ({ page }) => {
+    await page.clock.install();
+    const pageErrors: string[] = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    const windowErrors = await page.evaluateHandle(() => {
+      const errors: string[] = [];
+      window.addEventListener('error', event => errors.push(event.message));
+      requestAnimationFrame(() => { throw new Error('animation frame'); });
+      setTimeout(() => { throw new Error('timeout'); }, 100);
+      setTimeout('throw new Error("string timeout")', 200);
+      return errors;
+    });
+    await expect.poll(() => pageErrors).toEqual(['animation frame', 'timeout', 'string timeout']);
+    expect(await windowErrors.jsonValue()).toHaveLength(3);
+  });
+
   it('CK-035 should progress time', async ({ page }) => {
     await page.clock.install({ time: 0 });
     const startRealTime = Date.now();
