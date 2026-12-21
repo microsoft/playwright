@@ -1341,6 +1341,11 @@ scheme.FrameNavigatedEvent = tObject({
   }),
   error: tString,
 });
+scheme.FrameUpdateSubscriptionParams = tObject({
+  event: tEnum(['tooladded', 'toolremoved']),
+  enabled: tBoolean,
+});
+scheme.FrameUpdateSubscriptionResult = tOptional(tObject({}));
 scheme.FrameEvalOnSelectorParams = tObject({
   selector: tString,
   expression: tString,

@@ -56,7 +56,7 @@ page.webmcp.on('tooladded', tool => console.log('Added', tool.name));
     - `untrustedContent` ?<[boolean]> The tool output may contain third-party content.
     - `consequential` ?<[boolean]> The tool takes a consequential action, such as placing an order.
 
-Fired when the frame unregisters a tool, including a declarative tool. Also fired when navigation or frame detachment removes the frame's tools. The argument contains the description of the tool at registration.
+Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the frame's tools without firing this event. The argument contains the description of the tool at registration.
 
 [`property: Page.webmcp`] reports the main frame's tools only. Listen on a child frame's [`property: Frame.webmcp`] for its tools.
 

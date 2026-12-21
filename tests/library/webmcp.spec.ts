@@ -357,14 +357,15 @@ test.describe('WebMCP events', () => {
     ]);
   });
 
-  test('WM-020 should emit toolremoved on navigation', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+  test('WM-020 should reset tools on navigation without emitting toolremoved', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
     serve(server, '/', registerScript(kAdd));
     await page.goto(server.PREFIX + '/');
     const tools: WebMCPTool[] = [];
     page.webmcp.on('toolremoved', tool => tools.push(tool));
 
     await page.goto(server.EMPTY_PAGE);
-    await expect.poll(() => tools.map(tool => tool.name)).toEqual(['add']);
+    expect(await page.webmcp.tools()).toEqual([]);
+    expect(tools).toEqual([]);
   });
 
   for (const crossOrigin of [false, true]) {
@@ -384,7 +385,7 @@ test.describe('WebMCP events', () => {
       await expect.poll(() => mainTools.map(tool => tool.description)).toEqual(['Adds two numbers']);
       await expect.poll(() => childTools.map(tool => tool.description)).toEqual(['Adds in the child frame']);
       await page.locator('iframe').evaluate(iframe => iframe.remove());
-      await expect.poll(() => removedTools).toEqual(childTools);
+      expect(removedTools).toEqual([]);
       expect(mainTools).toHaveLength(1);
     });
   }
@@ -417,5 +418,32 @@ test.describe('WebMCP events', () => {
 
     await page.locator('form').evaluate(form => form.remove());
     await expect.poll(() => tools).toEqual(registeredTools);
+  });
+
+  test('WM-025 should subscribe only while tool event listeners are present', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server, toImpl }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const frame = toImpl(page.mainFrame());
+    const counts = () => ['webmcptooladded', 'webmcptoolremoved'].map(event => frame.listenerCount(event));
+    expect(counts()).toEqual([0, 0]);
+
+    const added: WebMCPTool[] = [];
+    const removed: WebMCPTool[] = [];
+    const onRemoved = (tool: WebMCPTool) => removed.push(tool);
+    page.webmcp.once('tooladded', tool => added.push(tool));
+    page.webmcp.on('toolremoved', onRemoved);
+    await expect.poll(counts).toEqual([1, 1]);
+
+    await page.evaluate(async () => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      const controller = new AbortController();
+      await modelContext.registerTool({ name: 'echo', description: 'Echoes', async execute() {} }, { signal: controller.signal });
+      controller.abort();
+    });
+    await expect.poll(() => removed).toEqual([{ name: 'echo', description: 'Echoes' }]);
+    expect(added).toEqual(removed);
+    await expect.poll(counts).toEqual([0, 1]);
+
+    page.webmcp.removeListener('toolremoved', onRemoved);
+    await expect.poll(counts).toEqual([0, 0]);
   });
 });

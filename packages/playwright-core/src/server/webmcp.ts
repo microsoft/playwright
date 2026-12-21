@@ -53,7 +53,8 @@ export class WebMCP {
       return;
     const tool = normalizeTool(description);
     this._tools.set(id, tool);
-    this._frame.emit('webmcptooladded', tool);
+    if (this._frame.listenerCount('webmcptooladded'))
+      this._frame.emit('webmcptooladded', tool);
   }
 
   toolRemoved(id: string) {
@@ -61,12 +62,12 @@ export class WebMCP {
     if (!tool)
       return;
     this._tools.delete(id);
-    this._frame.emit('webmcptoolremoved', tool);
+    if (this._frame.listenerCount('webmcptoolremoved'))
+      this._frame.emit('webmcptoolremoved', tool);
   }
 
   clearTools() {
-    for (const id of this._tools.keys())
-      this.toolRemoved(id);
+    this._tools.clear();
   }
 
   async tools(progress: Progress): Promise<WebMCPToolInfo[]> {

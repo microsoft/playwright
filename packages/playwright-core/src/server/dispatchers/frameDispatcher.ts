@@ -16,12 +16,14 @@
 
 import { renderFullTitleForCall } from '@isomorphic/protocolFormatter';
 import { asLocator } from '@isomorphic/locatorGenerators';
+import { eventsHelper } from '@utils/eventsHelper';
 import { ExpectError, Frame } from '../frames';
 import { Dispatcher } from './dispatcher';
 import { ElementHandleDispatcher } from './elementHandlerDispatcher';
 import { parseArgument, serializeResult } from './jsHandleDispatcher';
 import { ResponseDispatcher } from './networkDispatchers';
 import { RequestDispatcher } from './networkDispatchers';
+import type { RegisteredListener } from '@utils/eventsHelper';
 import type { Progress } from '../progress';
 import type { BrowserContextDispatcher } from './browserContextDispatcher';
 import type { PageDispatcher } from './pageDispatcher';
@@ -32,6 +34,7 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   _type_Frame = true;
   private _frame: Frame;
   private _browserContextDispatcher: BrowserContextDispatcher;
+  private _webmcpListeners = new Map<channels.FrameUpdateSubscriptionParams['event'], RegisteredListener>();
 
   static from(scope: BrowserContextDispatcher, frame: Frame): FrameDispatcher {
     const result = scope.connection.existingDispatcher<FrameDispatcher>(frame);
@@ -64,12 +67,6 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
     this.addObjectListener(Frame.Events.RemoveLifecycle, lifecycleEvent => {
       this._dispatchEvent('loadstate', { remove: lifecycleEvent });
     });
-    this.addObjectListener(Frame.Events.WebMCPToolAdded, tool => {
-      this._dispatchEvent('webmcpToolAdded', { tool });
-    });
-    this.addObjectListener(Frame.Events.WebMCPToolRemoved, tool => {
-      this._dispatchEvent('webmcpToolRemoved', { tool });
-    });
     this.addObjectListener(Frame.Events.InternalNavigation, (event: NavigationEvent) => {
       if (!event.isPublic)
         return;
@@ -78,6 +75,24 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
         (params as any).newDocument = { request: RequestDispatcher.fromNullable(this._browserContextDispatcher, event.newDocument.request || null) };
       this._dispatchEvent('navigated', params);
     });
+  }
+
+  async updateSubscription(params: channels.FrameUpdateSubscriptionParams): Promise<void> {
+    const listener = this._webmcpListeners.get(params.event);
+    if (params.enabled && !listener) {
+      const event = params.event === 'tooladded' ? Frame.Events.WebMCPToolAdded : Frame.Events.WebMCPToolRemoved;
+      this._webmcpListeners.set(params.event, eventsHelper.addEventListener(this._frame, event, tool => {
+        this._dispatchEvent(params.event === 'tooladded' ? 'webmcpToolAdded' : 'webmcpToolRemoved', { tool });
+      }));
+    } else if (!params.enabled && listener) {
+      eventsHelper.removeEventListeners([listener]);
+      this._webmcpListeners.delete(params.event);
+    }
+  }
+
+  override _onDispose() {
+    eventsHelper.removeEventListeners([...this._webmcpListeners.values()]);
+    this._webmcpListeners.clear();
   }
 
   async goto(params: channels.FrameGotoParams, progress: Progress): Promise<channels.FrameGotoResult> {

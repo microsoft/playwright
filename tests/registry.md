@@ -5618,11 +5618,12 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WM-017` | `library/webmcp.spec.ts` | WebMCP events › should emit tooladded after load without listing tools |
 | `WM-018` | `library/webmcp.spec.ts` | WebMCP events › should emit toolremoved with the registered tool description |
 | `WM-019` | `library/webmcp.spec.ts` | WebMCP events › should track tools registered again under the same name |
-| `WM-020` | `library/webmcp.spec.ts` | WebMCP events › should emit toolremoved on navigation |
+| `WM-020` | `library/webmcp.spec.ts` | WebMCP events › should reset tools on navigation without emitting toolremoved |
 | `WM-021` | `library/webmcp.spec.ts` | WebMCP events › should scope events to same-origin frames |
 | `WM-022` | `library/webmcp.spec.ts` | WebMCP events › should scope events to cross-origin frames |
 | `WM-023` | `library/webmcp.spec.ts` | WebMCP events › should emit tooladded for declarative tools |
 | `WM-024` | `library/webmcp.spec.ts` | WebMCP events › should emit toolremoved for declarative tools |
+| `WM-025` | `library/webmcp.spec.ts` | WebMCP events › should subscribe only while tool event listeners are present |
 
 ### WO — Workers
 

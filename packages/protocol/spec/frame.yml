@@ -38,6 +38,16 @@ Frame:
 
   commands:
 
+    updateSubscription:
+      internal: true
+      parameters:
+        event:
+          type: enum
+          literals:
+          - tooladded
+          - toolremoved
+        enabled: boolean
+
     evalOnSelector:
       title: Evaluate
       subtitle: '{selector}'

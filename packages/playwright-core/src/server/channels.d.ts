@@ -2306,6 +2306,7 @@ export interface FrameEventTarget {
 }
 export interface FrameChannel extends FrameEventTarget, Channel {
   _type_Frame: boolean;
+  updateSubscription(params: FrameUpdateSubscriptionParams, progress: Progress): Promise<FrameUpdateSubscriptionResult>;
   evalOnSelector(params: FrameEvalOnSelectorParams, progress: Progress): Promise<FrameEvalOnSelectorResult>;
   evalOnSelectorAll(params: FrameEvalOnSelectorAllParams, progress: Progress): Promise<FrameEvalOnSelectorAllResult>;
   addScriptTag(params: FrameAddScriptTagParams, progress: Progress): Promise<FrameAddScriptTagResult>;
@@ -2377,6 +2378,14 @@ export type FrameNavigatedEvent = {
   },
   error?: string,
 };
+export type FrameUpdateSubscriptionParams = {
+  event: 'tooladded' | 'toolremoved',
+  enabled: boolean,
+};
+export type FrameUpdateSubscriptionOptions = {
+
+};
+export type FrameUpdateSubscriptionResult = void;
 export type FrameEvalOnSelectorParams = {
   selector: string,
   strict?: boolean,

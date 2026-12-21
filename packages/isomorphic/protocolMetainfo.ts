@@ -124,6 +124,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['ElectronApplication.evaluateExpression', { title: 'Evaluate', }],
   ['ElectronApplication.evaluateExpressionHandle', { title: 'Evaluate', }],
   ['ElectronApplication.updateSubscription', { internal: true, }],
+  ['Frame.updateSubscription', { internal: true, }],
   ['Frame.evalOnSelector', { title: 'Evaluate', subtitle: '{selector}', snapshot: true, pause: true, }],
   ['Frame.evalOnSelectorAll', { title: 'Evaluate', subtitle: '{selector}', snapshot: true, pause: true, }],
   ['Frame.addScriptTag', { title: 'Add script tag', renderParams: ['url'], snapshot: true, pause: true, }],

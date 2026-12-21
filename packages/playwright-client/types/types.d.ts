@@ -24441,8 +24441,8 @@ export interface WebMCP {
   }) => any): this;
 
   /**
-   * Fired when the frame unregisters a tool, including a declarative tool. Also fired when navigation or frame
-   * detachment removes the frame's tools. The argument contains the description of the tool at registration.
+   * Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the
+   * frame's tools without firing this event. The argument contains the description of the tool at registration.
    *
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
@@ -24625,8 +24625,8 @@ export interface WebMCP {
   }) => any): this;
 
   /**
-   * Fired when the frame unregisters a tool, including a declarative tool. Also fired when navigation or frame
-   * detachment removes the frame's tools. The argument contains the description of the tool at registration.
+   * Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the
+   * frame's tools without firing this event. The argument contains the description of the tool at registration.
    *
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
@@ -24889,8 +24889,8 @@ export interface WebMCP {
   }) => any): this;
 
   /**
-   * Fired when the frame unregisters a tool, including a declarative tool. Also fired when navigation or frame
-   * detachment removes the frame's tools. The argument contains the description of the tool at registration.
+   * Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the
+   * frame's tools without firing this event. The argument contains the description of the tool at registration.
    *
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
