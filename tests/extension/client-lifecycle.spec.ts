@@ -103,28 +103,30 @@ test('client with the token gets a blank tab, the group it left waits for the us
   ]);
 });
 
-test('client gets the connect page as its blank tab only when the page is blank', async ({ user, connectCDP }) => {
-  // Hold the navigation of the connect page to the blank page until the test releases it.
+test('client gets a blank tab without debugging the connect page', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44926' },
+}, async ({ user, connectWithToken }) => {
   await user.chrome(async chrome => {
-    const g = globalThis as any;
+    // A force-installed extension cannot debug a blank tab that retains its extension origin.
+    const connectTabIds = new Set<number>();
     const update = chrome.tabs.update.bind(chrome.tabs);
     chrome.tabs.update = async (tabId: number, properties: any) => {
-      if (properties.url !== 'about:blank')
-        return await update(tabId, properties);
-      g.__navigateToBlankPage = () => update(tabId, properties);
-      return await chrome.tabs.get(tabId);
+      if (properties.url === 'about:blank' && (await chrome.tabs.get(tabId)).url.startsWith('chrome-extension://'))
+        connectTabIds.add(tabId);
+      return await update(tabId, properties);
+    };
+    const attach = chrome.debugger.attach.bind(chrome.debugger);
+    chrome.debugger.attach = async (target: { tabId: number }, version: string) => {
+      if (connectTabIds.has(target.tabId))
+        throw new Error('Cannot access a chrome-extension:// URL');
+      return await attach(target, version);
     };
   });
-  const client = await connectCDP('worker');
-  const autoAttach = client.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-  await expect.poll(() => user.chrome(async () => !!(globalThis as any).__navigateToBlankPage)).toBe(true);
-  // The client is connected, and it has no tab while the tab shows the connect page.
-  expect(await user.connectedClients()).toEqual(['worker']);
-  expect(client.targets()).toEqual([]);
 
-  await user.chrome(async () => (globalThis as any).__navigateToBlankPage());
-  await autoAttach;
-  expect(client.targets().map(target => target.targetInfo.url)).toEqual(['about:blank']);
+  const client = await connectWithToken('worker');
+  await client.navigate('Alpha');
+  expect(await client.tabs()).toEqual(['Alpha']);
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'green', tabs: ['Alpha'] }]);
 });
 
 test('token connection resumes only a unique free gray group with the session name', {

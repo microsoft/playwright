@@ -15,7 +15,6 @@
  */
 
 
-import { ChromeListeners } from './chromeListeners';
 import { isDebuggableUrl } from './ownedTab';
 
 import type { ClientSession } from './clientSession';
@@ -67,30 +66,8 @@ export class TabPicker {
     }
     if (selection.tabIds?.length)
       return await Promise.all(selection.tabIds.map(tabId => chrome.tabs.get(tabId)));
-    return [await navigateToBlankPage(connectTabId)];
-  }
-}
-
-// Gives the tab when the navigation is complete, so the client never gets a tab that shows the connect page.
-async function navigateToBlankPage(tabId: number): Promise<chrome.tabs.Tab> {
-  const listeners = new ChromeListeners();
-  const navigated = new Promise<chrome.tabs.Tab>((resolve, reject) => {
-    listeners.add(chrome.tabs.onUpdated, (updatedTabId, changeInfo, tab) => {
-      if (updatedTabId === tabId && tab.url === BLANK_URL && tab.status === 'complete')
-        resolve(tab);
-    });
-    listeners.add(chrome.tabs.onRemoved, removedTabId => {
-      if (removedTabId === tabId)
-        reject(new Error('User closed the connect page'));
-    });
-  });
-  // When the update fails, nothing waits for the navigation.
-  navigated.catch(() => {});
-  listeners.setEnabled(true);
-  try {
-    await chrome.tabs.update(tabId, { url: BLANK_URL });
-    return await navigated;
-  } finally {
-    listeners.setEnabled(false);
+    const connectTab = await chrome.tabs.get(connectTabId);
+    // Reusing the connect page can retain its extension origin, which policy can forbid debugging.
+    return [await chrome.tabs.create({ url: BLANK_URL, windowId: connectTab.windowId, index: connectTab.index, active: false })];
   }
 }

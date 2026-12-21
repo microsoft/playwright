@@ -255,7 +255,7 @@ test('token is not in the url of the connect page', {
 }, async ({ user, connectWithToken }) => {
   const client = await connectWithToken('worker');
 
-  // The connect page becomes the blank tab of the client.
+  // The client gets a blank tab instead of the connect page.
   const response = await client.mcp.callTool({ name: 'browser_tabs', arguments: { action: 'list' } });
   expect(response).toHaveResponse({ result: expect.stringContaining('about:blank') });
   expect(JSON.stringify(response)).not.toContain(await user.token());
