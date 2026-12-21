@@ -70,6 +70,8 @@ export type BrowserOptions = {
   maxPageAttachTime?: number;
   // Do not send Inspector.enable to detect pages without a renderer while connecting.
   noInspectorEnableOnConnect?: boolean;
+  // The connection does not auto-attach to service workers at browser level.
+  noServiceWorkerAutoAttach?: boolean;
 };
 
 export abstract class Browser extends SdkObject {

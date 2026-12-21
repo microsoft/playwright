@@ -112,6 +112,36 @@ test('client starts the browser when it is not running', async ({ browserWithExt
   expect(await navigateResponse).toHaveResponse({ snapshot: expect.stringContaining('Hello, world!') });
 });
 
+test('service worker starts when the client is the only debugger of the browser', {
+  annotation: [
+    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44915' },
+    { type: 'issue', description: 'https://issues.chromium.org/issues/578112291' },
+  ],
+}, async ({ browserWithExtension, startClient, server }) => {
+  server.setContent('/sw.js', `
+    addEventListener('install', () => skipWaiting());
+    addEventListener('activate', event => event.waitUntil(clients.claim()));
+  `, 'application/javascript');
+  const { client } = await startClient({
+    args: ['--extension'],
+    env: { ...browserWithExtension.chromeStubEnv, PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir },
+  });
+  const navigateResponse = client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } });
+  const browserContext = await browserWithExtension.connect();
+  const connectPage = () => browserContext.pages().find(page => page.url().startsWith(`chrome-extension://${extensionId}/connect.html`));
+  await expect.poll(connectPage).toBeTruthy();
+  await clickAllow(connectPage()!);
+  await navigateResponse;
+  // The connection of the test resumes service workers too. The browser of a user has no such connection.
+  await browserWithExtension.disconnect();
+
+  expect(await client.callTool({ name: 'browser_evaluate', arguments: { function: `async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    return 'registered';
+  }` } })).toHaveResponse({ result: '"registered"' });
+});
+
 test('client controls the tab that the user picks', async ({ user, connect }) => {
   await user.openTab('Alpha');
   await user.openTab('Beta');
