@@ -179,6 +179,7 @@ class SocksProxyConnection {
   private _establishTlsTunnel(browserEncrypted: stream.Duplex, clientHello: Buffer) {
     const browserALPNProtocols = parseALPNFromClientHello(clientHello) || ['http/1.1'];
     debugLogger.log('client-certificates', `Browser->Proxy ${this.host}:${this.port} offers ALPN ${browserALPNProtocols}`);
+    let tunnelInUse = false;
 
     const serverDecrypted = tls.connect({
       socket: this._serverEncrypted,
@@ -191,6 +192,9 @@ class SocksProxyConnection {
     }, async () => {
       const browserDecrypted = await this._upgradeToTLSIfNeeded(browserEncrypted, serverDecrypted.alpnProtocol);
       debugLogger.log('client-certificates', `Proxy->Server ${this.host}:${this.port} chooses ALPN ${browserDecrypted.alpnProtocol}`);
+      serverDecrypted.once('data', () => tunnelInUse = true);
+      if (browserDecrypted.alpnProtocol === 'h2')
+        browserDecrypted.once('data', () => tunnelInUse = true);
       browserDecrypted.pipe(serverDecrypted);
       serverDecrypted.pipe(browserDecrypted);
 
@@ -205,6 +209,12 @@ class SocksProxyConnection {
         serverDecrypted.destroy();
     });
     serverDecrypted.once('error', async (error: Error) => {
+      if (tunnelInUse) {
+        debugLogger.log('client-certificates', `connection to server lost: ${error.message.replaceAll('\n', ' ')}`);
+        this._serverEncrypted.destroy();
+        this._browserEncrypted.destroy(error);
+        return;
+      }
       debugLogger.log('client-certificates', `error when connecting to server: ${error.message.replaceAll('\n', ' ')}`);
 
       // Once we receive an error, we manually close the server connection.
