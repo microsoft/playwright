@@ -865,8 +865,7 @@ class FrameSession {
       return;
     }
 
-    // The extension has no browser-level session to resume workers, so use the normal detach path.
-    if (event.targetInfo.type === 'service_worker' && !this._crPage._browserContext._browser._isExtension) {
+    if (event.targetInfo.type === 'service_worker' && !this._crPage._browserContext._browser.options.noServiceWorkerAutoAttach) {
       // Detaching releases the service worker's main script fetch throttle. Resuming first would race
       // with the browser-level session's Network.enable and lose the main script's Network.responseReceived.
       // See https://issues.chromium.org/issues/578112291.

@@ -26,7 +26,6 @@ import { Frame } from '../frames';
 import * as network from '../network';
 import { Page } from '../page';
 import { CRConnection, ConnectionEvents } from './crConnection';
-import { ExtensionTransport } from './crExtensionTransport';
 import { CRPage } from './crPage';
 import { saveProtocolStream } from './crProtocolHelper';
 import { CRServiceWorker } from './crServiceWorker';
@@ -51,7 +50,6 @@ export class CRBrowser extends Browser {
   _serviceWorkers = new Map<string, CRServiceWorker>();
   _devtools?: CRDevTools;
   _isConnecting = false;
-  _isExtension = false;
   private _version = '';
   private _majorVersion = 0;
   _revision = '';
@@ -67,7 +65,6 @@ export class CRBrowser extends Browser {
     options = { ...options };
     const connection = new CRConnection(parent, transport, options.protocolLogger, options.browserLogsCollector);
     const browser = new CRBrowser(parent, connection, options);
-    browser._isExtension = transport instanceof ExtensionTransport;
     browser._devtools = devtools;
     if (browser.isClank())
       browser._isBrowserCollocatedWithServer = false;
