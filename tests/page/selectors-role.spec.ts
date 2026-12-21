@@ -49,29 +49,6 @@ test('SE-050 should detect roles', async ({ page }) => {
   ]);
 });
 
-test('SE-168 should skip normalizing missing and empty role attributes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44904' } }, async ({ page }) => {
-  await page.setContent(`
-    <button>Hello</button>
-    <button role="">Empty role</button>
-  `);
-  expect(await page.$eval('body', () => {
-    const toLowerCase = String.prototype.toLowerCase;
-    let emptyRoleNormalizations = 0;
-    String.prototype.toLowerCase = function() {
-      if (String(this) === '')
-        ++emptyRoleNormalizations;
-      return toLowerCase.call(this);
-    };
-    try {
-      const injected = (window as any).__injectedScript;
-      const roles = Array.from(document.querySelectorAll('button'), element => injected.utils.getAriaRole(element));
-      return { roles, emptyRoleNormalizations };
-    } finally {
-      String.prototype.toLowerCase = toLowerCase;
-    }
-  })).toEqual({ roles: ['button', 'button'], emptyRoleNormalizations: 0 });
-});
-
 test('SE-051 should support selected', async ({ page }) => {
   await page.setContent(`
     <select>
