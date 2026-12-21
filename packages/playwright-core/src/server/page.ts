@@ -17,6 +17,7 @@
 
 import { isInvalidSelectorError } from '@isomorphic/selectorParser';
 import { ManualPromise } from '@isomorphic/manualPromise';
+import { nodeBase64 } from '@isomorphic/typedArrays';
 import { kBindingsControllerProperty, parseEvaluationResultValue } from '@isomorphic/utilityScriptSerializers';
 import { getComparator } from '@utils/comparators';
 import { debugLogger } from '@utils/debugLogger';
@@ -1110,7 +1111,7 @@ export class PageBinding extends DisposableObject {
         throw new Error(`Function "${name}" is not exposed`);
       if (!Array.isArray(serializedArgs))
         throw new Error(`serializedArgs is not an array. This can happen when Array.prototype.toJSON is defined incorrectly`);
-      const args = serializedArgs.map(a => parseEvaluationResultValue(a));
+      const args = serializedArgs.map(a => parseEvaluationResultValue(a, [], [], nodeBase64));
       const result = await binding.playwrightFunction({ frame: context.frame, page, context: page.browserContext }, ...args);
       context.evaluateExpressionHandle(`arg => globalThis['${kBindingsControllerProperty}'].deliverBindingResult(arg)`, { isFunction: true }, { name, seq, result }).catch(e => debugLogger.log('error', e));
     } catch (error) {

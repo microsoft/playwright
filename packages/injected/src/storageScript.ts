@@ -15,7 +15,8 @@
  */
 
 import { kCoverageStashPrefix } from '@isomorphic/istanbulCoverage';
-import { parseEvaluationResultValue, serializeAsCallArgument, typedArrayToBase64 } from '@isomorphic/utilityScriptSerializers';
+import { typedArrayKind, webBase64 } from '@isomorphic/typedArrays';
+import { parseEvaluationResultValue, serializeAsCallArgument } from '@isomorphic/utilityScriptSerializers';
 
 import type { IndexedDBDatabase, OPFSEntry, OriginStorage, SetOriginStorage } from '@protocol/structs';
 
@@ -53,6 +54,9 @@ export class StorageScript {
   }
 
   private _isPlainObject(v: any) {
+    // Firefox Xray wrappers show Float16Array, BigInt64Array and BigUint64Array as plain objects.
+    if (typedArrayKind(v))
+      return false;
     const ctor = v?.constructor;
     if (this._isFirefox) {
       const constructorImpl = ctor?.toString() as string | undefined;
@@ -162,7 +166,7 @@ export class StorageScript {
         if (handle.kind === 'directory')
           return [{ path, type: 'directory' }, ...await collect(handle as FileSystemDirectoryHandle, path)];
         const file = await (handle as FileSystemFileHandle).getFile();
-        const base64 = typedArrayToBase64(new Uint8Array(await file.arrayBuffer()));
+        const base64 = webBase64.encode(new Uint8Array(await file.arrayBuffer()));
         return [{ path, type: 'file', base64 }];
       }));
       return results.flat();

@@ -1903,6 +1903,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EF-027` | `library/browsercontext-expose-function.spec.ts` | should work with CSP |
 | `EF-028` | `library/browsercontext-expose-function.spec.ts` | should call binding from pagehide handler when navigating away |
 | `EF-029` | `page/page-expose-function.spec.ts` | should not crash when the page closes during exposeBinding |
+| `EF-030` | `page/page-expose-function.spec.ts` | should transfer typed arrays |
 
 ### EH — ElementHandle
 
@@ -2278,6 +2279,16 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EV-136` | `page/page-evaluate-no-stall.spec.ts` | should throw while pending navigation |
 | `EV-137` | `page/page-evaluate-no-stall.spec.ts` | should throw when no main execution context |
 | `EV-138` | `page/page-evaluate.spec.ts` | should pass a deeply nested argument |
+| `EV-139` | `page/page-evaluate.spec.ts` | should transfer Float16Array |
+| `EV-140` | `page/page-evaluate.spec.ts` | should transfer a part of a typed array |
+| `EV-141` | `page/page-evaluate.spec.ts` | should transfer an empty typed array |
+| `EV-142` | `page/page-evaluate.spec.ts` | should return a typed array with its own buffer |
+| `EV-143` | `page/page-evaluate.spec.ts` | should transfer a large typed array |
+| `EV-144` | `page/page-evaluate.spec.ts` | should transfer a typed array of a subclass |
+| `EV-145` | `page/page-evaluate.spec.ts` | should return a typed array from another frame |
+| `EV-146` | `page/page-evaluate.spec.ts` | should return a typed array with redefined properties |
+| `EV-147` | `page/page-evaluate.spec.ts` | should return a typed array over a shared buffer |
+| `EV-148` | `page/page-evaluate.spec.ts` | should transfer typed arrays in a browser without base64 methods |
 
 ### EX — Expect
 
@@ -5131,6 +5142,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-031` | `page/page-localstorage.spec.ts` | storage methods are scoped to the current origin |
 | `ST-032` | `page/page-cache-storage.spec.ts` | CacheStorage entry should survive page.reload() |
 | `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
+| `ST-034` | `library/browsercontext-storage-state.spec.ts` | should round-trip typed arrays in IndexedDB |
 
 ### TA — Tap
 

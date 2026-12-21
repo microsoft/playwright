@@ -115,6 +115,109 @@ it('EV-011 should transfer typed arrays', async ({ page }) => {
   }
 });
 
+it('EV-139 should transfer Float16Array', async ({ page }) => {
+  // The largest value, the smallest value, the values without a number.
+  const values = [1.5, -2.25, 65504, 2 ** -24, -0, Infinity, -Infinity, NaN];
+  const result = await page.evaluate(values => new Float16Array(values), values);
+  // Node.js before 24 has no Float16Array. Float32Array has all values of Float16Array.
+  const expected = typeof Float16Array === 'function' ? new Float16Array(values) : new Float32Array(values);
+  expect(result).toEqual(expected);
+  expect(await page.evaluate(a => [a.constructor.name, ...a], result)).toEqual([expected.constructor.name, ...values]);
+});
+
+it('EV-140 should transfer a part of a typed array', async ({ page }) => {
+  const result = await page.evaluate(() => new Uint16Array([1, 256, 65535, 4]).subarray(1, 3));
+  expect(result).toEqual(new Uint16Array([256, 65535]));
+  expect(await page.evaluate(a => [...a], new Float64Array([1.5, 2.5, 3.5, 4.5]).subarray(1, 3))).toEqual([2.5, 3.5]);
+});
+
+it('EV-141 should transfer an empty typed array', async ({ page }) => {
+  const result = await page.evaluate(a => a, new Int32Array(0));
+  expect(result).toEqual(new Int32Array(0));
+});
+
+it('EV-142 should return a typed array with its own buffer', async ({ page }) => {
+  const result = await page.evaluate(() => new Uint8Array([1, 2, 3, 4, 5]).subarray(1, 4));
+  expect(result.byteOffset).toBe(0);
+  expect(new Uint8Array(result.buffer)).toEqual(new Uint8Array([2, 3, 4]));
+});
+
+it('EV-143 should transfer a large typed array', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44906' } }, async ({ page }) => {
+  // The size of a 1920x1080 RGBA frame.
+  const length = 1920 * 1080;
+  const result = await page.evaluate(length => {
+    const array = new Uint32Array(length);
+    for (let i = 0; i < length; i++)
+      array[i] = i * 2654435761;
+    return array;
+  }, length);
+  const expected = new Uint32Array(length);
+  for (let i = 0; i < length; i++)
+    expected[i] = i * 2654435761;
+  expect(result.length).toBe(length);
+  expect(Buffer.from(result.buffer).equals(Buffer.from(expected.buffer))).toBe(true);
+  const firstDifference = await page.evaluate(array => {
+    for (let i = 0; i < array.length; i++) {
+      if (array[i] !== (i * 2654435761) % 2 ** 32)
+        return i;
+    }
+    return -1;
+  }, expected);
+  expect(firstDifference).toBe(-1);
+});
+
+it('EV-144 should transfer a typed array of a subclass', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    class Vector extends Float32Array {}
+    return new Vector([1.5, 2.5]);
+  });
+  expect(result).toEqual(new Float32Array([1.5, 2.5]));
+  // Buffer is a subclass of Uint8Array.
+  expect(await page.evaluate(a => [a.constructor.name, ...a], Buffer.from([1, 2, 3]))).toEqual(['Uint8Array', 1, 2, 3]);
+});
+
+it('EV-145 should return a typed array from another frame', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  const result = await page.evaluate(() => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    return new (iframe.contentWindow as any).Float64Array([1.5, 2.5]);
+  });
+  expect(result).toEqual(new Float64Array([1.5, 2.5]));
+});
+
+it('EV-146 should return a typed array with redefined properties', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const array = new Int16Array([1, -2, 3]);
+    Object.defineProperty(array, 'constructor', { value: Uint8Array });
+    Object.defineProperty(array, 'buffer', { value: new ArrayBuffer(1) });
+    Object.defineProperty(array, 'byteLength', { value: 1 });
+    return array;
+  });
+  expect(result).toEqual(new Int16Array([1, -2, 3]));
+});
+
+it('EV-147 should return a typed array over a shared buffer', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    // The memory of WebAssembly gives a SharedArrayBuffer without the cross-origin isolation.
+    const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+    const array = new Uint8Array(memory.buffer, 16, 3);
+    array.set([1, 2, 3]);
+    return array;
+  });
+  expect(result).toEqual(new Uint8Array([1, 2, 3]));
+});
+
+it('EV-148 should transfer typed arrays in a browser without base64 methods', async ({ page }) => {
+  // Chromium before 140, Firefox before 133 and WebKit before 18.2.
+  await page.evaluate(() => {
+    delete (Uint8Array.prototype as any).toBase64;
+    delete (Uint8Array as any).fromBase64;
+  });
+  const array = new Uint16Array(100_000).map((_, i) => i * 31);
+  expect(await page.evaluate(a => a, array)).toEqual(array);
+});
+
 it('EV-012 should transfer bigint', async ({ page }) => {
   expect(await page.evaluate(() => 42n)).toBe(42n);
   expect(await page.evaluate(a => a, 17n)).toBe(17n);
