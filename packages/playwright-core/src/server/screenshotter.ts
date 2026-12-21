@@ -16,6 +16,7 @@
  */
 
 import { assert } from '@isomorphic/assert';
+import { MultiMap } from '@isomorphic/multimap';
 import { helper } from './helper';
 
 import type * as dom from './dom';
@@ -23,6 +24,7 @@ import type { Frame } from './frames';
 import type { Page } from './page';
 import type { Progress } from './progress';
 import type * as types from './types';
+import type { ParsedSelector } from '@isomorphic/selectorParser';
 import type { Rect } from '@isomorphic/types';
 
 
@@ -279,10 +281,17 @@ export class Screenshotter {
     const cleanup = () => this._page.highlightController.hideHighlights();
     try {
       await progress.race(this._page.highlightController.hideHighlights());
-      await progress.race(Promise.all((options.mask || []).map(async ({ frame, selector }) => {
-        await frame.selectors.callOnSelector({ selector, strict: false }, ({ injected, elements }, color) => {
+      const masks = new MultiMap<dom.FrameExecutionContext, ParsedSelector>();
+      await progress.race(Promise.all(options.mask.map(async ({ frame, selector }) => {
+        for (const resolved of await frame.selectors.resolveFramesForSelector({ selector, strict: false }))
+          masks.set(await resolved.frame.context(resolved.info.world), resolved.info.parsed);
+      })));
+      await progress.race(Promise.all([...masks].map(async ([context, selectors]) => {
+        const injectedScript = await context.injectedScript();
+        await injectedScript.evaluate((injected, { selectors, color }) => {
+          const elements = selectors.flatMap(selector => injected.querySelectorAll(selector, document));
           injected.addMaskedElements(elements, color);
-        }, options.maskColor || '#F0F');
+        }, { selectors, color: options.maskColor || '#F0F' });
       })));
       return cleanup;
     } catch (error) {
