@@ -94,3 +94,70 @@ or:
   <PlaywrightPlatform>osx;linux</PlaywrightPlatform>
 </PropertyGroup>
 ```
+
+## Download fewer driver packages
+
+Each driver package ships a per-platform driver required for Playwright to operate:
+
+- `Microsoft.Playwright.Driver.win-x64`
+- `Microsoft.Playwright.Driver.linux-x64`
+- `Microsoft.Playwright.Driver.linux-arm64`
+- `Microsoft.Playwright.Driver.osx-x64`
+- `Microsoft.Playwright.Driver.osx-arm64`
+
+`Microsoft.Playwright` depends on all of them, so NuGet downloads the drivers for all platforms by default. To download fewer packages, list the ones that you do not need as [`PrunePackageReference`](https://learn.microsoft.com/nuget/consume-packages/package-references-in-project-files#prunepackagereference) items. This requires .NET SDK 9.0.200 or newer. Older versions of the SDK ignore these items and download all packages.
+
+Put the items in a [`Directory.Build.props`](https://learn.microsoft.com/visualstudio/msbuild/customize-by-directory) file next to your solution. They must apply to every project that uses Playwright, including the projects that use it through a project reference.
+
+### Only the current platform
+
+```xml title="Directory.Build.props"
+<Project>
+  <PropertyGroup>
+    <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Skip all driver packages... -->
+    <PrunePackageReference Include="Microsoft.Playwright.Driver.win-x64;Microsoft.Playwright.Driver.linux-x64;Microsoft.Playwright.Driver.linux-arm64;Microsoft.Playwright.Driver.osx-x64;Microsoft.Playwright.Driver.osx-arm64" Version="99999.0.0" />
+    <!-- ...except the one for the current platform. -->
+    <PrunePackageReference Remove="Microsoft.Playwright.Driver.$(NETCoreSdkPortableRuntimeIdentifier)" />
+  </ItemGroup>
+</Project>
+```
+
+If you also build for another platform, for example for a Linux container on Windows, keep the package of that platform too:
+
+```xml
+<PrunePackageReference Remove="Microsoft.Playwright.Driver.linux-x64" />
+```
+
+The `PlaywrightPlatform` property from the previous section copies only the drivers from the packages that are installed.
+
+:::note
+If you use a NuGet lock file, skip the same packages on every machine. Otherwise, restoring in locked mode can fail.
+:::
+
+### Windows on Arm
+
+There is no separate package for `win-arm64`: Playwright uses the `win-x64` package there. The recipe above skips that package on Windows on Arm, so keep it explicitly. Add this line after the other `PrunePackageReference` items:
+
+```xml
+<PrunePackageReference Remove="Microsoft.Playwright.Driver.win-x64" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'win-arm64'" />
+```
+
+### Your own Node.js
+
+With a Node.js that is already installed, Playwright does not need the driver packages, so skip each of them:
+
+```xml title="Directory.Build.props"
+<Project>
+  <PropertyGroup>
+    <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
+  </PropertyGroup>
+  <ItemGroup>
+    <PrunePackageReference Include="Microsoft.Playwright.Driver.win-x64;Microsoft.Playwright.Driver.linux-x64;Microsoft.Playwright.Driver.linux-arm64;Microsoft.Playwright.Driver.osx-x64;Microsoft.Playwright.Driver.osx-arm64" Version="99999.0.0" />
+  </ItemGroup>
+</Project>
+```
+
+Then set the `PLAYWRIGHT_NODEJS_PATH` environment variable to the full path of the Node.js executable, both when you install browsers and when you run your code. [Learn more](./browsers.md#using-a-pre-installed-nodejs) about using a pre-installed Node.js.
