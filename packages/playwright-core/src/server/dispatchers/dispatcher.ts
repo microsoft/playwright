@@ -71,6 +71,9 @@ export class Dispatcher<Type extends SdkObject, ChannelType, ParentScopeType ext
     this._object = object;
     this._gcBucket = gcBucket ?? type;
 
+    if (this._parent?._disposed)
+      throw new TargetClosedError(this._parent._object.closeReason());
+
     this.connection.registerDispatcher(this);
     if (this._parent) {
       assert(!this._parent._dispatchers.has(guid));
