@@ -16,6 +16,10 @@
 
 import { browserTest as test, expect } from '../config/browserTest';
 
+import type { WebMCP } from 'playwright-core';
+
+type WebMCPTool = Awaited<ReturnType<WebMCP['tools']>>[number];
+
 test.use({
   launchOptions: async ({ launchOptions, browserName }, use) => {
     if (browserName === 'firefox') {
@@ -273,4 +277,145 @@ test('WM-014 should list and call tools in cross-origin and nested frames', asyn
   expect(await nested.webmcp.tools()).toEqual([{ name: 'echo-nested', description: 'Echoes nested' }]);
   expect(await frame.webmcp.callTool('echo-frame')).toEqual({ content: [{ type: 'text', text: 'frame' }] });
   expect(await nested.webmcp.callTool('echo-nested')).toEqual({ content: [{ type: 'text', text: 'nested' }] });
+});
+
+test.describe('WebMCP events', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'WebMCP events are only supported in Chromium');
+
+  test('WM-016 should emit tooladded during page load', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', registerScript(kAdd));
+    const tools: WebMCPTool[] = [];
+    page.webmcp.on('tooladded', tool => tools.push(tool));
+
+    await page.goto(server.PREFIX + '/');
+    await expect.poll(() => tools).toEqual([{
+      name: 'add',
+      description: 'Adds two numbers',
+      inputSchema: kAddSchema,
+      annotations: { readOnly: true },
+    }]);
+    expect(tools).toEqual(await page.webmcp.tools());
+  });
+
+  test('WM-017 should emit tooladded after load without listing tools', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const tools: WebMCPTool[] = [];
+    page.webmcp.on('tooladded', tool => tools.push(tool));
+
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'late', description: 'Registered later', async execute() {} });
+    });
+    await expect.poll(() => tools).toEqual([{ name: 'late', description: 'Registered later' }]);
+  });
+
+  test('WM-018 should emit toolremoved with the registered tool description', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const tools: WebMCPTool[] = [];
+    page.webmcp.on('toolremoved', tool => tools.push(tool));
+
+    await page.evaluate(async schema => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      const controller = new AbortController();
+      await modelContext.registerTool({
+        name: 'add',
+        description: 'Adds two numbers',
+        inputSchema: schema,
+        annotations: { readOnlyHint: true },
+        async execute() {},
+      }, { signal: controller.signal });
+      controller.abort();
+    }, kAddSchema);
+    await expect.poll(() => tools).toEqual([{
+      name: 'add',
+      description: 'Adds two numbers',
+      inputSchema: kAddSchema,
+      annotations: { readOnly: true },
+    }]);
+    expect(await page.webmcp.tools()).toEqual([]);
+  });
+
+  test('WM-019 should track tools registered again under the same name', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const events: { event: string, tool: WebMCPTool }[] = [];
+    page.webmcp.on('tooladded', tool => events.push({ event: 'added', tool }));
+    page.webmcp.on('toolremoved', tool => events.push({ event: 'removed', tool }));
+
+    await page.evaluate(async () => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      for (const description of ['First registration', 'Second registration']) {
+        const controller = new AbortController();
+        await modelContext.registerTool({ name: 'echo', description, async execute() {} }, { signal: controller.signal });
+        controller.abort();
+      }
+    });
+    await expect.poll(() => events).toEqual([
+      { event: 'added', tool: { name: 'echo', description: 'First registration' } },
+      { event: 'removed', tool: { name: 'echo', description: 'First registration' } },
+      { event: 'added', tool: { name: 'echo', description: 'Second registration' } },
+      { event: 'removed', tool: { name: 'echo', description: 'Second registration' } },
+    ]);
+  });
+
+  test('WM-020 should emit toolremoved on navigation', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', registerScript(kAdd));
+    await page.goto(server.PREFIX + '/');
+    const tools: WebMCPTool[] = [];
+    page.webmcp.on('toolremoved', tool => tools.push(tool));
+
+    await page.goto(server.EMPTY_PAGE);
+    await expect.poll(() => tools.map(tool => tool.name)).toEqual(['add']);
+  });
+
+  for (const crossOrigin of [false, true]) {
+    test(`WM-${crossOrigin ? '022' : '021'} should scope events to ${crossOrigin ? 'cross-origin' : 'same-origin'} frames`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+      const mainTools: WebMCPTool[] = [];
+      const childTools: WebMCPTool[] = [];
+      const removedTools: WebMCPTool[] = [];
+      page.webmcp.on('tooladded', tool => mainTools.push(tool));
+      page.on('frameattached', frame => {
+        frame.webmcp.on('tooladded', tool => childTools.push(tool));
+        frame.webmcp.on('toolremoved', tool => removedTools.push(tool));
+      });
+      serve(server, '/', registerScript(kAdd) + `<iframe allow="tools" src="${crossOrigin ? server.CROSS_PROCESS_PREFIX : server.PREFIX}/frame.html"></iframe>`);
+      serve(server, '/frame.html', registerScript(kAdd.replace('Adds two numbers', 'Adds in the child frame')));
+
+      await page.goto(server.PREFIX + '/');
+      await expect.poll(() => mainTools.map(tool => tool.description)).toEqual(['Adds two numbers']);
+      await expect.poll(() => childTools.map(tool => tool.description)).toEqual(['Adds in the child frame']);
+      await page.locator('iframe').evaluate(iframe => iframe.remove());
+      await expect.poll(() => removedTools).toEqual(childTools);
+      expect(mainTools).toHaveLength(1);
+    });
+  }
+
+  test('WM-023 should emit tooladded for declarative tools', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    const tools: WebMCPTool[] = [];
+    page.webmcp.on('tooladded', tool => tools.push(tool));
+
+    await page.setContent(`
+      <form toolname="subscribe" tooldescription="Subscribes to the newsletter">
+        <input name="email" type="email">
+        <button>Subscribe</button>
+      </form>
+    `);
+    await expect.poll(() => tools).toEqual([expect.objectContaining({
+      name: 'subscribe',
+      description: 'Subscribes to the newsletter',
+      inputSchema: expect.objectContaining({ type: 'object', properties: { email: { type: 'string' } } }),
+    })]);
+    expect(tools).toEqual(await page.webmcp.tools());
+  });
+
+  test('WM-024 should emit toolremoved for declarative tools', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', `<form toolname="subscribe" tooldescription="Subscribes to the newsletter"><button>Subscribe</button></form>`);
+    await page.goto(server.PREFIX + '/');
+    const tools: WebMCPTool[] = [];
+    page.webmcp.on('toolremoved', tool => tools.push(tool));
+    const registeredTools = await page.webmcp.tools();
+
+    await page.locator('form').evaluate(form => form.remove());
+    await expect.poll(() => tools).toEqual(registeredTools);
+  });
 });

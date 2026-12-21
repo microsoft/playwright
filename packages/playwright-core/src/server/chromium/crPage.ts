@@ -506,6 +506,8 @@ class FrameSession {
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextDestroyed', event => this._onExecutionContextDestroyed(event.executionContextId)),
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextsCleared', event => this._onExecutionContextsCleared()),
+      eventsHelper.addEventListener(this._client, 'WebMCP.toolsAdded', event => this._onWebMCPToolsAdded(event)),
+      eventsHelper.addEventListener(this._client, 'WebMCP.toolsRemoved', event => this._onWebMCPToolsRemoved(event)),
     ]);
   }
 
@@ -580,6 +582,7 @@ class FrameSession {
           this._firstNonInitialNavigationCommittedFulfill();
           this._eventListeners.push(eventsHelper.addEventListener(this._client, 'Page.lifecycleEvent', event => this._onLifecycleEvent(event)));
         }
+        return this._client._sendMayFail('WebMCP.enable');
       }),
       this._client.send('Log.enable', {}),
       lifecycleEventsEnabled = this._client.send('Page.setLifecycleEventsEnabled', { enabled: true }),
@@ -785,6 +788,22 @@ class FrameSession {
     this._page.frameManager.frameCommittedNewDocumentNavigation(framePayload.id, framePayload.url + (framePayload.urlFragment || ''), framePayload.name || '', framePayload.loaderId, initial);
     if (!initial)
       this._firstNonInitialNavigationCommittedFulfill();
+  }
+
+  private _onWebMCPToolsAdded(event: Protocol.WebMCP.toolsAddedPayload) {
+    for (const tool of event.tools) {
+      if (this._eventBelongsToStaleFrame(tool.frameId))
+        continue;
+      this._page.frameManager.frame(tool.frameId)!.webmcp.toolAdded(tool.toolId, tool);
+    }
+  }
+
+  private _onWebMCPToolsRemoved(event: Protocol.WebMCP.toolsRemovedPayload) {
+    for (const tool of event.tools) {
+      if (this._eventBelongsToStaleFrame(tool.frameId))
+        continue;
+      this._page.frameManager.frame(tool.frameId)!.webmcp.toolRemoved(tool.toolId);
+    }
   }
 
   _onFrameRequestedNavigation(payload: Protocol.Page.frameRequestedNavigationPayload) {

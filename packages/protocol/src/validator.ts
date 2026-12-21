@@ -1304,12 +1304,29 @@ scheme.ElectronApplicationUpdateSubscriptionParams = tObject({
   enabled: tBoolean,
 });
 scheme.ElectronApplicationUpdateSubscriptionResult = tOptional(tObject({}));
+scheme.WebMCPTool = tObject({
+  name: tString,
+  description: tString,
+}, {
+  inputSchema: tAny,
+  annotations: tObject({}, {
+    readOnly: tBoolean,
+    untrustedContent: tBoolean,
+    consequential: tBoolean,
+  }),
+});
 scheme.FrameInitializer = tObject({
   url: tString,
   name: tString,
   loadStates: tArray(tType('LifecycleEvent')),
 }, {
   parentFrame: tChannel(['Frame']),
+});
+scheme.FrameWebmcpToolAddedEvent = tObject({
+  tool: tType('WebMCPTool'),
+});
+scheme.FrameWebmcpToolRemovedEvent = tObject({
+  tool: tType('WebMCPTool'),
 });
 scheme.FrameLoadstateEvent = tObject({}, {
   add: tType('LifecycleEvent'),
@@ -1784,17 +1801,7 @@ scheme.FrameExpectErrorDetails = tObject({}, {
 });
 scheme.FrameWebmcpToolsParams = tOptional(tObject({}));
 scheme.FrameWebmcpToolsResult = tObject({
-  tools: tArray(tObject({
-    name: tString,
-    description: tString,
-  }, {
-    inputSchema: tAny,
-    annotations: tObject({}, {
-      readOnly: tBoolean,
-      untrustedContent: tBoolean,
-      consequential: tBoolean,
-    }),
-  })),
+  tools: tArray(tType('WebMCPTool')),
 });
 scheme.FrameWebmcpCallToolParams = tObject({
   name: tString,

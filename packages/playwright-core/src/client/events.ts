@@ -99,6 +99,11 @@ export const Events = {
     FrameSent: 'framesent',
   },
 
+  WebMCP: {
+    ToolAdded: 'tooladded',
+    ToolRemoved: 'toolremoved',
+  },
+
   Worker: {
     Close: 'close',
     Console: 'console',

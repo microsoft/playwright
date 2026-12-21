@@ -64,6 +64,12 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
     this.addObjectListener(Frame.Events.RemoveLifecycle, lifecycleEvent => {
       this._dispatchEvent('loadstate', { remove: lifecycleEvent });
     });
+    this.addObjectListener(Frame.Events.WebMCPToolAdded, tool => {
+      this._dispatchEvent('webmcpToolAdded', { tool });
+    });
+    this.addObjectListener(Frame.Events.WebMCPToolRemoved, tool => {
+      this._dispatchEvent('webmcpToolRemoved', { tool });
+    });
     this.addObjectListener(Frame.Events.InternalNavigation, (event: NavigationEvent) => {
       if (!event.isPublic)
         return;

@@ -15,6 +15,8 @@
  */
 
 import { parseResult, serializeArgument } from './jsHandle';
+import { EventEmitter } from './eventEmitter';
+import { Events } from './events';
 
 import type { Frame } from './frame';
 import type * as api from '../../types/types';
@@ -22,11 +24,14 @@ import type * as channels from './channels';
 
 export type WebMCPTool = channels.FrameWebmcpToolsResult['tools'][number];
 
-export class WebMCP implements api.WebMCP {
+export class WebMCP extends EventEmitter implements api.WebMCP {
   private _frame: Frame;
 
   constructor(frame: Frame) {
+    super();
     this._frame = frame;
+    this._frame._channel.on('webmcpToolAdded', ({ tool }) => this.emit(Events.WebMCP.ToolAdded, tool));
+    this._frame._channel.on('webmcpToolRemoved', ({ tool }) => this.emit(Events.WebMCP.ToolRemoved, tool));
   }
 
   async tools(options: { timeout?: number } = {}): Promise<WebMCPTool[]> {

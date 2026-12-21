@@ -12,6 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+WebMCPTool:
+  type: object
+  properties:
+    name: string
+    description: string
+    inputSchema: json?
+    annotations:
+      type: object?
+      properties:
+        readOnly: boolean?
+        untrustedContent: boolean?
+        consequential: boolean?
+
 Frame:
   type: interface
 
@@ -888,18 +901,7 @@ Frame:
       returns:
         tools:
           type: array
-          items:
-            type: object
-            properties:
-              name: string
-              description: string
-              inputSchema: json?
-              annotations:
-                type: object?
-                properties:
-                  readOnly: boolean?
-                  untrustedContent: boolean?
-                  consequential: boolean?
+          items: WebMCPTool
 
     webmcpCallTool:
       title: Call WebMCP tool
@@ -910,6 +912,14 @@ Frame:
         result: SerializedValue
 
   events:
+
+    webmcpToolAdded:
+      parameters:
+        tool: WebMCPTool
+
+    webmcpToolRemoved:
+      parameters:
+        tool: WebMCPTool
 
     loadstate:
       parameters:

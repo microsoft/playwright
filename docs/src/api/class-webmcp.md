@@ -22,6 +22,52 @@ for (const tool of await page.webmcp.tools())
 const result = await page.webmcp.callTool('add', { a: 2, b: 40 });
 ```
 
+## event: WebMCP.toolAdded
+* since: v1.67
+- argument: "WebMCPTool" <[Object]>
+  - `name` <[string]> Tool name, unique within the frame.
+  - `description` <[string]> Tool description.
+  - `inputSchema` ?<[Serializable]> JSON Schema of the tool input, when the page provides one.
+  - `annotations` "WebMCPToolAnnotations" ?<[Object]> Hints the page provides about the tool.
+    - `readOnly` ?<[boolean]> The tool does not modify any state.
+    - `untrustedContent` ?<[boolean]> The tool output may contain third-party content.
+    - `consequential` ?<[boolean]> The tool takes a consequential action, such as placing an order.
+
+Fired when the frame registers a tool, including a declarative tool. The argument has the same fields as a tool returned by [`method: WebMCP.tools`]. Only tools registered after the listener is added are reported; use [`method: WebMCP.tools`] to list existing tools.
+
+[`property: Page.webmcp`] reports the main frame's tools only. Listen on a child frame's [`property: Frame.webmcp`] for its tools.
+
+:::note
+WebMCP events are currently supported only in Chromium with WebMCP enabled.
+:::
+
+```js
+page.webmcp.on('tooladded', tool => console.log('Added', tool.name));
+```
+
+## event: WebMCP.toolRemoved
+* since: v1.67
+- argument: "WebMCPTool" <[Object]>
+  - `name` <[string]> Tool name, unique within the frame.
+  - `description` <[string]> Tool description.
+  - `inputSchema` ?<[Serializable]> JSON Schema of the tool input, when the page provides one.
+  - `annotations` "WebMCPToolAnnotations" ?<[Object]> Hints the page provides about the tool.
+    - `readOnly` ?<[boolean]> The tool does not modify any state.
+    - `untrustedContent` ?<[boolean]> The tool output may contain third-party content.
+    - `consequential` ?<[boolean]> The tool takes a consequential action, such as placing an order.
+
+Fired when the frame unregisters a tool, including a declarative tool. Also fired when navigation or frame detachment removes the frame's tools. The argument contains the description of the tool at registration.
+
+[`property: Page.webmcp`] reports the main frame's tools only. Listen on a child frame's [`property: Frame.webmcp`] for its tools.
+
+:::note
+WebMCP events are currently supported only in Chromium with WebMCP enabled.
+:::
+
+```js
+page.webmcp.on('toolremoved', tool => console.log('Removed', tool.name));
+```
+
 ## async method: WebMCP.callTool
 * since: v1.64
 - returns: <[Serializable]>

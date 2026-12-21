@@ -109,6 +109,17 @@ export type WaitInfo = {
   error?: string,
 };
 
+export type WebMCPTool = {
+  name: string,
+  description: string,
+  inputSchema?: any,
+  annotations?: {
+    readOnly?: boolean,
+    untrustedContent?: boolean,
+    consequential?: boolean,
+  },
+};
+
 export type HttpCredentials = {
   username: string,
   password: string,

@@ -5614,6 +5614,15 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WM-013` | `library/webmcp.spec.ts` | should call same-name tools in their own frame |
 | `WM-014` | `library/webmcp.spec.ts` | should list and call tools in cross-origin and nested frames |
 | `WM-015` | `library/webmcp-disabled.spec.ts` | should throw when the browser was launched without WebMCP |
+| `WM-016` | `library/webmcp.spec.ts` | WebMCP events › should emit tooladded during page load |
+| `WM-017` | `library/webmcp.spec.ts` | WebMCP events › should emit tooladded after load without listing tools |
+| `WM-018` | `library/webmcp.spec.ts` | WebMCP events › should emit toolremoved with the registered tool description |
+| `WM-019` | `library/webmcp.spec.ts` | WebMCP events › should track tools registered again under the same name |
+| `WM-020` | `library/webmcp.spec.ts` | WebMCP events › should emit toolremoved on navigation |
+| `WM-021` | `library/webmcp.spec.ts` | WebMCP events › should scope events to same-origin frames |
+| `WM-022` | `library/webmcp.spec.ts` | WebMCP events › should scope events to cross-origin frames |
+| `WM-023` | `library/webmcp.spec.ts` | WebMCP events › should emit tooladded for declarative tools |
+| `WM-024` | `library/webmcp.spec.ts` | WebMCP events › should emit toolremoved for declarative tools |
 
 ### WO — Workers
 
