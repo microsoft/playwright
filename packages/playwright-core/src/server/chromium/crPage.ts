@@ -159,16 +159,21 @@ export class CRPage implements PageDelegate {
     return undefined;
   }
 
-  _sessionForFrame(frame: frames.Frame): FrameSession {
-    while (true) {
-      const session = this.localRootSession(frame._id);
+  // The session that owns the frame is the session of the closest local root.
+  _ownerSession(frame: frames.Frame): FrameSession | undefined {
+    for (let ancestor: frames.Frame | null = frame; ancestor; ancestor = ancestor.parentFrame()) {
+      const session = this.localRootSession(ancestor._id);
       if (session)
         return session;
-      const parent = frame.parentFrame();
-      if (!parent)
-        throw new Error(`Frame has been detached.`);
-      frame = parent;
     }
+    return undefined;
+  }
+
+  _sessionForFrame(frame: frames.Frame): FrameSession {
+    const session = this._ownerSession(frame);
+    if (!session)
+      throw new Error(`Frame has been detached.`);
+    return session;
   }
 
   private _sessionForHandle(handle: dom.ElementHandle): FrameSession {
@@ -442,9 +447,18 @@ class FrameSession {
   private _firstNonInitialNavigationCommittedFulfill = () => {};
   private _firstNonInitialNavigationCommittedReject = (e: Error) => {};
   private _windowId: number | undefined;
-  // Marks the oopif session that remote -> local transition has happened in the parent.
-  // See Target.detachedFromTarget handler for details.
-  private _swappedIn = false;
+  // The frame at the root of this session's process. The session owns this frame and
+  // its local subtree: only the owner updates these frames, and frame events from
+  // any other session are stale.
+  //
+  // An oopif session does not own a frame in two cases:
+  // - before its frame tree arrives;
+  // - after its frame went back to the parent's process (remote -> local transition).
+  //
+  // Target events come from the browser process, and frame events come from the
+  // renderer processes, so there is no order between them. Each handler must look
+  // at the current owner of the frame, and must not assume which event came first.
+  //
   // Chromium used to hold the invariant "local root frame id equals the target id".
   // However, with multiple frame trees per tab introduced in ~2024, a frame tree
   // can be replaced by another one (for example, a prerendered page swapping in).
@@ -743,6 +757,10 @@ class FrameSession {
     }
   }
 
+  private _ownsFrame(frame: frames.Frame): boolean {
+    return this._crPage._ownerSession(frame) === this;
+  }
+
   private _eventBelongsToStaleFrame(frameId: string)  {
     const frame = this._page.frameManager.frame(frameId);
     // Subtree may be already gone because some ancestor navigation destroyed the oopif.
@@ -751,27 +769,31 @@ class FrameSession {
     // When frame goes remote, parent process may still send some events
     // related to the local frame before it sends frameDetached.
     // In this case, we already have a new session for this frame, so events
-    // in the old session should be ignored.
-    const session = this._crPage._sessionForFrame(frame);
-    return session && session !== this && !session._swappedIn;
+    // in the old session should be ignored. The same is true for the oopif
+    // process when the frame goes back to the parent's process.
+    return !this._ownsFrame(frame);
   }
 
   _onFrameAttached(frameId: string, parentFrameId: string | null) {
-    const frameSession = this._crPage.localRootSession(frameId);
-    if (frameSession && frameSession !== this) {
-      // This is a remote -> local frame transition.
-      frameSession._swappedIn = true;
-      const frame = this._page.frameManager.frame(frameId);
-      // Frame or even a whole subtree may be already gone, because some ancestor did navigate.
-      if (frame)
-        this._page.frameManager.removeChildFramesRecursively(frame);
-      return;
-    }
-    if (parentFrameId && !this._page.frameManager.frame(parentFrameId)) {
+    const parentFrame = parentFrameId ? this._page.frameManager.frame(parentFrameId) : null;
+    if (parentFrameId && (!parentFrame || !this._ownsFrame(parentFrame))) {
       // Parent frame may be gone already because some ancestor frame navigated and
       // destroyed the whole subtree of some oopif, while oopif's process is still sending us events.
+      // Parent frame may also belong to another session by now.
       // Be careful to not confuse this with "main frame navigated cross-process" scenario
       // where parentFrameId is null.
+      return;
+    }
+    const frame = this._page.frameManager.frame(frameId);
+    if (frame && parentFrame) {
+      // We know this frame already, so this is a remote -> local frame transition,
+      // and the oopif session does not own the frame from now on.
+      // Note that there is no oopif session to find when it was detached before
+      // it got the frame tree, for example while the oopif's process was starting.
+      const frameSession = this._crPage.localRootSession(frameId);
+      if (frameSession)
+        frameSession._localRootFrame = undefined;
+      this._page.frameManager.removeChildFramesRecursively(frame);
       return;
     }
     this._page.frameManager.frameAttached(frameId, parentFrameId);
@@ -801,6 +823,12 @@ class FrameSession {
   }
 
   _onFrameDetached(frameId: string, reason: 'remove' | 'swap') {
+    const parentFrame = this._page.frameManager.frame(frameId)?.parentFrame();
+    if (!parentFrame || !this._ownsFrame(parentFrame)) {
+      // Each session reports the child frames of the frames it owns. Everything else is either
+      // the main frame, a frame that is gone already, or an event from a stale session.
+      return;
+    }
     if (this._crPage._isLocalRoot(frameId)) {
       // This is a local -> remote frame transition, where
       // Page.frameDetached arrives after Target.attachedToTarget.
@@ -939,21 +967,22 @@ class FrameSession {
       return;
     }
 
-    // Usually, we get frameAttached in this session first and mark child as swappedIn.
-    if (childFrameSession._swappedIn) {
+    // The child does not own a frame: either it did not get its frame tree yet,
+    // or we got frameAttached in this session first, and the frame is ours again.
+    if (!childFrameSession._localRoot()) {
       childFrameSession.dispose();
       return;
     }
 
-    // However, sometimes we get detachedFromTarget before frameAttached.
+    // Usually, we get detachedFromTarget before frameAttached.
     // In this case we don't know whether this is a remote frame detach,
     // or just a remote -> local transition. In the latter case, frameAttached
     // is already inflight, so let's make a safe roundtrip to ensure it arrives.
     void this._client.send('Page.enable').catch(e => null).then(() => {
-      // Child was not swapped in - that means frameAttached did not happen and
+      // Child still owns the frame - that means frameAttached did not happen and
       // this is remote detach rather than remote -> local swap.
       const frame = childFrameSession._localRoot();
-      if (!childFrameSession._swappedIn && frame)
+      if (frame && this._crPage.localRootSession(frame._id) === childFrameSession)
         this._page.frameManager.frameDetached(frame._id);
       childFrameSession.dispose();
     });
