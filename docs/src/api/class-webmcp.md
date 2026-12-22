@@ -30,10 +30,11 @@ Fired when the frame registers or unregisters tools, including declarative tools
 [`property: Page.webmcp`] reports the main frame's tools only. Listen on a child frame's [`property: Frame.webmcp`] for its tools.
 
 :::note
-WebMCP events are currently supported only in Chromium with WebMCP enabled.
+WebMCP events are currently supported only in Chromium with WebMCP enabled. Call [`method: WebMCP.tools`] first to enable events for the frame.
 :::
 
 ```js
+await page.webmcp.tools();
 page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
 ```
 

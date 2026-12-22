@@ -5615,7 +5615,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WM-014` | `library/webmcp.spec.ts` | should list and call tools in cross-origin and nested frames |
 | `WM-015` | `library/webmcp-disabled.spec.ts` | should throw when the browser was launched without WebMCP |
 | `WM-016` | `library/webmcp.spec.ts` | WebMCP events › should emit toolsupdated during page load |
-| `WM-017` | `library/webmcp.spec.ts` | WebMCP events › should emit toolsupdated after load without listing tools |
+| `WM-017` | `library/webmcp.spec.ts` | WebMCP events › should emit toolsupdated only after listing tools |
 | `WM-018` | `library/webmcp.spec.ts` | WebMCP events › should emit toolsupdated when a tool is removed |
 | `WM-019` | `library/webmcp.spec.ts` | WebMCP events › should track tools registered again under the same name |
 | `WM-020` | `library/webmcp.spec.ts` | WebMCP events › should reset tools on navigation without emitting toolsupdated |

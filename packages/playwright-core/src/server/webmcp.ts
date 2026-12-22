@@ -54,6 +54,7 @@ export class WebMCP {
 
   async tools(progress: Progress): Promise<WebMCPToolInfo[]> {
     assertBrowserSupport(this._frame._page);
+    await progress.race(this._frame._page.delegate.enableWebMCP?.(this._frame) ?? Promise.resolve());
     const tools: WebMCPToolDescription[] = await this._frame.evaluateExpression(progress, `${kScriptSource}.tools()`, { world: 'utility' });
     return tools.map(normalizeTool);
   }

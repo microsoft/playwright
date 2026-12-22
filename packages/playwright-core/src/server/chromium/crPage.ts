@@ -192,6 +192,10 @@ export class CRPage implements PageDelegate {
     return this._sessionForFrame(frame)._navigate(frame, url, referrer);
   }
 
+  async enableWebMCP(frame: frames.Frame): Promise<void> {
+    await this._sessionForFrame(frame)._enableWebMCP();
+  }
+
   private _assertNavigationDoesNotCrashBrowser(url: string) {
     if (this._browserContext.isPersistentContext())
       return;
@@ -458,6 +462,7 @@ class FrameSession {
   private _workerSessions = new Map<string, CRSession>();
   private _initScriptIds = new Map<InitScript, string>();
   private _bufferedAttachedToTargetEvents: Protocol.Target.attachedToTargetPayload[] | undefined;
+  private _webMCPEnabledPromise: Promise<unknown> | undefined;
 
   constructor(crPage: CRPage, client: CRSession, targetId: string, parentSession: FrameSession | null, oopifParentFrameId: string | undefined) {
     this._client = client;
@@ -479,6 +484,12 @@ class FrameSession {
 
   _isMainFrame(): boolean {
     return this._targetId === this._crPage._targetId;
+  }
+
+  async _enableWebMCP(): Promise<void> {
+    // Older Chromium versions support tools() but not the WebMCP protocol domain.
+    this._webMCPEnabledPromise ??= this._client._sendMayFail('WebMCP.enable');
+    await this._webMCPEnabledPromise;
   }
 
   private _localRoot(): frames.Frame | null {
@@ -583,7 +594,6 @@ class FrameSession {
           this._eventListeners.push(eventsHelper.addEventListener(this._client, 'Page.lifecycleEvent', event => this._onLifecycleEvent(event)));
         }
       }),
-      this._client._sendMayFail('WebMCP.enable'),
       this._client.send('Log.enable', {}),
       lifecycleEventsEnabled = this._client.send('Page.setLifecycleEventsEnabled', { enabled: true }),
       this._client.send('Runtime.enable', {}),

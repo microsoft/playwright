@@ -24395,9 +24395,12 @@ export interface WebMCP {
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
    *
-   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled. Call
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) first to enable events for
+   * the frame.
    *
    * ```js
+   * await page.webmcp.tools();
    * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
    * ```
    *
@@ -24417,9 +24420,12 @@ export interface WebMCP {
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
    *
-   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled. Call
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) first to enable events for
+   * the frame.
    *
    * ```js
+   * await page.webmcp.tools();
    * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
    * ```
    *
@@ -24444,9 +24450,12 @@ export interface WebMCP {
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
    *
-   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled. Call
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) first to enable events for
+   * the frame.
    *
    * ```js
+   * await page.webmcp.tools();
    * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
    * ```
    *

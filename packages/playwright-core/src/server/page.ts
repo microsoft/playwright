@@ -98,6 +98,7 @@ export interface PageDelegate {
   pdf?: (options: channels.PagePdfParams) => Promise<Buffer>;
   coverage?: () => any;
   noUtilityWorld?: () => boolean;
+  enableWebMCP?: (frame: frames.Frame) => Promise<void>;
 
   // Work around WebKit's raf issues on Windows.
   rafCountForStablePosition(): number;
