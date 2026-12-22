@@ -100,8 +100,7 @@ export const Events = {
   },
 
   WebMCP: {
-    ToolAdded: 'tooladded',
-    ToolRemoved: 'toolremoved',
+    ToolsUpdated: 'toolsupdated',
   },
 
   Worker: {

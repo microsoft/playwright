@@ -30,12 +30,11 @@ export class WebMCP extends EventEmitter implements api.WebMCP {
   constructor(frame: Frame) {
     super();
     this._frame = frame;
-    this._frame._channel.on('webmcpToolAdded', ({ tool }) => this.emit(Events.WebMCP.ToolAdded, tool));
-    this._frame._channel.on('webmcpToolRemoved', ({ tool }) => this.emit(Events.WebMCP.ToolRemoved, tool));
+    this._frame._channel.on('webmcpToolsUpdated', () => this.emit(Events.WebMCP.ToolsUpdated));
   }
 
   private _updateSubscription(event: string | symbol, enabled: boolean) {
-    if (event === 'tooladded' || event === 'toolremoved')
+    if (event === 'toolsupdated')
       this._frame._channel.updateSubscription({ event, enabled }, this._frame._timeout({})).catch(() => {});
   }
 

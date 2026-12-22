@@ -24388,10 +24388,9 @@ export interface WebError {
  */
 export interface WebMCP {
   /**
-   * Fired when the frame registers a tool, including a declarative tool. The argument has the same fields as a tool
-   * returned by [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools). Only tools
-   * registered after the listener is added are reported; use
-   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to list existing tools.
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to read the current list of
+   * tools. Navigation and frame detachment reset the frame's tools without firing this event.
    *
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
@@ -24399,183 +24398,21 @@ export interface WebMCP {
    * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
    *
    * ```js
-   * page.webmcp.on('tooladded', tool => console.log('Added', tool.name));
+   * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
    * ```
    *
    */
-  on(event: 'tooladded', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the
-   * frame's tools without firing this event. The argument contains the description of the tool at registration.
-   *
-   * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
-   * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
-   *
-   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
-   *
-   * ```js
-   * page.webmcp.on('toolremoved', tool => console.log('Removed', tool.name));
-   * ```
-   *
-   */
-  on(event: 'toolremoved', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
+  on(event: 'toolsupdated', listener: () => any): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'tooladded', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
+  once(event: 'toolsupdated', listener: () => any): this;
 
   /**
-   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
-   */
-  once(event: 'toolremoved', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Fired when the frame registers a tool, including a declarative tool. The argument has the same fields as a tool
-   * returned by [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools). Only tools
-   * registered after the listener is added are reported; use
-   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to list existing tools.
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to read the current list of
+   * tools. Navigation and frame detachment reset the frame's tools without firing this event.
    *
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
@@ -24583,50 +24420,26 @@ export interface WebMCP {
    * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
    *
    * ```js
-   * page.webmcp.on('tooladded', tool => console.log('Added', tool.name));
+   * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
    * ```
    *
    */
-  addListener(event: 'tooladded', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
+  addListener(event: 'toolsupdated', listener: () => any): this;
 
   /**
-   * Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the
-   * frame's tools without firing this event. The argument contains the description of the tool at registration.
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  removeListener(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  off(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to read the current list of
+   * tools. Navigation and frame detachment reset the frame's tools without firing this event.
    *
    * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
    * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
@@ -24634,310 +24447,11 @@ export interface WebMCP {
    * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
    *
    * ```js
-   * page.webmcp.on('toolremoved', tool => console.log('Removed', tool.name));
+   * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
    * ```
    *
    */
-  addListener(event: 'toolremoved', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
-  removeListener(event: 'tooladded', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
-  removeListener(event: 'toolremoved', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
-  off(event: 'tooladded', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
-  off(event: 'toolremoved', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Fired when the frame registers a tool, including a declarative tool. The argument has the same fields as a tool
-   * returned by [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools). Only tools
-   * registered after the listener is added are reported; use
-   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to list existing tools.
-   *
-   * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
-   * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
-   *
-   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
-   *
-   * ```js
-   * page.webmcp.on('tooladded', tool => console.log('Added', tool.name));
-   * ```
-   *
-   */
-  prependListener(event: 'tooladded', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
-
-  /**
-   * Fired when the frame unregisters a tool, including a declarative tool. Navigation and frame detachment reset the
-   * frame's tools without firing this event. The argument contains the description of the tool at registration.
-   *
-   * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
-   * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
-   *
-   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
-   *
-   * ```js
-   * page.webmcp.on('toolremoved', tool => console.log('Removed', tool.name));
-   * ```
-   *
-   */
-  prependListener(event: 'toolremoved', listener: (data: {
-    /**
-     * Tool name, unique within the frame.
-     */
-    name: string;
-
-    /**
-     * Tool description.
-     */
-    description: string;
-
-    /**
-     * JSON Schema of the tool input, when the page provides one.
-     */
-    inputSchema?: Serializable;
-
-    /**
-     * Hints the page provides about the tool.
-     */
-    annotations?: {
-      /**
-       * The tool does not modify any state.
-       */
-      readOnly?: boolean;
-
-      /**
-       * The tool output may contain third-party content.
-       */
-      untrustedContent?: boolean;
-
-      /**
-       * The tool takes a consequential action, such as placing an order.
-       */
-      consequential?: boolean;
-    };
-  }) => any): this;
+  prependListener(event: 'toolsupdated', listener: () => any): this;
 
   /**
    * Calls a tool registered by the frame and returns its result. The result is whatever the tool's `execute` function

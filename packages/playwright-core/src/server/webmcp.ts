@@ -42,32 +42,14 @@ const kScriptSource = `(() => {
 
 export class WebMCP {
   private _frame: Frame;
-  private _tools = new Map<string, WebMCPToolInfo>();
 
   constructor(frame: Frame) {
     this._frame = frame;
   }
 
-  toolAdded(id: string, description: WebMCPToolDescription) {
-    if (this._tools.has(id))
-      return;
-    const tool = normalizeTool(description);
-    this._tools.set(id, tool);
-    if (this._frame.listenerCount('webmcptooladded'))
-      this._frame.emit('webmcptooladded', tool);
-  }
-
-  toolRemoved(id: string) {
-    const tool = this._tools.get(id);
-    if (!tool)
-      return;
-    this._tools.delete(id);
-    if (this._frame.listenerCount('webmcptoolremoved'))
-      this._frame.emit('webmcptoolremoved', tool);
-  }
-
-  clearTools() {
-    this._tools.clear();
+  toolsUpdated() {
+    if (this._frame.listenerCount('webmcptoolsupdated'))
+      this._frame.emit('webmcptoolsupdated');
   }
 
   async tools(progress: Progress): Promise<WebMCPToolInfo[]> {

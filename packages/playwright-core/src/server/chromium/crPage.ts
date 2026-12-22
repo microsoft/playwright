@@ -506,8 +506,8 @@ class FrameSession {
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextDestroyed', event => this._onExecutionContextDestroyed(event.executionContextId)),
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextsCleared', event => this._onExecutionContextsCleared()),
-      eventsHelper.addEventListener(this._client, 'WebMCP.toolsAdded', event => this._onWebMCPToolsAdded(event)),
-      eventsHelper.addEventListener(this._client, 'WebMCP.toolsRemoved', event => this._onWebMCPToolsRemoved(event)),
+      eventsHelper.addEventListener(this._client, 'WebMCP.toolsAdded', event => this._onWebMCPToolsUpdated(event)),
+      eventsHelper.addEventListener(this._client, 'WebMCP.toolsRemoved', event => this._onWebMCPToolsUpdated(event)),
     ]);
   }
 
@@ -790,19 +790,11 @@ class FrameSession {
       this._firstNonInitialNavigationCommittedFulfill();
   }
 
-  private _onWebMCPToolsAdded(event: Protocol.WebMCP.toolsAddedPayload) {
-    for (const tool of event.tools) {
-      if (this._eventBelongsToStaleFrame(tool.frameId))
+  private _onWebMCPToolsUpdated(event: Protocol.WebMCP.toolsAddedPayload | Protocol.WebMCP.toolsRemovedPayload) {
+    for (const frameId of new Set(event.tools.map(tool => tool.frameId))) {
+      if (this._eventBelongsToStaleFrame(frameId))
         continue;
-      this._page.frameManager.frame(tool.frameId)!.webmcp.toolAdded(tool.toolId, tool);
-    }
-  }
-
-  private _onWebMCPToolsRemoved(event: Protocol.WebMCP.toolsRemovedPayload) {
-    for (const tool of event.tools) {
-      if (this._eventBelongsToStaleFrame(tool.frameId))
-        continue;
-      this._page.frameManager.frame(tool.frameId)!.webmcp.toolRemoved(tool.toolId);
+      this._page.frameManager.frame(frameId)!.webmcp.toolsUpdated();
     }
   }
 

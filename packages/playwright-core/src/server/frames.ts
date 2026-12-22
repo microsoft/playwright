@@ -41,7 +41,6 @@ import { isAbortError, nullProgress, ProgressController, raceUncancellableOperat
 import * as types from './types';
 import { isSessionClosedError } from './protocolError';
 import { WebMCP } from './webmcp';
-import type { WebMCPToolInfo } from './webmcp';
 
 import type { ConsoleMessage } from './console';
 import type { ElementStateWithoutStable, FrameExpectParams, InjectedScript } from '@injected/injectedScript';
@@ -245,7 +244,6 @@ export class FrameManager {
     const frame = this._frames.get(frameId)!;
     this.removeChildFramesRecursively(frame);
     this._clearWebSockets(frame);
-    frame.webmcp.clearTools();
     const previousUrl = frame._url;
     frame._url = url;
     frame._name = name;
@@ -446,16 +444,14 @@ const FrameEvent = {
   InternalNavigation: 'internalnavigation',
   AddLifecycle: 'addlifecycle',
   RemoveLifecycle: 'removelifecycle',
-  WebMCPToolAdded: 'webmcptooladded',
-  WebMCPToolRemoved: 'webmcptoolremoved',
+  WebMCPToolsUpdated: 'webmcptoolsupdated',
 } as const;
 
 export type FrameEventMap = {
   [FrameEvent.InternalNavigation]: [event: NavigationEvent];
   [FrameEvent.AddLifecycle]: [event: types.LifecycleEvent];
   [FrameEvent.RemoveLifecycle]: [event: types.LifecycleEvent];
-  [FrameEvent.WebMCPToolAdded]: [tool: WebMCPToolInfo];
-  [FrameEvent.WebMCPToolRemoved]: [tool: WebMCPToolInfo];
+  [FrameEvent.WebMCPToolsUpdated]: [];
 };
 
 export class Frame extends SdkObject<FrameEventMap> {
@@ -1690,7 +1686,6 @@ export class Frame extends SdkObject<FrameEventMap> {
   }
 
   _onDetached(error = new Error('Frame was detached')) {
-    this.webmcp.clearTools();
     this._stopNetworkIdleTimer();
     this._detachedScope.close(error);
     for (const data of this._contextData.values()) {

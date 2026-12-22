@@ -18,8 +18,8 @@
 
 import type { Progress } from './progress';
 
-import type { Binary, Channel, AndroidWebView, AndroidSelector, AndroidElementInfo, APIResponse, Metadata, ClientSideCallMetadata, SDKLanguage, WaitInfo, WebMCPTool, HttpCredentials, SetNetworkCookie, NetworkCookie, ResourceTiming, SecurityDetails, RequestSizes, RemoteAddr, ExpectedTextValue, SelectorEngine, FormField, LifecycleEvent, ConsoleMessagesFilter, RecorderSource, IndexedDBDatabase, OPFSEntry, SetOriginStorage, OriginStorage, RecordHarOptions, SerializedValue, SerializedArgument, SerializedError, StackFrame, VirtualCredential, SetVirtualCredential, Point, Rect, URLPattern, NameValue } from '@protocol/structs';
-export type { Binary, Channel, AndroidWebView, AndroidSelector, AndroidElementInfo, APIResponse, Metadata, ClientSideCallMetadata, SDKLanguage, WaitInfo, WebMCPTool, HttpCredentials, SetNetworkCookie, NetworkCookie, ResourceTiming, SecurityDetails, RequestSizes, RemoteAddr, ExpectedTextValue, SelectorEngine, FormField, LifecycleEvent, ConsoleMessagesFilter, RecorderSource, IndexedDBDatabase, OPFSEntry, SetOriginStorage, OriginStorage, RecordHarOptions, SerializedValue, SerializedArgument, SerializedError, StackFrame, VirtualCredential, SetVirtualCredential, Point, Rect, URLPattern, NameValue } from '@protocol/structs';
+import type { Binary, Channel, AndroidWebView, AndroidSelector, AndroidElementInfo, APIResponse, Metadata, ClientSideCallMetadata, SDKLanguage, WaitInfo, HttpCredentials, SetNetworkCookie, NetworkCookie, ResourceTiming, SecurityDetails, RequestSizes, RemoteAddr, ExpectedTextValue, SelectorEngine, FormField, LifecycleEvent, ConsoleMessagesFilter, RecorderSource, IndexedDBDatabase, OPFSEntry, SetOriginStorage, OriginStorage, RecordHarOptions, SerializedValue, SerializedArgument, SerializedError, StackFrame, VirtualCredential, SetVirtualCredential, Point, Rect, URLPattern, NameValue } from '@protocol/structs';
+export type { Binary, Channel, AndroidWebView, AndroidSelector, AndroidElementInfo, APIResponse, Metadata, ClientSideCallMetadata, SDKLanguage, WaitInfo, HttpCredentials, SetNetworkCookie, NetworkCookie, ResourceTiming, SecurityDetails, RequestSizes, RemoteAddr, ExpectedTextValue, SelectorEngine, FormField, LifecycleEvent, ConsoleMessagesFilter, RecorderSource, IndexedDBDatabase, OPFSEntry, SetOriginStorage, OriginStorage, RecordHarOptions, SerializedValue, SerializedArgument, SerializedError, StackFrame, VirtualCredential, SetVirtualCredential, Point, Rect, URLPattern, NameValue } from '@protocol/structs';
 
 // ----------- Initializer Traits -----------
 export type InitializerTraits<T> =
@@ -2299,8 +2299,7 @@ export type FrameInitializer = {
   loadStates: LifecycleEvent[],
 };
 export interface FrameEventTarget {
-  _dispatchEvent(event: 'webmcpToolAdded', params?: FrameWebmcpToolAddedEvent): void;
-  _dispatchEvent(event: 'webmcpToolRemoved', params?: FrameWebmcpToolRemovedEvent): void;
+  _dispatchEvent(event: 'webmcpToolsUpdated', params?: FrameWebmcpToolsUpdatedEvent): void;
   _dispatchEvent(event: 'loadstate', params?: FrameLoadstateEvent): void;
   _dispatchEvent(event: 'navigated', params?: FrameNavigatedEvent): void;
 }
@@ -2360,12 +2359,7 @@ export interface FrameChannel extends FrameEventTarget, Channel {
   webmcpTools(params: FrameWebmcpToolsParams, progress: Progress): Promise<FrameWebmcpToolsResult>;
   webmcpCallTool(params: FrameWebmcpCallToolParams, progress: Progress): Promise<FrameWebmcpCallToolResult>;
 }
-export type FrameWebmcpToolAddedEvent = {
-  tool: WebMCPTool,
-};
-export type FrameWebmcpToolRemovedEvent = {
-  tool: WebMCPTool,
-};
+export type FrameWebmcpToolsUpdatedEvent = {};
 export type FrameLoadstateEvent = {
   add?: LifecycleEvent,
   remove?: LifecycleEvent,
@@ -2379,7 +2373,7 @@ export type FrameNavigatedEvent = {
   error?: string,
 };
 export type FrameUpdateSubscriptionParams = {
-  event: 'tooladded' | 'toolremoved',
+  event: 'toolsupdated',
   enabled: boolean,
 };
 export type FrameUpdateSubscriptionOptions = {
@@ -3048,7 +3042,16 @@ export type FrameExpectErrorDetails = {
 export type FrameWebmcpToolsParams = {};
 export type FrameWebmcpToolsOptions = {};
 export type FrameWebmcpToolsResult = {
-  tools: WebMCPTool[],
+  tools: {
+    name: string,
+    description: string,
+    inputSchema?: any,
+    annotations?: {
+      readOnly?: boolean,
+      untrustedContent?: boolean,
+      consequential?: boolean,
+    },
+  }[],
 };
 export type FrameWebmcpCallToolParams = {
   name: string,
@@ -3062,8 +3065,7 @@ export type FrameWebmcpCallToolResult = {
 };
 
 export interface FrameEvents {
-  'webmcpToolAdded': FrameWebmcpToolAddedEvent;
-  'webmcpToolRemoved': FrameWebmcpToolRemovedEvent;
+  'webmcpToolsUpdated': FrameWebmcpToolsUpdatedEvent;
   'loadstate': FrameLoadstateEvent;
   'navigated': FrameNavigatedEvent;
 }

@@ -34,7 +34,7 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   _type_Frame = true;
   private _frame: Frame;
   private _browserContextDispatcher: BrowserContextDispatcher;
-  private _webmcpListeners = new Map<channels.FrameUpdateSubscriptionParams['event'], RegisteredListener>();
+  private _webmcpListener: RegisteredListener | undefined;
 
   static from(scope: BrowserContextDispatcher, frame: Frame): FrameDispatcher {
     const result = scope.connection.existingDispatcher<FrameDispatcher>(frame);
@@ -78,21 +78,20 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   }
 
   async updateSubscription(params: channels.FrameUpdateSubscriptionParams): Promise<void> {
-    const listener = this._webmcpListeners.get(params.event);
-    if (params.enabled && !listener) {
-      const event = params.event === 'tooladded' ? Frame.Events.WebMCPToolAdded : Frame.Events.WebMCPToolRemoved;
-      this._webmcpListeners.set(params.event, eventsHelper.addEventListener(this._frame, event, tool => {
-        this._dispatchEvent(params.event === 'tooladded' ? 'webmcpToolAdded' : 'webmcpToolRemoved', { tool });
-      }));
-    } else if (!params.enabled && listener) {
-      eventsHelper.removeEventListeners([listener]);
-      this._webmcpListeners.delete(params.event);
+    if (params.enabled && !this._webmcpListener) {
+      this._webmcpListener = eventsHelper.addEventListener(this._frame, Frame.Events.WebMCPToolsUpdated, () => {
+        this._dispatchEvent('webmcpToolsUpdated');
+      });
+    } else if (!params.enabled && this._webmcpListener) {
+      eventsHelper.removeEventListeners([this._webmcpListener]);
+      this._webmcpListener = undefined;
     }
   }
 
   override _onDispose() {
-    eventsHelper.removeEventListeners([...this._webmcpListeners.values()]);
-    this._webmcpListeners.clear();
+    if (this._webmcpListener)
+      eventsHelper.removeEventListeners([this._webmcpListener]);
+    this._webmcpListener = undefined;
   }
 
   async goto(params: channels.FrameGotoParams, progress: Progress): Promise<channels.FrameGotoResult> {
