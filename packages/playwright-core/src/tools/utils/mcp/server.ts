@@ -38,6 +38,7 @@ export type ClientInfo = {
   clientName: string;
   // Only for HTTP, where one server has many clients. Stdio has one client and no id.
   clientId?: string;
+  activeClientIds?: () => Set<string>;
 };
 
 export interface ServerBackend {
@@ -55,6 +56,7 @@ export type ServerBackendFactory = {
   version: string;
   toolSchemas: ToolSchema<any>[];
   ignoreRoots?: boolean;
+  activeClientIds?: () => Set<string>;
   create: (clientInfo: ClientInfo) => Promise<ServerBackend>;
 };
 
@@ -143,6 +145,7 @@ const initializeServer = async (server: ServerType, factory: ServerBackendFactor
     cwd: firstRootPath(clientRoots),
     clientName: server.getClientVersion()?.name ?? 'Playwright MCP',
     clientId,
+    activeClientIds: factory.activeClientIds,
   };
 
   const backend = await factory.create(clientInfo);

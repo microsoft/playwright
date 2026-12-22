@@ -54,11 +54,18 @@ export async function startMcpHttpServer(
   return url;
 }
 
+type SSESession = { transport: SSEServerTransportType, clientId: string };
+type StreamableSession = { transport: StreamableHTTPServerTransportType, transportInitialized: ManualPromise<void>, clientId: string };
+
 function installHttpTransport(httpServer: http.Server, serverBackendFactory: ServerBackendFactory, allowedHosts: string[]) {
   const allowAnyHost = allowedHosts.includes('*');
 
-  const sseSessions = new Map();
-  const streamableSessions = new Map();
+  const sseSessions = new Map<string, SSESession>();
+  const streamableSessions = new Map<string, StreamableSession>();
+  serverBackendFactory = {
+    ...serverBackendFactory,
+    activeClientIds: () => new Set([...sseSessions.values(), ...streamableSessions.values()].map(session => session.clientId)),
+  };
   httpServer.on('request', async (req, res) => {
     if (!allowAnyHost) {
       // Prevent DNS evil.com -> localhost rebind. Browsers always send Host, requests without it are not affected.
@@ -90,7 +97,7 @@ function createClientId(): string {
   return crypto.randomBytes(3).toString('hex');
 }
 
-async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, url: URL, sessions: Map<string, SSEServerTransportType>) {
+async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, url: URL, sessions: Map<string, SSESession>) {
   if (req.method === 'POST') {
     const sessionId = url.searchParams.get('sessionId');
     if (!sessionId) {
@@ -98,7 +105,7 @@ async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.I
       return res.end('Missing sessionId');
     }
 
-    const transport = sessions.get(sessionId);
+    const transport = sessions.get(sessionId)?.transport;
     if (!transport) {
       res.statusCode = 404;
       return res.end('Session not found');
@@ -107,9 +114,10 @@ async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.I
     return await transport.handlePostMessage(req, res);
   } else if (req.method === 'GET') {
     const transport = new SSEServerTransport('/sse', res);
-    sessions.set(transport.sessionId, transport);
+    const clientId = createClientId();
+    sessions.set(transport.sessionId, { transport, clientId });
     testDebug(`create SSE session`);
-    await mcpServer.connect(serverBackendFactory, transport, Promise.resolve(), false, createClientId());
+    await mcpServer.connect(serverBackendFactory, transport, Promise.resolve(), false, clientId);
     res.on('close', () => {
       testDebug(`delete SSE session`);
       sessions.delete(transport.sessionId);
@@ -121,7 +129,7 @@ async function handleSSE(serverBackendFactory: ServerBackendFactory, req: http.I
   res.end('Method not allowed');
 }
 
-async function handleStreamable(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, sessions: Map<string, { transport: StreamableHTTPServerTransportType, transportInitialized: ManualPromise<void> }>) {
+async function handleStreamable(serverBackendFactory: ServerBackendFactory, req: http.IncomingMessage, res: http.ServerResponse, sessions: Map<string, StreamableSession>) {
   const sessionId = req.headers['mcp-session-id'] as string | undefined;
   if (sessionId) {
     const sessionInfo = sessions.get(sessionId);
@@ -144,9 +152,9 @@ async function handleStreamable(serverBackendFactory: ServerBackendFactory, req:
       sessionIdGenerator: () => crypto.randomUUID(),
       onsessioninitialized: async sessionId => {
         testDebug(`create http session`);
-        const sessionInfo = { transport, transportInitialized: new ManualPromise<void>() };
+        const sessionInfo = { transport, transportInitialized: new ManualPromise<void>(), clientId: createClientId() };
         sessions.set(sessionId, sessionInfo);
-        await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true, createClientId());
+        await mcpServer.connect(serverBackendFactory, sessionInfo.transport, sessionInfo.transportInitialized, true, sessionInfo.clientId);
       }
     });
 
