@@ -267,6 +267,40 @@ test('http transport should link trace files that exist', { annotation: { type: 
   await client.close();
 });
 
+test('http transport shares the output budget across clients', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44952' } }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+  const outputDir = testInfo.outputPath('output');
+  await fs.promises.mkdir(outputDir);
+  const marker = path.join(outputDir, '.gitignore');
+  await fs.promises.writeFile(marker, '*\n');
+  const { url } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`, `--output-dir=${outputDir}`, '--output-max-size=1000'] });
+  server.setContent('/', `<button>${'x'.repeat(600)}</button>`, 'text/html');
+
+  const connect = async () => {
+    const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(transport);
+    const response = await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+    const snapshot = (response.content[0].text as string).match(/\[Snapshot\]\(([^)]+)\)/)![1];
+    return { client, transport, file: testInfo.outputPath(snapshot) };
+  };
+
+  const first = await connect();
+  const second = await connect();
+  // Each snapshot fits on its own. Leave the other live client's file alone.
+  expect(fs.statSync(first.file).size).toBeGreaterThan(500);
+  expect(fs.statSync(second.file).size).toBeGreaterThan(500);
+  await first.transport.terminateSession();
+  await first.client.close();
+
+  // An inline snapshot triggers eviction without writing another file.
+  await second.client.callTool({ name: 'browser_snapshot' });
+  expect(fs.existsSync(first.file)).toBe(false);
+  expect(fs.existsSync(second.file)).toBe(true);
+  expect(fs.existsSync(marker)).toBe(true);
+  await second.transport.terminateSession();
+  await second.client.close();
+});
+
 test('http transport isolated multiclient relaunches a crashed shared browser', async ({ serverEndpoint, server }, testInfo) => {
   // The CDP port lets the test kill the browser from the outside.
   const port = 9400 + testInfo.workerIndex;
