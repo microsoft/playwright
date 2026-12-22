@@ -173,6 +173,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'saveVideo': 'size',
   'sharedBrowserContext': 'boolean',
   'outputDir': 'string',
+  'isolateNamedOutputs': 'boolean',
   'outputMaxSize': 'number',
   'imageResponses': 'string',
   'filePaths': 'string',

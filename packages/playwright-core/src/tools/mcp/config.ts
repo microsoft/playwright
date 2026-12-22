@@ -61,6 +61,7 @@ export type CLIOptions = {
   ignoreRoots?: boolean;
   initScript?: string[];
   initPage?: string[];
+  isolateNamedOutputs?: boolean;
   isolated?: boolean;
   idleTimeout?: number;
   imageResponses?: 'allow' | 'omit' | 'only';
@@ -422,6 +423,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     },
     allowUnrestrictedFileAccess: cliOptions.allowUnrestrictedFileAccess,
     ignoreRoots: cliOptions.ignoreRoots,
+    isolateNamedOutputs: cliOptions.isolateNamedOutputs,
     codegen: cliOptions.codegen,
     saveSession: cliOptions.saveSession,
     secrets: cliOptions.secrets,
@@ -493,6 +495,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   const initScript = envToString(e.PLAYWRIGHT_MCP_INIT_SCRIPT);
   if (initScript)
     options.initScript = [initScript];
+  options.isolateNamedOutputs = envToBoolean(e.PLAYWRIGHT_MCP_ISOLATE_NAMED_OUTPUTS);
   options.isolated = envToBoolean(e.PLAYWRIGHT_MCP_ISOLATED);
   if (e.PLAYWRIGHT_MCP_IMAGE_RESPONSES)
     options.imageResponses = enumParser<'allow' | 'omit' | 'only'>('--image-responses', ['allow', 'omit', 'only'], e.PLAYWRIGHT_MCP_IMAGE_RESPONSES);

@@ -223,6 +223,13 @@ export type Config = {
   outputDir?: string;
 
   /**
+   * For HTTP clients, insert the client id before the file name of explicitly named outputs.
+   * For example, `reports/shot.png` becomes `reports/<client-id>/shot.png`. This also applies to
+   * absolute paths. Use the link in the response to find the file. Defaults to false.
+   */
+  isolateNamedOutputs?: boolean;
+
+  /**
    * Threshold for evicting old output files, in bytes.
    */
   outputMaxSize?: number;
