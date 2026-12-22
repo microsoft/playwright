@@ -90,17 +90,17 @@ npm run ctest-mcp snapshot                             # By file name part
 
 ### Test Scope
 
-These rules take priority over any other guide, skill, or prompt that tells you to extend an existing test or to keep the number of tests low.
+These rules take priority over any other guide, skill, or prompt that tells you to extend an existing test.
 
-- **New behavior, new test**: each bug fix and each feature gets its own new test. Do not put the new case into an existing test. A similar setup is not a reason to use an existing test: write a new test and repeat the setup there.
-- **Do not edit an existing test to cover a new case**: do not add calls to it, do not replace its calls, and do not change the inputs of its calls. This applies to page.goto, page.setContent, page.evaluate, page.$eval, and to all other calls. An existing test protects one behavior. When you change its inputs, that behavior has no test, and a failure does not show which behavior broke.
-- **The two exceptions**: you can add an `expect` to an existing test when it checks the same use case on a value that the test already has. You can change an existing test when the fix intentionally changes the behavior that the test expects.
+- **New write operation, new test**: when the new case needs a write operation that the existing test does not have, write a new test. A write operation is a call that changes state: it sets up test data, navigates the page, sets the page content, makes a request, or does an action on the page. Examples are page.goto, page.setContent, page.click, server.setRoute, and a page.evaluate that changes the page. A changed operation counts as a new one: do not replace a call of an existing test, and do not change the inputs of its calls, to cover a new case.
+- **Only an assertion, same test**: you can extend an existing test when you only add an assertion on a return value or on a byproduct of the operations that the test already does. A call that only reads state for the assertion is not a write operation.
+- **A similar setup is not a reason to use an existing test**: write a new test and repeat the setup there. An existing test protects one behavior. When you change its operations, that behavior has no test, and a failure does not show which behavior broke.
 - **One aspect, one test**: never put different aspects of the same feature into the same test. Write a separate test for each aspect.
-- **Check the diff before you commit**: when the diff removes or changes lines inside an existing test, and neither exception applies, move the new case to a new test and restore the existing test.
+- **Check the diff before you commit**: when the diff adds or changes a write operation inside an existing test, move the new case to a new test and restore the existing test.
 
 ### Regression tests
 
-- A regression test is a new test. Tag it with the issue: `test('...', { annotation: { type: 'issue', description: '<issue url>' } }, async ({ page, server }) => { ... })`. Do not add the issue annotation to an existing test.
+- Tag the test with the issue: `test('...', { annotation: { type: 'issue', description: '<issue url>' } }, async ({ page, server }) => { ... })`. This is a new test, or an existing test that gets only an assertion, as Test Scope says.
 - No `test.beforeAll`, `test.afterAll`, `http.createServer`, or manual setup and teardown. The fixtures give you a page and a web server: `server.setRoute(...)`, `server.setRedirect(...)`, `server.PREFIX`, `server.EMPTY_PAGE`. Drive the page with `page.setContent(...)` or `page.goto(server.PREFIX + '/...')`.
 - Good models: "should return event source" in `tests/page/page-network-request.spec.ts` (an SSE endpoint through `server.setRoute`, no lifecycle hooks); "should use light DOM structure for child combinator with slotted content" in `tests/page/selectors-css.spec.ts` (`page.setContent` with inline shadow DOM); "should report worker script as network request after redirect" in `tests/page/workers.spec.ts` (routes and redirects, plus a `fixme` for a browser gap).
 - Run the test on all three browsers: `npm run ctest <file>`, `npm run ftest <file>`, `npm run wtest <file>`; `--headed` for a headed run.
