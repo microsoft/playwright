@@ -31,7 +31,7 @@ Frame:
         event:
           type: enum
           literals:
-          - toolsupdated
+          - webmcpToolsUpdated
         enabled: boolean
 
     evalOnSelector:

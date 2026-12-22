@@ -1326,7 +1326,7 @@ scheme.FrameNavigatedEvent = tObject({
   error: tString,
 });
 scheme.FrameUpdateSubscriptionParams = tObject({
-  event: tEnum(['toolsupdated']),
+  event: tEnum(['webmcpToolsUpdated']),
   enabled: tBoolean,
 });
 scheme.FrameUpdateSubscriptionResult = tOptional(tObject({}));

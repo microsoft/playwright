@@ -2372,7 +2372,7 @@ export type FrameNavigatedEvent = {
   error?: string,
 };
 export type FrameUpdateSubscriptionParams = {
-  event: 'toolsupdated',
+  event: 'webmcpToolsUpdated',
   enabled: boolean,
 };
 export type FrameUpdateSubscriptionOptions = {

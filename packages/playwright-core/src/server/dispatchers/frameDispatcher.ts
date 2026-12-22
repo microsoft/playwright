@@ -16,14 +16,12 @@
 
 import { renderFullTitleForCall } from '@isomorphic/protocolFormatter';
 import { asLocator } from '@isomorphic/locatorGenerators';
-import { eventsHelper } from '@utils/eventsHelper';
 import { ExpectError, Frame } from '../frames';
 import { Dispatcher } from './dispatcher';
 import { ElementHandleDispatcher } from './elementHandlerDispatcher';
 import { parseArgument, serializeResult } from './jsHandleDispatcher';
 import { ResponseDispatcher } from './networkDispatchers';
 import { RequestDispatcher } from './networkDispatchers';
-import type { RegisteredListener } from '@utils/eventsHelper';
 import type { Progress } from '../progress';
 import type { BrowserContextDispatcher } from './browserContextDispatcher';
 import type { PageDispatcher } from './pageDispatcher';
@@ -34,7 +32,7 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   _type_Frame = true;
   private _frame: Frame;
   private _browserContextDispatcher: BrowserContextDispatcher;
-  private _webmcpListener: RegisteredListener | undefined;
+  private _subscriptions = new Set<channels.FrameUpdateSubscriptionParams['event']>();
 
   static from(scope: BrowserContextDispatcher, frame: Frame): FrameDispatcher {
     const result = scope.connection.existingDispatcher<FrameDispatcher>(frame);
@@ -75,23 +73,17 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
         (params as any).newDocument = { request: RequestDispatcher.fromNullable(this._browserContextDispatcher, event.newDocument.request || null) };
       this._dispatchEvent('navigated', params);
     });
-  }
-
-  async updateSubscription(params: channels.FrameUpdateSubscriptionParams): Promise<void> {
-    if (params.enabled && !this._webmcpListener) {
-      this._webmcpListener = eventsHelper.addEventListener(this._frame, Frame.Events.WebMCPToolsUpdated, () => {
+    this.addObjectListener(Frame.Events.WebMCPToolsUpdated, () => {
+      if (this._subscriptions.has('webmcpToolsUpdated'))
         this._dispatchEvent('webmcpToolsUpdated');
-      });
-    } else if (!params.enabled && this._webmcpListener) {
-      eventsHelper.removeEventListeners([this._webmcpListener]);
-      this._webmcpListener = undefined;
-    }
+    });
   }
 
-  override _onDispose() {
-    if (this._webmcpListener)
-      eventsHelper.removeEventListeners([this._webmcpListener]);
-    this._webmcpListener = undefined;
+  async updateSubscription(params: channels.FrameUpdateSubscriptionParams, progress: Progress): Promise<void> {
+    if (params.enabled)
+      this._subscriptions.add(params.event);
+    else
+      this._subscriptions.delete(params.event);
   }
 
   async goto(params: channels.FrameGotoParams, progress: Progress): Promise<channels.FrameGotoResult> {

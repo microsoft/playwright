@@ -430,16 +430,14 @@ test.describe('WebMCP events', () => {
     expect(await page.webmcp.tools()).toEqual([]);
   });
 
-  test('WM-025 should subscribe only while tool event listeners are present', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server, toImpl }) => {
+  test('WM-025 should subscribe only while tool event listeners are present', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
     await page.goto(server.EMPTY_PAGE);
     await page.webmcp.tools();
-    const frame = toImpl(page.mainFrame());
-    const count = () => frame.listenerCount('webmcptoolsupdated');
-    expect(count()).toBe(0);
+    let protocolUpdates = 0;
+    (page.mainFrame() as any)._channel.on('webmcpToolsUpdated', () => ++protocolUpdates);
 
     let onceUpdates = 0;
     page.webmcp.once('toolsupdated', () => ++onceUpdates);
-    await expect.poll(count).toBe(1);
 
     await page.evaluate(async () => {
       const modelContext = (document as any).modelContext || (navigator as any).modelContext;
@@ -447,20 +445,31 @@ test.describe('WebMCP events', () => {
       await modelContext.registerTool({ name: 'echo', description: 'Echoes', async execute() {} }, { signal: controller.signal });
     });
     await expect.poll(() => onceUpdates).toBe(1);
-    await expect.poll(count).toBe(0);
+    expect(protocolUpdates).toBe(1);
+
+    await page.evaluate(() => (window as any).controller.abort());
+    expect(await page.webmcp.tools()).toEqual([]);
+    expect(protocolUpdates).toBe(1);
 
     let updates = 0;
     const onUpdated = () => ++updates;
     page.webmcp.on('toolsupdated', onUpdated);
     page.webmcp.on('toolsupdated', onUpdated);
-    await expect.poll(count).toBe(1);
     page.webmcp.removeListener('toolsupdated', onUpdated);
-    await page.evaluate(() => (window as any).controller.abort());
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'echo', description: 'Echoes', async execute() {} });
+    });
     await expect.poll(() => updates).toBe(1);
     expect(onceUpdates).toBe(1);
-    expect(count()).toBe(1);
+    expect(protocolUpdates).toBe(2);
 
     page.webmcp.removeListener('toolsupdated', onUpdated);
-    await expect.poll(count).toBe(0);
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'late', description: 'Registered later', async execute() {} });
+    });
+    expect(await page.webmcp.tools()).toHaveLength(2);
+    expect(protocolUpdates).toBe(2);
   });
 });

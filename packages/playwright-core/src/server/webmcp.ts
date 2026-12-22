@@ -48,8 +48,7 @@ export class WebMCP {
   }
 
   toolsUpdated() {
-    if (this._frame.listenerCount('webmcptoolsupdated'))
-      this._frame.emit('webmcptoolsupdated');
+    this._frame.emit('webmcptoolsupdated');
   }
 
   async tools(progress: Progress): Promise<WebMCPToolInfo[]> {

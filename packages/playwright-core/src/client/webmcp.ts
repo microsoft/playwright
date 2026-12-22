@@ -17,6 +17,7 @@
 import { parseResult, serializeArgument } from './jsHandle';
 import { EventEmitter } from './eventEmitter';
 import { Events } from './events';
+import { kNoTimeout } from './timeoutSettings';
 
 import type { Frame } from './frame';
 import type * as api from '../../types/types';
@@ -34,8 +35,8 @@ export class WebMCP extends EventEmitter implements api.WebMCP {
   }
 
   private _updateSubscription(event: string | symbol, enabled: boolean) {
-    if (event === 'toolsupdated')
-      this._frame._channel.updateSubscription({ event, enabled }, this._frame._timeout({})).catch(() => {});
+    if (event === Events.WebMCP.ToolsUpdated)
+      this._frame._channel.updateSubscription({ event: 'webmcpToolsUpdated', enabled }, kNoTimeout).catch(() => {});
   }
 
   override on(event: string | symbol, listener: (...args: any[]) => void): this {
