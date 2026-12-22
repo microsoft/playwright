@@ -95,16 +95,23 @@ export function normalizeWhiteSpace(text: string): string {
 export function normalizeEscapedRegexQuotes(source: string) {
   // This function reverses the effect of escapeRegexForSelector below.
   // Odd number of backslashes followed by the quote -> remove unneeded backslash.
-  return source.replace(/(^|[^\\])(\\\\)*\\(['"`])/g, '$1$2$3');
+  return source
+      .replace(/(^|[^\\])(\\\\)*\\(['"`])/g, '$1$2$3')
+      // Unicode-mode regexes are escaped with \uXXXX instead, see escapeRegexForSelector.
+      // An even number of preceding backslashes means the \u really starts an escape.
+      .replace(/(\\*)\\u00(22|27|60|3e)/gi, (match, backslashes, code) =>
+        backslashes.length % 2 === 0 ? backslashes + String.fromCharCode(parseInt(code, 16)) : match);
 }
 
 function escapeRegexForSelector(re: RegExp): string {
-  // Unicode mode does not allow "identity character escapes", so we do not escape and
-  // hope that it does not contain quotes and/or >> signs.
+  // Unicode mode does not allow "identity character escapes", so `\"` and `\>` are syntax
+  // errors there and the escaping below cannot be used. Use `\uXXXX` escapes instead: they
+  // are valid in every mode, match exactly the same character, and contain none of the
+  // characters that the selector parser treats as string delimiters or as the `>>` separator.
   // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_escape
   // TODO: rework RE usages in internal selectors away from literal representation to json, e.g. {source,flags}.
   if (re.unicode || (re as any).unicodeSets)
-    return String(re);
+    return String(re).replace(/["'`>]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
   // Even number of backslashes followed by the quote -> insert a backslash.
   return String(re).replace(/(^|[^\\])(\\\\)*(["'`])/g, '$1$2\\$3').replace(/>>/g, '\\>\\>');
 }

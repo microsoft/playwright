@@ -3102,6 +3102,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `GN-103` | `library/selector-generator.spec.ts` | selector generator › should prefer role with hasText to css with hasText |
 | `GN-104` | `library/selector-generator.spec.ts` | selector generator › should not use icon fonts aria name |
 | `GN-105` | `library/selector-generator.spec.ts` | selector generator › should not throw for slotted element when host shadow root has a twin |
+| `GN-106` | `library/locator-generator.spec.ts` | reverse engineer unicode-mode regexes |
 
 ### HA — HAR
 
@@ -4861,6 +4862,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SE-165` | `library/selectors-register.spec.ts` | should throw "already registered" error when registering |
 | `SE-166` | `library/selectors-register.spec.ts` | should not rely on engines working from the root |
 | `SE-167` | `library/selectors-register.spec.ts` | should throw a nice error if the selector returns a bad value |
+| `SE-168` | `page/selectors-get-by.spec.ts` | locators should not be affected by unicode regex flags |
 
 ### SF — Serialized filesystem
 

@@ -693,3 +693,26 @@ it('GN-027 asLocatorDescription via LocalUtils', async ({ page }) => {
   const described = await channel.asLocatorDescription({ selector: `#submit >> internal:describe="Submit button"`, sdkLanguage: 'python' });
   expect(described.description).toBe(`Submit button`);
 });
+
+it('GN-106 reverse engineer unicode-mode regexes', async ({ page }) => {
+  // Quotes and `>>` are escaped as \uXXXX for unicode-mode regexes, which must not leak
+  // into the generated code.
+  expect.soft(generate(page.getByText(/Say "hi/u))).toEqual({
+    javascript: `getByText(/Say "hi/u)`,
+    python: `get_by_text(re.compile(r"Say \\"hi"))`,
+    java: `getByText(Pattern.compile("Say \\"hi"))`,
+    csharp: `GetByText(new Regex("Say \\"hi"))`,
+  });
+  expect.soft(generate(page.getByText(/a>>b/u))).toEqual({
+    javascript: `getByText(/a>>b/u)`,
+    python: `get_by_text(re.compile(r"a>>b"))`,
+    java: `getByText(Pattern.compile("a>>b"))`,
+    csharp: `GetByText(new Regex("a>>b"))`,
+  });
+  expect.soft(generate(page.getByRole('button', { name: /Don't/u }))).toEqual({
+    javascript: `getByRole('button', { name: /Don't/u })`,
+    python: `get_by_role("button", name=re.compile(r"Don't"))`,
+    java: `getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("Don't")))`,
+    csharp: `GetByRole(AriaRole.Button, new() { NameRegex = new Regex("Don't") })`,
+  });
+});

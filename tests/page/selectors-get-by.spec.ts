@@ -415,3 +415,35 @@ it('SE-097 locators should not be affected by global and sticky regex flags', as
   await expect(page.getByPlaceholder(/foo/g)).toHaveCount(3);
   await expect(page.getByPlaceholder(/foo/y)).toHaveCount(3);
 });
+
+it('SE-168 locators should not be affected by unicode regex flags', async ({ page }) => {
+  // Unicode-mode regexes cannot carry identity escapes such as \" or \>, so the quotes and
+  // the `>>` in their source have to survive into the selector some other way.
+  await page.setContent(`
+    <button>Say "hi</button>
+    <div>Say "hi</div>
+    <label>Say "hi<input></label>
+    <button>a>>b</button>
+    <button>Don't</button>
+  `);
+  for (const flags of ['', 'u', 'v']) {
+    const quoted = new RegExp('Say "hi', flags);
+    await expect(page.getByText(quoted), `getByText /${flags}`).toHaveCount(3);
+    await expect(page.getByRole('button', { name: quoted }), `getByRole /${flags}`).toHaveCount(1);
+    await expect(page.getByLabel(quoted), `getByLabel /${flags}`).toHaveCount(1);
+
+    // Chaining appends another selector part, which used to be swallowed by the unbalanced quote.
+    await expect(page.getByText(quoted).first(), `getByText first /${flags}`).toHaveText('Say "hi');
+    await expect(page.getByRole('button', { name: quoted }).first(), `getByRole first /${flags}`).toHaveText('Say "hi');
+    await expect(page.locator('div').filter({ hasText: quoted }), `filter hasText /${flags}`).toHaveCount(1);
+
+    // `>>` in the source must not be taken for the selector part separator.
+    await expect(page.getByRole('button', { name: new RegExp('a>>b', flags) }), `getByRole >> /${flags}`).toHaveCount(1);
+    await expect(page.getByText(new RegExp('a>>b', flags)).first(), `getByText >> /${flags}`).toHaveText('a>>b');
+
+    await expect(page.getByRole('button', { name: new RegExp("Don't", flags) }), `getByRole apostrophe /${flags}`).toHaveCount(1);
+  }
+
+  // The unicode flag is what makes \p{...} available, so it cannot simply be dropped.
+  await expect(page.getByRole('button', { name: /Say "\p{L}+/u }).first()).toHaveText('Say "hi');
+});
