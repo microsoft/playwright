@@ -22,7 +22,7 @@ import { actionInContext, codeframeForLanguage, renderCode, substituteSecrets } 
 import { renderModalStates } from './tab';
 import { renderWebMCPToolsYaml, webmcpToolsJSON } from './webmcp';
 
-import { isSuitableOutputDirectory, outputDir as resolveOutputDir } from './context';
+import { baseOutputDir, isSuitableOutputDirectory } from './context';
 
 import type * as playwright from '../../..';
 import type * as actions from '@isomorphic/codegen/actions';
@@ -243,10 +243,18 @@ export class Response {
     const maxSize = this._context.config.outputMaxSize;
     if (!maxSize)
       return;
-    const dir = resolveOutputDir(this._context.options);
+    const { clientId, activeClientIds } = this._context.options;
+    const dir = baseOutputDir(this._context.options);
     let entries: { path: string, size: number, mtimeMs: number }[];
     try {
-      entries = await listFilesRecursive(dir);
+      if (clientId) {
+        // Only client directories participate. Leave shared traces and root files alone.
+        const children = await fs.promises.readdir(dir, { withFileTypes: true });
+        const clients = children.filter(e => e.isDirectory() && /^[0-9a-f]{6}$/.test(e.name));
+        entries = (await Promise.all(clients.map(e => listFilesRecursive(path.join(dir, e.name))))).flat();
+      } else {
+        entries = await listFilesRecursive(dir);
+      }
     } catch {
       return;
     }
@@ -255,10 +263,16 @@ export class Response {
       total += e.size;
     if (total <= maxSize)
       return;
+    const active = activeClientIds?.();
     entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
     for (const entry of entries) {
       if (total <= maxSize)
         break;
+      if (active) {
+        const owner = path.relative(dir, entry.path).split(path.sep)[0];
+        if (owner !== clientId && active.has(owner))
+          continue;
+      }
       if (this._writtenFiles.has(entry.path))
         continue;
       try {

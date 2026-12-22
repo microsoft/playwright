@@ -83,6 +83,7 @@ type ContextOptions = {
   sessionLog?: SessionLog;
   cwd: string;
   clientId?: string;
+  activeClientIds?: () => Set<string>;
   onWebMCPToolsChanged?: () => void;
 };
 
@@ -625,7 +626,7 @@ export function outputDir(options: ContextOptions): string {
   return options.clientId ? path.join(dir, options.clientId) : dir;
 }
 
-function baseOutputDir(options: ContextOptions): string {
+export function baseOutputDir(options: ContextOptions): string {
   if (options.config.outputDir)
     return path.resolve(options.config.outputDir);
   const baseName = options.config.skillMode ? '.playwright-cli' : '.playwright-mcp';

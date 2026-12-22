@@ -82,6 +82,7 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
       sessionLog: this._sessionLog,
       cwd: clientInfo.cwd,
       clientId: clientInfo.clientId,
+      activeClientIds: clientInfo.activeClientIds,
       onWebMCPToolsChanged: () => this.emit('dynamictoolschange'),
     });
   }
