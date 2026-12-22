@@ -48,6 +48,7 @@ export type ContextConfig = {
   extension?: boolean;
   imageResponses?: 'allow' | 'omit' | 'only';
   filePaths?: 'relative' | 'absolute';
+  isolateNamedOutputs?: boolean;
   network?: {
     allowedOrigins?: string[];
     blockedOrigins?: string[];

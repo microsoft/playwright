@@ -95,10 +95,18 @@ export class Response {
 
   async resolveClientOutputFile(template: FilenameTemplate, title: string): Promise<ResolvedFile> {
     let fileName: string;
-    if (template.suggestedFilename && (path.isAbsolute(template.suggestedFilename) || isSuitableOutputDirectory(this._context.options, this._clientWorkspace)))
-      fileName = await this.resolveClientFilename(template.suggestedFilename);
-    else
+    if (template.suggestedFilename && (path.isAbsolute(template.suggestedFilename) || isSuitableOutputDirectory(this._context.options, this._clientWorkspace))) {
+      const { clientId, config } = this._context.options;
+      let target = template.suggestedFilename;
+      if (clientId && config.isolateNamedOutputs) {
+        const { dir, base } = path.parse(path.resolve(this._clientWorkspace, target));
+        if (base && !target.endsWith('/') && !target.endsWith('\\'))
+          target = path.join(dir, clientId, base);
+      }
+      fileName = await this.resolveClientFilename(target);
+    } else {
       fileName = await this._context.outputFile(template, { origin: 'llm' });
+    }
     await fs.promises.mkdir(path.dirname(fileName), { recursive: true });
     const relativeName = this._printablePath(fileName);
     const printableLink = `- [${title}](${relativeName})`;
@@ -122,17 +130,22 @@ export class Response {
     }
   }
 
-  private async _writeFile(resolvedFile: ResolvedFile, data: Buffer | string | null) {
+  private async _writeFile(resolvedFile: ResolvedFile, data: Buffer | string) {
     if (typeof data === 'string')
       await fs.promises.writeFile(resolvedFile.fileName, this._context.redactSecrets(data), 'utf-8');
-    else if (data)
+    else
       await fs.promises.writeFile(resolvedFile.fileName, data);
     this._writtenFiles.add(path.resolve(resolvedFile.fileName));
   }
 
-  async addFileResult(resolvedFile: ResolvedFile, data: Buffer | string | null) {
+  async addFileResult(resolvedFile: ResolvedFile, data: Buffer | string) {
     await this._writeFile(resolvedFile, data);
     this.addTextResult(resolvedFile.printableLink);
+  }
+
+  addExistingFileResult(title: string, fileName: string) {
+    this._writtenFiles.add(path.resolve(fileName));
+    this.addFileLink(title, fileName);
   }
 
   addFileLink(title: string, fileName: string) {

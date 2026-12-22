@@ -69,14 +69,8 @@ const videoStop = defineTool({
       response.addTextResult('No videos were recorded.');
       return;
     }
-    for (const fileName of fileNames) {
-      const resolvedFile = await response.resolveClientOutputFile({
-        prefix: 'video',
-        ext: 'webm',
-        suggestedFilename: fileName
-      }, 'Video');
-      await response.addFileResult(resolvedFile, null);
-    }
+    for (const fileName of fileNames)
+      response.addExistingFileResult('Video', fileName);
   },
 });
 
