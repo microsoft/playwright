@@ -194,6 +194,16 @@ export function inject(globalThis: GlobalThis) {
     };
   }
 
+  // PublicKeyCredential.parseCreationOptionsFromJSON() and parseRequestOptionsFromJSON() are static
+  // methods. The page calls them before navigator.credentials.create() and get(), so these calls do
+  // not go through the overrides below. Keep the native parsers where the browser has them (`??=`):
+  // - Chromium and Firefox: native.
+  // - WebKit on macOS: native.
+  // - WebKit on Linux: WebAuthn is compiled in, but the WebAuthenticationEnabled setting hides it
+  //   and is off by default. PublicKeyCredential is the fallback class from wkPage.ts, which has
+  //   no parsers, so the parsers here apply.
+  // - WebKit on Windows: WebAuthn is not compiled in. The same fallback class, the parsers here apply.
+  // Like Chromium, the parsers here throw EncodingError for invalid base64url, padded input included.
   if (PublicKeyCredentialCtor) {
     const ctor = PublicKeyCredentialCtor as typeof PublicKeyCredential;
     ctor.parseCreationOptionsFromJSON ??= (options: PublicKeyCredentialCreationOptionsJSON): PublicKeyCredentialCreationOptions => ({
