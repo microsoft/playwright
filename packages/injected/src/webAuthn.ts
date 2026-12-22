@@ -157,6 +157,60 @@ export function inject(globalThis: GlobalThis) {
     throw new Ctor(message, name);
   }
 
+  function parseBuffer(value: string): ArrayBuffer {
+    if (!/^[A-Za-z0-9_-]*$/.test(value) || value.length % 4 === 1)
+      failure('EncodingError', 'Invalid base64url string');
+    return fromBase64Url(value);
+  }
+
+  function parseDescriptors(descriptors: PublicKeyCredentialDescriptorJSON[] = []): PublicKeyCredentialDescriptor[] {
+    return descriptors.map(descriptor => ({
+      ...descriptor,
+      id: parseBuffer(descriptor.id),
+      type: descriptor.type as PublicKeyCredentialType,
+      transports: descriptor.transports as AuthenticatorTransport[] | undefined,
+    }));
+  }
+
+  function parsePRFValues(values: AuthenticationExtensionsPRFValuesJSON): AuthenticationExtensionsPRFValues {
+    return {
+      first: parseBuffer(values.first),
+      ...(values.second !== undefined ? { second: parseBuffer(values.second) } : {}),
+    };
+  }
+
+  function parseExtensions(extensions: AuthenticationExtensionsClientInputsJSON): AuthenticationExtensionsClientInputs {
+    const { largeBlob, prf, ...rest } = extensions;
+    return {
+      ...rest,
+      ...(largeBlob ? { largeBlob: {
+        ...largeBlob,
+        write: largeBlob.write !== undefined ? parseBuffer(largeBlob.write) : undefined,
+      } } : {}),
+      ...(prf ? { prf: {
+        ...(prf.eval ? { eval: parsePRFValues(prf.eval) } : {}),
+        ...(prf.evalByCredential ? { evalByCredential: Object.fromEntries(Object.entries(prf.evalByCredential).map(([id, values]) => [id, parsePRFValues(values)])) } : {}),
+      } } : {}),
+    };
+  }
+
+  if (PublicKeyCredentialCtor) {
+    const ctor = PublicKeyCredentialCtor as typeof PublicKeyCredential;
+    ctor.parseCreationOptionsFromJSON ??= (options: PublicKeyCredentialCreationOptionsJSON): PublicKeyCredentialCreationOptions => ({
+      ...options,
+      challenge: parseBuffer(options.challenge),
+      user: { ...options.user, id: parseBuffer(options.user.id) },
+      excludeCredentials: parseDescriptors(options.excludeCredentials),
+      ...(options.extensions ? { extensions: parseExtensions(options.extensions) } : {}),
+    }) as PublicKeyCredentialCreationOptions;
+    ctor.parseRequestOptionsFromJSON ??= (options: PublicKeyCredentialRequestOptionsJSON): PublicKeyCredentialRequestOptions => ({
+      ...options,
+      challenge: parseBuffer(options.challenge),
+      allowCredentials: parseDescriptors(options.allowCredentials),
+      ...(options.extensions ? { extensions: parseExtensions(options.extensions) } : {}),
+    }) as PublicKeyCredentialRequestOptions;
+  }
+
   const origCreate = globalThis.navigator.credentials.create.bind(globalThis.navigator.credentials);
   const origGet = globalThis.navigator.credentials.get.bind(globalThis.navigator.credentials);
 
