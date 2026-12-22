@@ -90,12 +90,17 @@ npm run ctest-mcp snapshot                             # By file name part
 
 ### Test Scope
 
-- **Same use case, same test**: add an extra assertion to an existing test only when it checks the same use case with the existing setup and calls. Do not combine unrelated test cases by adding extra calls, such as page.goto, page.setContent, page.evaluate, or page.$eval. Write a separate test for a different use case, even when it shares the same page content.
+These rules take priority over any other guide, skill, or prompt that tells you to extend an existing test or to keep the number of tests low.
+
+- **New behavior, new test**: each bug fix and each feature gets its own new test. Do not put the new case into an existing test. A similar setup is not a reason to use an existing test: write a new test and repeat the setup there.
+- **Do not edit an existing test to cover a new case**: do not add calls to it, do not replace its calls, and do not change the inputs of its calls. This applies to page.goto, page.setContent, page.evaluate, page.$eval, and to all other calls. An existing test protects one behavior. When you change its inputs, that behavior has no test, and a failure does not show which behavior broke.
+- **The two exceptions**: you can add an `expect` to an existing test when it checks the same use case on a value that the test already has. You can change an existing test when the fix intentionally changes the behavior that the test expects.
 - **One aspect, one test**: never put different aspects of the same feature into the same test. Write a separate test for each aspect.
+- **Check the diff before you commit**: when the diff removes or changes lines inside an existing test, and neither exception applies, move the new case to a new test and restore the existing test.
 
 ### Regression tests
 
-- Tag the test with the issue: `test('...', { annotation: { type: 'issue', description: '<issue url>' } }, async ({ page, server }) => { ... })`.
+- A regression test is a new test. Tag it with the issue: `test('...', { annotation: { type: 'issue', description: '<issue url>' } }, async ({ page, server }) => { ... })`. Do not add the issue annotation to an existing test.
 - No `test.beforeAll`, `test.afterAll`, `http.createServer`, or manual setup and teardown. The fixtures give you a page and a web server: `server.setRoute(...)`, `server.setRedirect(...)`, `server.PREFIX`, `server.EMPTY_PAGE`. Drive the page with `page.setContent(...)` or `page.goto(server.PREFIX + '/...')`.
 - Good models: "should return event source" in `tests/page/page-network-request.spec.ts` (an SSE endpoint through `server.setRoute`, no lifecycle hooks); "should use light DOM structure for child combinator with slotted content" in `tests/page/selectors-css.spec.ts` (`page.setContent` with inline shadow DOM); "should report worker script as network request after redirect" in `tests/page/workers.spec.ts` (routes and redirects, plus a `fixme` for a browser gap).
 - Run the test on all three browsers: `npm run ctest <file>`, `npm run ftest <file>`, `npm run wtest <file>`; `--headed` for a headed run.
