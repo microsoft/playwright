@@ -246,6 +246,60 @@ test('http transport browser lifecycle (isolated, concurrent clients)', {
   });
 });
 
+for (const [tool, name] of [['browser_snapshot', 'same.yml'], ['browser_take_screenshot', 'same.png']]) {
+  test(`http transport isolates named outputs for ${tool}`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' } }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+    const configFile = testInfo.outputPath('config.json');
+    await fs.promises.writeFile(configFile, JSON.stringify({ isolateNamedOutputs: true }));
+    const { url } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`, `--config=${configFile}`] });
+    const filename = tool === 'browser_snapshot' ? path.join('reports', name) : testInfo.outputPath('reports', name);
+    const save = async (text: string) => {
+      server.setContent(`/${text}`, `<button>${text}</button>`, 'text/html');
+      const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));
+      const client = new Client({ name: 'test', version: '1.0.0' });
+      await client.connect(transport);
+      await client.callTool({ name: 'browser_navigate', arguments: { url: `${server.PREFIX}/${text}` } });
+      const response = await client.callTool({ name: tool, arguments: { filename } });
+      const link = (response.content[0].text as string).match(/\]\(([^)]+)\)/)![1];
+      return { transport, client, file: testInfo.outputPath(link) };
+    };
+
+    const first = await save('Alpha');
+    const original = await fs.promises.readFile(first.file);
+    const second = await save('Beta');
+    expect(first.file).not.toBe(second.file);
+    expect(await fs.promises.readFile(first.file)).toEqual(original);
+    expect(await fs.promises.readFile(second.file)).not.toEqual(original);
+    for (const { file, transport, client } of [first, second]) {
+      expect(path.dirname(path.dirname(file))).toBe(testInfo.outputPath('reports'));
+      expect(path.basename(file)).toBe(name);
+      await transport.terminateSession();
+      await client.close();
+    }
+  });
+}
+
+for (const filename of ['reports/demo.webm', undefined]) {
+  test(`http transport links the recorded video with ${filename ? 'an explicit' : 'an automatic'} name`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' } }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+    const configFile = testInfo.outputPath('config.json');
+    await fs.promises.writeFile(configFile, JSON.stringify({ isolateNamedOutputs: true, outputMaxSize: 1 }));
+    const { url } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`, '--caps=devtools', `--config=${configFile}`] });
+    const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(transport);
+    await client.callTool({ name: 'browser_navigate', arguments: { url: server.HELLO_WORLD } });
+    expect(await client.callTool({ name: 'browser_start_video', arguments: { filename } })).toHaveResponse({
+      result: 'Video recording started.',
+    });
+    const response = await client.callTool({ name: 'browser_stop_video' });
+    const link = (response.content[0].text as string).match(/\[Video\]\(([^)]+)\)/)![1];
+    const file = testInfo.outputPath(link);
+    expect(path.dirname(path.dirname(file))).toBe(testInfo.outputPath(filename ? 'reports' : '.playwright-mcp'));
+    expect(fs.statSync(file).size).toBeGreaterThan(1);
+    await transport.terminateSession();
+    await client.close();
+  });
+}
+
 test('http transport should link trace files that exist', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44720' } }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
   const { url } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`, '--caps=tracing'] });
   const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));

@@ -113,6 +113,7 @@ test('ini config boolean values', async ({ startClient }) => {
     config: `
       capabilities = config
       saveSession = true
+      isolateNamedOutputs = true
       browser.contextOptions.bypassCSP = true
       browser.contextOptions.javaScriptEnabled = false
     `,
@@ -121,6 +122,7 @@ test('ini config boolean values', async ({ startClient }) => {
   const result = await client.callTool({ name: 'browser_get_config' });
   const config = JSON.parse(parseResponse(result).result);
   expect(config.saveSession).toBe(true);
+  expect(config.isolateNamedOutputs).toBe(true);
   expect(config.browser.contextOptions.bypassCSP).toBe(true);
   expect(config.browser.contextOptions.javaScriptEnabled).toBe(false);
 });
