@@ -3,16 +3,16 @@
   "browsers": [
     {
       "name": "chromium",
-      "revision": "1260",
+      "revision": "tot-1261",
       "installByDefault": true,
-      "browserVersion": "161.0.8219.4",
+      "browserVersion": "162.0.8231.0",
       "title": "Chrome for Testing"
     },
     {
       "name": "chromium-headless-shell",
-      "revision": "1260",
+      "revision": "tot-1261",
       "installByDefault": true,
-      "browserVersion": "161.0.8219.4",
+      "browserVersion": "162.0.8231.0",
       "title": "Chrome Headless Shell"
     },
     {
