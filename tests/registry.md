@@ -1537,6 +1537,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CR-047` | `library/chromium/chromium.spec.ts` | should open a page in the background |
 | `CR-048` | `library/chromium/chromium.spec.ts` | should emit console messages from service worker with a page listener only |
 | `CR-049` | `library/chromium/extensions.spec.ts` | MV3 › should inspect WebSockets in extension service workers |
+| `CR-050` | `library/chromium/chromium.spec.ts` | should click inside an iframe without fetching its srcdoc |
 
 ### CS — CSP
 
@@ -3791,6 +3792,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LO-198` | `library/locator-highlight.spec.ts` | highlight should work with a custom selector engine that runs in the main world |
 | `LO-199` | `library/locator-highlight.spec.ts` | highlight should resolve relative to the frame of the locator |
 | `LO-200` | `page/locator-wait-for-function.spec.ts` | should throw when predicate rejects |
+| `LO-201` | `page/locator-frame.spec.ts` | should click in the selected srcdoc frame when contentWindow is overridden |
 
 ### MC — Multiple clients
 

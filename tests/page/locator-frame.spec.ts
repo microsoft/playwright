@@ -380,3 +380,13 @@ it('LO-113 should treat elements inside hidden cross-origin iframe as hidden', {
   await expect(div).toBeVisible();
   expect(await div.isVisible()).toBe(true);
 });
+
+it('LO-201 should click in the selected srcdoc frame when contentWindow is overridden', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44948' } }, async ({ page }) => {
+  await page.setContent(`
+    <iframe srcdoc="<button onclick='top.clicked = 1'>Click</button>"></iframe>
+    <iframe id="target" srcdoc="<button onclick='top.clicked = 2'>Click</button>"></iframe>
+    <script>Object.defineProperty(document.querySelector('#target'), 'contentWindow', { value: frames[0] })</script>
+  `);
+  await page.frameLocator('#target').locator('button').click();
+  expect(await page.evaluate(() => (window as any).clicked)).toBe(2);
+});

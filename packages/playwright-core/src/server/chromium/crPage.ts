@@ -435,6 +435,7 @@ class FrameSession {
   readonly _page: Page;
   private readonly _parentSession: FrameSession | null;
   private readonly _childSessions = new Set<FrameSession>();
+  private readonly _backendNodeIds = new WeakMap<dom.ElementHandle, Protocol.DOM.BackendNodeId>();
   private readonly _contextIdToContext = new Map<number, dom.FrameExecutionContext>();
   private _eventListeners: RegisteredListener[] = [];
   readonly _targetId: string;
@@ -1222,6 +1223,20 @@ class FrameSession {
   }
 
   async _getContentFrame(handle: dom.ElementHandle): Promise<frames.Frame | null> {
+    // A serialized Window carries its frame id without the iframe's attributes (potentially a large srcdoc).
+    // Only read contentWindow in the utility world, where page scripts cannot override it.
+    if (handle._context.world === 'utility') {
+      const response = await this._client._sendMayFail('Runtime.callFunctionOn', {
+        objectId: handle._objectId,
+        functionDeclaration: 'function() { return this.contentWindow; }',
+        serializationOptions: { serialization: 'deep', maxDepth: 0 },
+      });
+      if (response?.result.objectId)
+        void releaseObject(this._client, response.result.objectId);
+      const window = response?.result.deepSerializedValue;
+      if (window?.type === 'window' && typeof window.value?.context === 'string')
+        return this._page.frameManager.frame(window.value.context);
+    }
     const nodeInfo = await this._client.send('DOM.describeNode', {
       objectId: handle._objectId
     });
@@ -1314,10 +1329,10 @@ class FrameSession {
   }
 
   async _adoptElementHandle<T extends Node>(handle: dom.ElementHandle<T>, to: dom.FrameExecutionContext): Promise<dom.ElementHandle<T>> {
-    const nodeInfo = await this._client.send('DOM.describeNode', {
+    const backendNodeId = this._backendNodeIds.get(handle) ?? (await this._client.send('DOM.describeNode', {
       objectId: handle._objectId,
-    });
-    return this._adoptBackendNodeId(nodeInfo.node.backendNodeId, to) as Promise<dom.ElementHandle<T>>;
+    })).node.backendNodeId;
+    return this._adoptBackendNodeId(backendNodeId, to) as Promise<dom.ElementHandle<T>>;
   }
 
   async _adoptBackendNodeId(backendNodeId: Protocol.DOM.BackendNodeId, to: dom.FrameExecutionContext): Promise<dom.ElementHandle> {
@@ -1327,7 +1342,9 @@ class FrameSession {
     });
     if (!result || result.object.subtype === 'null')
       throw new Error(dom.kUnableToAdoptErrorMessage);
-    return createHandle(to, result.object).asElement()!;
+    const handle = createHandle(to, result.object).asElement()!;
+    this._backendNodeIds.set(handle, backendNodeId);
+    return handle;
   }
 }
 

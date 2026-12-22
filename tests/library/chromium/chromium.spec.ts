@@ -831,3 +831,22 @@ browserTest('CR-032 should not leak service worker session after context close',
   await context.close();
   await expect.poll(() => sessions.size).toBe(sessionCount);
 });
+
+test('CR-050 should click inside an iframe without fetching its srcdoc', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44948' } }, async ({ page, toImpl }) => {
+  await page.setContent('<iframe srcdoc="<button>Click</button>"></iframe>');
+  const client = toImpl(page).delegate._mainFrameSession._client;
+  const send = client.send;
+  let reads = 0;
+  client.send = async (method: string, params: unknown) => {
+    const result = await send.call(client, method, params);
+    if (method === 'DOM.describeNode' && result.node.attributes?.includes('srcdoc'))
+      ++reads;
+    return result;
+  };
+  try {
+    await page.frameLocator('iframe').locator('button').click();
+    expect(reads).toBe(0);
+  } finally {
+    client.send = send;
+  }
+});
