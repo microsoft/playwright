@@ -756,58 +756,63 @@ it('RO-088 propagate headers cross origin', {
   expect.soft(serverRequest.headers['custom']).toBe('foo');
 });
 
-it('RO-089 propagate headers cross origin redirect', {
-  annotation: [
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
-    { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
-  ]
-}, async ({ page, server, isAndroid }) => {
-  it.fixme(isAndroid, 'receives authorization:credentials header');
+for (const intercept of [false, true]) {
+  it(`RO-089 propagate headers cross origin redirect${intercept ? ' with interception' : ''}`, {
+    annotation: [
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/13106' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/32045' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/35154' },
+      { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44943' },
+    ]
+  }, async ({ page, server, isAndroid }) => {
+    it.fixme(isAndroid, 'receives authorization:credentials header');
 
-  await page.goto(server.PREFIX + '/empty.html');
-  let resolve;
-  const serverRequestPromise = new Promise<http.IncomingMessage>(f => resolve = f);
-  server.setRoute('/something', (request, response) => {
-    if (request.method === 'OPTIONS') {
-      response.writeHead(204, {
+    await page.goto(server.PREFIX + '/empty.html');
+    if (intercept)
+      await page.route('**/*', route => route.continue());
+    let resolve;
+    const serverRequestPromise = new Promise<http.IncomingMessage>(f => resolve = f);
+    server.setRoute('/something', (request, response) => {
+      if (request.method === 'OPTIONS') {
+        response.writeHead(204, {
+          'Access-Control-Allow-Origin': server.PREFIX,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
+          'Access-Control-Allow-Headers': 'authorization,cookie,custom',
+        });
+        response.end();
+        return;
+      }
+      resolve(request);
+      response.writeHead(200, {
         'Access-Control-Allow-Origin': server.PREFIX,
         'Access-Control-Allow-Credentials': 'true',
-        'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE',
-        'Access-Control-Allow-Headers': 'authorization,cookie,custom',
       });
+      response.end('done');
+    });
+    server.setRoute('/redirect', (request, response) => {
+      response.writeHead(301, { location: `${server.CROSS_PROCESS_PREFIX}/something` });
       response.end();
-      return;
-    }
-    resolve(request);
-    response.writeHead(200, {
-      'Access-Control-Allow-Origin': server.PREFIX,
-      'Access-Control-Allow-Credentials': 'true',
     });
-    response.end('done');
+    await page.evaluate(() => document.cookie = 'a=b');
+    const text = await page.evaluate(async url => {
+      const data = await fetch(url, {
+        headers: {
+          authorization: 'credentials',
+          custom: 'foo'
+        },
+        credentials: 'include',
+      });
+      return data.text();
+    }, server.PREFIX + '/redirect');
+    expect(text).toBe('done');
+    const serverRequest = await serverRequestPromise;
+    // Authorization header not propagated to cross-origin redirect.
+    expect.soft(serverRequest.headers['authorization']).toBeFalsy();
+    expect.soft(serverRequest.headers['cookie']).toBeFalsy();
+    expect.soft(serverRequest.headers['custom']).toBe('foo');
   });
-  server.setRoute('/redirect', (request, response) => {
-    response.writeHead(301, { location: `${server.CROSS_PROCESS_PREFIX}/something` });
-    response.end();
-  });
-  await page.evaluate(() => document.cookie = 'a=b');
-  const text = await page.evaluate(async url => {
-    const data = await fetch(url, {
-      headers: {
-        authorization: 'credentials',
-        custom: 'foo'
-      },
-      credentials: 'include',
-    });
-    return data.text();
-  }, server.PREFIX + '/redirect');
-  expect(text).toBe('done');
-  const serverRequest = await serverRequestPromise;
-  // Authorization header not propagated to cross-origin redirect.
-  expect.soft(serverRequest.headers['authorization']).toBeFalsy();
-  expect.soft(serverRequest.headers['cookie']).toBeFalsy();
-  expect.soft(serverRequest.headers['custom']).toBe('foo');
-});
+}
 
 it('RO-090 propagate headers cross origin redirect after interception', {
   annotation: [

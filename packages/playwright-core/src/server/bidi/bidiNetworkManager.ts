@@ -339,12 +339,12 @@ class BidiRouteImpl implements network.RouteDelegate {
         return header;
       });
     }
-    this._alreadyContinuedHeaders = headers;
+    this._alreadyContinuedHeaders = overrides.headers ? headers : undefined;
     await this._session.sendMayFail('network.continueRequest', {
       request: this._requestId,
       url: overrides.url,
       method: overrides.method,
-      ...toBidiRequestHeaders(this._alreadyContinuedHeaders),
+      ...toBidiRequestHeaders(headers),
       body: overrides.postData ? { type: 'base64', value: Buffer.from(overrides.postData).toString('base64') } : undefined,
     });
   }

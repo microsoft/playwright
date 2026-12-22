@@ -4528,7 +4528,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-086` | `page/page-request-continue.spec.ts` | continue should delete headers on redirects |
 | `RO-087` | `page/page-request-continue.spec.ts` | propagate headers same origin redirect |
 | `RO-088` | `page/page-request-continue.spec.ts` | propagate headers cross origin |
-| `RO-089` | `page/page-request-continue.spec.ts` | propagate headers cross origin redirect |
+| `RO-089` | `page/page-request-continue.spec.ts` | propagate headers cross origin {redirect, redirect with interception} *(2 copies)* |
 | `RO-090` | `page/page-request-continue.spec.ts` | propagate headers cross origin redirect after interception |
 | `RO-091` | `page/page-request-continue.spec.ts` | continue should pass on 307 cross-origin redirect |
 | `RO-092` | `page/page-request-continue.spec.ts` | should intercept css variable with background url |
