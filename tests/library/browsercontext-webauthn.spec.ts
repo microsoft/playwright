@@ -125,39 +125,26 @@ it('AU-018 should seed a known credential and authenticate', async ({ contextFac
   expect(error).toBe('NotAllowedError');
 });
 
-it('AU-019 should capture a page-created credential and reuse it in another context', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44957' },
-}, async ({ contextFactory, server }) => {
+it('AU-019 should capture a page-created credential and reuse it in another context', async ({ contextFactory, server }) => {
   // Setup context: the app registers a passkey via navigator.credentials.create().
   const setupContext = await contextFactory();
   await setupContext.credentials.install();
   const setupPage = await setupContext.newPage();
   await setupPage.goto(server.EMPTY_PAGE);
 
-  const { createdId, parsed } = await setupPage.evaluate(async ({ rpId }) => {
-    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON({
-      challenge: '-_8',
-      rp: { id: rpId, name: 'Test RP' },
-      user: { id: 'AQIDBA', name: 'u', displayName: 'User' },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
-      excludeCredentials: [{ type: 'public-key', id: 'BQYHCA', transports: ['internal'] }],
-    });
-    const created = await navigator.credentials.create({ publicKey }) as PublicKeyCredential;
-    return {
-      createdId: created.id,
-      parsed: {
-        challenge: Array.from(new Uint8Array(publicKey.challenge as ArrayBuffer)),
-        excludeCredentials: publicKey.excludeCredentials!.map(credential => ({
-          ...credential, id: Array.from(new Uint8Array(credential.id as ArrayBuffer)),
-        })),
+  const createdId = await setupPage.evaluate(async ({ rpId }) => {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const created = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { id: rpId, name: 'Test RP' },
+        user: { id: new Uint8Array([1, 2, 3, 4]), name: 'u', displayName: 'User' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
       },
-    };
+    }) as PublicKeyCredential;
+    return created.id;
   }, { rpId: server.HOSTNAME });
-  expect(parsed).toEqual({
-    challenge: [251, 255],
-    excludeCredentials: [{ type: 'public-key', id: [5, 6, 7, 8], transports: ['internal'] }],
-  });
 
   const [captured] = await setupContext.credentials.get({ rpId: server.HOSTNAME });
   expect(captured.id).toBe(createdId);
@@ -171,20 +158,16 @@ it('AU-019 should capture a page-created credential and reuse it in another cont
   const page = await context.newPage();
   await page.goto(server.EMPTY_PAGE);
 
-  const gotId = await page.evaluate(async ({ rpId, id }) => {
+  const gotId = await page.evaluate(async ({ rpId }) => {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    // No allowCredentials — relies on the re-seeded credential being discoverable.
     const cred = await navigator.credentials.get({
-      publicKey: PublicKeyCredential.parseRequestOptionsFromJSON({
-        challenge: '-_8',
-        rpId,
-        userVerification: 'preferred',
-        allowCredentials: [{ type: 'public-key', id, transports: ['internal'] }],
-      }),
+      publicKey: { challenge, rpId, userVerification: 'preferred' },
     }) as PublicKeyCredential;
     return cred.id;
-  }, { rpId: server.HOSTNAME, id: createdId });
+  }, { rpId: server.HOSTNAME });
 
   expect(gotId).toBe(createdId);
-  expect(captured.userHandle).toBe('AQIDBA');
 });
 
 it('AU-020 should reuse a page-created credential via the storageState option', async ({ contextFactory, server }) => {
@@ -370,4 +353,60 @@ it('AU-024 should serialize credentials with toJSON', {
   const authData = Buffer.from(registration.response.authenticatorData, 'base64url');
   expect(Buffer.from(registration.response.attestationObject, 'base64url').includes(authData)).toBe(true);
   expect(authData[32] & 0x40).toBe(0x40);
+});
+
+it('AU-026 should register a credential from JSON options', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44957' },
+}, async ({ contextFactory, server }) => {
+  const context = await contextFactory();
+  await context.credentials.install();
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+
+  const result = await page.evaluate(async ({ rpId }) => {
+    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON({
+      challenge: '-_8',
+      rp: { id: rpId, name: 'Test RP' },
+      user: { id: 'AQIDBA', name: 'u', displayName: 'User' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'required' },
+    });
+    const created = await navigator.credentials.create({ publicKey }) as PublicKeyCredential;
+    return {
+      id: created.id,
+      challenge: JSON.parse(new TextDecoder().decode(created.response.clientDataJSON)).challenge,
+    };
+  }, { rpId: server.HOSTNAME });
+
+  // The authenticator receives the challenge and the user id that the JSON options carry.
+  expect(result.challenge).toBe('-_8');
+  const [credential] = await context.credentials.get();
+  expect(credential.id).toBe(result.id);
+  expect(credential.userHandle).toBe('AQIDBA');
+});
+
+it('AU-027 should authenticate from JSON options', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44957' },
+}, async ({ contextFactory, server }) => {
+  const context = await contextFactory();
+  const known = await context.credentials.create(server.HOSTNAME);
+  await context.credentials.install();
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+
+  const result = await page.evaluate(async ({ rpId, credentialId }) => {
+    const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON({
+      challenge: '-_8',
+      rpId,
+      allowCredentials: [{ type: 'public-key', id: credentialId }],
+    });
+    const cred = await navigator.credentials.get({ publicKey }) as PublicKeyCredential;
+    return {
+      id: cred.id,
+      challenge: JSON.parse(new TextDecoder().decode(cred.response.clientDataJSON)).challenge,
+    };
+  }, { rpId: server.HOSTNAME, credentialId: known.id });
+
+  // The authenticator receives the challenge and the credential id that the JSON options carry.
+  expect(result).toEqual({ id: known.id, challenge: '-_8' });
 });
