@@ -62,7 +62,7 @@ Runs all lint checks in parallel: eslint, tsc, doclint, check-deps, generate_cha
 | Command | Scope |
 |---------|-------|
 | `npm run ctest <filter>` | Chromium only library tests — **use during development** |
-| `npm run test <filter> -- --project=<chromium,firefix,webkit>` | All library / per project |
+| `npm run test <filter> -- --project='<chromium-*,firefox-*,webkit-*>'` | All library / per project (`<browser>-library`, `<browser>-page`) |
 | `npm run ttest <filter>` | Test runner (`tests/playwright-test/`) |
 | `npm run ctest-mcp <filter>` | Chromium only MCP tools (`tests/mcp/`) |
 | `npm run test-mcp <filter> -- --project=<chromium,firefox,webkit>` | MCP tools (`tests/mcp/`) |

@@ -55,7 +55,7 @@ The columns are inferred from the parquet the reporter emits
 | `bot_name` | e.g. `chromium-ubuntu-22.04-node20`, `webkit-macos-15-large` — the CI bot. **OS and arch are encoded here**; there is no separate os column. |
 | `project_name` | CI project = browser + suite, e.g. `chromium-page`, `webkit-library`, `playwright-test` |
 | `test_title` | title path within the file, joined by ` › ` (`describe › test`) |
-| `file`, `line`, `column_number` | source location (file is relative to repo root) |
+| `file`, `line`, `column_number` | source location (`file` is relative to the suite's `config.rootDir`, e.g. `library/proxy.spec.ts`, not repo root) |
 | `expected_status` | `passed` / `skipped` / ... |
 | `status` | actual result: `passed` / `failed` / `timedOut` / `skipped` / `interrupted` |
 | `retry` | 0 = first attempt |

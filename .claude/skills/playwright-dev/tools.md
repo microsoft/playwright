@@ -168,12 +168,13 @@ test('browser_my_tool error case', async ({ client }) => {
 - `httpsServer` — HTTPS test server
 
 **Custom matchers:**
-- `toHaveResponse({ code?, snapshot?, page?, error?, isError?, result?, events?, modalState? })` — matches parsed response sections
+- `toHaveResponse({ code?, snapshot?, inlineSnapshot?, page?, error?, isError?, result?, events?, modalState? })` — matches parsed response sections
 - `toHaveTextResponse(text)` — matches raw text with normalization
 
 **Parsed response sections:**
 - `code` — generated Playwright code (without ```js fences)
-- `snapshot` — ARIA page snapshot (with ```yaml fences)
+- `snapshot` — ARIA page snapshot loaded from the saved `.yml` file (without fences)
+- `inlineSnapshot` — inline ARIA page snapshot (with ```yaml fences stripped)
 - `page` — page info (URL, title)
 - `error` — error message
 - `result` — text result
@@ -253,8 +254,8 @@ const commandsArray: AnyCommandSchema[] = [
 
 ```typescript
 type Category = 'core' | 'navigation' | 'keyboard' | 'mouse' | 'export' |
-                'storage' | 'tabs' | 'network' | 'devtools' | 'browsers' |
-                'config' | 'install';
+                'storage' | 'emulation' | 'tabs' | 'network' | 'devtools' |
+                'browsers' | 'config' | 'install' | 'webmcp';
 ```
 
 To add a new category:

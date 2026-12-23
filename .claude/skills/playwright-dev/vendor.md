@@ -45,21 +45,20 @@ export key lives in `utils/build/utilsBundleMapping.js`.
 | `lib/matchers/expect.js` | `src/matchers/expect.ts` | Jest-style matchers with `expect` inlined. |
 | `lib/worker/workerProcessEntry.js` | `src/worker/workerProcessEntry.ts` | Entry point spawned per test worker. |
 | `lib/loader/loaderProcessEntry.js` | `src/loader/loaderProcessEntry.ts` | Entry point for the test file loader sub-process. |
-| `lib/runner/uiModeReporter.js` | `src/runner/uiModeReporter.ts` | Loaded by `require.resolve` from testServer; passed to child workers as a file path. |
 
-The `common` and `runner` bundles externalize `../transform/babelBundle`
-(among other things) so babel code is not duplicated across them. The
-`src/transform/transform.ts` module uses `libPath('transform', 'babelBundle')`
-(absolute path via `package.ts` root) to load the babel bundle at runtime,
-so it works regardless of which bundle has inlined it.
+The `runner` bundle externalizes `../transform/babelBundle`
+(among other things) so babel code is not duplicated into it. The
+`src/transform/transform.ts` module (inlined into `common`) uses
+`libPath('transform', 'babelBundle')` (absolute path via `package.ts` root)
+to load the babel bundle at runtime, so it works regardless of which bundle
+has inlined it.
 
 ### Per-file emits (no bundle)
 
 Files outside the bundled entries are compiled 1:1 by esbuild and land
 under `lib/` mirroring their source layout. The per-file step in
 `utils/build/build.js` lists the specific directories for the
-`playwright` package (`cli/`, `agents/`, `mcp/`, root `*.ts`, and a few
-targeted files like `runner/uiModeReporter.ts`). Other packages
+`playwright` package (`cli/`, `agents/`, `mcp/`, and root `*.ts`). Other packages
 (`playwright-test`, `html-reporter`, `trace-viewer`, …) are compiled by
 the generic per-package loop.
 
@@ -71,7 +70,8 @@ Every bundled output has two sidecar files next to it:
   (sorted by path, with per-file KB sizes), externals, and total bytes.
   Written by `utils/build/bundle_report.js`.
 - **`<bundle>.js.LICENSE`** — third-party license texts for every npm
-  package whose source got inlined. Populated from `license-checker`,
+  package whose source got inlined. Populated by `utils/build/bundle_report.js`
+  reading each package's `LICENSE*` file and `package.json` from `node_modules`,
   memoized once per build invocation. Consumed by the top-level
   `ThirdPartyNotices.txt` files, which just point readers at the
   per-bundle sidecars.
@@ -215,10 +215,10 @@ imports to the sibling bundle at consumer output level:
   - `esmLoader` bundle output is placed at `lib/transform/esmLoader.js`
     (same folder as `babelBundle.js`), so `./babelBundle` from
     `transform.ts` resolves correctly.
-  - `common` and `runner` bundles declare `'../transform/babelBundle'`
-    as a static external; their outputs are at `lib/common/index.js` and
-    `lib/runner/index.js`, both at depth 1, so the source-relative
-    specifier resolves naturally.
+  - The `runner` bundle declares `'../transform/babelBundle'` as a static
+    external (used by `src/runner/rebase.ts`); its output is at
+    `lib/runner/index.js` (depth 1), so the source-relative specifier
+    resolves naturally.
   - `transform.ts`'s own `require('./babelBundle')` was replaced with
     `require(libPath('transform', 'babelBundle'))` — an absolute path
     computed at runtime via `package.ts`, which works from any bundle.

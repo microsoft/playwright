@@ -50,32 +50,36 @@ Entries can be relative paths, alias paths (`@isomorphic/**`, `@utils/**`), or `
 These files define all RPC interfaces, commands (methods), events, and types, one file per domain (`page.yml`, `frame.yml`, ...). Example:
 
 ```yaml
-Page:
+Frame:
   type: interface
-  extends: EventTarget
   initializer:
-    mainFrame: Frame
-    viewportSize: { type: object?, properties: { width: int, height: int } }
+    url: string
+    name: string
+    parentFrame: Frame?
+    loadStates:
+      type: array
+      items: LifecycleEvent
   commands:
     goto:
+      title: Navigate
       parameters:
         url: string
-        timeout: float
         waitUntil: LifecycleEvent?
+        referer: string?
       returns:
         response: Response?
   events:
-    close: {}
     navigated:
-      url: string
-      name: string
+      parameters:
+        url: string
+        name: string
 ```
 
 ### Code Generation
 
 Running `node utils/generate_channels.js` (or via watch) produces:
-- `packages/playwright-core/src/client/channels.d.ts` and `packages/playwright-core/src/server/channels.d.ts` (plus shared `packages/protocol/src/structs.d.ts`) — TypeScript types: `PageChannel`, `PageGotoParams`, `PageGotoResult`, `PageInitializer`, event types
-- `packages/protocol/src/validator.ts` — runtime validators: `scheme.PageGotoParams = tObject({...})`
+- `packages/playwright-core/src/client/channels.d.ts` and `packages/playwright-core/src/server/channels.d.ts` (plus shared `packages/protocol/src/structs.d.ts`) — TypeScript types: `FrameChannel`, `FrameGotoParams`, `FrameGotoResult`, `FrameInitializer`, event types
+- `packages/protocol/src/validator.ts` — runtime validators: `scheme.FrameGotoParams = tObject({...})`
 - `packages/isomorphic/protocolMetainfo.ts` — method flags (slowMo, snapshot, etc.)
 
 ### Wire Format
@@ -108,10 +112,10 @@ Key properties:
 - `_objects: Map<string, ChannelOwner>` — child objects
 - `_initializer` — initial state received from server on creation
 
-How `_channel` works: It's a Proxy. When you call `this._channel.goto(params)`:
+How `_channel` works: It's a Proxy. When you call `this._channel.goto(params, options)`:
 1. Proxy intercepts the `goto` property access
-2. Finds the validator for `PageGotoParams`
-3. Returns an async function that validates params, wraps in `_wrapApiCall`, and calls `_connection.sendMessageToServer()`
+2. Finds the validator for `FrameGotoParams`
+3. Returns an async function that wraps in `_wrapApiCall`, validates params, and calls `_connection.sendMessageToServer()`
 
 Event subscription optimization: `_eventToSubscriptionMapping` maps JS event names to protocol subscription events. When the first listener is added, calls `updateSubscription(event, true)` on the channel. When last listener is removed, calls `updateSubscription(event, false)`. This way the server only sends events that have listeners.
 
@@ -161,7 +165,7 @@ Key properties:
 - `instrumentation: Instrumentation` — hooks for tracing, debugging, test runner integration
 
 Attribution is inherited from parent on construction. Instrumentation hooks include:
-`onBeforeCall`, `onAfterCall`, `onBeforeInputAction`, `onCallLog`, `onPageOpen/Close`, `onBrowserOpen/Close`, `onDialog`, `onDownload`.
+`onBeforeCall`, `onAfterCall`, `onBeforeInputAction`, `onCallLog`, `onPageOpen`, `onPageWillClose`, `onPageDidClose`, `onBrowserOpen/Close`, `onDialog`, `onDownload`.
 
 ### Key Server Classes
 
@@ -232,7 +236,7 @@ Key properties:
 
 Key methods:
 - `_dispatchEvent(method, params)` — sends event to client via `connection.sendEvent()`
-- `_runCommand(callMetadata, method, params)` — wraps method call in `ProgressController`, calls `this[method](params, progress)`
+- `createProgressController(callMetadata, pendingAbortError?)` — creates a `ProgressController` scoped to `this._object` (used by `DispatcherConnection.dispatch()` to run `this[method](validParams, progress)`)
 - `_dispose()` — recursively disposes self and children, sends `__dispose__` to client
 - `adopt(child)` — reparents child dispatcher, sends `__adopt__` to client
 - `addObjectListener(event, handler)` — listens on wrapped server object, auto-cleaned on dispose
@@ -300,30 +304,29 @@ RootDispatcher
 
 ```
 CLIENT:
-  Page.goto()
-    → _wrapApiCall() captures stack trace, creates ApiZone
-      → _channel.goto({ url, timeout })
-        → Proxy validates PageGotoParams
-        → connection.sendMessageToServer(page, 'goto', params)
-          → sends { id: 1, guid: 'page@abc', method: 'goto', params: {...} }
-          → waits on callback promise
+  Page.goto() → Frame.goto()
+    → _channel.goto({ url, ...options, waitUntil }, this._navigationTimeout(options))
+      → Proxy wraps in _wrapApiCall() (captures stack trace, creates ApiZone), validates FrameGotoParams
+      → connection.sendMessageToServer(frame, 'goto', params, options)
+        → sends { id: 1, guid: 'frame@abc', method: 'goto', params: {...}, metadata: { timeout, ... } }
+        → waits on callback promise
 
 SERVER:
   DispatcherConnection.dispatch(message)
-    → validates PageGotoParams (wire → objects)
+    → validates FrameGotoParams (wire → objects)
     → creates CallMetadata
     → instrumentation.onBeforeCall()
-    → PageDispatcher._runCommand('goto', params)
-      → ProgressController.run(progress => this.goto(params, progress))
-        → PageDispatcher.goto():  this._object.mainFrame().goto(progress, url, params)
-          → Frame.goto() → PageDelegate.navigateFrame() → CDP/protocol call
-    → validates PageGotoResult (objects → wire)
+    → dispatcher.createProgressController(callMetadata)
+    → controller.run(progress => frameDispatcher.goto(validParams, progress), validMetadata.timeout)
+      → FrameDispatcher.goto(): this._frame.goto(progress, params.url, params)
+        → Frame.goto() → PageDelegate.navigateFrame() → CDP/protocol call
+    → validates FrameGotoResult (objects → wire)
     → instrumentation.onAfterCall()
     → sends { id: 1, result: { response: { guid: 'response@xyz' } } }
 
 CLIENT:
   connection.dispatch(response)
-    → validates PageGotoResult (wire → objects)
+    → validates FrameGotoResult (wire → objects)
     → resolves callback promise
     → _wrapApiCall completes, returns Response object
 ```

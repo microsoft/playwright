@@ -19,11 +19,14 @@ playwright-cli state-save my-auth-state.json
 ### Restore Storage State
 
 ```bash
+# Open a browser session first
+playwright-cli open
+
 # Load storage state from file
 playwright-cli state-load my-auth-state.json
 
-# Reload page to apply cookies
-playwright-cli open https://example.com
+# Navigate to apply cookies and storage
+playwright-cli goto https://example.com
 ```
 
 ### Storage State File Format
@@ -246,8 +249,9 @@ playwright-cli click e3
 playwright-cli state-save auth.json
 
 # Step 2: Later, restore state and skip login
+playwright-cli open
 playwright-cli state-load auth.json
-playwright-cli open https://app.example.com/dashboard
+playwright-cli goto https://app.example.com/dashboard
 # Already logged in!
 ```
 
@@ -264,8 +268,9 @@ playwright-cli state-save my-session.json
 # ... later, in a new session ...
 
 # Restore state
+playwright-cli open
 playwright-cli state-load my-session.json
-playwright-cli open https://example.com
+playwright-cli goto https://example.com
 # Cookies and localStorage are restored!
 ```
 

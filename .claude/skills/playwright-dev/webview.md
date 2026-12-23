@@ -60,8 +60,9 @@ WebSocketTransport (ws://localhost:9222/devtools/page/<n>, via ios_webkit_debug_
           → WVPage          — owns per-target WVSessions, routes
                               Target.dispatchMessageFromTarget, manages swaps
               → _session (current) + WVProvisionalPage (during a swap)
-              → WVExecutionContext, WVWorkers, RawKeyboard/Mouse/Touchscreen
-                (all hold a session reference, all have setSession() for swap)
+              → WVWorkers (swapped via setSession() in WVPage._setSession)
+              → WVExecutionContext (created per context with a readonly WVSession)
+              → RawKeyboard/Mouse/Touchscreen (hold WVPage and evaluate in frame contexts)
 ```
 
 `WVConnection` is intentionally minimal: it pumps the transport into
@@ -89,10 +90,11 @@ Target.targetDestroyed  oldTargetId
 
 Handling mirrors WK — `WVProvisionalPage` ≈ `WKProvisionalPage`, swapped in by
 `WVPage._onDidCommitProvisionalTarget`. The one essential trick:
-`Target.setPauseOnStart` (sent in `WVBrowser._attachTab`) makes provisional
-targets arrive `isPaused`, so `WVPage` can set up interception / bootstrap
-before resuming them with `Target.resume`; otherwise the new process races
-ahead and `page.route(...)` never fires.
+`Target.setPauseOnStart` (sent once in `WVPage._onTargetCreated` on the first
+`Target.targetCreated` event, since earlier commands may be silently dropped)
+makes provisional targets arrive `isPaused`, so `WVPage` can set up
+interception / bootstrap before resuming them with `Target.resume`; otherwise
+the new process races ahead and `page.route(...)` never fires.
 
 Not to be confused with the **popup-pause** path (`window.open`), which is a
 Playwright patch (`PageInspectorController::pauseOnStart`) with no stock-Safari

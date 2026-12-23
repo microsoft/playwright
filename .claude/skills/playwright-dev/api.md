@@ -92,21 +92,21 @@ Client classes extend `ChannelOwner<XxxChannel>` and call through `this._channel
 
 ```typescript
 // Direct channel call (most common)
-async methodName(param: string, options: channels.FrameMethodNameOptions = {}): Promise<void> {
-  await this._channel.methodName({ param, ...options, timeout: this._timeout(options) });
+async methodName(param: string, options: channels.FrameMethodNameOptions & TimeoutOptions = {}): Promise<void> {
+  await this._channel.methodName({ param, ...options }, this._timeout(options));
 }
 
 // Channel call with response wrapping
-async goto(url: string, options: channels.FrameGotoOptions = {}): Promise<network.Response | null> {
+async goto(url: string, options: channels.FrameGotoOptions & TimeoutOptions = {}): Promise<network.Response | null> {
   return network.Response.fromNullable(
-    (await this._channel.goto({ url, ...options, timeout: this._timeout(options) })).response
+    (await this._channel.goto({ url, ...options }, this._navigationTimeout(options))).response
   );
 }
 ```
 
 **Key patterns:**
-- Parameters are assembled into a single object for the channel call
-- Timeout is processed through `this._timeout(options)` or `this._navigationTimeout(options)`
+- Parameters are assembled into a single object as the first argument to the channel call
+- Timeout is passed as the second `TimeoutOptions` argument via `this._timeout(options)` or `this._navigationTimeout(options)` (or `kNoTimeout` when no timeout applies)
 - Return values from channel are unwrapped/converted: `Response.fromNullable()`, `ElementHandle.from()`, etc.
 - Locator methods delegate to Frame: `return await this._frame.click(this._selector, { strict: true, ...options })`
 - Page methods often delegate to `this._mainFrame`
@@ -129,7 +129,7 @@ Page:
       title: Short description for tracing
       parameters:
         url: string                    # required string
-        timeout: float                 # required float
+        delay: float                   # required float
         referer: string?               # optional string (? suffix)
         waitUntil: LifecycleEvent?     # optional reference to another type
         button:                        # optional enum
@@ -158,7 +158,7 @@ Page:
       flags:
         slowMo: true
         snapshot: true
-        pausesBeforeAction: true
+        pause: true
 ```
 
 **Type primitives:** `string`, `int`, `float`, `boolean`, `binary`, `json`
@@ -166,7 +166,7 @@ Page:
 **Arrays:** `type: array` with `items:` (or `type: array?` for optional)
 **Enums:** `type: enum` with `literals:` list
 **References:** use type name directly: `Response`, `Frame`, `Point`
-**Flags:** `slowMo`, `snapshot`, `pausesBeforeAction`, `pausesBeforeInput`
+**Flags:** `slowMo`, `snapshot`, `pause`, `input`, `isAutoWaiting`
 
 Watch will kick in and auto-generate:
 - `packages/playwright-core/src/client/channels.d.ts`, `packages/playwright-core/src/server/channels.d.ts` — channel TypeScript interfaces
@@ -303,7 +303,7 @@ packages/protocol/spec/*.yml       (RPC protocol definition)
   → auto-generates → channels.d.ts, validator.ts, protocolMetainfo.ts
 
 Client call chain:
-  user code → Page.method() → Frame.method() → this._channel.method(params)
+  user code → Page.method() → Frame.method() → this._channel.method(params, timeoutOptions)
     → Proxy validates & sends → Connection.sendMessageToServer()
     → [wire] →
   DispatcherConnection.dispatch() → XxxDispatcher.method(params, progress)
