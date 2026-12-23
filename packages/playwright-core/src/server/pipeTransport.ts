@@ -71,22 +71,25 @@ export class PipeTransport implements ConnectionTransport {
     }
     this._pendingBuffers.push(buffer.slice(0, end));
     const message = Buffer.concat(this._pendingBuffers).toString();
-    setImmediate(() => {
-      if (this.onmessage)
-        this.onmessage.call(null, JSON.parse(message));
-    });
+    this._dispatchMessage(message);
 
     let start = end + 1;
     end = buffer.indexOf('\0', start);
     while (end !== -1) {
       const message = buffer.toString(undefined, start, end);
-      setImmediate(() => {
-        if (this.onmessage)
-          this.onmessage.call(null, JSON.parse(message));
-      });
+      this._dispatchMessage(message);
       start = end + 1;
       end = buffer.indexOf('\0', start);
     }
     this._pendingBuffers = [buffer.slice(start)];
+  }
+
+  private _dispatchMessage(message: string) {
+    if (!message)
+      return;
+    setImmediate(() => {
+      if (this.onmessage)
+        this.onmessage.call(null, JSON.parse(message));
+    });
   }
 }
