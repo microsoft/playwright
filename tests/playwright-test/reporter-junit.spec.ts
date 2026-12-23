@@ -92,6 +92,47 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(1);
     });
 
+    test('should render global teardown errors', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44961' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'playwright.config.ts': `
+          export default { globalTeardown: './teardown.ts' };
+        `,
+        'teardown.ts': `
+          export default () => {
+            throw new Error('Global teardown failed');
+          };
+        `,
+        'a.test.js': `
+          import { test, expect } from '@playwright/test';
+          test('one', async () => {
+            expect(1).toBe(1);
+          });
+        `,
+      }, { reporter: 'junit' });
+      expect(result.exitCode).toBe(1);
+      const xml = parseXML(result.output);
+      expect(xml['testsuites']['$']['tests']).toBe('2');
+      expect(xml['testsuites']['$']['failures']).toBe('0');
+      expect(xml['testsuites']['$']['errors']).toBe('1');
+      const suites = xml['testsuites']['testsuite'];
+      expect(suites).toHaveLength(2);
+      expect(suites[0]['$']['tests']).toBe('1');
+      expect(suites[0]['$']['failures']).toBe('0');
+      expect(suites[0]['$']['errors']).toBe('0');
+      expect(suites[0]['testcase'][0]['$']['name']).toBe('one');
+      expect(suites[0]['testcase'][0]['failure']).toBeUndefined();
+      expect(suites[0]['testcase'][0]['error']).toBeUndefined();
+      expect(suites[1]['$']['name']).toBe('Global errors');
+      expect(suites[1]['$']['tests']).toBe('1');
+      expect(suites[1]['$']['failures']).toBe('0');
+      expect(suites[1]['$']['errors']).toBe('1');
+      const error = suites[1]['testcase'][0]['error'][0];
+      expect(error['$']['message']).toBe('Global teardown failed');
+      expect(error['$']['type']).toBe('Error');
+      expect(error['_']).toContain('Error: Global teardown failed');
+      expect(error['_']).toContain('teardown.ts:3');
+    });
+
     test('should render TypeError as <error> element with correct type', async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'a.test.js': `

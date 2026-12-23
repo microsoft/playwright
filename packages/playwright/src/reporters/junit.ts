@@ -21,13 +21,13 @@ import { StringDecoder } from 'string_decoder';
 import { getAsBooleanFromENV } from '@utils/env';
 import { toPosixPath } from '@utils/fileUtils';
 
-import { createTestFilter, filterTests, formatFailure, nonTerminalScreen, resolveOutputFile, visitTests } from './base';
+import { createTestFilter, filterTests, formatError, formatFailure, nonTerminalScreen, resolveOutputFile, visitTests } from './base';
 import { stripAnsiEscapes } from '../util';
 
 import type { ReporterV2 } from './reporterV2';
 import type { CommonReporterOptions, TestFilter } from './base';
 import type { JUnitReporterOptions } from '../../types/test';
-import type { FullConfig, FullResult, Suite, TestCase, TestResult } from '../../types/testReporter';
+import type { FullConfig, FullResult, Suite, TestCase, TestError, TestResult } from '../../types/testReporter';
 
 class JUnitReporter implements ReporterV2 {
   private config!: FullConfig;
@@ -38,6 +38,7 @@ class JUnitReporter implements ReporterV2 {
   private totalFailures = 0;
   private totalErrors = 0;
   private totalSkipped = 0;
+  private globalErrors: TestError[] = [];
   private resolvedOutputFile: string | undefined;
   private stripANSIControlSequences = false;
   private includeProjectInTestName = false;
@@ -77,11 +78,44 @@ class JUnitReporter implements ReporterV2 {
     this.timestamp = new Date();
   }
 
+  onError(error: TestError) {
+    this.globalErrors.push(error);
+  }
+
   async onEnd(result: FullResult) {
     const children: XMLEntry[] = [];
     for (const projectSuite of this.suite.suites) {
       for (const fileSuite of filterTests(projectSuite.suites, this.testFilter))
         children.push(await this._buildTestSuite(projectSuite.title, fileSuite));
+    }
+    if (this.globalErrors.length) {
+      this.totalTests += this.globalErrors.length;
+      this.totalErrors += this.globalErrors.length;
+      children.push({
+        name: 'testsuite',
+        attributes: {
+          name: 'Global errors',
+          timestamp: this.timestamp.toISOString(),
+          hostname: '',
+          tests: this.globalErrors.length,
+          failures: 0,
+          skipped: 0,
+          time: 0,
+          errors: this.globalErrors.length,
+        },
+        children: this.globalErrors.map((error, index) => {
+          const errorInfo = classifyError(error)!;
+          return {
+            name: 'testcase',
+            attributes: { name: `Global error ${index + 1}`, classname: 'Global errors', time: 0 },
+            children: [{
+              name: 'error',
+              attributes: { message: errorInfo.message, type: errorInfo.type },
+              text: stripAnsiEscapes(formatError(nonTerminalScreen, error).message),
+            }],
+          };
+        }),
+      });
     }
     const tokens: string[] = [];
 
@@ -221,7 +255,7 @@ class JUnitReporter implements ReporterV2 {
           continue;
         entry.children!.push(await this._buildRetryEntry(result, 'rerun'));
       }
-      return this._addFailureEntry(test, classifyResultError(test.results[0]), entry);
+      return this._addFailureEntry(test, classifyError(test.results[0].error), entry);
     }
 
     entry.attributes!.time = test.results.reduce((acc, value) => acc + value.duration, 0) / 1000;
@@ -288,7 +322,7 @@ class JUnitReporter implements ReporterV2 {
   }
 
   private async _buildRetryEntry(result: TestResult, prefix: 'flaky' | 'rerun'): Promise<XMLEntry> {
-    const errorInfo = classifyResultError(result);
+    const errorInfo = classifyError(result.error);
     const entry: XMLEntry = {
       name: `${prefix}${errorInfo?.elementName === 'error' ? 'Error' : 'Failure'}`,
       attributes: { message: errorInfo?.message || '', type: errorInfo?.type || 'FAILURE', time: result.duration / 1000 },
@@ -311,8 +345,7 @@ function decodeOutput(chunks: (string | Buffer)[]): string {
 
 type ErrorInfo = { elementName: 'failure' | 'error'; type: string; message: string };
 
-function classifyResultError(result: TestResult): ErrorInfo | null {
-  const error = result.error;
+function classifyError(error: TestError | undefined): ErrorInfo | null {
   if (!error)
     return null;
 
@@ -345,7 +378,7 @@ function classifyResultError(result: TestResult): ErrorInfo | null {
 
 function classifyTestError(test: TestCase): ErrorInfo | null {
   for (const result of test.results) {
-    const info = classifyResultError(result);
+    const info = classifyError(result.error);
     if (info)
       return info;
   }
