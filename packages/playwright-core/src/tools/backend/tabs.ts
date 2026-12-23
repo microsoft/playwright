@@ -38,7 +38,9 @@ const browserTabs = defineTool({
     await context.ensureBrowserContext();
     switch (params.action) {
       case 'list': {
-        await context.ensureTab();
+        // Resets the current tab if it crashed, but does not open the first one.
+        if (context.currentTab())
+          await context.ensureTab();
         break;
       }
       case 'new': {

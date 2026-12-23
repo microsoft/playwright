@@ -44,6 +44,15 @@ test('list initial tabs', async ({ client }) => {
   });
 });
 
+test('list does not open a tab', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44964' },
+}, async ({ startClient }) => {
+  const { client } = await startClient({ args: ['--isolated'] });
+  expect(await client.callTool({ name: 'browser_tabs', arguments: { action: 'list' } })).toHaveResponse({
+    result: 'No open tabs. Navigate to a URL to create one.',
+  });
+});
+
 test('list first tab', async ({ client }) => {
   await createTab(client, 'Tab one', 'Body one');
   expect(await client.callTool({

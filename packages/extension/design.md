@@ -273,7 +273,7 @@ A tab that the user drags into a free group goes to the client that takes that g
 
 Resume is a pick of the user by default. A free group has no link to the client that left it, and any client can take it. A client that connects with a token gets no pick, so it starts with a blank tab and a new group unless it opts into `resumeSession` (`--resume-session` or `PLAYWRIGHT_MCP_RESUME_SESSION=1` in the MCP server). This option selects only a unique free gray group with the explicit session name as its title. No match or multiple matches keep the default behavior. A user-created or renamed gray group can match too: the title is not a client identity.
 
-A session with no tabs stays open. The client opens a blank tab with `Target.createTarget` on its next tool call.
+A session with no tabs stays open. The client opens a blank tab with `Target.createTarget` when its next tool call needs one.
 
 A client without grouping leaves no group. Its tabs become free and stay where they are.
 

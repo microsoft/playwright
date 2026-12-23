@@ -407,7 +407,7 @@ export class ExtensionClient {
     this.stderr = stderr;
   }
 
-  // Titles of the tabs that the client controls. A client with no tabs opens a blank tab on this call.
+  // Titles of the tabs that the client controls.
   tabs = async (): Promise<string[]> => {
     return (await this._tabList()).map(tab => tab.title);
   };
