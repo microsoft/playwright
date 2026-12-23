@@ -138,6 +138,21 @@ test('close tab', async ({ client }) => {
   });
 });
 
+test('list tabs after closing the last one', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44964' },
+}, async ({ client }) => {
+  await client.callTool({
+    name: 'browser_tabs',
+    arguments: { action: 'close' },
+  });
+  expect(await client.callTool({
+    name: 'browser_tabs',
+    arguments: { action: 'list' },
+  })).toHaveResponse({
+    result: 'No open tabs. Navigate to a URL to create one.',
+  });
+});
+
 test('report the current tab that the user closed', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44399' },
 }, async ({ startClient, cdpServer, server }) => {
