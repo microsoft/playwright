@@ -372,6 +372,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AU-023` | `library/browsercontext-webauthn.spec.ts` | should preserve signCount via the storageState option |
 | `AU-024` | `library/browsercontext-webauthn.spec.ts` | should serialize credentials with toJSON |
 | `AU-025` | `library/browsercontext-credentials.spec.ts` | should work with matching origin on the default https port |
+| `AU-026` | `library/browsercontext-webauthn.spec.ts` | should register a credential from JSON options |
+| `AU-027` | `library/browsercontext-webauthn.spec.ts` | should authenticate from JSON options |
 
 ### AW — Auto-waiting
 
