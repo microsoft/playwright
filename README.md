@@ -128,7 +128,7 @@ playwright-cli install --skills
 
 Point your coding agent at a task:
 
-```
+```text
 Test the "add todo" flow on https://demo.playwright.dev/todomvc using playwright-cli.
 Take screenshots for all successful and failing scenarios.
 ```
@@ -189,13 +189,13 @@ claude mcp add playwright npx @playwright/mcp@latest
 
 Ask your AI assistant to interact with any web page:
 
-```
+```text
 Navigate to https://demo.playwright.dev/todomvc and add a few todo items.
 ```
 
 The agent sees the page as a structured accessibility tree:
 
-```
+```yaml
 - heading "todos" [level=1]
 - textbox "What needs to be done?" [ref=e5]
 - listitem:
