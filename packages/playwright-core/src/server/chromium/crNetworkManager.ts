@@ -31,6 +31,7 @@ import type * as frames from '../frames';
 import type { Page, Worker } from '../page';
 import type * as types from '../types';
 import type { HttpCredentials } from '@protocol/structs';
+import type { CRPage } from './crPage';
 import type { CRServiceWorker } from './crServiceWorker';
 
 
@@ -318,12 +319,11 @@ export class CRNetworkManager {
     if (!frame && this._page && requestPausedEvent && requestPausedEvent.frameId)
       frame = this._page.frameManager.frame(requestPausedEvent.frameId);
 
-    // Check if it's main resource request interception.
-    if (!frame && this._page && requestWillBeSentEvent.frameId && !this._page.frameManager.mainFrame()) {
-      // Main resource request for the page is being intercepted before we receive the frame tree,
-      // so the main frame is not created yet, and this request must belong to the main frame.
-      // Precreate it here for the purposes of request interception. It will be updated
-      // later as soon as we receive frame tree from the page.
+    if (!frame && this._page && !this._page.frameManager.mainFrame() &&
+        requestWillBeSentEvent.frameId === (this._page.delegate as CRPage)._targetId) {
+      // A newly created page's main resource can be intercepted before the frame tree arrives.
+      // Only precreate a frame with the target id; existing tabs may report a child request
+      // first, and their main frame id after prerender activation comes from the frame tree.
       frame = this._page.frameManager.frameAttached(requestWillBeSentEvent.frameId, null);
     }
 

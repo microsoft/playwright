@@ -1539,6 +1539,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CR-047` | `library/chromium/chromium.spec.ts` | should open a page in the background |
 | `CR-048` | `library/chromium/chromium.spec.ts` | should emit console messages from service worker with a page listener only |
 | `CR-049` | `library/chromium/extensions.spec.ts` | MV3 › should inspect WebSockets in extension service workers |
+| `CR-050` | `library/chromium/extensions.spec.ts` | MV3 › should click in child frames of extension-created tabs |
 
 ### CS — CSP
 
