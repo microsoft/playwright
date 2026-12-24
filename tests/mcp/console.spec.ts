@@ -79,6 +79,46 @@ test('browser_console_messages (page error)', async ({ client, server }) => {
   });
 });
 
+test('browser_console_messages counts match messages arriving during collection', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1926' } }, async ({ client, server }) => {
+  server.setContent('/', `<script>
+    console.log('initial log');
+    console.warn('initial warning');
+    console.error('initial error');
+    throw new Error('page error');
+  </script>`, 'text/html');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  const setup = await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async (page) => {
+        const consoleMessages = page.consoleMessages.bind(page);
+        page.consoleMessages = async options => {
+          const messages = await consoleMessages(options);
+          await page.evaluate(() => {
+            console.log('arriving log');
+            console.warn('arriving warning');
+            console.error('arriving error');
+          });
+          return messages;
+        };
+      }`,
+    },
+  });
+  expect(setup.isError).toBeFalsy();
+
+  const response = parseResponse(await client.callTool({
+    name: 'browser_console_messages',
+    arguments: { level: 'debug' },
+  }));
+  const result = response.result!;
+  const errors = (result.match(/^\[ERROR\]/gm) || []).length + (result.match(/^Error: page error/gm) || []).length;
+  const warnings = (result.match(/^\[WARNING\]/gm) || []).length;
+  const total = (result.match(/^\[(LOG|WARNING|ERROR)\]/gm) || []).length + (result.match(/^Error: page error/gm) || []).length;
+  expect(total).toBeGreaterThan(0);
+  expect(result).toContain(`Total messages: ${total} (Errors: ${errors}, Warnings: ${warnings})`);
+  expect(result).not.toContain('Returning');
+});
+
 test('recent console messages', async ({ client, server }, testInfo) => {
   server.setContent('/', `
     <!DOCTYPE html>
