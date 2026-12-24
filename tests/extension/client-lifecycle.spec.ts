@@ -20,6 +20,24 @@ import type { Page } from 'playwright';
 
 // Clients come and go. A client that leaves keeps its tabs open in a gray group.
 
+test('browser_close reports disconnection while keeping extension tabs open', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44979' },
+}, async ({ user, connect }) => {
+  await user.openTab('Alpha');
+  const client = await connect('worker', { tabs: ['Alpha'] });
+  await client.navigate('Beta');
+
+  expect.soft(await client.mcp.callTool({ name: 'browser_close' })).toHaveResponse({
+    result: 'Disconnected from the browser. Tabs may remain open.',
+    code: 'await browser.close();',
+  });
+  await expect.poll(user.connectedClients).toEqual([]);
+  await expect.poll(user.groups).toEqual([{ title: 'Playwright · worker', color: 'grey', tabs: ['Beta'] }]);
+
+  const { tools } = await client.mcp.listTools();
+  expect(tools.find(tool => tool.name === 'browser_close')?.description).toContain('In extension mode, disconnect');
+});
+
 test('client picks one tab of a group that another client left', async ({ user, connect }) => {
   await user.openTab('Alpha');
   await user.openTab('Beta');
