@@ -21,7 +21,6 @@ import { renderAriaSnapshotAsYaml } from '@isomorphic/ariaSnapshotRenderer';
 import { isInvalidSelectorError } from '@isomorphic/selectorParser';
 import { ManualPromise } from '@isomorphic/manualPromise';
 import { kMaxTimeout } from '@isomorphic/timeoutRunner';
-import { eventsHelper } from '@utils/eventsHelper';
 import { LongStandingScope } from '@isomorphic/manualPromise';
 import { asLocator } from '@isomorphic/locatorGenerators';
 import { assert } from '@isomorphic/assert';
@@ -46,7 +45,6 @@ import type { ConsoleMessage } from './console';
 import type { ElementStateWithoutStable, FrameExpectParams, InjectedScript } from '@injected/injectedScript';
 import type { Progress } from './progress';
 import type { ScreenshotOptions } from './screenshotter';
-import type { RegisteredListener } from '@utils/eventsHelper';
 import type * as channels from './channels';
 import type { AriaSnapshotJSON } from '@isomorphic/ariaSnapshot';
 
@@ -970,43 +968,7 @@ export class Frame extends SdkObject<FrameEventMap> {
     if (!url && !content)
       throw new Error('Provide an object with a `url`, `path` or `content` property');
 
-    const context = await this.mainContext();
-    return this._raceWithCSPError(async () => {
-      if (url !== null)
-        return (await context.evaluateHandle(addScriptUrl, { url, type })).asElement()!;
-      const result = (await context.evaluateHandle(addScriptContent, { content: content!, type })).asElement()!;
-      // Another round trip to the browser to ensure that we receive CSP error messages
-      // (if any) logged asynchronously in a separate task on the content main thread.
-      if (this._page.delegate.cspErrorsAsynchronousForInlineScripts)
-        await context.evaluate(() => true);
-      return result;
-    });
-
-    async function addScriptUrl(params: { url: string, type: string }): Promise<HTMLElement> {
-      const script = document.createElement('script');
-      script.src = params.url;
-      if (params.type)
-        script.type = params.type;
-      const promise = new Promise((res, rej) => {
-        script.onload = res;
-        script.onerror = e => rej(typeof e === 'string' ? new Error(e) : new Error(`Failed to load script at ${script.src}`));
-      });
-      document.head.appendChild(script);
-      await promise;
-      return script;
-    }
-
-    function addScriptContent(params: { content: string, type: string }): HTMLElement {
-      const script = document.createElement('script');
-      script.type = params.type || 'text/javascript';
-      script.text = params.content;
-      let error = null;
-      script.onerror = e => error = e;
-      document.head.appendChild(script);
-      if (error)
-        throw error;
-      return script;
-    }
+    return this._addTag({ tagName: 'script', url, content, type });
   }
 
   async addStyleTag(progress: Progress, params: { url?: string, content?: string }): Promise<dom.ElementHandle> {
@@ -1021,63 +983,77 @@ export class Frame extends SdkObject<FrameEventMap> {
     if (!url && !content)
       throw new Error('Provide an object with a `url`, `path` or `content` property');
 
-    const context = await this.mainContext();
-    return this._raceWithCSPError(async () => {
-      if (url !== null)
-        return (await context.evaluateHandle(addStyleUrl, url)).asElement()!;
-      return (await context.evaluateHandle(addStyleContent, content!)).asElement()!;
-    });
-
-    async function addStyleUrl(url: string): Promise<HTMLElement> {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = url;
-      const promise = new Promise((res, rej) => {
-        link.onload = res;
-        link.onerror = rej;
-      });
-      document.head.appendChild(link);
-      await promise;
-      return link;
-    }
-
-    async function addStyleContent(content: string): Promise<HTMLElement> {
-      const style = document.createElement('style');
-      style.type = 'text/css';
-      style.appendChild(document.createTextNode(content));
-      const promise = new Promise((res, rej) => {
-        style.onload = res;
-        style.onerror = rej;
-      });
-      document.head.appendChild(style);
-      await promise;
-      return style;
-    }
+    return this._addTag({ tagName: 'style', url, content });
   }
 
-  private async _raceWithCSPError(func: () => Promise<dom.ElementHandle>): Promise<dom.ElementHandle> {
-    const listeners: RegisteredListener[] = [];
-    let result: dom.ElementHandle;
-    let error: Error | undefined;
-    let cspMessage: ConsoleMessage | undefined;
-    const actionPromise = func().then(r => result = r).catch(e => error = e);
-    const errorPromise = new Promise<void>(resolve => {
-      listeners.push(eventsHelper.addEventListener(this._page.browserContext, BrowserContext.Events.Console, (message: ConsoleMessage) => {
-        if (message.page() !== this._page || message.type() !== 'error')
-          return;
-        if (message.text().includes('Content-Security-Policy') || message.text().includes('Content Security Policy')) {
-          cspMessage = message;
-          resolve();
+  private async _addTag(params: { tagName: 'script' | 'style', url: string | null, content: string | null, type?: string }): Promise<dom.ElementHandle> {
+    const context = await this.mainContext();
+    const handle = await context.evaluateHandle(async params => {
+      let tag: HTMLScriptElement | HTMLStyleElement | HTMLLinkElement;
+      let url = params.url;
+      if (params.tagName === 'script') {
+        const script = document.createElement('script');
+        script.type = params.type || (params.url === null ? 'text/javascript' : '');
+        if (params.url !== null) {
+          script.src = params.url;
+          url = script.src;
+        } else {
+          script.text = params.content!;
         }
-      }));
-    });
-    await Promise.race([actionPromise, errorPromise]);
-    eventsHelper.removeEventListeners(listeners);
-    if (cspMessage)
-      throw new Error(cspMessage.text());
-    if (error)
-      throw error;
-    return result!;
+        tag = script;
+      } else if (params.url !== null) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = params.url;
+        url = link.href;
+        tag = link;
+      } else {
+        const style = document.createElement('style');
+        style.type = 'text/css';
+        style.appendChild(document.createTextNode(params.content!));
+        tag = style;
+      }
+
+      let cspError: string | undefined;
+      let cleanup = () => {};
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const onCSPViolation = (event: SecurityPolicyViolationEvent) => {
+            if (event.target !== tag || event.disposition !== 'enforce')
+              return;
+            cspError = `Content Security Policy blocked ${params.tagName}: ${event.violatedDirective}`;
+            resolve();
+          };
+          document.addEventListener('securitypolicyviolation', onCSPViolation, true);
+          cleanup = () => document.removeEventListener('securitypolicyviolation', onCSPViolation, true);
+          tag.onload = () => resolve();
+          tag.onerror = () => reject(new Error(`Failed to load ${params.tagName}${url !== null ? ` at ${url}` : ''}`));
+          document.head.appendChild(tag);
+          if (params.tagName === 'script' && params.url === null)
+            resolve();
+        });
+        return {
+          tag,
+          finish: () => {
+            cleanup();
+            if (cspError)
+              throw new Error(cspError);
+          },
+        };
+      } catch (error) {
+        cleanup();
+        throw error;
+      }
+    }, params);
+    try {
+      // A round trip lets asynchronous inline CSP violations arrive before returning the tag.
+      return (await handle.evaluateHandle(({ tag, finish }) => {
+        finish();
+        return tag;
+      })).asElement()!;
+    } finally {
+      handle.dispose();
+    }
   }
 
   async retryWithProgressAndBackoff<R>(progress: Progress, action: (progress: Progress, continuePolling: symbol) => Promise<R | symbol>): Promise<R> {

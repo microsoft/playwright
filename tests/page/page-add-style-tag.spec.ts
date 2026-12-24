@@ -84,3 +84,22 @@ it('AT-020 should throw when added with URL to the CSP page', async ({ page, ser
   await page.addStyleTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedstyle.css' }).catch(e => error = e);
   expect(error).toBeTruthy();
 });
+
+it('AT-022 should ignore CSP errors from an unrelated stylesheet', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44984' } }, async ({ page, server }) => {
+  server.setCSP('/empty.html', `style-src 'self'`);
+  server.setRoute('/style.css', async (request, response) => {
+    await page.evaluate(() => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'http://blocked.test/style.css';
+      document.head.appendChild(link);
+      return new Promise(resolve => link.onerror = resolve);
+    });
+    response.setHeader('Content-Type', 'text/css');
+    response.end('body { color: rgb(0, 128, 0); }');
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const handle = await page.addStyleTag({ url: '/style.css' });
+  expect(handle.asElement()).not.toBeNull();
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(0, 128, 0)');
+});

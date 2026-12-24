@@ -113,3 +113,11 @@ it('AT-012 should throw a nice error when the request fails', async ({ page, ser
   const error = await page.addScriptTag({ url }).catch(e => e);
   expect(error.message).toContain(url);
 });
+
+it('AT-021 should ignore CSP errors from a request made by the added script', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44984' } }, async ({ page, server }) => {
+  server.setCSP('/empty.html', `connect-src 'none'`);
+  await page.goto(server.EMPTY_PAGE);
+  const handle = await page.addScriptTag({ content: `fetch('/blocked').catch(() => {}); window['__injected'] = 35;` });
+  expect(handle.asElement()).not.toBeNull();
+  expect(await page.evaluate(() => window['__injected'])).toBe(35);
+});
