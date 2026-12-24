@@ -493,7 +493,11 @@ class FrameSession {
     this._eventListeners.push(...[
       eventsHelper.addEventListener(this._client, 'Log.entryAdded', event => this._onLogEntryAdded(event)),
       eventsHelper.addEventListener(this._client, 'Page.fileChooserOpened', event => this._onFileChooserOpened(event)),
-      eventsHelper.addEventListener(this._client, 'Page.frameAttached', event => this._onFrameAttached(event.frameId, event.parentFrameId)),
+      eventsHelper.addEventListener(this._client, 'Page.frameAttached', event => {
+        this._onFrameAttached(event.frameId, event.parentFrameId);
+        // A lazy iframe stays on its initial empty document until it is scrolled into view.
+        this._createUtilityWorld(event.frameId);
+      }),
       eventsHelper.addEventListener(this._client, 'Page.frameDetached', event => this._onFrameDetached(event.frameId, event.reason)),
       eventsHelper.addEventListener(this._client, 'Page.frameNavigated', event => this._onFrameNavigated(event.frame, false)),
       eventsHelper.addEventListener(this._client, 'Page.frameRequestedNavigation', event => this._onFrameRequestedNavigation(event)),
@@ -558,14 +562,8 @@ class FrameSession {
         for (const event of attachedToTargetEvents)
           this._onAttachedToTarget(this._client, event);
 
-        for (const frame of localFrames) {
-          // Note: frames might be removed before we send these.
-          void this._client._sendMayFail('Page.createIsolatedWorld', {
-            frameId: frame._id,
-            grantUniveralAccess: true,
-            worldName: this._crPage.utilityWorldName,
-          });
-        }
+        for (const frame of localFrames)
+          this._createUtilityWorld(frame._id);
 
         // In r1651606 Chromium changed the URL it reports for the initial empty document from the ":" to "".
         const isInitialEmptyPage = this._isMainFrame() && (this._page.mainFrame().url() === ':' || this._page.mainFrame().url() === '');
@@ -754,6 +752,15 @@ class FrameSession {
     // in the old session should be ignored.
     const session = this._crPage._sessionForFrame(frame);
     return session && session !== this && !session._swappedIn;
+  }
+
+  private _createUtilityWorld(frameId: string) {
+    // Note: the frame might be removed before we send this.
+    void this._client._sendMayFail('Page.createIsolatedWorld', {
+      frameId,
+      grantUniveralAccess: true,
+      worldName: this._crPage.utilityWorldName,
+    });
   }
 
   _onFrameAttached(frameId: string, parentFrameId: string | null) {

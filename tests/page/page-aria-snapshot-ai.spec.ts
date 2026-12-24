@@ -1102,3 +1102,24 @@ it('AR-093 should not include hidden iframes', async ({ page }) => {
   expect(snapshot).not.toContain('Hidden');
   expect(snapshot).not.toContain('None');
 });
+
+it('should not wait for a lazy iframe that has not loaded', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44987' } }, async ({ page, server }) => {
+  server.setRoute('/lazy.html', (req, res) => {
+    res.setHeader('content-type', 'text/html');
+    res.end(`<h1>Title</h1><div style="height: 9000px"></div><iframe loading="lazy" src="/frame.html"></iframe>`);
+  });
+  server.setRoute('/frame.html', (req, res) => {
+    res.setHeader('content-type', 'text/html');
+    res.end('<p>inside</p>');
+  });
+  await page.goto(server.PREFIX + '/lazy.html');
+
+  // The snapshot does not throw when a child frame times out, so wait without a timeout.
+  const snapshot = await snapshotForAI(page, { timeout: 0 });
+  expect(snapshot).toContain('heading "Title"');
+  expect(snapshot).not.toContain('inside');
+
+  await page.locator('iframe').scrollIntoViewIfNeeded();
+  await expect(page.frameLocator('iframe').getByText('inside')).toBeVisible();
+  expect(await snapshotForAI(page)).toContain('inside');
+});
