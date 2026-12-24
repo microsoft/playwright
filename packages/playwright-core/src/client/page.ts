@@ -172,6 +172,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
     this._channel.on('webSocketRoute', ({ webSocketRoute }) => this._onWebSocketRoute(WebSocketRoute.from(webSocketRoute)));
     this._channel.on('viewportSizeChanged', ({ viewportSize }) => this._viewportSize = viewportSize);
     this._channel.on('webSocket', ({ webSocket }) => this.emit(Events.Page.WebSocket, WebSocket.from(webSocket)));
+    this._channel.on('webmcpToolsUpdated', ({ frame }) => Frame.from(frame).webmcp.emit(Events.WebMCP.ToolsUpdated));
     this._channel.on('worker', ({ worker }) => this._onWorker(Worker.from(worker)));
 
     this.coverage = new Coverage(this._channel);
@@ -188,6 +189,7 @@ export class Page extends ChannelOwner<channels.PageChannel> implements api.Page
       [Events.Page.RequestFinished, 'requestFinished'],
       [Events.Page.RequestFailed, 'requestFailed'],
       [Events.Page.FileChooser, 'fileChooser'],
+      [Events.WebMCP.ToolsUpdated, 'webmcpToolsUpdated'],
     ]));
   }
 

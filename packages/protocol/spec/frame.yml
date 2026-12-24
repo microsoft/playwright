@@ -25,15 +25,6 @@ Frame:
 
   commands:
 
-    updateSubscription:
-      internal: true
-      parameters:
-        event:
-          type: enum
-          literals:
-          - webmcpToolsUpdated
-        enabled: boolean
-
     evalOnSelector:
       title: Evaluate
       subtitle: '{selector}'
@@ -919,8 +910,6 @@ Frame:
         result: SerializedValue
 
   events:
-
-    webmcpToolsUpdated:
 
     loadstate:
       parameters:

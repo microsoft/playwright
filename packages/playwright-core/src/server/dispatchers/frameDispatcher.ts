@@ -32,7 +32,6 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
   _type_Frame = true;
   private _frame: Frame;
   private _browserContextDispatcher: BrowserContextDispatcher;
-  private _subscriptions = new Set<channels.FrameUpdateSubscriptionParams['event']>();
 
   static from(scope: BrowserContextDispatcher, frame: Frame): FrameDispatcher {
     const result = scope.connection.existingDispatcher<FrameDispatcher>(frame);
@@ -73,17 +72,6 @@ export class FrameDispatcher extends Dispatcher<Frame, channels.FrameChannel, Br
         (params as any).newDocument = { request: RequestDispatcher.fromNullable(this._browserContextDispatcher, event.newDocument.request || null) };
       this._dispatchEvent('navigated', params);
     });
-    this.addObjectListener(Frame.Events.WebMCPToolsUpdated, () => {
-      if (this._subscriptions.has('webmcpToolsUpdated'))
-        this._dispatchEvent('webmcpToolsUpdated');
-    });
-  }
-
-  async updateSubscription(params: channels.FrameUpdateSubscriptionParams, progress: Progress): Promise<void> {
-    if (params.enabled)
-      this._subscriptions.add(params.event);
-    else
-      this._subscriptions.delete(params.event);
   }
 
   async goto(params: channels.FrameGotoParams, progress: Progress): Promise<channels.FrameGotoResult> {

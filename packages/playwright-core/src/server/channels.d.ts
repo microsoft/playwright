@@ -2299,13 +2299,11 @@ export type FrameInitializer = {
   loadStates: LifecycleEvent[],
 };
 export interface FrameEventTarget {
-  _dispatchEvent(event: 'webmcpToolsUpdated', params?: FrameWebmcpToolsUpdatedEvent): void;
   _dispatchEvent(event: 'loadstate', params?: FrameLoadstateEvent): void;
   _dispatchEvent(event: 'navigated', params?: FrameNavigatedEvent): void;
 }
 export interface FrameChannel extends FrameEventTarget, Channel {
   _type_Frame: boolean;
-  updateSubscription(params: FrameUpdateSubscriptionParams, progress: Progress): Promise<FrameUpdateSubscriptionResult>;
   evalOnSelector(params: FrameEvalOnSelectorParams, progress: Progress): Promise<FrameEvalOnSelectorResult>;
   evalOnSelectorAll(params: FrameEvalOnSelectorAllParams, progress: Progress): Promise<FrameEvalOnSelectorAllResult>;
   addScriptTag(params: FrameAddScriptTagParams, progress: Progress): Promise<FrameAddScriptTagResult>;
@@ -2359,7 +2357,6 @@ export interface FrameChannel extends FrameEventTarget, Channel {
   webmcpTools(params: FrameWebmcpToolsParams, progress: Progress): Promise<FrameWebmcpToolsResult>;
   webmcpCallTool(params: FrameWebmcpCallToolParams, progress: Progress): Promise<FrameWebmcpCallToolResult>;
 }
-export type FrameWebmcpToolsUpdatedEvent = {};
 export type FrameLoadstateEvent = {
   add?: LifecycleEvent,
   remove?: LifecycleEvent,
@@ -2372,14 +2369,6 @@ export type FrameNavigatedEvent = {
   },
   error?: string,
 };
-export type FrameUpdateSubscriptionParams = {
-  event: 'webmcpToolsUpdated',
-  enabled: boolean,
-};
-export type FrameUpdateSubscriptionOptions = {
-
-};
-export type FrameUpdateSubscriptionResult = void;
 export type FrameEvalOnSelectorParams = {
   selector: string,
   strict?: boolean,
@@ -3065,7 +3054,6 @@ export type FrameWebmcpCallToolResult = {
 };
 
 export interface FrameEvents {
-  'webmcpToolsUpdated': FrameWebmcpToolsUpdatedEvent;
   'loadstate': FrameLoadstateEvent;
   'navigated': FrameNavigatedEvent;
 }
@@ -4011,6 +3999,7 @@ export interface PageEventTarget {
   _dispatchEvent(event: 'locatorHandlerTriggered', params?: PageLocatorHandlerTriggeredEvent): void;
   _dispatchEvent(event: 'route', params?: PageRouteEvent): void;
   _dispatchEvent(event: 'screencastFrame', params?: PageScreencastFrameEvent): void;
+  _dispatchEvent(event: 'webmcpToolsUpdated', params?: PageWebmcpToolsUpdatedEvent): void;
   _dispatchEvent(event: 'webSocketRoute', params?: PageWebSocketRouteEvent): void;
   _dispatchEvent(event: 'webSocket', params?: PageWebSocketEvent): void;
   _dispatchEvent(event: 'worker', params?: PageWorkerEvent): void;
@@ -4115,6 +4104,9 @@ export type PageScreencastFrameEvent = {
   timestamp: number,
   viewportWidth: number,
   viewportHeight: number,
+};
+export type PageWebmcpToolsUpdatedEvent = {
+  frame: FrameChannel,
 };
 export type PageWebSocketRouteEvent = {
   webSocketRoute: WebSocketRouteChannel,
@@ -4693,7 +4685,7 @@ export type PageScreencastStopParams = {};
 export type PageScreencastStopOptions = {};
 export type PageScreencastStopResult = void;
 export type PageUpdateSubscriptionParams = {
-  event: 'console' | 'dialog' | 'dialogClosed' | 'fileChooser' | 'request' | 'response' | 'requestFinished' | 'requestFailed',
+  event: 'console' | 'dialog' | 'dialogClosed' | 'fileChooser' | 'request' | 'response' | 'requestFinished' | 'requestFailed' | 'webmcpToolsUpdated',
   enabled: boolean,
 };
 export type PageUpdateSubscriptionOptions = {
@@ -4763,6 +4755,7 @@ export interface PageEvents {
   'locatorHandlerTriggered': PageLocatorHandlerTriggeredEvent;
   'route': PageRouteEvent;
   'screencastFrame': PageScreencastFrameEvent;
+  'webmcpToolsUpdated': PageWebmcpToolsUpdatedEvent;
   'webSocketRoute': PageWebSocketRouteEvent;
   'webSocket': PageWebSocketEvent;
   'worker': PageWorkerEvent;

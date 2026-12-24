@@ -444,14 +444,12 @@ const FrameEvent = {
   InternalNavigation: 'internalnavigation',
   AddLifecycle: 'addlifecycle',
   RemoveLifecycle: 'removelifecycle',
-  WebMCPToolsUpdated: 'webmcptoolsupdated',
 } as const;
 
 export type FrameEventMap = {
   [FrameEvent.InternalNavigation]: [event: NavigationEvent];
   [FrameEvent.AddLifecycle]: [event: types.LifecycleEvent];
   [FrameEvent.RemoveLifecycle]: [event: types.LifecycleEvent];
-  [FrameEvent.WebMCPToolsUpdated]: [];
 };
 
 export class Frame extends SdkObject<FrameEventMap> {

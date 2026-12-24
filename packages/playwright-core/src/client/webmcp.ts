@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-import { parseResult, serializeArgument } from './jsHandle';
 import { EventEmitter } from './eventEmitter';
 import { Events } from './events';
-import { kNoTimeout } from './timeoutSettings';
+import { parseResult, serializeArgument } from './jsHandle';
 
 import type { Frame } from './frame';
 import type * as api from '../../types/types';
@@ -25,53 +24,40 @@ import type * as channels from './channels';
 
 export type WebMCPTool = channels.FrameWebmcpToolsResult['tools'][number];
 
+type Listener = (...args: any[]) => void;
+
 export class WebMCP extends EventEmitter implements api.WebMCP {
   private _frame: Frame;
 
   constructor(frame: Frame) {
     super();
     this._frame = frame;
-    this._frame._channel.on('webmcpToolsUpdated', () => this.emit(Events.WebMCP.ToolsUpdated));
   }
 
-  private _updateSubscription(event: string | symbol, enabled: boolean) {
-    if (event === Events.WebMCP.ToolsUpdated)
-      this._frame._channel.updateSubscription({ event: 'webmcpToolsUpdated', enabled }, kNoTimeout).catch(() => {});
-  }
-
-  override on(event: string | symbol, listener: (...args: any[]) => void): this {
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, true);
-    return super.on(event, listener);
-  }
-
-  override addListener(event: string | symbol, listener: (...args: any[]) => void): this {
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, true);
-    return super.addListener(event, listener);
-  }
-
-  override prependListener(event: string | symbol, listener: (...args: any[]) => void): this {
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, true);
-    return super.prependListener(event, listener);
-  }
-
-  override removeListener(event: string | symbol, listener: (...args: any[]) => void): this {
-    super.removeListener(event, listener);
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, false);
+  override addListener(event: string | symbol, listener: Listener): this {
+    super.addListener(event, listener);
+    this._updateSubscription(event);
     return this;
   }
 
-  override removeAllListeners(event?: string | symbol): this;
-  override removeAllListeners(event: string | symbol | undefined, options: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): Promise<void>;
-  override removeAllListeners(event?: string | symbol, options?: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): this | Promise<void> {
-    for (const name of event === undefined ? this.eventNames() : [event])
-      this._updateSubscription(name, false);
-    if (options)
-      return super.removeAllListeners(event, options);
-    return super.removeAllListeners(event);
+  override prependListener(event: string | symbol, listener: Listener): this {
+    super.prependListener(event, listener);
+    this._updateSubscription(event);
+    return this;
+  }
+
+  override removeListener(event: string | symbol, listener: Listener): this {
+    super.removeListener(event, listener);
+    this._updateSubscription(event);
+    return this;
+  }
+
+  private _updateSubscription(event: string | symbol) {
+    if (event !== Events.WebMCP.ToolsUpdated)
+      return;
+    // All frames share the subscription of the page.
+    const page = this._frame._page!;
+    page._updateSubscription(event, page.frames().some(frame => frame.webmcp.listenerCount(event)));
   }
 
   async tools(options: { timeout?: number } = {}): Promise<WebMCPTool[]> {

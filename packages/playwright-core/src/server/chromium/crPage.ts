@@ -71,6 +71,7 @@ export class CRPage implements PageDelegate {
   readonly utilityWorldName: string;
   readonly _mainFrameSession: FrameSession;
   readonly _sessions = new Map<Protocol.Target.TargetID, FrameSession>();
+  _webMCPEventsPromise: Promise<void> | undefined;
   readonly _videoRecorders = new Set<CRVideoRecorder>();
   readonly _page: Page;
   readonly rawMouse: RawMouseImpl;
@@ -192,10 +193,6 @@ export class CRPage implements PageDelegate {
     return this._sessionForFrame(frame)._navigate(frame, url, referrer);
   }
 
-  async enableWebMCP(frame: frames.Frame): Promise<void> {
-    await this._sessionForFrame(frame)._enableWebMCP();
-  }
-
   private _assertNavigationDoesNotCrashBrowser(url: string) {
     if (this._browserContext.isPersistentContext())
       return;
@@ -246,6 +243,11 @@ export class CRPage implements PageDelegate {
 
   async updateFileChooserInterception() {
     await this._forAllFrameSessions(frame => frame._updateFileChooserInterception(false));
+  }
+
+  async enableWebMCPEvents() {
+    this._webMCPEventsPromise ??= this._forAllFrameSessions(frame => frame._enableWebMCPEvents());
+    await this._webMCPEventsPromise;
   }
 
   async reload(): Promise<void> {
@@ -462,7 +464,6 @@ class FrameSession {
   private _workerSessions = new Map<string, CRSession>();
   private _initScriptIds = new Map<InitScript, string>();
   private _bufferedAttachedToTargetEvents: Protocol.Target.attachedToTargetPayload[] | undefined;
-  private _webMCPEnabledPromise: Promise<unknown> | undefined;
 
   constructor(crPage: CRPage, client: CRSession, targetId: string, parentSession: FrameSession | null, oopifParentFrameId: string | undefined) {
     this._client = client;
@@ -484,12 +485,6 @@ class FrameSession {
 
   _isMainFrame(): boolean {
     return this._targetId === this._crPage._targetId;
-  }
-
-  async _enableWebMCP(): Promise<void> {
-    // Older Chromium versions support tools() but not the WebMCP protocol domain.
-    this._webMCPEnabledPromise ??= this._client._sendMayFail('WebMCP.enable');
-    await this._webMCPEnabledPromise;
   }
 
   private _localRoot(): frames.Frame | null {
@@ -639,6 +634,8 @@ class FrameSession {
       if (!skipDefaultOverrides)
         promises.push(this._updateEmulateMedia());
       promises.push(this._updateFileChooserInterception(true));
+      if (this._crPage._webMCPEventsPromise)
+        promises.push(this._enableWebMCPEvents());
       for (const initScript of this._crPage._page.allInitScripts())
         promises.push(this._evaluateOnNewDocument(initScript, 'main', true /* runImmediately */));
     }
@@ -798,14 +795,6 @@ class FrameSession {
     this._page.frameManager.frameCommittedNewDocumentNavigation(framePayload.id, framePayload.url + (framePayload.urlFragment || ''), framePayload.name || '', framePayload.loaderId, initial);
     if (!initial)
       this._firstNonInitialNavigationCommittedFulfill();
-  }
-
-  private _onWebMCPToolsUpdated(event: Protocol.WebMCP.toolsAddedPayload | Protocol.WebMCP.toolsRemovedPayload) {
-    for (const frameId of new Set(event.tools.map(tool => tool.frameId))) {
-      if (this._eventBelongsToStaleFrame(frameId))
-        continue;
-      this._page.frameManager.frame(frameId)!.webmcp.toolsUpdated();
-    }
   }
 
   _onFrameRequestedNavigation(payload: Protocol.Page.frameRequestedNavigationPayload) {
@@ -1219,6 +1208,18 @@ class FrameSession {
     if (initial && !enabled)
       return;
     await this._client.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {}); // target can be closed.
+  }
+
+  async _enableWebMCPEvents() {
+    // Older Chromium versions do not have the WebMCP protocol domain.
+    await this._client._sendMayFail('WebMCP.enable');
+  }
+
+  private _onWebMCPToolsUpdated(event: Protocol.WebMCP.toolsAddedPayload | Protocol.WebMCP.toolsRemovedPayload) {
+    for (const frameId of new Set(event.tools.map(tool => tool.frameId))) {
+      if (!this._eventBelongsToStaleFrame(frameId))
+        this._page.frameManager.frame(frameId)!.webmcp.toolsUpdated();
+    }
   }
 
   async _evaluateOnNewDocument(initScript: InitScript, world: types.World, runImmediately?: boolean): Promise<void> {
