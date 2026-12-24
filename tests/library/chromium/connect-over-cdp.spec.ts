@@ -1082,6 +1082,48 @@ test('CD-054 should not wait for a busy page longer than maxPageAttachTime', {
   }
 });
 
+test('CD-059 should not attribute a child frame request to the main frame when connecting to a busy page', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44977' },
+}, async ({ browserType, server }, testInfo) => {
+  server.setRoute('/child.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<button>child</button>');
+  });
+  const port = 9339 + testInfo.workerIndex;
+  const browserServer = await browserType.launch({
+    args: ['--remote-debugging-port=' + port]
+  });
+  try {
+    const hostPage = await browserServer.newPage();
+    await hostPage.goto(server.EMPTY_PAGE);
+    await hostPage.setContent('<button>main</button>');
+    // The page is busy while we connect, so the frame tree arrives late. The request
+    // for the iframe is reported by the browser process, before the frame tree.
+    await hostPage.evaluate(() => {
+      const busy = (ms: number) => {
+        const start = performance.now();
+        while (performance.now() - start < ms) {}
+      };
+      setTimeout(() => {
+        busy(1500);
+        const iframe = document.createElement('iframe');
+        iframe.name = 'child';
+        iframe.src = '/child.html';
+        document.body.appendChild(iframe);
+        busy(500);
+      }, 0);
+    });
+
+    const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
+    const page = cdpBrowser.contexts().flatMap(context => context.pages()).find(page => page.url() === server.EMPTY_PAGE)!;
+    await page.getByRole('button', { name: 'main' }).click({ timeout: 5000 });
+    await page.frameLocator('iframe').getByRole('button', { name: 'child' }).click({ timeout: 5000 });
+    await cdpBrowser.close();
+  } finally {
+    await browserServer.close();
+  }
+});
+
 test('CD-057 should connect to an existing page that activated a prerender', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43842' },
 }, async ({ browserType, createUserDataDir, childProcess, headless, server }) => {

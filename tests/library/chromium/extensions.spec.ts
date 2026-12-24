@@ -203,33 +203,4 @@ it.describe('MV3', () => {
     expect(userAgent).toBe('MyTestAgent/1.0');
     await context.close();
   });
-
-  it('CR-050 should click in child frames of extension-created tabs', {
-    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44977' }
-  }, async ({ launchPersistentContext, asset, server }) => {
-    server.setRoute('/frameset.html', (req, res) => {
-      res.writeHead(200, { 'Content-Type': 'text/html' });
-      res.end('<frameset cols="33%,33%,33%"><frame name="menu" src="/menu.html"><frame name="left" src="/left.html"><frame name="right" src="/right.html"></frameset>');
-    });
-    for (const name of ['menu', 'left', 'right']) {
-      server.setRoute(`/${name}.html`, (req, res) => {
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end('<button onclick="this.textContent = \'clicked\'">click me</button>');
-      });
-    }
-    const context = await launchPersistentContext(asset('extension-mv3-simple'));
-    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
-    for (let i = 0; i < 20; ++i) {
-      const [page] = await Promise.all([
-        context.waitForEvent('page'),
-        worker.evaluate(`chrome.tabs.create({ url: ${JSON.stringify(server.PREFIX + '/frameset.html')} })`),
-      ]);
-      await page.waitForLoadState('load');
-      const button = page.frame({ name: 'left' })!.getByRole('button');
-      await button.click({ timeout: 5000 });
-      await expect(button).toHaveText('clicked');
-      await page.close();
-    }
-    await context.close();
-  });
 });

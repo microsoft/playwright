@@ -321,9 +321,14 @@ export class CRNetworkManager {
 
     if (!frame && this._page && !this._page.frameManager.mainFrame() &&
         requestWillBeSentEvent.frameId === (this._page.delegate as CRPage)._targetId) {
-      // A newly created page's main resource can be intercepted before the frame tree arrives.
-      // Only precreate a frame with the target id; existing tabs may report a child request
-      // first, and their main frame id after prerender activation comes from the frame tree.
+      // Main resource request for a new page is being intercepted before we receive the frame tree,
+      // so the main frame is not created yet. Precreate it here for the purposes of request
+      // interception. It will be updated later as soon as we receive the frame tree.
+      //
+      // When we attach to a page that is already loading, a child frame request can also arrive
+      // before the frame tree, and must not be attributed to the main frame. The main frame id
+      // of a new page is equal to the target id. This is not true after a prerender activation,
+      // but then we get the main frame from the frame tree.
       frame = this._page.frameManager.frameAttached(requestWillBeSentEvent.frameId, null);
     }
 
