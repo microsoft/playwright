@@ -519,33 +519,28 @@ export class Tab extends EventEmitter<TabEventsInterface> {
 
 
   async consoleMessageCount(all?: boolean): Promise<{ total: number, errors: number, warnings: number }> {
-    await this._initializedPromise;
-    const filter = all ? 'all' : 'since-navigation';
-    const messages = [...(await this.page.consoleMessages({ filter })).map(message => message.type()), ...this._extraConsoleMessages(all).map(message => message.type)];
-    const pageErrors = await this.page.pageErrors({ filter });
-    let errors = pageErrors.length;
-    let warnings = 0;
-    for (const type of messages) {
-      if (type === 'error')
-        errors++;
-      else if (type === 'warning')
-        warnings++;
-    }
-    return { total: messages.length + pageErrors.length, errors, warnings };
+    return (await this.consoleMessages('debug', all)).count;
   }
 
-  async consoleMessages(level: ConsoleMessageLevel, all?: boolean): Promise<ConsoleMessage[]> {
+  async consoleMessages(level: ConsoleMessageLevel, all?: boolean): Promise<{ messages: ConsoleMessage[], count: { total: number, errors: number, warnings: number } }> {
     await this._initializedPromise;
-    const messages = (await this.page.consoleMessages({ filter: all ? 'all' : 'since-navigation' })).map(messageToConsoleMessage);
-    const result = [...messages, ...this._extraConsoleMessages(all)]
-        .sort((a, b) => a.timestamp - b.timestamp)
-        .filter(message => shouldIncludeMessage(level, message.type));
-    if (shouldIncludeMessage(level, 'error')) {
-      const errors = await this.page.pageErrors({ filter: all ? 'all' : 'since-navigation' });
-      for (const error of errors)
-        result.push(pageErrorToConsoleMessage(error));
+    const filter = all ? 'all' : 'since-navigation';
+    const messages = [...(await this.page.consoleMessages({ filter })).map(messageToConsoleMessage), ...this._extraConsoleMessages(all)]
+        .sort((a, b) => a.timestamp - b.timestamp);
+    const pageErrors = await this.page.pageErrors({ filter });
+    messages.push(...pageErrors.map(pageErrorToConsoleMessage));
+    let errors = 0;
+    let warnings = 0;
+    for (const message of messages) {
+      if (message.type === 'error')
+        errors++;
+      else if (message.type === 'warning')
+        warnings++;
     }
-    return result;
+    return {
+      messages: messages.filter(message => shouldIncludeMessage(level, message.type)),
+      count: { total: messages.length, errors, warnings },
+    };
   }
 
   async clearConsoleMessages() {
