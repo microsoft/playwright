@@ -103,6 +103,25 @@ test('IN-032 should double click', async ({ context, browserName, platform, chan
   expect(normalizeCode(log.action('click')[0].code)).toEqual(`await page.getByRole('button', { name: 'Submit' }).dblclick();`);
 });
 
+test('IN-059 should record a click that closes a popup', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44980' } }, async ({ context, page, server }) => {
+  server.setContent('/popup', `<button onclick="window.close()">Allow</button>`, 'text/html');
+  await page.setContent(`<button onclick="window.open('${server.PREFIX}/popup')">Connect account</button>`);
+  const log = await startRecording(context);
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Connect account' }).click();
+  const popup = await popupPromise;
+  await Promise.all([
+    popup.waitForEvent('close'),
+    popup.getByRole('button', { name: 'Allow' }).click({ noWaitAfter: true }),
+  ]);
+  await (context as any)._stopRecording();
+
+  expect(log.action('click').map(a => normalizeCode(a.code))).toEqual([
+    `await page.getByRole('button', { name: 'Connect account' }).click();`,
+    `await page1.getByRole('button', { name: 'Allow' }).click();`,
+  ]);
+});
+
 test('IN-033 should right click', async ({ context, browserName, platform, channel }) => {
   const log = await startRecording(context);
   const page = await context.newPage();

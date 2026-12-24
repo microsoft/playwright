@@ -3377,6 +3377,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `IN-056` | `library/inspector/title.spec.ts` | should reflect formatted URL of the page |
 | `IN-057` | `library/inspector/title.spec.ts` | should update primary page URL when original primary closes |
 | `IN-058` | `library/inspector/title.spec.ts` | should render primary language |
+| `IN-059` | `library/inspector/recorder-api.spec.ts` | should record a click that closes a popup |
 
 ### IS — Init script
 

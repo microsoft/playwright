@@ -26,8 +26,7 @@ export interface ProcessorDelegate {
   addSignal(signalInContext: actions.SignalInContext): void;
 }
 
-// How long an action is held back, waiting for a superseding action to merge with it:
-// a double click after a click, another navigation after a navigation.
+// How long a navigation is held back, waiting for another navigation to supersede it.
 const kActionBufferTimeout = 500;
 
 type BufferedSignal = { frame: Frame, signal: Signal, timestamp: number };
@@ -82,8 +81,7 @@ export class RecorderSignalProcessor {
   }
 
   private _shouldBuffer(actionInContext: actions.ActionInContext): boolean {
-    const action = actionInContext.action;
-    return (action.name === 'click' && action.button === 'left') || action.name === 'navigate';
+    return actionInContext.action.name === 'navigate';
   }
 
   private _supersedes(actionInContext: actions.ActionInContext, pending: actions.ActionInContext): boolean {
@@ -91,9 +89,6 @@ export class RecorderSignalProcessor {
     const pendingAction = pending.action;
     if (actionInContext.pageGuid !== pending.pageGuid)
       return false;
-    // A higher click count on the same target is a double (or triple) click.
-    if (action.name === 'click' && pendingAction.name === 'click')
-      return action.selector === pendingAction.selector && action.clickCount > pendingAction.clickCount;
     // Another navigation on the same page supersedes the previous url.
     if (action.name === 'navigate' && pendingAction.name === 'navigate')
       return true;

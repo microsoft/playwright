@@ -88,10 +88,13 @@ export function metadataToCallLog(metadata: CallMetadata, status: CallLogStatus,
 export function shouldMergeAction(actionInContext: actions.ActionInContext, lastAction: actions.ActionInContext | undefined): boolean {
   if (!lastAction)
     return false;
+  if (actionInContext.pageGuid !== lastAction.pageGuid)
+    return false;
   const action = actionInContext.action;
   const last = lastAction.action;
+  if (action.name === 'click' && last.name === 'click')
+    return action.button === 'left' && last.button === 'left' && action.selector === last.selector && action.clickCount > last.clickCount;
   return action.name === 'fill' && last.name === 'fill'
-    && actionInContext.pageGuid === lastAction.pageGuid
     && action.selector === last.selector;
 }
 
