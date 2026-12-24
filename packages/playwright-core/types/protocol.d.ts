@@ -208,7 +208,8 @@ This turns on accessibility for the page, which can impact performance until acc
     export type enableReturnValue = {
     }
     /**
-     * Fetches the accessibility node and partial accessibility tree for this DOM node, if it exists.
+     * Fetches the accessibility node and partial accessibility tree for either the AXNode or
+DOM node, if it exists.
      */
     export type getPartialAXTreeParameters = {
       /**
@@ -220,6 +221,16 @@ This turns on accessibility for the page, which can impact performance until acc
        */
       backendNodeId?: DOM.BackendNodeId;
       /**
+       * Identifier of the AXNode to get the partial accessibility tree for. Requires
+`Accessibility.enable`.
+       */
+      axNodeId?: AXNodeId;
+      /**
+       * The frame in whose document the AXNode for `axNodeId` resides.
+If omitted, the root frame is used. Only used with `axNodeId`.
+       */
+      frameId?: Page.FrameId;
+      /**
        * JavaScript object id of the node wrapper to get the partial accessibility tree for.
        */
       objectId?: Runtime.RemoteObjectId;
@@ -230,8 +241,8 @@ This turns on accessibility for the page, which can impact performance until acc
     }
     export type getPartialAXTreeReturnValue = {
       /**
-       * The `Accessibility.AXNode` for this DOM node, if it exists, plus its ancestors, siblings and
-children, if requested.
+       * The `Accessibility.AXNode` for either the AXNode or DOM node, if it exists, plus its
+ancestors, siblings and children, if requested.
        */
       nodes: AXNode[];
     }
@@ -1011,7 +1022,7 @@ instead of "limited-quirks".
       error: ConnectionAllowlistError;
       request: AffectedRequest;
     }
-    export type GenericIssueErrorType = "FormLabelForNameError"|"FormDuplicateIdForInputError"|"FormInputWithNoLabelError"|"FormAutocompleteAttributeEmptyError"|"FormEmptyIdAndNameAttributesForInputError"|"FormAriaLabelledByToNonExistingIdError"|"FormInputAssignedAutocompleteValueToIdOrNameAttributeError"|"FormLabelHasNeitherForNorNestedInputError"|"FormLabelForMatchesNonExistingIdError"|"FormInputHasWrongButWellIntendedAutocompleteValueError"|"ResponseWasBlockedByORB"|"NavigationEntryMarkedSkippable"|"BackUINavigationWouldSkipAd"|"AutofillAndManualTextPolicyControlledFeaturesInfo"|"AutofillPolicyControlledFeatureInfo"|"ManualTextPolicyControlledFeatureInfo"|"FormModelContextParameterMissingTitleAndDescription"|"FormModelContextMissingToolName"|"FormModelContextMissingToolDescription"|"FormModelContextRequiredParameterMissingName"|"FormModelContextParameterMissingName"|"GeolocationPromptWithoutUserGesture";
+    export type GenericIssueErrorType = "FormLabelForNameError"|"FormDuplicateIdForInputError"|"FormInputWithNoLabelError"|"FormAutocompleteAttributeEmptyError"|"FormEmptyIdAndNameAttributesForInputError"|"FormAriaLabelledByToNonExistingIdError"|"FormInputAssignedAutocompleteValueToIdOrNameAttributeError"|"FormLabelHasNeitherForNorNestedInputError"|"FormLabelForMatchesNonExistingIdError"|"FormInputHasWrongButWellIntendedAutocompleteValueError"|"ResponseWasBlockedByORB"|"NavigationEntryMarkedSkippable"|"BackUINavigationWouldSkipAd"|"AdScriptMainFrameNavigationWithoutUserGesture"|"AutofillAndManualTextPolicyControlledFeaturesInfo"|"AutofillPolicyControlledFeatureInfo"|"ManualTextPolicyControlledFeatureInfo"|"FormModelContextParameterMissingTitleAndDescription"|"FormModelContextMissingToolName"|"FormModelContextMissingToolDescription"|"FormModelContextRequiredParameterMissingName"|"FormModelContextParameterMissingName"|"GeolocationPromptWithoutUserGesture"|"InterestForOnPopoverInvoker";
     /**
      * Depending on the concrete errorType, different properties are set.
      */
@@ -1024,6 +1035,7 @@ instead of "limited-quirks".
       violatingNodeId?: DOM.BackendNodeId;
       violatingNodeAttribute?: string;
       request?: AffectedRequest;
+      sourceCodeLocation?: SourceCodeLocation;
     }
     /**
      * This issue tracks information needed to print a deprecation message.
@@ -1211,6 +1223,21 @@ Install operation.
       reason: WebInstallIssueReason;
     }
     /**
+     * Why a Web Haptics request was rejected.
+     */
+    export type HapticsIssueReason = "PermissionsPolicyBlocked"|"UserActivationRequired";
+    /**
+     * Reports why a web Haptics request was rejected.
+     */
+    export interface HapticsIssueDetails {
+      reason: HapticsIssueReason;
+      frame: AffectedFrame;
+      /**
+       * Supplied for renderer-side rejections.
+       */
+      sourceCodeLocation?: SourceCodeLocation;
+    }
+    /**
      * The issue warns about blocked calls to privacy sensitive APIs via the
 Selective Permissions Intervention.
      */
@@ -1286,7 +1313,7 @@ exposed to an agent.
     /**
      * Represents the reason a Built-in AI API operation failed.
      */
-    export type BuiltInAIIssueReason = "UnsupportedLanguage"|"UnsupportedDevice"|"DisallowedByPolicy"|"InvalidStoragePartition"|"Offline"|"DataSaverEnabled"|"MeteredConnectionBlocked"|"DownloadFailed"|"InsufficientDiskSpace"|"LanguagePackLimitExceeded"|"ServiceLimitExceeded"|"InitializationFailed";
+    export type BuiltInAIIssueReason = "UnsupportedLanguage"|"UnsupportedDevice"|"DisallowedByPolicy"|"InvalidStoragePartition"|"Offline"|"DataSaverEnabled"|"MeteredConnectionBlocked"|"DownloadFailed"|"InsufficientDiskSpace"|"LanguagePackLimitExceeded"|"ServiceLimitExceeded"|"InitializationFailed"|"DisabledByUserSetting"|"ModelNotAvailable";
     /**
      * This issue reports a failure from a Built-in AI API.
      */
@@ -1321,7 +1348,7 @@ Omitted when the call stack location is unavailable or incomplete
 optional fields in InspectorIssueDetails to convey more specific
 information about the kind of issue.
      */
-    export type InspectorIssueCode = "CookieIssue"|"MixedContentIssue"|"BlockedByResponseIssue"|"HeavyAdIssue"|"ContentSecurityPolicyIssue"|"SharedArrayBufferIssue"|"CorsIssue"|"QuirksModeIssue"|"PartitioningBlobURLIssue"|"NavigatorUserAgentIssue"|"GenericIssue"|"DeprecationIssue"|"ClientHintIssue"|"FederatedAuthRequestIssue"|"BounceTrackingIssue"|"CookieDeprecationMetadataIssue"|"StylesheetLoadingIssue"|"FederatedAuthUserInfoRequestIssue"|"PropertyRuleIssue"|"SharedDictionaryIssue"|"ElementAccessibilityIssue"|"SRIMessageSignatureIssue"|"UnencodedDigestIssue"|"ConnectionAllowlistIssue"|"PermissionElementIssue"|"PerformanceIssue"|"SelectivePermissionsInterventionIssue"|"EmailVerificationRequestIssue"|"LazyLoadImageIssue"|"WebInstallIssue"|"ViewportFitCoverMissingSafeAreaInsetTopIssue"|"WebMCPToolRejectionIssue"|"BuiltInAIIssue";
+    export type InspectorIssueCode = "CookieIssue"|"MixedContentIssue"|"BlockedByResponseIssue"|"HeavyAdIssue"|"ContentSecurityPolicyIssue"|"SharedArrayBufferIssue"|"CorsIssue"|"QuirksModeIssue"|"PartitioningBlobURLIssue"|"NavigatorUserAgentIssue"|"GenericIssue"|"DeprecationIssue"|"ClientHintIssue"|"FederatedAuthRequestIssue"|"BounceTrackingIssue"|"CookieDeprecationMetadataIssue"|"StylesheetLoadingIssue"|"FederatedAuthUserInfoRequestIssue"|"PropertyRuleIssue"|"SharedDictionaryIssue"|"ElementAccessibilityIssue"|"SRIMessageSignatureIssue"|"UnencodedDigestIssue"|"ConnectionAllowlistIssue"|"PermissionElementIssue"|"PerformanceIssue"|"SelectivePermissionsInterventionIssue"|"EmailVerificationRequestIssue"|"LazyLoadImageIssue"|"WebInstallIssue"|"ViewportFitCoverMissingSafeAreaInsetTopIssue"|"WebMCPToolRejectionIssue"|"BuiltInAIIssue"|"HapticsIssue";
     /**
      * This struct holds a list of optional fields with additional information
 specific to the kind of issue. When adding a new issue code, please also
@@ -1361,6 +1388,7 @@ add a new optional field to this type.
       viewportFitCoverMissingSafeAreaInsetTopIssueDetails?: ViewportFitCoverMissingSafeAreaInsetTopIssueDetails;
       webMCPToolRejectionIssueDetails?: WebMCPToolRejectionIssueDetails;
       builtInAIIssueDetails?: BuiltInAIIssueDetails;
+      hapticsIssueDetails?: HapticsIssueDetails;
     }
     /**
      * A unique id for a DevTools inspector issue. Allows other entities (e.g.
@@ -2029,18 +2057,22 @@ with |address|.
     export interface Bounds {
       /**
        * The offset from the left edge of the screen to the window in pixels.
+Must be between -10000000 and 10000000.
        */
       left?: number;
       /**
        * The offset from the top edge of the screen to the window in pixels.
+Must be between -10000000 and 10000000.
        */
       top?: number;
       /**
-       * The window width in pixels.
+       * The window width in pixels. Must be between 0 and 131072, and
+width * height must not exceed 268435456.
        */
       width?: number;
       /**
-       * The window height in pixels.
+       * The window height in pixels. Must be between 0 and 131072, and
+width * height must not exceed 268435456.
        */
       height?: number;
       /**
@@ -2456,12 +2488,14 @@ with 'left', 'top', 'width' or 'height'. Leaves unspecified fields unchanged.
       windowId: WindowID;
       /**
        * The window contents width in DIP. Assumes current width if omitted.
-Must be specified if 'height' is omitted.
+Must be specified if 'height' is omitted. Must be between 1 and 131072,
+and width * height must not exceed 268435456.
        */
       width?: number;
       /**
        * The window contents height in DIP. Assumes current height if omitted.
-Must be specified if 'width' is omitted.
+Must be specified if 'width' is omitted. Must be between 1 and 131072,
+and width * height must not exceed 268435456.
        */
       height?: number;
     }
@@ -5272,6 +5306,45 @@ might return multiple quads for inline nodes.
       quads: Quad[];
     }
     /**
+     * Returns quads that describe the visible part of an element, along with the
+visible fraction of the element. Visibility is computed as for an
+IntersectionObserver with the implicit root, so it accounts for overflow
+clips of ancestors, clip-path, iframes and the viewport, but not for other
+elements covering the element. Works for elements only, not for other nodes.
+     */
+    export type getVisibleContentQuadsParameters = {
+      /**
+       * Identifier of the node.
+       */
+      nodeId?: NodeId;
+      /**
+       * Identifier of the backend node.
+       */
+      backendNodeId?: BackendNodeId;
+      /**
+       * JavaScript object id of the node wrapper.
+       */
+      objectId?: Runtime.RemoteObjectId;
+    }
+    export type getVisibleContentQuadsReturnValue = {
+      /**
+       * Quads that describe the visible part of the element relative to
+viewport. Quads that are not visible or have no area are omitted. A
+partly visible quad that is not axis-aligned (for example, of a rotated
+element) is replaced with its bounding box clipped to the visible area.
+Empty for an element without a box of its own, such as one with
+`display: contents`.
+       */
+      quads: Quad[];
+      /**
+       * Visible fraction of the element's border box, from 0 to 1, as
+IntersectionObserverEntry.intersectionRatio reports it for the implicit
+root. For an element without area, it is 1 if the element is inside the
+visible area and 0 otherwise.
+       */
+      intersectionRatio: number;
+    }
+    /**
      * Returns the root DOM node (and optionally the subtree) to the caller.
 Implicitly enables the DOM domain events for the current target.
      */
@@ -7920,26 +7993,30 @@ whereas in headless mode, a virtual headless screen configuration is provided in
     export type addScreenParameters = {
       /**
        * Offset of the left edge of the screen in pixels.
+Must be between -10000000 and 10000000.
        */
       left: number;
       /**
        * Offset of the top edge of the screen in pixels.
+Must be between -10000000 and 10000000.
        */
       top: number;
       /**
-       * The width of the screen in pixels.
+       * The width of the screen in pixels. Must be between 1 and 16384.
        */
       width: number;
       /**
-       * The height of the screen in pixels.
+       * The height of the screen in pixels. Must be between 1 and 16384.
        */
       height: number;
       /**
        * Specifies the screen's work area. Default is entire screen.
+Inset values must be between 0 and 16384 and leave a non-empty work area.
        */
       workAreaInsets?: WorkAreaInsets;
       /**
        * Specifies the screen's device pixel ratio. Default is 1.
+Must be between 0.5 and 100 (integral on macOS).
        */
       devicePixelRatio?: number;
       /**
@@ -7972,26 +8049,30 @@ whereas in headless mode, a virtual headless screen configuration is provided in
       screenId: ScreenId;
       /**
        * Offset of the left edge of the screen in pixels.
+Must be between -10000000 and 10000000.
        */
       left?: number;
       /**
        * Offset of the top edge of the screen in pixels.
+Must be between -10000000 and 10000000.
        */
       top?: number;
       /**
-       * The width of the screen in pixels.
+       * The width of the screen in pixels. Must be between 1 and 16384.
        */
       width?: number;
       /**
-       * The height of the screen in pixels.
+       * The height of the screen in pixels. Must be between 1 and 16384.
        */
       height?: number;
       /**
        * Specifies the screen's work area.
+Inset values must be between 0 and 16384 and leave a non-empty work area.
        */
       workAreaInsets?: WorkAreaInsets;
       /**
        * Specifies the screen's device pixel ratio.
+Must be between 0.5 and 100 (integral on macOS).
        */
       devicePixelRatio?: number;
       /**
@@ -10218,7 +10299,7 @@ transform/scrolling purposes only.
        * Logged text.
        */
       text: string;
-      category?: "cors";
+      category?: "cors"|"fetch-4xx"|"xhr-4xx";
       /**
        * Timestamp when this entry was added.
        */
@@ -11284,8 +11365,8 @@ of the request to the endpoint that set the cookie.
       /**
        * Cookie expiration date as the number of seconds since the UNIX epoch.
 The value is set to -1 if the expiry date is not set.
-The value can be null for values that cannot be represented in
-JSON (±Inf).
+The value is set to 0 for cookies with the earliest representable
+expiration time (e.g. Max-Age <= 0).
        */
       expires: number;
       /**
@@ -14013,6 +14094,11 @@ user manually inspects an element.
        * Id of the node to inspect.
        */
       backendNodeId: DOM.BackendNodeId;
+      /**
+       * Bit field representing pressed modifier keys. Alt=1, Ctrl=2, Meta/Command=4, Shift=8.
+Omitted when inspection is not triggered by an input event.
+       */
+      modifiers?: number;
     }
     /**
      * Fired when the node should be highlighted. This happens after call to `setInspectMode`.
@@ -14676,7 +14762,7 @@ supported yet.
 in services/network/public/cpp/permissions_policy/permissions_policy_features.json5.
 LINT.IfChange(PermissionsPolicyFeature)
      */
-    export type PermissionsPolicyFeature = "accelerometer"|"all-screens-capture"|"ambient-light-sensor"|"aria-notify"|"autofill"|"autoplay"|"bluetooth"|"camera"|"captured-surface-control"|"ch-dpr"|"ch-device-memory"|"ch-downlink"|"ch-ect"|"ch-prefers-color-scheme"|"ch-prefers-reduced-motion"|"ch-prefers-reduced-transparency"|"ch-rtt"|"ch-save-data"|"ch-ua"|"ch-ua-arch"|"ch-ua-bitness"|"ch-ua-high-entropy-values"|"ch-ua-platform"|"ch-ua-model"|"ch-ua-mobile"|"ch-ua-form-factors"|"ch-ua-full-version"|"ch-ua-full-version-list"|"ch-ua-platform-version"|"ch-ua-wow64"|"ch-viewport-height"|"ch-viewport-width"|"ch-width"|"clipboard-read"|"clipboard-write"|"compute-pressure"|"controlled-frame"|"cross-origin-isolated"|"cross-origin-storage"|"deferred-fetch"|"deferred-fetch-minimal"|"device-attributes"|"digital-credentials-create"|"digital-credentials-get"|"direct-sockets"|"direct-sockets-multicast"|"display-capture"|"document-domain"|"encrypted-media"|"execution-while-out-of-viewport"|"execution-while-not-rendered"|"focus-without-user-activation"|"fullscreen"|"frobulate"|"gamepad"|"geolocation"|"gyroscope"|"haptics"|"hid"|"identity-credentials-get"|"idle-detection"|"keyboard-map"|"language-detector"|"language-model"|"local-fonts"|"local-network"|"local-network-access"|"loopback-network"|"magnetometer"|"manual-text"|"media-playback-while-not-visible"|"microphone"|"midi"|"on-device-speech-recognition"|"otp-credentials"|"payment"|"picture-in-picture"|"private-state-token-issuance"|"private-state-token-redemption"|"publickey-credentials-create"|"publickey-credentials-get"|"publickey-credentials-remote-client-data-json"|"rewriter"|"screen-wake-lock"|"semantic-embedder"|"serial"|"smart-card"|"speaker-selection"|"storage-access"|"sub-apps"|"summarizer"|"sync-xhr"|"tools"|"translator"|"unbounded-element"|"unload"|"usb"|"usb-unrestricted"|"vertical-scroll"|"web-app-installation"|"webnn"|"web-printing"|"web-share"|"window-management"|"writer"|"xr-spatial-tracking";
+    export type PermissionsPolicyFeature = "accelerometer"|"all-screens-capture"|"ambient-light-sensor"|"aria-notify"|"autofill"|"autoplay"|"bluetooth"|"camera"|"captured-surface-control"|"ch-dpr"|"ch-device-memory"|"ch-downlink"|"ch-ect"|"ch-prefers-color-scheme"|"ch-prefers-reduced-motion"|"ch-prefers-reduced-transparency"|"ch-rtt"|"ch-save-data"|"ch-ua"|"ch-ua-arch"|"ch-ua-bitness"|"ch-ua-high-entropy-values"|"ch-ua-platform"|"ch-ua-model"|"ch-ua-mobile"|"ch-ua-form-factors"|"ch-ua-full-version"|"ch-ua-full-version-list"|"ch-ua-platform-version"|"ch-ua-wow64"|"ch-viewport-height"|"ch-viewport-width"|"ch-width"|"clipboard-read"|"clipboard-write"|"compute-pressure"|"controlled-frame"|"cross-origin-isolated"|"cross-origin-storage"|"deferred-fetch"|"deferred-fetch-minimal"|"device-attributes"|"digital-credentials-create"|"digital-credentials-get"|"direct-sockets"|"direct-sockets-multicast"|"display-capture"|"document-domain"|"encrypted-media"|"execution-while-out-of-viewport"|"execution-while-not-rendered"|"focus-without-user-activation"|"fullscreen"|"frobulate"|"gamepad"|"geolocation"|"gyroscope"|"haptics"|"hid"|"identity-credentials-get"|"idle-detection"|"keyboard-map"|"language-detector"|"language-model"|"local-fonts"|"local-network"|"local-network-access"|"loopback-network"|"magnetometer"|"manual-text"|"media-playback-while-not-visible"|"microphone"|"midi"|"monetization"|"on-device-speech-recognition"|"otp-credentials"|"payment"|"picture-in-picture"|"private-state-token-issuance"|"private-state-token-redemption"|"publickey-credentials-create"|"publickey-credentials-get"|"publickey-credentials-remote-client-data-json"|"rewriter"|"screen-wake-lock"|"semantic-embedder"|"serial"|"smart-card"|"speaker-selection"|"storage-access"|"sub-apps"|"summarizer"|"sync-xhr"|"tools"|"translator"|"unbounded-element"|"unload"|"usb"|"usb-unrestricted"|"vertical-scroll"|"web-app-installation"|"webnn"|"web-printing"|"web-share"|"window-management"|"writer"|"xr-spatial-tracking";
     /**
      * Reason for a permissions policy feature to be disabled.
      */
@@ -15904,6 +15990,21 @@ ContentSecurityPolicy object. The change takes effect on subsequent
 navigations when a new window context is created.
        */
       contentSecurityPolicy?: string;
+      /**
+       * If true, creates a sandbox world instead of a regular isolated world.
+This parameter is a prototype.
+The global object of a sandbox world is a plain object. It has the
+ECMAScript built-ins, `console`, and a `document` property. `document` is
+a read-only view of the DOM of the main world. The world has no `window`,
+no other Web API, and no network access.
+Each call creates a new world. The command fails if `grantUniveralAccess`
+is true or if `contentSecurityPolicy` is set.
+`Runtime.executionContextCreated` reports the world with `auxData.type`
+equal to `sandbox`.
+A navigation that creates a new window destroys the world. The client
+must then create the world again.
+       */
+      sandboxWorld?: boolean;
     }
     export type createIsolatedWorldReturnValue = {
       /**
@@ -18828,6 +18929,10 @@ process since the process start.
        */
       cpuTime: number;
     }
+    /**
+     * Scrollbar type of `Emulation.setDeviceMetricsOverride`.
+     */
+    export type ScrollbarType = "overlay"|"classic"|"default";
     
     
     /**
@@ -18864,6 +18969,15 @@ supported.
     }
     export type getFeatureStateReturnValue = {
       featureEnabled: boolean;
+    }
+    /**
+     * Returns the scrollbar types that `Emulation.setDeviceMetricsOverride`
+supports on this platform.
+     */
+    export type getSupportedScrollbarTypesParameters = {
+    }
+    export type getSupportedScrollbarTypesReturnValue = {
+      scrollbarTypes: ScrollbarType[];
     }
     /**
      * Returns information about all running processes.
@@ -19179,18 +19293,22 @@ Parts of the URL other than those constituting origin are ignored.
       url: string;
       /**
        * Frame left origin in DIP (requires newWindow to be true or headless shell).
+Must be between -10000000 and 10000000.
        */
       left?: number;
       /**
        * Frame top origin in DIP (requires newWindow to be true or headless shell).
+Must be between -10000000 and 10000000.
        */
       top?: number;
       /**
        * Frame width in DIP (requires newWindow to be true or headless shell).
+Must be between 0 and 131072, and width * height must not exceed 268435456.
        */
       width?: number;
       /**
        * Frame height in DIP (requires newWindow to be true or headless shell).
+Must be between 0 and 131072, and width * height must not exceed 268435456.
        */
       height?: number;
       /**
@@ -20073,6 +20191,12 @@ https://w3c.github.io/webauthn/#sctn-credential-backup
 https://w3c.github.io/webauthn/#sctn-credential-backup
        */
       defaultBackupState?: boolean;
+      /**
+       * Maximum number of resident credentials stored per (RP ID, user ID) pair.
+Must be at least 1. Defaults to 1.
+https://github.com/w3c/webauthn/pull/2475
+       */
+      maximumCredentialCountPerRpAndUser?: number;
     }
     export interface Credential {
       credentialId: binary;
@@ -23866,6 +23990,7 @@ Error was thrown.
     "DOM.getAttributes": DOM.getAttributesParameters;
     "DOM.getBoxModel": DOM.getBoxModelParameters;
     "DOM.getContentQuads": DOM.getContentQuadsParameters;
+    "DOM.getVisibleContentQuads": DOM.getVisibleContentQuadsParameters;
     "DOM.getDocument": DOM.getDocumentParameters;
     "DOM.getFlattenedDocument": DOM.getFlattenedDocumentParameters;
     "DOM.getNodesForSubtreeByStyle": DOM.getNodesForSubtreeByStyleParameters;
@@ -24282,6 +24407,7 @@ Error was thrown.
     "Storage.runBounceTrackingMitigations": Storage.runBounceTrackingMitigationsParameters;
     "SystemInfo.getInfo": SystemInfo.getInfoParameters;
     "SystemInfo.getFeatureState": SystemInfo.getFeatureStateParameters;
+    "SystemInfo.getSupportedScrollbarTypes": SystemInfo.getSupportedScrollbarTypesParameters;
     "SystemInfo.getProcessInfo": SystemInfo.getProcessInfoParameters;
     "Target.activateTarget": Target.activateTargetParameters;
     "Target.loadTarget": Target.loadTargetParameters;
@@ -24549,6 +24675,7 @@ Error was thrown.
     "DOM.getAttributes": DOM.getAttributesReturnValue;
     "DOM.getBoxModel": DOM.getBoxModelReturnValue;
     "DOM.getContentQuads": DOM.getContentQuadsReturnValue;
+    "DOM.getVisibleContentQuads": DOM.getVisibleContentQuadsReturnValue;
     "DOM.getDocument": DOM.getDocumentReturnValue;
     "DOM.getFlattenedDocument": DOM.getFlattenedDocumentReturnValue;
     "DOM.getNodesForSubtreeByStyle": DOM.getNodesForSubtreeByStyleReturnValue;
@@ -24965,6 +25092,7 @@ Error was thrown.
     "Storage.runBounceTrackingMitigations": Storage.runBounceTrackingMitigationsReturnValue;
     "SystemInfo.getInfo": SystemInfo.getInfoReturnValue;
     "SystemInfo.getFeatureState": SystemInfo.getFeatureStateReturnValue;
+    "SystemInfo.getSupportedScrollbarTypes": SystemInfo.getSupportedScrollbarTypesReturnValue;
     "SystemInfo.getProcessInfo": SystemInfo.getProcessInfoReturnValue;
     "Target.activateTarget": Target.activateTargetReturnValue;
     "Target.loadTarget": Target.loadTargetReturnValue;
