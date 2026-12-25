@@ -1578,6 +1578,10 @@ export namespace Protocol {
        * Time when this message was added. Currently only used when an expensive operation happens to make sure that the frontend can account for it.
        */
       timestamp?: number;
+      /**
+       * Identifier of the image of this message, which arrives in a <code>screenshotCaptured</code> event instead of in <code>text</code>.
+       */
+      screenshotId?: string;
     }
     /**
      * Stack entry for console errors and assertions.
@@ -1667,6 +1671,16 @@ export namespace Protocol {
        * Optional title provided to console.takeHeapSnapshot.
        */
       title?: string;
+    }
+    /**
+     * Issued when the image of a message with a <code>screenshotId</code> is ready, or could not be captured. It can arrive before or after that message, and is sent again when a frontend connects.
+     */
+    export type screenshotCapturedPayload = {
+      screenshotId: string;
+      /**
+       * The image as a data URL. Omitted if the screenshot could not be captured.
+       */
+      imageData?: string;
     }
     
     /**
@@ -9447,6 +9461,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     "Console.messageRepeatCountUpdated": Console.messageRepeatCountUpdatedPayload;
     "Console.messagesCleared": Console.messagesClearedPayload;
     "Console.heapSnapshot": Console.heapSnapshotPayload;
+    "Console.screenshotCaptured": Console.screenshotCapturedPayload;
     "DOM.documentUpdated": DOM.documentUpdatedPayload;
     "DOM.inspect": DOM.inspectPayload;
     "DOM.setChildNodes": DOM.setChildNodesPayload;
@@ -9582,6 +9597,7 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     ["Console.messageRepeatCountUpdated"]: [Console.messageRepeatCountUpdatedPayload];
     ["Console.messagesCleared"]: [Console.messagesClearedPayload];
     ["Console.heapSnapshot"]: [Console.heapSnapshotPayload];
+    ["Console.screenshotCaptured"]: [Console.screenshotCapturedPayload];
     ["DOM.documentUpdated"]: [DOM.documentUpdatedPayload];
     ["DOM.inspect"]: [DOM.inspectPayload];
     ["DOM.setChildNodes"]: [DOM.setChildNodesPayload];

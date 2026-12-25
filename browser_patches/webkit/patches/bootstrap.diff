@@ -29,10 +29,10 @@ index bc4ab21df1b3e15af8775416b3812711700c0e18..ddb0cd1b45cbba3a346e2135d9826bd2
  </head>
  <body>
 diff --git a/Source/JavaScriptCore/CMakeLists.txt b/Source/JavaScriptCore/CMakeLists.txt
-index e54aea6f210adf521afcfb081709696d4cec6e13..29980c8529c48f9cb1f10760e84b1551954d6913 100644
+index ffbc023f3bf0138381bd4479d23c6084feb4f58a..1c35eae9357448457a817d07cdf0a51466a39f03 100644
 --- a/Source/JavaScriptCore/CMakeLists.txt
 +++ b/Source/JavaScriptCore/CMakeLists.txt
-@@ -1634,21 +1634,26 @@ set(JavaScriptCore_INSPECTOR_DOMAINS
+@@ -1635,21 +1635,26 @@ set(JavaScriptCore_INSPECTOR_DOMAINS
      ${JAVASCRIPTCORE_DIR}/inspector/protocol/CSS.json
      ${JAVASCRIPTCORE_DIR}/inspector/protocol/Canvas.json
      ${JAVASCRIPTCORE_DIR}/inspector/protocol/Console.json
@@ -1576,7 +1576,7 @@ index 6e972031061c4c51c85e8eec75104c29ef621453..b59bf4909c9d8d929eab4ccd0f24aa39
      this->getWidthsBounds(glyphs, widths, {});
  }
 diff --git a/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml b/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml
-index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128bfecc1a3 100644
+index fc85c52366fdf5cc43531eaad4f6ddba819dba00..5c23870ebca6d7e7bd937e1718ae0c069d19b0cf 100644
 --- a/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml
 +++ b/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml
 @@ -203,6 +203,7 @@ AccentColorEnabled:
@@ -1632,7 +1632,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
        default: false
  
  # FIXME: Starting the preference name with "Disable" is inconsistent with most other preferences and should be changed.
-@@ -2725,6 +2726,7 @@ FileReaderAPIEnabled:
+@@ -2727,6 +2728,7 @@ FileReaderAPIEnabled:
    disableInLockdownMode: true
    securityOverridableValues: [ false ]
  
@@ -1640,7 +1640,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  FileSystemEnabled:
    type: bool
    status: mature
-@@ -2736,10 +2738,12 @@ FileSystemEnabled:
+@@ -2738,10 +2740,12 @@ FileSystemEnabled:
      "PLATFORM(GTK) || PLATFORM(WPE)" : true
      default: false
      WebKitLegacy: false
@@ -1653,7 +1653,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  FileSystemHandleSerializationEnabled:
    type: bool
    status: stable
-@@ -2750,10 +2754,12 @@ FileSystemHandleSerializationEnabled:
+@@ -2752,10 +2756,12 @@ FileSystemHandleSerializationEnabled:
      "PLATFORM(COCOA)" : true
      default: false
      WebKitLegacy: false
@@ -1666,7 +1666,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  FileSystemWritableStreamEnabled:
    type: bool
    status: stable
-@@ -2765,6 +2771,7 @@ FileSystemWritableStreamEnabled:
+@@ -2767,6 +2773,7 @@ FileSystemWritableStreamEnabled:
      "PLATFORM(GTK) || PLATFORM(WPE)": true
      default: false
      WebKitLegacy: false
@@ -1674,7 +1674,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
    disableInLockdownMode: true
    sharedPreferenceForWebProcess: true
    securityOverridableValues: [ false ]
-@@ -2895,7 +2902,7 @@ FullScreenEnabled:
+@@ -2897,7 +2904,7 @@ FullScreenEnabled:
    hidden: EXPERIMENTAL_FULLSCREEN_API_HIDDEN
    inspectorOverride: true
    defaultValue:
@@ -1683,7 +1683,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
      default: false
      WebKitLegacy: false
    sharedPreferenceForWebProcess: true
-@@ -3171,7 +3178,7 @@ HardwareAccelerationEnabled:
+@@ -3173,7 +3180,7 @@ HardwareAccelerationEnabled:
    status: internal
    humanReadableName: "Hardware acceleration"
    humanReadableDescription: "Enable hardware acceleration"
@@ -1692,7 +1692,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
    defaultValue: true
  
  HeadingOffsetEnabled:
-@@ -3622,11 +3629,12 @@ InspectorMaximumResourcesContentSize:
+@@ -3624,11 +3631,12 @@ InspectorMaximumResourcesContentSize:
      default: 200
      WebKitLegacy: 200
  
@@ -1706,7 +1706,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  
  InspectorSupportsShowingCertificate:
    type: bool
-@@ -4873,6 +4881,7 @@ MuteCameraOnMicrophoneInterruptionEnabled:
+@@ -4875,6 +4883,7 @@ MuteCameraOnMicrophoneInterruptionEnabled:
        "PLATFORM(IOS_FAMILY)": true
        default: false
  
@@ -1714,7 +1714,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  NavigationAPIEnabled:
    type: bool
    status: stable
-@@ -4880,7 +4889,7 @@ NavigationAPIEnabled:
+@@ -4882,7 +4891,7 @@ NavigationAPIEnabled:
    humanReadableName: "Navigation API"
    humanReadableDescription: "Enable Navigation API"
    defaultValue:
@@ -1723,7 +1723,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
      default: false
      WebKitLegacy: false
  
-@@ -5375,7 +5384,7 @@ PointerLockEnabled:
+@@ -5377,7 +5386,7 @@ PointerLockEnabled:
    defaultValue:
      "PLATFORM(IOS_FAMILY)": false
      default: true
@@ -1732,7 +1732,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  
  PopoverAttributeEnabled:
    type: bool
-@@ -5883,7 +5892,7 @@ ScreenOrientationAPIEnabled:
+@@ -5885,7 +5894,7 @@ ScreenOrientationAPIEnabled:
    humanReadableDescription: "Enable Screen Orientation API"
    defaultValue:
      default: false
@@ -1741,7 +1741,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
    sharedPreferenceForWebProcess: true
    richJavaScript: true
    securityOverridableValues: [ false ]
-@@ -6637,6 +6646,7 @@ StickyUserActivationAcrossSameOriginNavigationsEnabled:
+@@ -6639,6 +6648,7 @@ StickyUserActivationAcrossSameOriginNavigationsEnabled:
    humanReadableDescription: "Preserve sticky user activation when navigating to a same-origin page (per whatwg/html#11454)"
    defaultValue: false
  
@@ -1749,7 +1749,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  StorageAPIEnabled:
    type: bool
    status: stable
-@@ -6648,7 +6658,9 @@ StorageAPIEnabled:
+@@ -6650,7 +6660,9 @@ StorageAPIEnabled:
      "PLATFORM(GTK) || PLATFORM(WPE)": true
      default: false
      WebKitLegacy: false
@@ -1759,7 +1759,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  StorageAPIEstimateEnabled:
    type: bool
    status: stable
-@@ -6660,6 +6672,7 @@ StorageAPIEstimateEnabled:
+@@ -6662,6 +6674,7 @@ StorageAPIEstimateEnabled:
      "PLATFORM(GTK) || PLATFORM(WPE)": true
      default: false
      WebKitLegacy: false
@@ -1768,7 +1768,7 @@ index a08b9be4888510919f2f25f9a35bf1e9d76dd724..1c38c75d6e874509e3602d40ffa47128
  StorageAccessAPIEnabled:
    type: bool
 diff --git a/Source/WTF/wtf/PlatformEnable.h b/Source/WTF/wtf/PlatformEnable.h
-index 022a2a4aa0a1eedf485660517d7a3f54041bcd2a..c7adcdd45cb819d0db3f1e1a529c2fa6aa596d78 100644
+index 5547f06b49f8ab4ef030613fb7e70fe1c2ba0258..1766fb854ce63a251397c2a5a3c7642cd9c6f740 100644
 --- a/Source/WTF/wtf/PlatformEnable.h
 +++ b/Source/WTF/wtf/PlatformEnable.h
 @@ -493,7 +493,7 @@
@@ -1790,7 +1790,7 @@ index 022a2a4aa0a1eedf485660517d7a3f54041bcd2a..c7adcdd45cb819d0db3f1e1a529c2fa6
  
  #if !defined(ENABLE_CSS_TAP_HIGHLIGHT_COLOR) && (ENABLE(TOUCH_EVENTS) || HAVE(APPKIT_GESTURES_SUPPORT))
 diff --git a/Source/WTF/wtf/PlatformEnableCocoa.h b/Source/WTF/wtf/PlatformEnableCocoa.h
-index a7482e9a097962dfee8aae809df8a43e17bd37c2..77ddc26ce744ae4e6bbd847cc2903afae63f9a0f 100644
+index 361af68839106fd54cad21e164b83b75e517d8d7..bb8dad211c2505abaa8459966da27e9092630db3 100644
 --- a/Source/WTF/wtf/PlatformEnableCocoa.h
 +++ b/Source/WTF/wtf/PlatformEnableCocoa.h
 @@ -911,7 +911,7 @@
@@ -1847,10 +1847,10 @@ index 0b2da9520ca8481bdafa56d61639c5dbeb80cd71..c939b774cf1fdc88ce04e5f9a537cb19
  using WTF::KB;
  using WTF::MB;
 diff --git a/Source/WebCore/DerivedSources.make b/Source/WebCore/DerivedSources.make
-index 830e0931960ce2273b1b0046d8ac693b56f5d927..5d6f5251ef28bf502f28a5fd5e8e9d081b5c68fd 100644
+index ed71968d49af120f42ddc011842bd46f187c4be5..0114b53d96eff6a9e3568ffb92360b12b8f99b0c 100644
 --- a/Source/WebCore/DerivedSources.make
 +++ b/Source/WebCore/DerivedSources.make
-@@ -1312,6 +1312,10 @@ JS_BINDING_IDLS := \
+@@ -1314,6 +1314,10 @@ JS_BINDING_IDLS := \
      $(WebCore)/dom/SubscriptionObserver.idl \
      $(WebCore)/dom/SubscriptionObserverCallback.idl \
      $(WebCore)/dom/TaskPriority.idl \
@@ -1861,7 +1861,7 @@ index 830e0931960ce2273b1b0046d8ac693b56f5d927..5d6f5251ef28bf502f28a5fd5e8e9d08
      $(WebCore)/dom/Text.idl \
      $(WebCore)/dom/TextDecoder.idl \
      $(WebCore)/dom/TextDecoderStream.idl \
-@@ -1945,9 +1949,6 @@ JS_BINDING_IDLS := \
+@@ -1948,9 +1952,6 @@ JS_BINDING_IDLS := \
  ADDITIONAL_BINDING_IDLS = \
      DocumentTouch.idl \
      GestureEvent.idl \
@@ -1901,10 +1901,10 @@ index 48daad0153cd1dc249938ce7557f10d257e1cf8f..731fa023d5373391f65ea43f7b3d24f1
  
      void didSendWebSocketHandshakeRequest(const ResourceRequest&) const;
 diff --git a/Source/WebCore/PlatformCocoa.cmake b/Source/WebCore/PlatformCocoa.cmake
-index 3de710e2bb46fc29dda385a1868894f295d3599f..8f31679d21633474a116c04c11b56144544bb352 100644
+index 0efb16832a8af6d6812c42f66e17c841d4e292c9..7483e5c3f736e00498cf5ea0762473b6218cf1a5 100644
 --- a/Source/WebCore/PlatformCocoa.cmake
 +++ b/Source/WebCore/PlatformCocoa.cmake
-@@ -1021,8 +1021,6 @@ list(REMOVE_ITEM WebCore_PRIVATE_FRAMEWORK_HEADERS
+@@ -1020,8 +1020,6 @@ list(REMOVE_ITEM WebCore_PRIVATE_FRAMEWORK_HEADERS
      page/WebKitNamespace.h
  
      platform/AbortableTaskQueue.h
@@ -1914,10 +1914,10 @@ index 3de710e2bb46fc29dda385a1868894f295d3599f..8f31679d21633474a116c04c11b56144
  
      platform/encryptedmedia/CDMUtilities.h
 diff --git a/Source/WebCore/PlatformWin.cmake b/Source/WebCore/PlatformWin.cmake
-index bf361cb30dd5a4c1ec35761f0912ec95e17b8cb1..a4e72d58c2c588be33671ae715a5f82e686b56fa 100644
+index bdcb5da7c0d973301b47fb0afd10a46ccf5cf5d9..46f442e4613c8ed71f8d22a627fa32c1fc986a1c 100644
 --- a/Source/WebCore/PlatformWin.cmake
 +++ b/Source/WebCore/PlatformWin.cmake
-@@ -223,6 +223,7 @@ if (USE_CAIRO)
+@@ -229,6 +229,7 @@ if (USE_CAIRO)
          platform/graphics/win/cairo/MediaPlayerPrivateMediaFoundationCairo.cpp
  
          platform/win/cairo/DragImageWinCairo.cpp
@@ -1926,10 +1926,10 @@ index bf361cb30dd5a4c1ec35761f0912ec95e17b8cb1..a4e72d58c2c588be33671ae715a5f82e
  elseif (USE_SKIA)
      list(APPEND WebCore_SOURCES
 diff --git a/Source/WebCore/SourcesCocoa.txt b/Source/WebCore/SourcesCocoa.txt
-index 2414f67d600b0543576bfdabf0b597601b68bd2e..225025a0696db31b436a02ccf5add937e55375e1 100644
+index c16980b3938c3c1e4d1db42f3ca17cc5162e77af..2fb6deaf9577a0eee1b361d9b3846c31863db76d 100644
 --- a/Source/WebCore/SourcesCocoa.txt
 +++ b/Source/WebCore/SourcesCocoa.txt
-@@ -767,3 +767,9 @@ testing/cocoa/WebViewVisualIdentificationOverlay.mm @nonARC
+@@ -769,3 +769,9 @@ testing/cocoa/WebViewVisualIdentificationOverlay.mm @nonARC
  Modules/WebGPU/GraphicsContextGLANGLEWebGPU.cpp @no-unify // ANGLE headers redefine GL types/macros that collide with system OpenGL.
  platform/graphics/angle/GraphicsContextGLANGLE.cpp @no-unify // ANGLE headers redefine GL types/macros that collide with system OpenGL.
  platform/graphics/cocoa/GraphicsContextGLCocoa.mm @nonARC @no-unify // ANGLE headers redefine GL types/macros that collide with system OpenGL.
@@ -1968,10 +1968,10 @@ index 66491ade1c159bc210433376157cc19abbffc37f..e7f0b20033887866eb37de244cccd71a
 +JSSpeechSynthesisErrorEventInit.cpp
 +JSSpeechSynthesisEventInit.cpp
 diff --git a/Source/WebCore/WebCore.xcodeproj/project.pbxproj b/Source/WebCore/WebCore.xcodeproj/project.pbxproj
-index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6a1899f47 100644
+index a3180d4a32dcc71f9a873e04e9a7e11d28c935b4..585a0a75548f7a038b37aa589255399c153fcec5 100644
 --- a/Source/WebCore/WebCore.xcodeproj/project.pbxproj
 +++ b/Source/WebCore/WebCore.xcodeproj/project.pbxproj
-@@ -7155,6 +7155,13 @@
+@@ -7159,6 +7159,13 @@
  		343B8567CB03E494206FC79A /* AttachmentIcon.h in Headers */ = {isa = PBXBuildFile; fileRef = 3156431C33ACFC9D7F41FE2C /* AttachmentIcon.h */; settings = {ATTRIBUTES = (Private, ); }; };
  		E6F93CF6265A334D32D41777 /* FrameCSSAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C0F6A57EB56935552649019 /* FrameCSSAgent.h */; };
  		E71467B324ABAEF200FB2F50 /* AudioNodeOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = E71467B124ABAEF100FB2F50 /* AudioNodeOptions.h */; };
@@ -1985,7 +1985,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  		E71467B624ABAF1D00FB2F50 /* PannerOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = E71467B524ABAF1D00FB2F50 /* PannerOptions.h */; };
  		E755E89224C7434B009F7C23 /* PeriodicWaveConstraints.h in Headers */ = {isa = PBXBuildFile; fileRef = E755E88F24C7434B009F7C23 /* PeriodicWaveConstraints.h */; };
  		E755E89924C7461D009F7C23 /* PeriodicWaveOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = E755E89624C7461D009F7C23 /* PeriodicWaveOptions.h */; };
-@@ -23643,6 +23650,14 @@
+@@ -23665,6 +23672,14 @@
  		F00DCAFE000000000000A002 /* StyleWhiteSpaceTrim.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleWhiteSpaceTrim.cpp; sourceTree = "<group>"; };
  		F088343F2E721B29001B2348 /* AXLocalFrame.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AXLocalFrame.h; sourceTree = "<group>"; };
  		F08834402E721B33001B2348 /* AXLocalFrame.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AXLocalFrame.cpp; sourceTree = "<group>"; };
@@ -2000,7 +2000,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  		F12171F316A8BC63000053CA /* WebVTTElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebVTTElement.cpp; sourceTree = "<group>"; };
  		F12171F416A8BC63000053CA /* WebVTTElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebVTTElement.h; sourceTree = "<group>"; };
  		F2462F05A319D5DE971FCFBC /* UnifiedSource60-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource60-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
-@@ -31960,6 +31975,11 @@
+@@ -31983,6 +31998,11 @@
  				BC4A5324256055590028C592 /* TextDirectionSubmenuInclusionBehavior.h */,
  				2D4F96F11A1ECC240098BF88 /* TextIndicator.cpp */,
  				2D4F96F21A1ECC240098BF88 /* TextIndicator.h */,
@@ -2012,7 +2012,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  				F48570A42644C76D00C05F71 /* TranslationContextMenuInfo.h */,
  				D640B24C2E3058C800EB6C49 /* UADataValues.h */,
  				D640B24E2E3058C800EB6C49 /* UADataValues.idl */,
-@@ -40324,6 +40344,8 @@
+@@ -40346,6 +40366,8 @@
  				29E4D8DF16B0940F00C84704 /* PlatformSpeechSynthesizer.h */,
  				1AD8F81A11CAB9E900E93E54 /* PlatformStrategies.cpp */,
  				1AD8F81911CAB9E900E93E54 /* PlatformStrategies.h */,
@@ -2021,7 +2021,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  				FE3DC9932D0C063C0021B6FC /* PlatformTZoneImpls.cpp */,
  				0FD7C21D23CE41E30096D102 /* PlatformWheelEvent.cpp */,
  				935C476A09AC4D4F00A6AAB4 /* PlatformWheelEvent.h */,
-@@ -43392,6 +43414,7 @@
+@@ -43417,6 +43439,7 @@
  				AD6E71AB1668899D00320C13 /* DocumentSharedObjectPool.h */,
  				6BDB5DC1227BD3B800919770 /* DocumentStorageAccess.cpp */,
  				6BDB5DC0227BD3B800919770 /* DocumentStorageAccess.h */,
@@ -2029,7 +2029,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  				7CE7FA5B1EF882300060C9D6 /* DocumentTouch.cpp */,
  				7CE7FA591EF882300060C9D6 /* DocumentTouch.h */,
  				A8185F3209765765005826D9 /* DocumentType.cpp */,
-@@ -48935,6 +48958,8 @@
+@@ -48978,6 +49001,8 @@
  				F4E90A3C2B52038E002DA469 /* PlatformTextAlternatives.h in Headers */,
  				0F7D07331884C56C00B4AF86 /* PlatformTextTrack.h in Headers */,
  				074E82BB18A69F0E007EF54C /* PlatformTimeRanges.h in Headers */,
@@ -2038,7 +2038,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  				CDD08ABD277E542600EA3755 /* PlatformTrackConfiguration.h in Headers */,
  				4A7C1E0B2D0000010012AB02 /* PlatformVideoChromaLocation.h in Headers */,
  				CD1F9B022700323D00617EB6 /* PlatformVideoColorPrimaries.h in Headers */,
-@@ -50653,6 +50678,7 @@
+@@ -50697,6 +50722,7 @@
  				0F54DD081881D5F5003EEDBB /* Touch.h in Headers */,
  				71B7EE0D21B5C6870031C1EF /* TouchAction.h in Headers */,
  				0F54DD091881D5F5003EEDBB /* TouchEvent.h in Headers */,
@@ -2046,7 +2046,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  				0F54DD0A1881D5F5003EEDBB /* TouchList.h in Headers */,
  				070334D71459FFD5008D8D45 /* TrackBase.h in Headers */,
  				513C7B6E2E7C2E7A00079881 /* TrackInfo.h in Headers */,
-@@ -51855,7 +51881,9 @@
+@@ -51899,7 +51925,9 @@
  				2D22830323A8470700364B7E /* CursorMac.mm in Sources */,
  				5CBD59592280E926002B22AA /* CustomHeaderFields.cpp in Sources */,
  				07E4BDBF2A3A5FAB000D5509 /* DictationCaretAnimator.cpp in Sources */,
@@ -2056,7 +2056,7 @@ index 58389972403b0f0d317bb0b257ee89bcf9a9dcaf..2049bc790a4cd7ea1085119929f270b6
  				7CE6CBFD187F394900D46BF5 /* FormatConverter.cpp in Sources */,
  				4667EA3E2968D9DA00BAB1E2 /* GameControllerHapticEffect.mm in Sources */,
  				46FE73D32968E52000B8064C /* GameControllerHapticEngines.mm in Sources */,
-@@ -51955,6 +51983,9 @@
+@@ -51999,6 +52027,9 @@
  				072F696F2E755BFA00281FC5 /* TextListParser.cpp in Sources */,
  				BE39137129B267F500FA5D4F /* TextTransformCocoa.cpp in Sources */,
  				51DF6D800B92A18E00C2DC85 /* ThreadCheck.mm in Sources */,
@@ -2094,7 +2094,7 @@ index 692812b5d5db6bda2cc46c335e6ac400663f0078..8b5a1c9b5c4d5338c220f9d241cc27b8
                  case ForcedAccessibilityValue::On:
                      return true;
 diff --git a/Source/WebCore/dom/DataTransfer.cpp b/Source/WebCore/dom/DataTransfer.cpp
-index 2e440f8b5cda6bab5838c115dd9f1455fe6653a1..67262a40ad25a03993f1b46c3bd33e7de5265c71 100644
+index 6354f74be28c9f7c38028cc52203fbdf6b240227..c087394272b9a739233f6641270b24b1e09d97fb 100644
 --- a/Source/WebCore/dom/DataTransfer.cpp
 +++ b/Source/WebCore/dom/DataTransfer.cpp
 @@ -573,6 +573,14 @@ Ref<DataTransfer> DataTransfer::createForDrag(const Document& document)
@@ -2135,10 +2135,10 @@ index 48d0bb062c75ba2901aed00871d754d27ef93d69..5b41916e198bd07752a937e7b25d4960
      void setSourceOperationMask(OptionSet<DragOperation>);
      void setDestinationOperationMask(OptionSet<DragOperation>);
 diff --git a/Source/WebCore/dom/Document.cpp b/Source/WebCore/dom/Document.cpp
-index c972cd1e7d777fb97cb5d75f3e931aae7336e4bb..1f934b3620c29a086fc256e063b5973ccd8b99b2 100644
+index 3a04b7bf25cfb03e54500a725ccaf4239b445afb..8b73009898d339cc09cfe2df4ae17fbe717dcfcc 100644
 --- a/Source/WebCore/dom/Document.cpp
 +++ b/Source/WebCore/dom/Document.cpp
-@@ -10881,8 +10881,14 @@ float Document::pixelSnappingScaleFactor() const
+@@ -10880,8 +10880,14 @@ float Document::pixelSnappingScaleFactor() const
  #if PLATFORM(MAC)
      // With scaling delegated to the UI process the page scale lives on the layer, so the backing store
      // grid is deviceScaleFactor * pageScaleFactor rather than deviceScaleFactor alone.
@@ -2156,7 +2156,7 @@ index c972cd1e7d777fb97cb5d75f3e931aae7336e4bb..1f934b3620c29a086fc256e063b5973c
      return scaleFactor;
  }
 diff --git a/Source/WebCore/dom/Element.cpp b/Source/WebCore/dom/Element.cpp
-index cc9c78beeb71655e813c358b36c9efad6d150dda..67f0abb52cf4f034019c9020b1563413845dcec8 100644
+index 97b7333362acbfb39e2cc82687cee1eb32d28fd1..917a52499482034efda5695e32e39f492c9380c0 100644
 --- a/Source/WebCore/dom/Element.cpp
 +++ b/Source/WebCore/dom/Element.cpp
 @@ -554,8 +554,8 @@ static ShouldIgnoreMouseEvent dispatchPointerEventIfNeeded(Element& element, con
@@ -2399,10 +2399,10 @@ index b8ea632a4c039bdc071f60090eda8247cc3d5457..d71c8ead2a0dab2116fc6a16d7b4eb97
  }
  
 diff --git a/Source/WebCore/inspector/InspectorInstrumentation.cpp b/Source/WebCore/inspector/InspectorInstrumentation.cpp
-index fcbb50799344ebf1ec473b35334f92f2e143cdd8..7bbf398f0309b294ccf2a5255ad1a25bf74541ac 100644
+index 3c7bf7f1c59e40842296e832dad7abf4e2a8ee97..bea163e4dd73f80a880a6ddaac2717659995e65c 100644
 --- a/Source/WebCore/inspector/InspectorInstrumentation.cpp
 +++ b/Source/WebCore/inspector/InspectorInstrumentation.cpp
-@@ -982,6 +982,12 @@ void InspectorInstrumentation::applyUserAgentOverrideImpl(InstrumentingAgents& i
+@@ -983,6 +983,12 @@ void InspectorInstrumentation::applyUserAgentOverrideImpl(InstrumentingAgents& i
          pageAgent->applyUserAgentOverride(userAgent);
  }
  
@@ -2415,7 +2415,7 @@ index fcbb50799344ebf1ec473b35334f92f2e143cdd8..7bbf398f0309b294ccf2a5255ad1a25b
  void InspectorInstrumentation::applyEmulatedMediaImpl(InstrumentingAgents& instrumentingAgents, AtomString& media)
  {
      // Under Site Isolation a frame's PageAgentProxy and the page's InspectorPageAgent both read the
-@@ -1325,12 +1331,6 @@ void InspectorInstrumentation::frameDocumentUpdatedImpl(InstrumentingAgents& ins
+@@ -1326,12 +1332,6 @@ void InspectorInstrumentation::frameDocumentUpdatedImpl(InstrumentingAgents& ins
          frameDOMDebuggerAgent->frameDocumentUpdated();
  }
  
@@ -2428,7 +2428,7 @@ index fcbb50799344ebf1ec473b35334f92f2e143cdd8..7bbf398f0309b294ccf2a5255ad1a25b
  void InspectorInstrumentation::frameStartedLoadingImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
  {
      if (frame.isMainFrame()) {
-@@ -1591,6 +1591,12 @@ void InspectorInstrumentation::consoleStopRecordingCanvasImpl(InstrumentingAgent
+@@ -1592,6 +1592,12 @@ void InspectorInstrumentation::consoleStopRecordingCanvasImpl(InstrumentingAgent
  }
  #endif
  
@@ -2441,7 +2441,7 @@ index fcbb50799344ebf1ec473b35334f92f2e143cdd8..7bbf398f0309b294ccf2a5255ad1a25b
  void InspectorInstrumentation::didDispatchDOMStorageEventImpl(InstrumentingAgents& instrumentingAgents, Page& page, const String& key, const String& oldValue, const String& newValue, StorageType storageType, const SecurityOrigin& securityOrigin)
  {
      // Notify at most one agent: same-origin frames share a StorageArea, and the frontend keys
-@@ -1642,12 +1648,12 @@ void InspectorInstrumentation::workerTerminatedImpl(InstrumentingAgents& instrum
+@@ -1643,12 +1649,12 @@ void InspectorInstrumentation::workerTerminatedImpl(InstrumentingAgents& instrum
          workerAgent->workerTerminated(proxy);
  }
  
@@ -2457,7 +2457,7 @@ index fcbb50799344ebf1ec473b35334f92f2e143cdd8..7bbf398f0309b294ccf2a5255ad1a25b
  }
  
  void InspectorInstrumentation::willSendWebSocketHandshakeRequestImpl(InstrumentingAgents& instrumentingAgents, WebSocketChannelIdentifier identifier, ResourceRequest& request)
-@@ -2071,6 +2077,31 @@ void InspectorInstrumentation::renderLayerDestroyedImpl(InstrumentingAgents& ins
+@@ -2072,6 +2078,31 @@ void InspectorInstrumentation::renderLayerDestroyedImpl(InstrumentingAgents& ins
          layerTreeAgent->renderLayerDestroyed(renderLayer);
  }
  
@@ -2685,10 +2685,10 @@ index 48fc306c8f887cf9557b20fb93d69ed24efa97cc..00d498326464fd3be0f0af529f6c71f8
  {
      return context ? instrumentingAgents(*context) : nullptr;
 diff --git a/Source/WebCore/inspector/InspectorResourceUtilities.cpp b/Source/WebCore/inspector/InspectorResourceUtilities.cpp
-index b25364e9e95697bb1d7830b33896731373ec271c..9643aaa824a07367a546b3f3d0c7acd6cd6f087e 100644
+index 02e36c3f7bc531fc82c6c29860076f5383d5d371..78f3fdb73d3437f0b47cfdfc6cd1d2b8883c4c7d 100644
 --- a/Source/WebCore/inspector/InspectorResourceUtilities.cpp
 +++ b/Source/WebCore/inspector/InspectorResourceUtilities.cpp
-@@ -71,6 +71,7 @@
+@@ -72,6 +72,7 @@
  #include <wtf/RefPtr.h>
  #include <wtf/StdLibExtras.h>
  #include <wtf/URL.h>
@@ -2696,12 +2696,12 @@ index b25364e9e95697bb1d7830b33896731373ec271c..9643aaa824a07367a546b3f3d0c7acd6
  
  namespace Inspector::ResourceUtilities {
  
-@@ -840,7 +841,7 @@ RequestExtras copyRequestExtras(const ResourceRequest& request, const ResourceLo
+@@ -841,7 +842,7 @@ RequestExtras copyRequestExtras(const ResourceRequest& request, const ResourceLo
          // FIXME: <https://webkit.org/b/326621> Cap the size of postData.
          // flatten() omits files, so a non-empty body can yield no bytes. Keep postData non-null for it.
          auto bytes = body->flatten();
--        requestExtras.postData = bytes.isEmpty() ? emptyString() : String::fromUTF8WithLatin1Fallback(bytes.span());
-+        requestExtras.postData = bytes.isEmpty() ? emptyString() : base64EncodeToString(bytes.span());
+-        requestExtras.postData = bytes.isEmpty() ? emptyString() : String::fromUTF8WithLatin1Fallback(borrow(bytes)->span());
++        requestExtras.postData = bytes.isEmpty() ? emptyString() : base64EncodeToString(borrow(bytes)->span());
      }
  
      if (resourceLoader) {
@@ -2721,7 +2721,7 @@ index 7a53fbeb34053b1d7b87319efcbc6d95c5d25af8..4d83ecaf90677828c5a3b1429c1c7bbd
      CheckedRef { ensureDOMAgent() }->inspect(node);
  }
 diff --git a/Source/WebCore/inspector/agents/InspectorDOMAgent.cpp b/Source/WebCore/inspector/agents/InspectorDOMAgent.cpp
-index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf71421731 100644
+index 56cc199b1e0da235b1269e96c946a8aa01845900..70d7ec0a9a005f26bd2a7f315b294bde80fac771 100644
 --- a/Source/WebCore/inspector/agents/InspectorDOMAgent.cpp
 +++ b/Source/WebCore/inspector/agents/InspectorDOMAgent.cpp
 @@ -54,6 +54,7 @@
@@ -2765,7 +2765,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
  #include "StaticNodeList.h"
  #include "StyleComputedStyle.h"
  #include "StyleProperties.h"
-@@ -160,6 +168,20 @@ using namespace HTMLNames;
+@@ -161,6 +169,20 @@ using namespace HTMLNames;
  static const size_t maxTextSize = 10000;
  static const char16_t horizontalEllipsisUTF16[] = { horizontalEllipsis, 0 };
  
@@ -2786,7 +2786,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
  class RevalidateStyleAttributeTask final : public CanMakeCheckedPtr<RevalidateStyleAttributeTask> {
      WTF_MAKE_TZONE_ALLOCATED(RevalidateStyleAttributeTask);
      WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RevalidateStyleAttributeTask);
-@@ -403,6 +425,20 @@ RefPtr<Node> InspectorDOMAgent::assertNode(Inspector::Protocol::ErrorString& err
+@@ -404,6 +426,20 @@ RefPtr<Node> InspectorDOMAgent::assertNode(Inspector::Protocol::ErrorString& err
      return node;
  }
  
@@ -2807,7 +2807,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
  RefPtr<Document> InspectorDOMAgent::assertDocument(Inspector::Protocol::ErrorString& errorString, Inspector::Protocol::DOM::NodeId nodeId)
  {
      RefPtr node = assertNode(errorString, nodeId);
-@@ -1524,15 +1560,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNode(std::o
+@@ -1527,15 +1563,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNode(std::o
  {
      Inspector::Protocol::ErrorString errorString;
  
@@ -2824,7 +2824,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
      if (!node)
          return makeUnexpected(errorString);
  
-@@ -1785,15 +1813,160 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::clearInspectedNode()
+@@ -1788,15 +1816,160 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::clearInspectedNode()
      return { };
  }
  
@@ -2988,7 +2988,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
      if (!object)
          return makeUnexpected("Missing injected script for given nodeId"_s);
  
-@@ -3034,7 +3207,7 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
+@@ -3037,7 +3210,7 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
      return makeUnexpected("Missing node for given path"_s);
  }
  
@@ -2997,7 +2997,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
  {
      RefPtr document = &node->document();
      if (RefPtr templateHost = document->templateDocumentHost())
-@@ -3043,12 +3216,18 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> InspectorDOMAgent::resolveNod
+@@ -3046,12 +3219,18 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> InspectorDOMAgent::resolveNod
      if (!frame)
          return nullptr;
  
@@ -3019,7 +3019,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
  }
  
  Node* InspectorDOMAgent::scriptValueAsNode(JSC::JSValue value)
-@@ -3209,4 +3388,53 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::MediaStats>> In
+@@ -3212,4 +3391,53 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::MediaStats>> In
  #endif
  }
  
@@ -3074,7 +3074,7 @@ index d6595e59bd45456ce6eb6a8a31a7889c0a2a4c92..af168f080ab161df782583707708cebf
 +
  } // namespace WebCore
 diff --git a/Source/WebCore/inspector/agents/InspectorDOMAgent.h b/Source/WebCore/inspector/agents/InspectorDOMAgent.h
-index 13d11e21a701bbb0bb7ef8a829ae9185e7426efd..a07a6163f0494ee87c6939c763e1be5a9c3a2428 100644
+index c474a294012034d606d693a821390d2e1d3434ea..a9af5896a4d083957074e79d4e4d71a5e21fcb93 100644
 --- a/Source/WebCore/inspector/agents/InspectorDOMAgent.h
 +++ b/Source/WebCore/inspector/agents/InspectorDOMAgent.h
 @@ -162,7 +162,7 @@ public:
@@ -3132,7 +3132,7 @@ index 13d11e21a701bbb0bb7ef8a829ae9185e7426efd..a07a6163f0494ee87c6939c763e1be5a
      void discardBindings();
  
 diff --git a/Source/WebCore/inspector/agents/InspectorNetworkAgent.cpp b/Source/WebCore/inspector/agents/InspectorNetworkAgent.cpp
-index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3c5ad0ed0 100644
+index 90421112f49b919132d00a2e60ec541ef63003e5..8c329fae7a5ca0829f47fe2dc81aa180de9de69d 100644
 --- a/Source/WebCore/inspector/agents/InspectorNetworkAgent.cpp
 +++ b/Source/WebCore/inspector/agents/InspectorNetworkAgent.cpp
 @@ -61,6 +61,7 @@
@@ -3143,7 +3143,7 @@ index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3
  #include "Page.h"
  #include "PageInspectorController.h"
  #include "PlatformStrategies.h"
-@@ -192,6 +193,8 @@ RefPtr<Inspector::Protocol::Network::Response> InspectorNetworkAgent::buildObjec
+@@ -193,6 +194,8 @@ RefPtr<Inspector::Protocol::Network::Response> InspectorNetworkAgent::buildObjec
          .setSource(responseSource(response.source()))
          .release();
  
@@ -3152,7 +3152,7 @@ index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3
      if (resourceLoader) {
          auto* metrics = response.deprecatedNetworkLoadMetricsOrNull();
          responseObject->setTiming(buildObjectForTiming(metrics ? *metrics : NetworkLoadMetrics::emptyMetrics(), *resourceLoader));
-@@ -573,10 +576,10 @@ Ref<Inspector::Protocol::Network::Initiator> InspectorNetworkAgent::buildInitiat
+@@ -574,10 +577,10 @@ Ref<Inspector::Protocol::Network::Initiator> InspectorNetworkAgent::buildInitiat
      return ResourceUtilities::buildInitiatorObject(data);
  }
  
@@ -3165,7 +3165,7 @@ index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3
  }
  
  void InspectorNetworkAgent::willSendWebSocketHandshakeRequest(WebSocketChannelIdentifier, ResourceRequest& request)
-@@ -1008,6 +1011,13 @@ bool InspectorNetworkAgent::shouldInterceptRequest(const ResourceLoader& loader)
+@@ -1009,6 +1012,13 @@ bool InspectorNetworkAgent::shouldInterceptRequest(const ResourceLoader& loader)
      if (loader.options().serviceWorkerRegistrationIdentifier)
          return false;
  
@@ -3179,7 +3179,7 @@ index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3
      return shouldIntercept(loader.url(), Inspector::Protocol::Network::NetworkStage::Request);
  }
  
-@@ -1140,7 +1150,11 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithRes
+@@ -1141,7 +1151,11 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithRes
                  explicitHeaders.add(header.key.get(), headerValue);
          }
          overrideResponse.setHTTPHeaderFields(WTF::move(explicitHeaders));
@@ -3192,7 +3192,7 @@ index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3
      }
  
      RefPtr<FragmentedSharedBuffer> overrideData;
-@@ -1186,13 +1200,26 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
+@@ -1187,13 +1201,26 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
      response.setHTTPStatusCode(status);
      response.setHTTPStatusText(String { statusText });
      HTTPHeaderMap explicitHeaders;
@@ -3221,7 +3221,7 @@ index bdd07d6658f13301c3784c78a71b87b692a508ed..ff89046f3ad702578021746abdff94c3
      loader->didReceiveResponse(WTF::move(response), [loader, buffer = data.releaseNonNull()]() {
          if (loader->reachedTerminalState())
              return;
-@@ -1263,6 +1290,13 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::setEmulatedCondi
+@@ -1264,6 +1291,13 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::setEmulatedCondi
  
  #endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
  
@@ -3831,10 +3831,10 @@ index f2370ec3ca4688eb801a30a29f4dcb3b87241f48..433d1a8a1fcf0a315b3ec003a9fb1f31
  
  } // namespace WebCore
 diff --git a/Source/WebCore/inspector/agents/frame/FrameDOMAgent.cpp b/Source/WebCore/inspector/agents/frame/FrameDOMAgent.cpp
-index 56ce7b7d15a02d17d41dd2592d7af98a8d09d386..58531eaa8d8ca5469127dfb88b8d8b0f7ef44a45 100644
+index 5baa1a096bbf8b35c82faa4515065a50f1d61d82..4acbd60ee833821aa73f81ec22617382ed008e2f 100644
 --- a/Source/WebCore/inspector/agents/frame/FrameDOMAgent.cpp
 +++ b/Source/WebCore/inspector/agents/frame/FrameDOMAgent.cpp
-@@ -1829,7 +1829,7 @@ private:
+@@ -1832,7 +1832,7 @@ private:
  
  } // namespace
  
@@ -3843,7 +3843,7 @@ index 56ce7b7d15a02d17d41dd2592d7af98a8d09d386..58531eaa8d8ca5469127dfb88b8d8b0f
  {
      if (!node)
          return nullptr;
-@@ -1841,12 +1841,17 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> FrameDOMAgent::resolveNodeInt
+@@ -1844,12 +1844,17 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> FrameDOMAgent::resolveNodeInt
      if (!frame)
          return nullptr;
  
@@ -3864,7 +3864,7 @@ index 56ce7b7d15a02d17d41dd2592d7af98a8d09d386..58531eaa8d8ca5469127dfb88b8d8b0f
  }
  
  RefPtr<Node> FrameDOMAgent::nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId& objectId)
-@@ -1858,15 +1863,21 @@ RefPtr<Node> FrameDOMAgent::nodeForObjectId(const Inspector::Protocol::Runtime::
+@@ -1861,15 +1866,21 @@ RefPtr<Node> FrameDOMAgent::nodeForObjectId(const Inspector::Protocol::Runtime::
      return InspectorDOMAgent::scriptValueAsNode(injectedScript.findObjectById(objectId.impl()));
  }
  
@@ -4118,12 +4118,12 @@ index 8f84fd5f807a853ed3804d6c861e2bb0ec636f67..5b134135c552d470d738cc39f9df4c67
  protected:
      static SameSiteInfo sameSiteInfo(const Document&, IsForDOMCookieAccess = IsForDOMCookieAccess::No);
 diff --git a/Source/WebCore/loader/DocumentLoader.cpp b/Source/WebCore/loader/DocumentLoader.cpp
-index 3ef705e8bce6c938e412aa5f1099044f69e945d9..e60f946ff04b3d0a8a749fc75305e04f113d7a36 100644
+index ddaf3da78256a931729cd501fe55cc8826d53944..c0f101aa00977594b3df0dcc2397ce69a8696b40 100644
 --- a/Source/WebCore/loader/DocumentLoader.cpp
 +++ b/Source/WebCore/loader/DocumentLoader.cpp
-@@ -1646,11 +1646,17 @@ void DocumentLoader::detachFromFrame(LoadWillContinueInAnotherProcess loadWillCo
-     if (auto navigationID = std::exchange(m_navigationID, { }))
-         frame->loader().client().documentLoaderDetached(*navigationID, loadWillContinueInAnotherProcess);
+@@ -1649,11 +1649,17 @@ void DocumentLoader::detachFromFrame(LoadWillContinueInAnotherProcess loadWillCo
+     if (m_resultingClientId)
+         protect(frame->loader().client())->documentDestroyed(*m_resultingClientId);
  
 -    InspectorInstrumentation::loaderDetachedFromFrame(*frame, *this);
 -
@@ -4142,7 +4142,7 @@ index 3ef705e8bce6c938e412aa5f1099044f69e945d9..e60f946ff04b3d0a8a749fc75305e04f
  {
      m_navigationID = navigationID;
 diff --git a/Source/WebCore/loader/DocumentLoader.h b/Source/WebCore/loader/DocumentLoader.h
-index e4a5dc642fd9c2d5dceed2b75bda3b3c16434294..6cf49f6730cc550a80c9cfda4268d5f77dd42612 100644
+index a6b148f3c2a1abfc0a8797ef68b422203cdd57aa..86b6652df9bade22c2c8c28e5b83c165f20dc7e4 100644
 --- a/Source/WebCore/loader/DocumentLoader.h
 +++ b/Source/WebCore/loader/DocumentLoader.h
 @@ -185,6 +185,8 @@ public:
@@ -4326,10 +4326,10 @@ index db407f86bcf906c7948e65551b278bf60ab8dd9b..ff11cfe22c0d144d6fc697655e0e0078
      RefPtr document = m_document;
      ASSERT(document);
 diff --git a/Source/WebCore/page/ChromeClient.h b/Source/WebCore/page/ChromeClient.h
-index da16607874d08d4b1b4b53bdd53f68ff8ba851e7..5f235585914abdfb1aec78d36e30177ffab51f6e 100644
+index e10be4beed4c9b2758052ec8277720c77c51c8a9..91f44a7e1481e10bf078c36011f1877ef5682401 100644
 --- a/Source/WebCore/page/ChromeClient.h
 +++ b/Source/WebCore/page/ChromeClient.h
-@@ -435,7 +435,7 @@ public:
+@@ -436,7 +436,7 @@ public:
  #endif
  
  #if ENABLE(ORIENTATION_EVENTS)
@@ -4339,7 +4339,7 @@ index da16607874d08d4b1b4b53bdd53f68ff8ba851e7..5f235585914abdfb1aec78d36e30177f
  
      virtual DevicePostureType devicePostureType() const { return DevicePostureType::Continuous; }
 diff --git a/Source/WebCore/page/EventHandler.cpp b/Source/WebCore/page/EventHandler.cpp
-index 68729ca5a19d8bf6fb69174458dd6908b41eafad..31b56df9eeee86c47369d860362d538dd6c3761f 100644
+index 1b13a89690c5abfe3b9292c9007b1ad069a0cd20..80c7591ee0d0a3c88603d6d2710f0d46ee3608de 100644
 --- a/Source/WebCore/page/EventHandler.cpp
 +++ b/Source/WebCore/page/EventHandler.cpp
 @@ -5101,6 +5101,12 @@ bool EventHandler::handleDrag(const MouseEventWithHitTestResults& event, CheckDr
@@ -4386,11 +4386,11 @@ index 20c11ce9fddc6577aa626f8a434570c45ae6f713..ebc86d3905d7534f7b033669be092bae
  }
  
 diff --git a/Source/WebCore/page/FrameConsoleClient.cpp b/Source/WebCore/page/FrameConsoleClient.cpp
-index 9f27c78d2775f34a1b009d497febac1107ab102d..997d2267a2dc2d7f9bc1a14ecb7845991859aa42 100644
+index fb03d90cbaf18fd3d7f0851f45b0d6fee157d00c..244577fe2de6b2faf7fbc1176c191a5162b6f761 100644
 --- a/Source/WebCore/page/FrameConsoleClient.cpp
 +++ b/Source/WebCore/page/FrameConsoleClient.cpp
-@@ -504,4 +504,12 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
-     addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL.releaseImpl(), ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp));
+@@ -557,4 +557,12 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
+     addMessage(WTF::move(message));
  }
  
 +void FrameConsoleClient::bindingCalled(JSC::JSGlobalObject* globalObject, const String& name, const String& arg)
@@ -4827,10 +4827,10 @@ index 1596393cd434e5e879aaa90304ff93ed0406d62c..c05bdbbfe314638f87ef2acb1cbe9432
  #if ENABLE(DEVICE_ORIENTATION) && PLATFORM(IOS_FAMILY)
      const RefPtr<DeviceOrientationUpdateProvider> m_deviceOrientationUpdateProvider;
 diff --git a/Source/WebCore/page/PointerCaptureController.cpp b/Source/WebCore/page/PointerCaptureController.cpp
-index b14585807934f0acc736baf1b12b346cc69375b9..734c39259750e7e5b04d6c08672c77418734ef39 100644
+index bb740bf602b3aa24ef4453d296bb6144d813d8fc..70b36678a6ce7172888c8a22e60198d216aadf2b 100644
 --- a/Source/WebCore/page/PointerCaptureController.cpp
 +++ b/Source/WebCore/page/PointerCaptureController.cpp
-@@ -271,7 +271,7 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
+@@ -273,7 +273,7 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
      }
  }
  
@@ -4897,7 +4897,7 @@ index 2d4b34259a5e4bceb202b845e333b466a494fd26..8d7534722dc559e7e5166099cc52065b
  }
  
 diff --git a/Source/WebCore/page/csp/ContentSecurityPolicy.cpp b/Source/WebCore/page/csp/ContentSecurityPolicy.cpp
-index ab29c2b50722d2045f0f16c465cb8633912373fd..b291aa4f5e5938a89f68e35cbfe8756fca5a0573 100644
+index 7513fb74a8e14a1958c89435e78cd366ae775a84..f1bc6d9b9325311419559cc782f04ed0f6ff7c8f 100644
 --- a/Source/WebCore/page/csp/ContentSecurityPolicy.cpp
 +++ b/Source/WebCore/page/csp/ContentSecurityPolicy.cpp
 @@ -362,6 +362,8 @@ template<typename Predicate, typename... Args>
@@ -5355,7 +5355,7 @@ index c34b0f09b2d1fabc2d4be52ab0d3e92a15ba3398..b96d4ca238871e62305826cdc74c7937
          m_commonHeaders.append(CommonHeader { name, value });
  }
 diff --git a/Source/WebCore/platform/network/ResourceResponseBase.cpp b/Source/WebCore/platform/network/ResourceResponseBase.cpp
-index 9bcd180ae871b470e20076b5e3d0ed9110c63904..90b698f1010a58646b83978fe26c20b11f013493 100644
+index 31949c26d170d15793e67919539be39d5b66dcae..577fec662d2e6e196b73e035cdaa51c89da3df69 100644
 --- a/Source/WebCore/platform/network/ResourceResponseBase.cpp
 +++ b/Source/WebCore/platform/network/ResourceResponseBase.cpp
 @@ -81,6 +81,7 @@ ResourceResponseBase::ResourceResponseBase(std::optional<ResourceResponseData>&&
@@ -5366,7 +5366,7 @@ index 9bcd180ae871b470e20076b5e3d0ed9110c63904..90b698f1010a58646b83978fe26c20b1
      , m_networkLoadMetrics(data && data->networkLoadMetrics ? Box<NetworkLoadMetrics>::create(WTF::move(*data->networkLoadMetrics)) : Box<NetworkLoadMetrics> { })
      , m_certificateInfo(data ? WTF::move(data->certificateInfo) : std::nullopt)
      , m_httpStatusCode(data ? data->httpStatusCode : 0)
-@@ -936,6 +937,7 @@ std::optional<ResourceResponseData> ResourceResponseBase::getResponseData() cons
+@@ -935,6 +936,7 @@ std::optional<ResourceResponseData> ResourceResponseBase::getResponseData() cons
          String { m_httpStatusText },
          String { m_httpVersion },
          HTTPHeaderMap { m_httpHeaderFields },
@@ -5374,7 +5374,7 @@ index 9bcd180ae871b470e20076b5e3d0ed9110c63904..90b698f1010a58646b83978fe26c20b1
          m_networkLoadMetrics ? std::optional(*m_networkLoadMetrics) : std::nullopt,
          m_source,
          m_type,
-@@ -983,6 +985,7 @@ void Coder<WebCore::ResourceResponseData>::encodeForPersistence(Encoder& encoder
+@@ -982,6 +984,7 @@ void Coder<WebCore::ResourceResponseData>::encodeForPersistence(Encoder& encoder
      encoder << data.httpStatusText;
      encoder << data.httpVersion;
      encoder << data.httpHeaderFields;
@@ -5382,7 +5382,7 @@ index 9bcd180ae871b470e20076b5e3d0ed9110c63904..90b698f1010a58646b83978fe26c20b1
      encoder << data.httpStatusCode;
      encoder << data.certificateInfo;
      encoder << data.source;
-@@ -1030,6 +1033,11 @@ std::optional<WebCore::ResourceResponseData> Coder<WebCore::ResourceResponseData
+@@ -1029,6 +1032,11 @@ std::optional<WebCore::ResourceResponseData> Coder<WebCore::ResourceResponseData
      if (!httpHeaderFields)
          return std::nullopt;
  
@@ -5394,7 +5394,7 @@ index 9bcd180ae871b470e20076b5e3d0ed9110c63904..90b698f1010a58646b83978fe26c20b1
      std::optional<short> httpStatusCode;
      decoder >> httpStatusCode;
      if (!httpStatusCode)
-@@ -1080,6 +1088,7 @@ std::optional<WebCore::ResourceResponseData> Coder<WebCore::ResourceResponseData
+@@ -1079,6 +1087,7 @@ std::optional<WebCore::ResourceResponseData> Coder<WebCore::ResourceResponseData
          WTF::move(*httpStatusText),
          WTF::move(*httpVersion),
          WTF::move(*httpHeaderFields),
@@ -5457,7 +5457,7 @@ index fea7c8ba3d80f93e8186881c916223c806326e14..2a143482afa49dcf5e8a1743e8f23a04
  
      bool m_detectedDatabaseCorruption { false };
 diff --git a/Source/WebCore/platform/network/curl/CurlRequest.cpp b/Source/WebCore/platform/network/curl/CurlRequest.cpp
-index 1214f87c13995938caef66bd28f5e41d3158d96f..c9492fbb121901b4736c63839cfabb23f5af2f0c 100644
+index d6a59ce0aa96b74760bb6421b74df21045612edc..314022e3644bdea345bf8b6e4c2057048d8de4d0 100644
 --- a/Source/WebCore/platform/network/curl/CurlRequest.cpp
 +++ b/Source/WebCore/platform/network/curl/CurlRequest.cpp
 @@ -457,7 +457,8 @@ void CurlRequest::didCompleteTransfer(CURLcode result)
@@ -5944,10 +5944,10 @@ index d3866f2bec95cf027c5f4a67314ee6f9f9061d4d..9b3ba6f627dc8a2b0038a7424e7b5da0
  
  int64_t PlatformPasteboard::write(const Vector<PasteboardCustomData>& data, PasteboardDataLifetime pasteboardDataLifetime)
 diff --git a/Source/WebCore/rendering/RenderLayer.cpp b/Source/WebCore/rendering/RenderLayer.cpp
-index 05e9af772cc185cd98c19a735e6a7e8c880b0c65..c53784e7c111372d13738fabf2fb65cc97e053a5 100644
+index a67f716bd930aa929515ddaa977688bf919ef5cc..eb889d9bcf548369e779cfd2beebede62a5a9d11 100644
 --- a/Source/WebCore/rendering/RenderLayer.cpp
 +++ b/Source/WebCore/rendering/RenderLayer.cpp
-@@ -7376,6 +7376,7 @@ TextStream& operator<<(TextStream& ts, PaintBehavior behavior)
+@@ -7442,6 +7442,7 @@ TextStream& operator<<(TextStream& ts, PaintBehavior behavior)
      case PaintBehavior::IncludeDocumentMarkers: ts << "IncludeDocumentMarkers"_s; break;
      case PaintBehavior::FastAndLowQualityFilters: ts << "FastAndLowQualityFilters"_s; break;
      case PaintBehavior::RecordCanvasDrawable: ts << "RecordCanvasDrawable"_s; break;
@@ -6039,7 +6039,7 @@ index 1b51978876b19b82e634741c6ebddd11924120e1..f9ddefdfd4583771c9ad604493ba04df
      WorkerOrWorkletGlobalScope& globalScope() { return m_globalScope; }
  
 diff --git a/Source/WebGPU/WGSL/UniformityAnalysis.cpp b/Source/WebGPU/WGSL/UniformityAnalysis.cpp
-index eed152f511527cfd190c59174e42c371ad6dcd25..61902df24be9eb5a51f936ebec54b96bdbae012e 100644
+index 30eba25fb2c9102dde20413a2ce256296e0449fe..76b4262c0feb85c6ff5f573a6371feb4a2a772bd 100644
 --- a/Source/WebGPU/WGSL/UniformityAnalysis.cpp
 +++ b/Source/WebGPU/WGSL/UniformityAnalysis.cpp
 @@ -119,8 +119,10 @@ struct FunctionInfo {
@@ -6053,7 +6053,7 @@ index eed152f511527cfd190c59174e42c371ad6dcd25..61902df24be9eb5a51f936ebec54b96b
          case SeverityControl::Off:     return nullptr;
          }
          RELEASE_ASSERT_NOT_REACHED();
-@@ -385,8 +387,10 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
+@@ -408,8 +410,10 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
      m_currentFunction = &info;
  
      info.requiredToBeUniform[0] = info.createNode();
@@ -6065,7 +6065,7 @@ index eed152f511527cfd190c59174e42c371ad6dcd25..61902df24be9eb5a51f936ebec54b96b
      info.cfStart = info.createNode();
  
 diff --git a/Source/WebKit/Headers.cmake b/Source/WebKit/Headers.cmake
-index cd32c258c5a552cb019976d20d328137058654e6..da2445b009188ed713eb5330a39b9c6c244cb316 100644
+index cdedd2db581d2cc1deabbbf191a457ea98964f67..bd97cdcb0ec034996cad82bf2461d17cff7fdbf5 100644
 --- a/Source/WebKit/Headers.cmake
 +++ b/Source/WebKit/Headers.cmake
 @@ -350,6 +350,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
@@ -6077,10 +6077,10 @@ index cd32c258c5a552cb019976d20d328137058654e6..da2445b009188ed713eb5330a39b9c6c
      UIProcess/API/Cocoa/_WKContentRuleListAction.h
      UIProcess/API/Cocoa/_WKContentWorldConfiguration.h
 diff --git a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
-index 5991e1079177cde6c2a15e9a770e9c155a976d7b..bed9fb65fcd575470c64d3194bfdb8e38d457126 100644
+index 06d14e05c8113696942437c8064d308949168ee1..55b65e507fe3855ed473d6eee4f61896ad9da103 100644
 --- a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
 +++ b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
-@@ -109,6 +109,8 @@
+@@ -110,6 +110,8 @@
  
  #if PLATFORM(COCOA)
  #include <wtf/FileSystem.h>
@@ -6089,7 +6089,7 @@ index 5991e1079177cde6c2a15e9a770e9c155a976d7b..bed9fb65fcd575470c64d3194bfdb8e3
  #include <wtf/OSObjectPtr.h>
  #include <wtf/spi/darwin/SandboxSPI.h>
  #endif
-@@ -1781,6 +1783,12 @@ void NetworkConnectionToWebProcess::allowAccessToFile(const String& path)
+@@ -1819,6 +1821,12 @@ void NetworkConnectionToWebProcess::allowAccessToFile(const String& path)
      m_allowedFilePaths.add(FileSystem::lexicallyNormal(path.impl()));
  }
  
@@ -6102,7 +6102,7 @@ index 5991e1079177cde6c2a15e9a770e9c155a976d7b..bed9fb65fcd575470c64d3194bfdb8e3
  void NetworkConnectionToWebProcess::setCaptureExtraNetworkLoadMetricsEnabled(bool enabled)
  {
      m_captureExtraNetworkLoadMetricsEnabled = enabled;
-@@ -1798,6 +1806,14 @@ void NetworkConnectionToWebProcess::clearPageSpecificData(PageIdentifier pageID)
+@@ -1836,6 +1844,14 @@ void NetworkConnectionToWebProcess::clearPageSpecificData(PageIdentifier pageID)
          protect(session->networkLoadScheduler())->clearPageData(pageID);
  }
  
@@ -6118,10 +6118,10 @@ index 5991e1079177cde6c2a15e9a770e9c155a976d7b..bed9fb65fcd575470c64d3194bfdb8e3
  {
      if (CheckedPtr storageSession = NetworkProcess::singleton().storageSession(m_sessionID))
 diff --git a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.h b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.h
-index 86dfeddd555338b7979b9b22096a8d4f836f598a..c720dfdc2a035ebbdccf479abe624800950253c3 100644
+index 33a8bf300343ca08fc2bea50310f4df27b70ea93..b86d57cc64696cc17c212ef0d8bf0bf622f7c1ae 100644
 --- a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.h
 +++ b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.h
-@@ -415,6 +415,7 @@ private:
+@@ -425,6 +425,7 @@ private:
      bool ownsBlobURL(const URL&) const;
  
      void setCaptureExtraNetworkLoadMetricsEnabled(bool);
@@ -6129,7 +6129,7 @@ index 86dfeddd555338b7979b9b22096a8d4f836f598a..c720dfdc2a035ebbdccf479abe624800
  
      void createSocketChannel(const WebCore::ResourceRequest&, const String& protocol, WebCore::WebSocketIdentifier, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, IPC::Untrusted<WebCore::ClientOrigin>&&, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
      void queryLocalNetworkAccessPermission(std::optional<WebPageProxyIdentifier>, IPC::Untrusted<WebCore::ClientOrigin>&&, WebCore::IPAddressSpace, CompletionHandler<void(std::optional<WebCore::PermissionState>)>&&);
-@@ -475,6 +476,8 @@ private:
+@@ -485,6 +486,8 @@ private:
  
      void clearPageSpecificData(WebCore::PageIdentifier);
  
@@ -6139,10 +6139,10 @@ index 86dfeddd555338b7979b9b22096a8d4f836f598a..c720dfdc2a035ebbdccf479abe624800
  
      void logUserInteraction(IPC::Untrusted<WebCore::RegistrableDomain>&&);
 diff --git a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.messages.in b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.messages.in
-index 5f1ecad7f184d40bb18a091c75652ddcf1aba0ae..78e550e2460b26254ab8da5d8e7c6d402d4ed401 100644
+index 8d6c31a88f3a43dc969f197bfa2ffe3ca4890d15..6d1966f5b481f2b3e4a68bbc9b025f4b18553cc8 100644
 --- a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.messages.in
 +++ b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.messages.in
-@@ -89,6 +89,7 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
+@@ -88,6 +88,7 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
      [EnabledBy=AllowTestOnlyIPC] GeneralStoragePathForTesting() -> (String path);
  
      SetCaptureExtraNetworkLoadMetricsEnabled(bool enabled)
@@ -6150,7 +6150,7 @@ index 5f1ecad7f184d40bb18a091c75652ddcf1aba0ae..78e550e2460b26254ab8da5d8e7c6d40
  
      [EnabledBy=WebSocketEnabled] CreateSocketChannel(WebCore::ResourceRequest request, String protocol, WebCore::WebSocketIdentifier identifier, WebKit::WebPageProxyIdentifier webPageProxyID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, struct IPC::Untrusted<WebCore::ClientOrigin> clientOrigin, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> protections, enum:uint8_t WebCore::StoredCredentialsPolicy storedCredentialsPolicy, enum:bool WebCore::IsInitiatedByWorker isInitiatedByWorker)
  
-@@ -96,6 +97,8 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
+@@ -95,6 +96,8 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
  
      ClearPageSpecificData(WebCore::PageIdentifier pageID);
  
@@ -6160,7 +6160,7 @@ index 5f1ecad7f184d40bb18a091c75652ddcf1aba0ae..78e550e2460b26254ab8da5d8e7c6d40
      LogUserInteraction(IPC::Untrusted<WebCore::RegistrableDomain> domain)
      ResourceLoadStatisticsUpdated(Vector<WebCore::ResourceLoadStatistics> statistics) -> ()
 diff --git a/Source/WebKit/NetworkProcess/NetworkLoad.cpp b/Source/WebKit/NetworkProcess/NetworkLoad.cpp
-index a420fdf29ebec4f7e564eaecfb0fb0e06f620ad6..b6c58acbd025c61aa839fd0cd7ae04797ecd51f6 100644
+index 9a5adf96c64829651132cca1150146b3768acb21..9cd55cb9c9a855fa9ecc4f90b4a437f650489f2f 100644
 --- a/Source/WebKit/NetworkProcess/NetworkLoad.cpp
 +++ b/Source/WebKit/NetworkProcess/NetworkLoad.cpp
 @@ -248,6 +248,14 @@ NetworkLoad::NetworkLoad(NetworkLoadClient& client, NetworkLoadParameters&& para
@@ -6179,7 +6179,7 @@ index a420fdf29ebec4f7e564eaecfb0fb0e06f620ad6..b6c58acbd025c61aa839fd0cd7ae0479
          m_task = NetworkDataTaskBlob::create(networkSession, *this, m_parameters.request, m_parameters.blobFileReferences, m_parameters.topOrigin);
      else
 diff --git a/Source/WebKit/NetworkProcess/NetworkProcess.cpp b/Source/WebKit/NetworkProcess/NetworkProcess.cpp
-index 4e97200f0b7fda056574cfcc5824cca4155e442e..1e3eb797c23ce462eca964aa3fc59e075d7cfbde 100644
+index 1fe5d1a1728ca710a8b94a6ee6eacacd39a11f0f..5fe89f0301b6b3d2eb2a6f65b8e14188441cb6d4 100644
 --- a/Source/WebKit/NetworkProcess/NetworkProcess.cpp
 +++ b/Source/WebKit/NetworkProcess/NetworkProcess.cpp
 @@ -204,11 +204,11 @@ NetworkProcess::NetworkProcess()
@@ -6272,7 +6272,7 @@ index 7530328af8692091f4c1cc74ecf4c1207ea5702f..798512ae550407f85476674d557c1727
      bool m_isDeclarativeWebPushEnabled { false };
  #endif
 diff --git a/Source/WebKit/NetworkProcess/cocoa/NetworkDataTaskCocoa.mm b/Source/WebKit/NetworkProcess/cocoa/NetworkDataTaskCocoa.mm
-index dcedece63015ee654d234bf9e3a8273e8bfed7e8..6596251c0dcd584d0c6f5b8dbe90ce3800248d73 100644
+index e0a1b8da6e448021501be0191e03403ffa6937ca..b5f1992e34215eca7e3dfc88f24b3b800e4bc1e9 100644
 --- a/Source/WebKit/NetworkProcess/cocoa/NetworkDataTaskCocoa.mm
 +++ b/Source/WebKit/NetworkProcess/cocoa/NetworkDataTaskCocoa.mm
 @@ -346,6 +346,8 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
@@ -6285,7 +6285,7 @@ index dcedece63015ee654d234bf9e3a8273e8bfed7e8..6596251c0dcd584d0c6f5b8dbe90ce38
  
  #if ENABLE(OPT_IN_PARTITIONED_COOKIES) && defined(CFN_COOKIE_ACCEPTS_POLICY_PARTITION) && CFN_COOKIE_ACCEPTS_POLICY_PARTITION
 diff --git a/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.h b/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.h
-index d6c30a11cd4d430e95f09502d4806e11fdb18271..86620f7099d7e75e98dd98289bfa639e34951c83 100644
+index 2bcc6ea2893f2ac7daa174a037e71e5106bbb8ee..bd68a6f9f99b6517e8be44a6a64878f67ec5504a 100644
 --- a/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.h
 +++ b/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.h
 @@ -156,6 +156,10 @@ public:
@@ -6300,7 +6300,7 @@ index d6c30a11cd4d430e95f09502d4806e11fdb18271..86620f7099d7e75e98dd98289bfa639e
      void clearIsolatedSessions() override;
  
 diff --git a/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm b/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm
-index 52f0e7e20c3178506e74c4467c13219dce3736ed..d6c5b1548246aac7c4880d4bfcdc094a64fc4d35 100644
+index 92110550dbce2a633a59f6a004d40203da4b7435..f7de4b3e6d10ffcaa067b0b50278c3f2e70818fc 100644
 --- a/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm
 +++ b/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm
 @@ -63,8 +63,10 @@
@@ -6314,7 +6314,7 @@ index 52f0e7e20c3178506e74c4467c13219dce3736ed..d6c5b1548246aac7c4880d4bfcdc094a
  #import <wtf/BlockPtr.h>
  #import <wtf/Borrow.h>
  #import <wtf/MainThread.h>
-@@ -658,7 +660,15 @@ ALLOW_DEPRECATED_DECLARATIONS_END
+@@ -666,7 +668,15 @@ ALLOW_DEPRECATED_DECLARATIONS_END
          }
      }
  
@@ -6331,7 +6331,7 @@ index 52f0e7e20c3178506e74c4467c13219dce3736ed..d6c5b1548246aac7c4880d4bfcdc094a
          completionHandler(toNSURLSessionAuthChallengeDisposition(disposition), RetainPtr { credential.nsCredential() }.get());
      });
  }
-@@ -940,6 +950,14 @@ static NSDictionary<NSString *, id> *extractResolutionReport(NSError *error)
+@@ -950,6 +960,14 @@ static NSDictionary<NSString *, id> *extractResolutionReport(NSError *error)
  
          resourceResponse.setDeprecatedNetworkLoadMetrics(WebCore::copyTimingData(taskMetrics.get(), networkDataTask->networkLoadMetrics()));
          resourceResponse.setProxyName(WTF::move(proxyName));
@@ -6346,7 +6346,7 @@ index 52f0e7e20c3178506e74c4467c13219dce3736ed..d6c5b1548246aac7c4880d4bfcdc094a
          networkDataTask->didReceiveResponse(WTF::move(resourceResponse), negotiatedLegacyTLS, privateRelayed, [completionHandler = makeBlockPtr(completionHandler), taskIdentifier](WebCore::PolicyAction policyAction) {
  #if !LOG_DISABLED
              LOG(NetworkSession, "%zu didReceiveResponse completionHandler (%s)", taskIdentifier, toString(policyAction));
-@@ -1713,6 +1731,59 @@ bool NetworkSessionCocoa::allowsLegacyCookieAccessFromFileURL(const WebCore::Res
+@@ -1714,6 +1732,59 @@ bool NetworkSessionCocoa::allowsLegacyCookieAccessFromFileURL(const WebCore::Res
      return request.firstPartyForCookies().protocolIsFile();
  }
  
@@ -6406,7 +6406,7 @@ index 52f0e7e20c3178506e74c4467c13219dce3736ed..d6c5b1548246aac7c4880d4bfcdc094a
  RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdentifier webPageProxyID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, NetworkSocketChannel& channel, const WebCore::ResourceRequest& originalRequest, const String& protocol, const WebCore::ClientOrigin& clientOrigin, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, WebCore::IsInitiatedByWorker isInitiatedByWorker)
  {
      auto request = originalRequest;
-@@ -1766,7 +1837,12 @@ RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdent
+@@ -1767,7 +1838,12 @@ RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdent
      Ref sessionSet = sessionSetForPage(webPageProxyID);
      CheckedRef sessionWrapper = sessionSet->sessionWithCredentialStorage;
      RetainPtr task = [sessionWrapper->session webSocketTaskWithRequest:nsRequest.get()];
@@ -6420,7 +6420,7 @@ index 52f0e7e20c3178506e74c4467c13219dce3736ed..d6c5b1548246aac7c4880d4bfcdc094a
      // Although the WebSocket protocol allows full 64-bit lengths, Chrome and Firefox limit the length to 2^63 - 1.
      // Use NSIntegerMax instead of 2^63 - 1 for 32-bit systems.
      task.get().maximumMessageSize = NSIntegerMax;
-@@ -2148,6 +2224,13 @@ void NetworkSessionCocoa::applyProxyConfigurationToSessionConfiguration(NSURLSes
+@@ -2149,6 +2225,13 @@ void NetworkSessionCocoa::applyProxyConfigurationToSessionConfiguration(NSURLSes
          configuration.proxyConfigurations = nwProxyConfigurations.get();
      } else
          configuration.proxyConfigurations = @[ ];
@@ -6515,7 +6515,7 @@ index 12fcaf271b98fb29c1cf73d92d443aefee53a1c3..d1c65e972ba1772ffc32bcb9b86053c7
  ;; Except deny access to new-style iOS Keychain folders which are UUIDs.
  (deny file-read* file-write*
 diff --git a/Source/WebKit/NetworkProcess/soup/NetworkDataTaskSoup.cpp b/Source/WebKit/NetworkProcess/soup/NetworkDataTaskSoup.cpp
-index 606d8015123d60bda638e9aede5f44f8c9f9dce7..e026e8e1746f6fe17b8d4c36616b1f9654b6b5f3 100644
+index 5578171b17d81f2221f819e9a4d61a1e9e3b7b6f..f3d04f19f1ca3dcb4c4039c556ee1e5ddbdc8d38 100644
 --- a/Source/WebKit/NetworkProcess/soup/NetworkDataTaskSoup.cpp
 +++ b/Source/WebKit/NetworkProcess/soup/NetworkDataTaskSoup.cpp
 @@ -489,6 +489,8 @@ void NetworkDataTaskSoup::didSendRequest(GRefPtr<GInputStream>&& inputStream)
@@ -6559,10 +6559,10 @@ index 3a4733c2fcabcee4f4474a21e30a4c297fb680f9..8f8a0365ff76f38a0122dc6de419699f
  {
      GUniquePtr<SoupCookie> targetCookie(cookie.toSoupCookie());
 diff --git a/Source/WebKit/PlatformCocoa.cmake b/Source/WebKit/PlatformCocoa.cmake
-index a1527d9b14b265a90d1cea5867989fb04a1c37a9..92f19792047b1608ab4ee17a7332683411d069f0 100644
+index 5ecce2df082a609e7b9b87d04ef981c8a6f3585d..f47018d411cbdfd0cb8ca597b603df7ba8963746 100644
 --- a/Source/WebKit/PlatformCocoa.cmake
 +++ b/Source/WebKit/PlatformCocoa.cmake
-@@ -591,6 +591,11 @@ if (WEBKIT_SDK_IS_MACOS)
+@@ -595,6 +595,11 @@ if (WEBKIT_SDK_IS_MACOS)
  list(APPEND WebKit_SOURCES
      NetworkProcess/mac/NetworkConnectionToWebProcessMac.mm
  
@@ -6574,7 +6574,7 @@ index a1527d9b14b265a90d1cea5867989fb04a1c37a9..92f19792047b1608ab4ee17a73326834
      ${WEBKIT_DIR}/UIProcess/mac/_WKCaptionStyleMenuControllerAVKitMac.mm
      ${WEBKIT_DIR}/UIProcess/mac/_WKCaptionStyleMenuControllerMac.mm
      ${WEBKIT_DIR}/UIProcess/mac/AppKitGestures/PositionInformationManager.swift
-@@ -1774,6 +1779,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
+@@ -1783,6 +1788,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
      UIProcess/API/Cocoa/_WKAutomationSession.h
      UIProcess/API/Cocoa/_WKAutomationSessionConfiguration.h
      UIProcess/API/Cocoa/_WKAutomationSessionDelegate.h
@@ -6621,10 +6621,10 @@ index d5f11eb82a47a2c73d5912b273550153cdb777c9..797cda374cc7ada0ef4ebef5d0e79267
  #import <WebKit/_WKContentWorldConfiguration.h>
  #import <WebKit/_WKElementAction.h>
 diff --git a/Source/WebKit/Shared/NativeWebKeyboardEvent.h b/Source/WebKit/Shared/NativeWebKeyboardEvent.h
-index f5d41f9410efabb8d866d24437488dac215547c2..053bce50fc85810df1addb87bd69a66ca0af69c9 100644
+index af4d7678adf238a3ef482ce72745c75d30ad80fb..3ed6ec746b179c25353ffe7a189435840b550f64 100644
 --- a/Source/WebKit/Shared/NativeWebKeyboardEvent.h
 +++ b/Source/WebKit/Shared/NativeWebKeyboardEvent.h
-@@ -33,6 +33,7 @@
+@@ -34,6 +34,7 @@
  #if USE(APPKIT)
  #include <wtf/RetainPtr.h>
  OBJC_CLASS NSView;
@@ -6632,10 +6632,10 @@ index f5d41f9410efabb8d866d24437488dac215547c2..053bce50fc85810df1addb87bd69a66c
  #endif
  
  #if PLATFORM(GTK)
-@@ -71,11 +72,53 @@ public:
+@@ -72,11 +73,53 @@ public:
  #if USE(APPKIT)
      // FIXME: Share iOS's HandledByInputMethod enum here instead of passing a boolean.
-     static Ref<NativeWebKeyboardEvent> create(NSEvent *, bool handledByInputMethod, bool replacesSoftSpace, const Vector<WebCore::KeypressCommand>&);
+     WEBKIT_SHARED_EXPORT static Ref<NativeWebKeyboardEvent> create(NSEvent *, bool handledByInputMethod, bool replacesSoftSpace, const Vector<WebCore::KeypressCommand>&);
 +    static Ref<NativeWebKeyboardEvent> create(WebEventType type, const String& text, const String& unmodifiedText, const String& key, const String& code, const String& keyIdentifier, int windowsVirtualKeyCode, int nativeVirtualKeyCode, bool isAutoRepeat, bool isKeypad, bool isSystemKey, OptionSet<WebEventModifier> modifiers, MonotonicTime timestamp, Vector<WebCore::KeypressCommand>&& commands)
 +    {
 +        return adoptRef(*new NativeWebKeyboardEvent(WebKeyboardEventInit {
@@ -6686,7 +6686,7 @@ index f5d41f9410efabb8d866d24437488dac215547c2..053bce50fc85810df1addb87bd69a66c
  #elif PLATFORM(IOS_FAMILY)
      enum class HandledByInputMethod : bool { No, Yes };
      static Ref<NativeWebKeyboardEvent> create(::WebEvent *, HandledByInputMethod);
-@@ -84,6 +127,26 @@ public:
+@@ -85,6 +128,26 @@ public:
      enum class HandledByInputMethod : bool { No, Yes };
      static Ref<NativeWebKeyboardEvent> create(struct wpe_input_keyboard_event*, const String&, bool isAutoRepeat, HandledByInputMethod, std::optional<Vector<WebCore::CompositionUnderline>>&&, std::optional<EditingRange>&&);
  #endif
@@ -6713,7 +6713,7 @@ index f5d41f9410efabb8d866d24437488dac215547c2..053bce50fc85810df1addb87bd69a66c
  #if ENABLE(WPE_PLATFORM)
      static Ref<NativeWebKeyboardEvent> create(WPEEvent*, const String&, bool isAutoRepeat);
      static Ref<NativeWebKeyboardEvent> create(const String&, std::optional<Vector<WebCore::CompositionUnderline>>&&, std::optional<EditingRange>&&);
-@@ -93,6 +156,25 @@ public:
+@@ -94,6 +157,25 @@ public:
      static Ref<NativeWebKeyboardEvent> create(struct wpe_input_keyboard_event*, const String&, bool isAutoRepeat, HandledByInputMethod, std::optional<Vector<WebCore::CompositionUnderline>>&&, std::optional<EditingRange>&&);
  #elif PLATFORM(WIN)
      static Ref<NativeWebKeyboardEvent> create(HWND, UINT message, WPARAM, LPARAM, Vector<MSG>&& pendingCharEvents);
@@ -6740,10 +6740,10 @@ index f5d41f9410efabb8d866d24437488dac215547c2..053bce50fc85810df1addb87bd69a66c
  
  #if USE(APPKIT)
 diff --git a/Source/WebKit/Shared/NativeWebMouseEvent.h b/Source/WebKit/Shared/NativeWebMouseEvent.h
-index 60d9e616ce6e4321b1ea4501e32830c630d3a21b..193031c917394904f6514c0d7fb3bbf714b47f14 100644
+index 9040f27c3f41a06d7c3f955ca5c010fccab090d0..c62280258eec1fc2e98022b1b6bf866ef85adb28 100644
 --- a/Source/WebKit/Shared/NativeWebMouseEvent.h
 +++ b/Source/WebKit/Shared/NativeWebMouseEvent.h
-@@ -92,6 +92,29 @@ public:
+@@ -93,6 +93,29 @@ public:
      static Ref<NativeWebMouseEvent> create(HWND, UINT message, WPARAM, LPARAM, bool, float deviceScaleFactor);
  #endif
  
@@ -6774,10 +6774,10 @@ index 60d9e616ce6e4321b1ea4501e32830c630d3a21b..193031c917394904f6514c0d7fb3bbf7
      NSEvent* nativeEvent() const LIFETIME_BOUND { return m_nativeEvent.get(); }
  #elif PLATFORM(GTK)
 diff --git a/Source/WebKit/Shared/NativeWebWheelEvent.h b/Source/WebKit/Shared/NativeWebWheelEvent.h
-index 386de2bfc8ddd219d500cc1084f0d52862556dcb..4d2c1557545dd58df054e2bfba0d93f4e1c3b003 100644
+index f50fa15e20b6c63196bb2f0a04e556aeb1f289d7..126b5a547609a95482b4ab2d65a21086f59bbde4 100644
 --- a/Source/WebKit/Shared/NativeWebWheelEvent.h
 +++ b/Source/WebKit/Shared/NativeWebWheelEvent.h
-@@ -80,6 +80,20 @@ public:
+@@ -81,6 +81,20 @@ public:
      static Ref<NativeWebWheelEvent> create(HWND, UINT message, WPARAM, LPARAM, float deviceScaleFactor);
  #endif
  
@@ -6799,10 +6799,10 @@ index 386de2bfc8ddd219d500cc1084f0d52862556dcb..4d2c1557545dd58df054e2bfba0d93f4
      NSEvent* nativeEvent() const LIFETIME_BOUND { return m_nativeEvent.get(); }
  #elif PLATFORM(GTK)
 diff --git a/Source/WebKit/Shared/NetworkStorageSession.h b/Source/WebKit/Shared/NetworkStorageSession.h
-index 778509fc83bbd1c972b5e099d084cd8b10a353f4..bc2f62ac92f184c88d667c9a458c3e0d28614a6e 100644
+index 7ca6a818446c0299a57758854edefd2cab618bb0..9c4338748e668f6237486b1bd36fbb4c7210e72a 100644
 --- a/Source/WebKit/Shared/NetworkStorageSession.h
 +++ b/Source/WebKit/Shared/NetworkStorageSession.h
-@@ -143,6 +143,8 @@ public:
+@@ -144,6 +144,8 @@ public:
      void clearAlternativeServices();
  #endif
  
@@ -6812,7 +6812,7 @@ index 778509fc83bbd1c972b5e099d084cd8b10a353f4..bc2f62ac92f184c88d667c9a458c3e0d
  #if PLATFORM(COCOA)
      using WebCore::CookieStorageSession::setCookie;
 diff --git a/Source/WebKit/Shared/WebCoreArgumentCoders.serialization.in b/Source/WebKit/Shared/WebCoreArgumentCoders.serialization.in
-index 514a226f738090655dbb1eef8e56880577cd8a6e..b305e9b784e789e680dfeeece50d6a0fc221e43e 100644
+index 5b0a63e76798958dc0d76a949561a42a8c23678e..194458bd46a58c867fbcda0864794fc50239fb61 100644
 --- a/Source/WebKit/Shared/WebCoreArgumentCoders.serialization.in
 +++ b/Source/WebKit/Shared/WebCoreArgumentCoders.serialization.in
 @@ -1970,6 +1970,9 @@ class WebCore::AuthenticationChallenge {
@@ -6838,10 +6838,10 @@ index 52ec36f7778317c1e6d95adc92dd58a7e3dcd287..462662068214523bcfc91aee67e2fac1
      WebCore::ResourceResponseBase::Source source;
      WebCore::ResourceResponseBase::Type type;
 diff --git a/Source/WebKit/Shared/WebKeyboardEvent.h b/Source/WebKit/Shared/WebKeyboardEvent.h
-index ba71e3d43885f5e3e52e45d906c16db23c0b5390..7a382f90e9022f711b4ca73fbbce342521334407 100644
+index 541fb90f8ca7f415c562c4bd7282ede838d6c326..bafca7fc3e4941a8356dcf66d8937b35865b7c23 100644
 --- a/Source/WebKit/Shared/WebKeyboardEvent.h
 +++ b/Source/WebKit/Shared/WebKeyboardEvent.h
-@@ -141,6 +141,7 @@ public:
+@@ -142,6 +142,7 @@ public:
      static String keyCodeStringForGdkKeycode(unsigned);
      static String keyIdentifierForGdkKeyval(unsigned);
      static int windowsKeyCodeForGdkKeyval(unsigned);
@@ -6850,10 +6850,10 @@ index ba71e3d43885f5e3e52e45d906c16db23c0b5390..7a382f90e9022f711b4ca73fbbce3425
  #endif
  
 diff --git a/Source/WebKit/Shared/WebMouseEvent.h b/Source/WebKit/Shared/WebMouseEvent.h
-index 5325bbd30b5d3e5dc7b3d0cff14fed275e57ea58..bc00c2ebd2d657127ba480fc2439fe93fa624aa8 100644
+index af5a1d4e839c4c7712a3618e61020686e7346680..9d1dc19ee03b059f3392675ddcd60ccdc8e27fc0 100644
 --- a/Source/WebKit/Shared/WebMouseEvent.h
 +++ b/Source/WebKit/Shared/WebMouseEvent.h
-@@ -111,6 +111,7 @@ public:
+@@ -112,6 +112,7 @@ public:
  
      WebMouseEventButton button() const { return m_data.button; }
      unsigned short buttons() const { return m_data.buttons; }
@@ -7161,10 +7161,10 @@ index b3dbd3b46d4eedce21ec31fccb617ae74fb0bf33..3d01da46384086ea2a4d01af0c877dbe
 +
  } // namespace WebKit
 diff --git a/Source/WebKit/Sources.txt b/Source/WebKit/Sources.txt
-index 404967100b89774933e60d35c8a5dcae719de118..1edf45942ba9a83b08705f130f2c94325410016f 100644
+index b823c4626ef9acb08674b65ec6ac04077e77238b..ad674290774990daad30e7bac7376dd14b20944e 100644
 --- a/Source/WebKit/Sources.txt
 +++ b/Source/WebKit/Sources.txt
-@@ -334,6 +334,7 @@ UIProcess/AgentClusterRequest.cpp
+@@ -145,6 +145,7 @@ UIProcess/AgentClusterRequest.cpp
  UIProcess/AuxiliaryProcessProxy.cpp @cost:4
  UIProcess/BackgroundProcessResponsivenessTimer.cpp
  UIProcess/BrowsingContextGroup.cpp
@@ -7172,7 +7172,7 @@ index 404967100b89774933e60d35c8a5dcae719de118..1edf45942ba9a83b08705f130f2c9432
  UIProcess/DeviceIdHashSaltStorage.cpp
  UIProcess/DisplayLink.cpp
  UIProcess/DisplayLinkProcessProxyClient.cpp
-@@ -346,6 +347,8 @@ UIProcess/FrameProcess.cpp
+@@ -157,6 +158,8 @@ UIProcess/FrameProcess.cpp
  UIProcess/GeolocationPermissionRequestManagerProxy.cpp @cost:3
  UIProcess/GeolocationPermissionRequestProxy.cpp
  UIProcess/GlobalPreferenceOverridesController.cpp
@@ -7181,7 +7181,7 @@ index 404967100b89774933e60d35c8a5dcae719de118..1edf45942ba9a83b08705f130f2c9432
  UIProcess/JavaScriptEvaluationResultUIProcess.cpp
  UIProcess/LegacyGlobalSettings.cpp
  UIProcess/MediaKeySystemPermissionRequestManagerProxy.cpp @cost:4
-@@ -354,11 +357,13 @@ UIProcess/OAuthFlowDetector.cpp
+@@ -165,11 +168,13 @@ UIProcess/OAuthFlowDetector.cpp
  UIProcess/OverrideLanguages.cpp
  UIProcess/PageClient.cpp
  UIProcess/PageLoadState.cpp
@@ -7195,7 +7195,7 @@ index 404967100b89774933e60d35c8a5dcae719de118..1edf45942ba9a83b08705f130f2c9432
  UIProcess/RemotePageDrawingAreaProxy.cpp
  UIProcess/RemotePageFullscreenManagerProxy.cpp
  UIProcess/RemotePagePlaybackSessionManagerProxy.cpp
-@@ -413,6 +418,8 @@ UIProcess/WebOpenPanelResultListenerProxy.cpp
+@@ -224,6 +229,8 @@ UIProcess/WebOpenPanelResultListenerProxy.cpp
  UIProcess/WebPageDiagnosticLoggingClient.cpp
  UIProcess/WebPageGroup.cpp
  UIProcess/WebPageInjectedBundleClient.cpp
@@ -7204,7 +7204,7 @@ index 404967100b89774933e60d35c8a5dcae719de118..1edf45942ba9a83b08705f130f2c9432
  UIProcess/WebPageProxy.cpp
  UIProcess/WebPageProxyMessageReceiverRegistration.cpp @cost:3
  UIProcess/WebPageProxyTesting.cpp @cost:4
-@@ -588,6 +595,7 @@ UIProcess/Inspector/WebPageInspectorController.cpp
+@@ -399,6 +406,7 @@ UIProcess/Inspector/WebPageInspectorController.cpp
  
  UIProcess/Inspector/Agents/InspectorBackendSyncState.cpp
  UIProcess/Inspector/Agents/InspectorBrowserAgent.cpp
@@ -7213,10 +7213,10 @@ index 404967100b89774933e60d35c8a5dcae719de118..1edf45942ba9a83b08705f130f2c9432
  UIProcess/Inspector/Agents/ProxyingNetworkAgent.cpp
  UIProcess/Inspector/Agents/ProxyingPageAgent.cpp
 diff --git a/Source/WebKit/SourcesCocoa.txt b/Source/WebKit/SourcesCocoa.txt
-index adac08b5487d887068c4ce3d1730330daabde4bf..d505dc442299bfe8f2aa29b3e532de290ba6624d 100644
+index 5ab37fb2ec24206adfc88ed805fe9eb5ff2df362..7e25e95141dd24037c7831dad4a66fbdb0962abd 100644
 --- a/Source/WebKit/SourcesCocoa.txt
 +++ b/Source/WebKit/SourcesCocoa.txt
-@@ -292,6 +292,7 @@ UIProcess/API/Cocoa/_WKAttachment.mm @nonARC
+@@ -112,6 +112,7 @@ UIProcess/API/Cocoa/_WKAttachment.mm @nonARC
  UIProcess/API/Cocoa/_WKAutomationSession.mm @nonARC
  UIProcess/API/Cocoa/_WKAutomationSessionConfiguration.mm @nonARC
  UIProcess/API/Cocoa/_WKAutomationSessionTesting.mm @nonARC
@@ -7455,10 +7455,10 @@ index 026121d114c5fcad84c1396be8d692625beaa3bd..6c42f6dc4d99d2407ce7f4fa093cb7b6
  }
  #endif
 diff --git a/Source/WebKit/UIProcess/API/C/WKPage.cpp b/Source/WebKit/UIProcess/API/C/WKPage.cpp
-index 72329b58cfce09a40a1088cab410a810f684362d..7879747ee81d507f3d795027799750d4e72d22e6 100644
+index 5b44e7ba8e3d5568dcf82df133137708a472b52e..4a7a61a4496d5ffb1d88ba3a13fcac8fcc9ff364 100644
 --- a/Source/WebKit/UIProcess/API/C/WKPage.cpp
 +++ b/Source/WebKit/UIProcess/API/C/WKPage.cpp
-@@ -1933,6 +1933,13 @@ void WKPageSetPageUIClient(WKPageRef pageRef, const WKPageUIClientBase* wkClient
+@@ -1946,6 +1946,13 @@ void WKPageSetPageUIClient(WKPageRef pageRef, const WKPageUIClientBase* wkClient
              m_client.addMessageToConsole(toAPI(&page), toAPI(message), m_client.base.clientInfo);
          }
  
@@ -7472,7 +7472,7 @@ index 72329b58cfce09a40a1088cab410a810f684362d..7879747ee81d507f3d795027799750d4
          void setStatusText(WebPageProxy* page, const String& text) final
          {
              if (!m_client.setStatusText)
-@@ -1970,6 +1977,8 @@ void WKPageSetPageUIClient(WKPageRef pageRef, const WKPageUIClientBase* wkClient
+@@ -1983,6 +1990,8 @@ void WKPageSetPageUIClient(WKPageRef pageRef, const WKPageUIClientBase* wkClient
          {
              if (!m_client.didNotHandleKeyEvent)
                  return;
@@ -8104,10 +8104,10 @@ index 0000000000000000000000000000000000000000..20059e4c55c080ec8e0f9aa83492dab2
 +WebKit::WebPageProxy* webkitBrowserInspectorCreateNewPageInContext(WebKitWebContext*, bool background);
 +void webkitBrowserInspectorQuitApplication();
 diff --git a/Source/WebKit/UIProcess/API/glib/WebKitProtocolHandler.cpp b/Source/WebKit/UIProcess/API/glib/WebKitProtocolHandler.cpp
-index d1e0d22183170e7178ec1af4775a06b6b3595183..79f9f02079b2b1bcb18ae1c3ef948b8eac899dbc 100644
+index 73007cc4e6920de7873e5deaad2c4f66e0c743fc..6b75bb5d3828260ecdf1e7122ce5c61ff6624f45 100644
 --- a/Source/WebKit/UIProcess/API/glib/WebKitProtocolHandler.cpp
 +++ b/Source/WebKit/UIProcess/API/glib/WebKitProtocolHandler.cpp
-@@ -170,51 +170,7 @@ static bool canvasAccelerationEnabled(WebKitURISchemeRequest* request)
+@@ -175,51 +175,7 @@ static bool canvasAccelerationEnabled(WebKitURISchemeRequest* request)
      return webkit_settings_get_enable_2d_canvas_acceleration(webkit_web_view_get_settings(webView));
  }
  
@@ -8159,7 +8159,7 @@ index d1e0d22183170e7178ec1af4775a06b6b3595183..79f9f02079b2b1bcb18ae1c3ef948b8e
  // Base on function 'drmGetFormatName' from 'https://gitlab.freedesktop.org/mesa/drm/-/blob/main/xf86drm.c'.
  static String webkitDrmGetFormatName(uint32_t format)
  {
-@@ -268,47 +224,6 @@ static String modifierListToString(const Vector<uint64_t, 1>& modifiers)
+@@ -273,47 +229,6 @@ static String modifierListToString(const Vector<uint64_t, 1>& modifiers)
  #endif
  }
  
@@ -8207,7 +8207,7 @@ index d1e0d22183170e7178ec1af4775a06b6b3595183..79f9f02079b2b1bcb18ae1c3ef948b8e
  #if USE(GBM)
  static String preferredBufferFormats(WebKitURISchemeRequest* request, JSON::Array& jsonArray)
  {
-@@ -369,6 +284,87 @@ static String preferredBufferFormats(WebKitURISchemeRequest* request, JSON::Arra
+@@ -374,6 +289,87 @@ static String preferredBufferFormats(WebKitURISchemeRequest* request, JSON::Arra
  }
  #endif // USE(GBM)
  #endif // USE(LIBDRM)
@@ -8295,7 +8295,7 @@ index d1e0d22183170e7178ec1af4775a06b6b3595183..79f9f02079b2b1bcb18ae1c3ef948b8e
  #endif // PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
  
  static String vblankMonitorType(const DisplayVBlankMonitor& monitor)
-@@ -387,7 +383,6 @@ static String vblankMonitorType(const DisplayVBlankMonitor& monitor)
+@@ -392,7 +388,6 @@ static String vblankMonitorType(const DisplayVBlankMonitor& monitor)
  static String supportedBufferFormats(const RenderProcessInfo& info, JSON::Array& jsonArray)
  {
      StringBuilder builder;
@@ -8303,7 +8303,7 @@ index d1e0d22183170e7178ec1af4775a06b6b3595183..79f9f02079b2b1bcb18ae1c3ef948b8e
      for (const auto& format : info.supportedBufferFormats) {
          StringBuilder jsonStringBuilder;
          auto formatName = webkitDrmGetFormatName(format.fourcc);
-@@ -402,7 +397,6 @@ static String supportedBufferFormats(const RenderProcessInfo& info, JSON::Array&
+@@ -407,7 +402,6 @@ static String supportedBufferFormats(const RenderProcessInfo& info, JSON::Array&
          }
          jsonArray.pushString(jsonStringBuilder.releaseStringImpl());
      }
@@ -8311,7 +8311,7 @@ index d1e0d22183170e7178ec1af4775a06b6b3595183..79f9f02079b2b1bcb18ae1c3ef948b8e
      return builder.toString();
  }
  #endif
-@@ -745,14 +739,18 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
+@@ -787,14 +781,18 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
          if (showBuffersInfo) {
  #if PLATFORM(GTK) || (PLATFORM(WPE) && ENABLE(WPE_PLATFORM))
              addTableRow(hardwareAccelerationObject, "Renderer"_s, dmabufRendererWithSupportedBuffers());
@@ -8465,7 +8465,7 @@ index c1945fbe717a42afc1f51d64a80c7de3fa9009ba..ab63fe19b00ecbd64c9421e6eecad3e2
  #endif
 +int webkitWebContextExistingCount();
 diff --git a/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp b/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp
-index 50cd6b7c4d09a91e325928b320296d9bc1f4fb1d..2fc9cf520c1b65f021b6cfb02b8d797de0181f0a 100644
+index 0b07c046b266a47ea17546d9501ae7f6c83c96c1..a281ee12a12826253112fc9ceea6c3496a01615d 100644
 --- a/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp
 +++ b/Source/WebKit/UIProcess/API/glib/WebKitWebView.cpp
 @@ -40,6 +40,7 @@
@@ -8718,7 +8718,7 @@ index 0000000000000000000000000000000000000000..ec1b2d02c8945a513829377a7d47dd1b
 +
 +#endif
 diff --git a/Source/WebKit/UIProcess/API/gtk/WebKitWebViewBase.cpp b/Source/WebKit/UIProcess/API/gtk/WebKitWebViewBase.cpp
-index 5b658f033d1de3b21571bc8b1208d06ef59bc418..7a077235cc5c456b89a19ed3bf2a510f17012b65 100644
+index b7c0ded76425d100a6a80354a5f0f57cb037dec5..431ab15fd78bf0844438922deb4323d81df9dc74 100644
 --- a/Source/WebKit/UIProcess/API/gtk/WebKitWebViewBase.cpp
 +++ b/Source/WebKit/UIProcess/API/gtk/WebKitWebViewBase.cpp
 @@ -2973,6 +2973,11 @@ void webkitWebViewBaseResetClickCounter(WebKitWebViewBase* webkitWebViewBase)
@@ -8733,7 +8733,7 @@ index 5b658f033d1de3b21571bc8b1208d06ef59bc418..7a077235cc5c456b89a19ed3bf2a510f
  void webkitWebViewBaseEnterAcceleratedCompositingMode(WebKitWebViewBase* webkitWebViewBase, const LayerTreeContext& layerTreeContext)
  {
      ASSERT(webkitWebViewBase->priv->acceleratedBackingStore);
-@@ -3029,12 +3034,12 @@ void webkitWebViewBasePageClosed(WebKitWebViewBase* webkitWebViewBase)
+@@ -3032,12 +3037,12 @@ void webkitWebViewBasePageClosed(WebKitWebViewBase* webkitWebViewBase)
          webkitWebViewBase->priv->acceleratedBackingStore->update({ });
  }
  
@@ -8776,10 +8776,10 @@ index b8d15e38fe03767b786b6b0ca559e542f9793e61..1af43b281c433de0092183e277129d72
 +
 +WebKit::AcceleratedBackingStore* webkitWebViewBaseGetAcceleratedBackingStore(WebKitWebViewBase*);
 diff --git a/Source/WebKit/UIProcess/API/wpe/PageClientImpl.cpp b/Source/WebKit/UIProcess/API/wpe/PageClientImpl.cpp
-index 52ce0591d1bc1ce3ba6c1b18e02b2d2379e8b1cb..4ab382e80678627d0b99858b1c6075d6fb2a3ef0 100644
+index 2f1aa10abce68b8ad7e5305c9e7d1c4508e68cd5..11927942a5127b0a00f54da379f5a79acb962d2e 100644
 --- a/Source/WebKit/UIProcess/API/wpe/PageClientImpl.cpp
 +++ b/Source/WebKit/UIProcess/API/wpe/PageClientImpl.cpp
-@@ -643,11 +643,11 @@ void PageClientImpl::callAfterNextPresentationUpdate(CompletionHandler<void()>&&
+@@ -645,11 +645,11 @@ void PageClientImpl::callAfterNextPresentationUpdate(CompletionHandler<void()>&&
      m_view.callAfterNextPresentationUpdate(WTF::move(callback));
  }
  
@@ -8929,10 +8929,10 @@ index 0000000000000000000000000000000000000000..a9002976293b23fe017a44aa3f92dcc6
 +
 +#endif
 diff --git a/Source/WebKit/UIProcess/Automation/WebAutomationSession.h b/Source/WebKit/UIProcess/Automation/WebAutomationSession.h
-index b3f51278f5b829e664cbb8c6b850ecce38a6d535..841550911e5d110d3bf7a25b664e9077d892c92b 100644
+index 76c5c3130d1b8fc2f0dfad2aeb77ef6ef8b768b0..202799f73f12392e2594fb478b4d46afb3fafa8e 100644
 --- a/Source/WebKit/UIProcess/Automation/WebAutomationSession.h
 +++ b/Source/WebKit/UIProcess/Automation/WebAutomationSession.h
-@@ -420,6 +420,7 @@ public:
+@@ -421,6 +421,7 @@ public:
      // freshly generated identifier, so references issued under the old one have to be
      // re-keyed or they read as never having existed.
      void transferKnownNodeReferences(WebCore::FrameIdentifier oldFrameID, WebCore::FrameIdentifier newFrameID);
@@ -8940,7 +8940,7 @@ index b3f51278f5b829e664cbb8c6b850ecce38a6d535..841550911e5d110d3bf7a25b664e9077
  
      Vector<Ref<WebPageProxy>> pagesControlledByAutomation() const;
      RefPtr<WebPageProxy> webPageProxyForHandle(const String&);
-@@ -563,7 +564,6 @@ private:
+@@ -564,7 +565,6 @@ private:
  
      // Get base64-encoded PNG data from a bitmap.
      static std::optional<String> platformGetBase64EncodedPNGData(WebCore::ShareableBitmap::Handle&&);
@@ -9209,7 +9209,7 @@ index 94fc9a0336d3e0597de24a555f120ab85f4ac282..07a195aa7f2192881f85b792d1bde072
  {
      RefPtr uiDelegate = m_uiDelegate.get();
 diff --git a/Source/WebKit/UIProcess/Cocoa/WebPageProxyCocoa.mm b/Source/WebKit/UIProcess/Cocoa/WebPageProxyCocoa.mm
-index 633e5299adc28e241a329781d74c0197cba82dab..c003e1e217b3503f90b8be4c1dd9597e4b98c2d5 100644
+index 2bf1ae06b1779d25db1f9ef8df98749fe6c6afa6..12ecfe41593429a0e0c040debba10d4b67700da5 100644
 --- a/Source/WebKit/UIProcess/Cocoa/WebPageProxyCocoa.mm
 +++ b/Source/WebKit/UIProcess/Cocoa/WebPageProxyCocoa.mm
 @@ -47,7 +47,9 @@
@@ -9309,7 +9309,7 @@ index 633e5299adc28e241a329781d74c0197cba82dab..c003e1e217b3503f90b8be4c1dd9597e
  #if ENABLE(ATTACHMENT_ELEMENT)
  
 diff --git a/Source/WebKit/UIProcess/Cocoa/WebProcessPoolCocoa.mm b/Source/WebKit/UIProcess/Cocoa/WebProcessPoolCocoa.mm
-index 74c32244275dde13640e5b0e64591e50c4295013..1519acefbfd9379d1a625cf567a037014e329004 100644
+index f3a140375f5b1c676c227060868020f9e270a747..4b2ebb87a0d4f56a5943b72c1e9d3c94f80f9129 100644
 --- a/Source/WebKit/UIProcess/Cocoa/WebProcessPoolCocoa.mm
 +++ b/Source/WebKit/UIProcess/Cocoa/WebProcessPoolCocoa.mm
 @@ -585,7 +585,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
@@ -9961,10 +9961,10 @@ index 0000000000000000000000000000000000000000..cee27debced72af117233f96a6d9a628
 +
 +} // namespace WebKit
 diff --git a/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.cpp b/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.cpp
-index 484e20bd333db839c3f0c2df6a246338f935aa3a..ad9cbf3bb5611929b6a652e4688ccbb029b742ec 100644
+index 921fb8be3825ed0f15d2e1774884c1597ad016e1..a92f652947d3c8d7dc23328b6feb289c12175b5c 100644
 --- a/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.cpp
 +++ b/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.cpp
-@@ -906,6 +906,12 @@ CommandResult<void> ProxyingNetworkAgent::interceptRequestWithError(const Protoc
+@@ -912,6 +912,12 @@ CommandResult<void> ProxyingNetworkAgent::interceptRequestWithError(const Protoc
      return resolveInterception(requestId, NetworkInterceptionPhase::BeforeRequestSent, WTF::move(resolution));
  }
  
@@ -9977,8 +9977,8 @@ index 484e20bd333db839c3f0c2df6a246338f935aa3a..ad9cbf3bb5611929b6a652e4688ccbb0
  #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
  
  CommandResult<void> ProxyingNetworkAgent::setEmulatedConditions(std::optional<int>&& bandwidth, std::optional<int>&& latency)
-@@ -1029,7 +1035,7 @@ static Ref<Protocol::Network::WebSocketFrame> buildObjectForWebSocketFrame(int o
-         .release();
+@@ -1085,7 +1091,7 @@ void ProxyingNetworkAgent::closeWebSocketsForProcess(WebCore::ProcessIdentifier
+     });
  }
  
 -void ProxyingNetworkAgent::webSocketCreated(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, FrameID frameID, const String& loaderId, const String& requestURL)
@@ -9986,7 +9986,7 @@ index 484e20bd333db839c3f0c2df6a246338f935aa3a..ad9cbf3bb5611929b6a652e4688ccbb0
  {
      // The requestId names the reporting process, so only that process may report the socket.
      MESSAGE_CHECK_BASE(processID == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
-@@ -1039,7 +1045,7 @@ void ProxyingNetworkAgent::webSocketCreated(IPC::Connection& connection, WebCore
+@@ -1101,7 +1107,7 @@ void ProxyingNetworkAgent::webSocketCreated(IPC::Connection& connection, WebCore
  
      auto requestId = IdentifierRegistry::protocolWebSocketRequestId(processID, channelID);
      auto frameIdString = IdentifierRegistry::protocolFrameId(frameID, processID);
@@ -9996,7 +9996,7 @@ index 484e20bd333db839c3f0c2df6a246338f935aa3a..ad9cbf3bb5611929b6a652e4688ccbb0
  
  void ProxyingNetworkAgent::webSocketWillSendHandshakeRequest(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp, double walltime, const HTTPHeaderMap& headers)
 diff --git a/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.h b/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.h
-index 81f5db14e0a3a2dc555f7f770959bddb8fdf1927..b8ec0f8d02b2a80dd1c72f1a6d91ce1d683b229b 100644
+index 8dcca2ed1fb29d9dd54a5233c554931ac5235cf8..ff86456316db0f22059eac676daa79b377eb4d5f 100644
 --- a/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.h
 +++ b/Source/WebKit/UIProcess/Inspector/Agents/ProxyingNetworkAgent.h
 @@ -122,6 +122,7 @@ public:
@@ -10247,7 +10247,7 @@ index 37209447fed2744545e102aff88861525607e861..24246277c76d5f118e9f85ad1ff25c22
      WeakPtr<ProvisionalPageProxy> m_provisionalPage;
  };
 diff --git a/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.cpp b/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.cpp
-index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427c376fd18 100644
+index 5225b71f06e2189a352c7aa058783deef61fc37c..2aa3cdafd7f4a016133b48d3887f25145769d821 100644
 --- a/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.cpp
 +++ b/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.cpp
 @@ -26,6 +26,7 @@
@@ -10281,7 +10281,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
  #include <JavaScriptCore/InspectorAgentBase.h>
  #include <JavaScriptCore/InspectorBackendDispatcher.h>
  #include <JavaScriptCore/InspectorBackendDispatchers.h>
-@@ -98,6 +105,17 @@ static String getTargetID(const ProvisionalFrameProxy& provisionalFrame)
+@@ -99,6 +106,17 @@ static String getTargetID(const ProvisionalFrameProxy& provisionalFrame)
  
  WTF_MAKE_TZONE_ALLOCATED_IMPL(WebPageInspectorController);
  
@@ -10299,7 +10299,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
  WebPageInspectorController::WebPageInspectorController(WebPageProxy& inspectedPage)
      : m_frontendRouter(FrontendRouter::create())
      , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef()))
-@@ -114,18 +132,94 @@ WebPageInspectorController::~WebPageInspectorController()
+@@ -115,21 +133,97 @@ WebPageInspectorController::~WebPageInspectorController()
  }
  
  void WebPageInspectorController::init()
@@ -10342,6 +10342,9 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
 +
 +
      disconnectAllFrontends();
+ #if PLATFORM(COCOA)
+     m_consoleScreenshots.clear();
+ #endif
  
      m_agents.discardValues();
 +
@@ -10394,7 +10397,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
  }
  
  bool WebPageInspectorController::hasLocalFrontend() const
-@@ -144,6 +238,14 @@ void WebPageInspectorController::connectFrontend(Inspector::FrontendChannel& fro
+@@ -148,6 +242,14 @@ void WebPageInspectorController::connectFrontend(Inspector::FrontendChannel& fro
  
      bool connectingFirstFrontend = !m_frontendRouter->hasFrontends();
  
@@ -10409,7 +10412,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
      m_frontendRouter->connectFrontend(frontendChannel);
  
      if (connectingFirstFrontend) {
-@@ -178,6 +280,7 @@ void WebPageInspectorController::disconnectFrontend(FrontendChannel& frontendCha
+@@ -189,6 +291,7 @@ void WebPageInspectorController::disconnectFrontend(FrontendChannel& frontendCha
  #if PLATFORM(MAC)
          clearAllFrameHighlights();
  #endif
@@ -10417,7 +10420,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
      }
  
      Ref inspectedPage = m_inspectedPage.get();
-@@ -212,6 +315,8 @@ void WebPageInspectorController::disconnectAllFrontends()
+@@ -223,6 +326,8 @@ void WebPageInspectorController::disconnectAllFrontends()
      clearAllFrameHighlights();
  #endif
  
@@ -10426,7 +10429,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
      Ref inspectedPage = m_inspectedPage.get();
      inspectedPage->didChangeInspectorFrontendCount(m_frontendRouter->frontendCount());
      if (m_debuggerPauseCoordinator)
-@@ -248,6 +353,71 @@ void WebPageInspectorController::debuggerPauseSessionDidChange(WebCore::Debugger
+@@ -259,6 +364,71 @@ void WebPageInspectorController::debuggerPauseSessionDidChange(WebCore::Debugger
          targetAgent->debuggerPauseSessionChanged(String::number(sessionID.toUInt64()), isPaused, stoppingTargetIDs);
  }
  
@@ -10498,7 +10501,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
  void WebPageInspectorController::sendMessageToInspectorFrontend(const String& targetId, const String& message)
  {
      if (!decltype(m_targets)::isValidKey(targetId))
-@@ -265,6 +435,39 @@ void WebPageInspectorController::sendMessageToInspectorFrontend(const String& ta
+@@ -276,6 +446,39 @@ void WebPageInspectorController::sendMessageToInspectorFrontend(const String& ta
      protect(m_targetAgent)->sendMessageFromTargetToFrontend(targetId, message);
  }
  
@@ -10538,7 +10541,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
  bool WebPageInspectorController::shouldPauseLoadingForPage(const ProvisionalPageProxy& provisionalPage) const
  {
      if (!m_frontendRouter->hasFrontends())
-@@ -319,7 +522,7 @@ void WebPageInspectorController::setContinueLoadingCallbackForFrame(const Provis
+@@ -330,7 +533,7 @@ void WebPageInspectorController::setContinueLoadingCallbackForFrame(const Provis
  
  void WebPageInspectorController::didCreateProvisionalPage(ProvisionalPageProxy& provisionalPage, WebCore::FrameIdentifier mainFrameID, WebProcessProxy& mainFrameProcess)
  {
@@ -10548,7 +10551,7 @@ index edda32e8737bf8839f4cadc5a7f1c1be89b1479e..c9729e1fe2878afa26c88db0d62f4427
      if (!shouldManageFrameTargets())
          return;
 diff --git a/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.h b/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.h
-index ce2ff8940cf26ccebf9a00cb4f0bcb1db77cada3..74dd6be8770e25f8cd22587db427e304f8692a19 100644
+index 109aef39ded105e0facf00cc2bdc9014e219e06c..5301fb4fcc3c8f514b050f911407c45b2895de75 100644
 --- a/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.h
 +++ b/Source/WebKit/UIProcess/Inspector/WebPageInspectorController.h
 @@ -28,11 +28,13 @@
@@ -10671,7 +10674,7 @@ index ce2ff8940cf26ccebf9a00cb4f0bcb1db77cada3..74dd6be8770e25f8cd22587db427e304
      bool shouldPauseLoadingForPage(const ProvisionalPageProxy&) const;
      void setContinueLoadingCallbackForPage(const ProvisionalPageProxy&, WTF::Function<void()>&&);
      bool shouldPauseLoadingForFrame(const ProvisionalFrameProxy&) const;
-@@ -189,6 +258,10 @@ private:
+@@ -204,6 +273,10 @@ private:
      CheckedPtr<Inspector::InspectorTargetAgent> m_targetAgent;
      HashMap<String, std::unique_ptr<InspectorTargetProxy>> m_targets;
  
@@ -10682,7 +10685,7 @@ index ce2ff8940cf26ccebf9a00cb4f0bcb1db77cada3..74dd6be8770e25f8cd22587db427e304
      CheckedPtr<InspectorBrowserAgent> m_enabledBrowserAgent;
      const RefPtr<Inspector::ProxyingNetworkAgent> m_networkAgent;
      const RefPtr<Inspector::ProxyingPageAgent> m_pageAgent;
-@@ -208,6 +281,9 @@ private:
+@@ -224,6 +297,9 @@ private:
      std::optional<WebCore::InspectorOverlay::PageGeometry> m_drawnFrameHighlightPageGeometry;
      bool m_mainFrameRulerBarsSuppressed { false };
  #endif
@@ -12244,7 +12247,7 @@ index 3bd5a205b6d3427e89ae2090e4a6b11670e272dd..5505a7e1a0a7842e688a7558a40850c1
      BOOL result = ::CreateProcess(0, commandLine.mutableSpan().data(), 0, 0, true, 0, 0, 0, &startupInfo, &processInformation);
  
 diff --git a/Source/WebKit/UIProcess/Media/RemoteMediaSessionManagerProxy.cpp b/Source/WebKit/UIProcess/Media/RemoteMediaSessionManagerProxy.cpp
-index d71ff99af307ff965b798f34059b8bdbccb89a27..5531218b8db83e9323f23a2e3fa2ed9a1060939e 100644
+index 9efd1dd4590e871839e30c1c740103db8427bb77..02ce46a1fb6c1865bafe755e69628954378f6b61 100644
 --- a/Source/WebKit/UIProcess/Media/RemoteMediaSessionManagerProxy.cpp
 +++ b/Source/WebKit/UIProcess/Media/RemoteMediaSessionManagerProxy.cpp
 @@ -34,6 +34,7 @@
@@ -12438,10 +12441,10 @@ index 41b4210d77d46e7eecfee539177aa9b77bda5784..1747f93facb84f4b92f07eff9b722352
  #include "FrameProcess.h"
  #include "ProvisionalFrameCreationParameters.h"
 diff --git a/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp b/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp
-index 203bc21e8dcb498ae8aa99d6c3eb0045b7b751d7..23b21eaa04b72857e49058450a5eabf54846f9c4 100644
+index e2f5c02962715c8a3beade492abc2d3f8c4ec4a1..0f90d8448418a13decbc84d59d9a20ecf966c173 100644
 --- a/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp
 +++ b/Source/WebKit/UIProcess/ProvisionalPageProxy.cpp
-@@ -608,6 +608,9 @@ void ProvisionalPageProxy::didFailProvisionalLoad(FrameInfoData&& frameInfo, Res
+@@ -613,6 +613,9 @@ void ProvisionalPageProxy::didFailProvisionalLoad(FrameInfoData&& frameInfo, Res
  
      // Tear down first so a load started from didFailProvisionalNavigation doesn't collide with this page.
      if (willContinueLoading == WebCore::WillContinueLoading::No) {
@@ -13665,7 +13668,7 @@ index 0000000000000000000000000000000000000000..4d89d3f76ebdc1a2077e6ac0f394d006
 +
 +} // namespace WebKit
 diff --git a/Source/WebKit/UIProcess/WebPageProxy.cpp b/Source/WebKit/UIProcess/WebPageProxy.cpp
-index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793cdfa550f1 100644
+index a2ba4f80da061928d9170b29d97b1210e90c3869..b8e94d186104be4f0662ccb8eadf571bd6ed69cb 100644
 --- a/Source/WebKit/UIProcess/WebPageProxy.cpp
 +++ b/Source/WebKit/UIProcess/WebPageProxy.cpp
 @@ -234,6 +234,7 @@
@@ -13735,7 +13738,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  }
  
  void WebPageProxy::addAllMessageReceivers()
-@@ -1941,7 +1961,7 @@ void WebPageProxy::didAttachToRunningProcess()
+@@ -1943,7 +1963,7 @@ void WebPageProxy::didAttachToRunningProcess()
  #if ENABLE(FULLSCREEN_API)
      ASSERT(!m_fullScreenManager);
      if (RefPtr pageClient = this->pageClient())
@@ -13744,7 +13747,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  #endif
  #if ENABLE(VIDEO_PRESENTATION_MODE)
      ASSERT(!m_playbackSessionManager);
-@@ -1978,7 +1998,7 @@ void WebPageProxy::didAttachToRunningProcess()
+@@ -1980,7 +2000,7 @@ void WebPageProxy::didAttachToRunningProcess()
  #endif
  
  #if !PLATFORM(IOS_FAMILY)
@@ -13753,7 +13756,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  #else
      auto currentOrientation = toScreenOrientationType(m_deviceOrientation);
  #endif
-@@ -2134,6 +2154,7 @@ void WebPageProxy::initializeWebPage(const Site& site, WebCore::SandboxFlags eff
+@@ -2136,6 +2156,7 @@ void WebPageProxy::initializeWebPage(const Site& site, WebCore::SandboxFlags eff
      WebPageInspectorController::pageWasAddedToProcess(browsingContextGroup, process, m_webPageID);
      // The WebProcess drops ConnectInspector for a frame it hasn't created yet.
      m_inspectorController->didCreateFrame(protect(*m_mainFrame));
@@ -13817,8 +13820,8 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      });
  }
  
-@@ -3755,6 +3809,51 @@ RefPtr<WebAutomationSession> WebPageProxy::activeAutomationSession() const
-     return m_configuration->processPool().automationSession();
+@@ -3792,6 +3846,51 @@ RefPtr<WebAutomationSession> WebPageProxy::automationSessionToNotify() const
+     return automationSession;
  }
  
 +void WebPageProxy::setAuthCredentialsForAutomation(Vector<std::pair<WebCore::Credential, std::optional<URL>>>&& credentials, std::optional<WebCore::Credential>&& proxyCredential)
@@ -13869,7 +13872,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  void WebPageProxy::sendMessageToInspectorFrontend(IPC::Connection& connection, const String& targetId, const String& message)
  {
      MESSAGE_CHECK_BASE(!targetId.isNull(), connection);
-@@ -4125,6 +4224,24 @@ void WebPageProxy::updateActivityState(OptionSet<ActivityState> flagsToUpdate)
+@@ -4186,6 +4285,24 @@ void WebPageProxy::updateActivityState(OptionSet<ActivityState> flagsToUpdate)
      if (!pageClient)
          return;
      internals().activityState.remove(flagsToUpdate);
@@ -13894,7 +13897,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      if (flagsToUpdate & ActivityState::IsFocused && pageClient->isViewFocused())
          internals().activityState.add(ActivityState::IsFocused);
      if (flagsToUpdate & ActivityState::WindowIsActive && pageClient->isViewWindowActive())
-@@ -5073,6 +5190,8 @@ void WebPageProxy::performDragControllerAction(DragControllerAction action, Drag
+@@ -5134,6 +5251,8 @@ void WebPageProxy::performDragControllerAction(DragControllerAction action, Drag
      if (!hasRunningProcess())
          return;
  
@@ -13903,7 +13906,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      auto completionHandler = [this, protectedThis = Ref { *this }, action, dragData, dragEventNumber, frameID](IPC::Connection* connection, std::optional<WebCore::DragOperation> dragOperation, WebCore::DragHandlingMethod dragHandlingMethod, bool mouseIsOverFileInput, unsigned numberOfItemsToBeAccepted, const IntRect& insertionRect, const IntRect& editableElementRect, std::optional<WebCore::RemoteUserInputEventData> remoteUserInputEventData) mutable {
          if (!m_pageClient)
              return;
-@@ -5132,6 +5251,9 @@ void WebPageProxy::didPerformDragControllerAction(std::optional<WebCore::DragOpe
+@@ -5193,6 +5312,9 @@ void WebPageProxy::didPerformDragControllerAction(std::optional<WebCore::DragOpe
      setDragCaretRect(insertionRect);
      if (RefPtr pageClient = this->pageClient())
          pageClient->didPerformDragControllerAction();
@@ -13913,7 +13916,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      if (internals().lastResolvedDragEventNumber == internals().lastDragEventNumber)
          flushPendingDragUpdateCallbacks();
  }
-@@ -5207,12 +5329,28 @@ void WebPageProxy::sendDragExitedToFrame(const std::optional<FrameIdentifier>& f
+@@ -5268,12 +5390,28 @@ void WebPageProxy::sendDragExitedToFrame(const std::optional<FrameIdentifier>& f
  #if PLATFORM(GTK) || PLATFORM(WPE)
  void WebPageProxy::startDrag(SelectionData&& selectionData, OptionSet<WebCore::DragOperation> dragOperationMask, std::optional<ShareableBitmap::Handle>&& dragImageHandle, IntPoint&& dragImageHotspot)
  {
@@ -13945,7 +13948,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      didStartDrag();
  }
  #endif
-@@ -5254,6 +5392,29 @@ void WebPageProxy::dragEndedInFrame(const std::optional<FrameIdentifier>& frameI
+@@ -5315,6 +5453,29 @@ void WebPageProxy::dragEndedInFrame(const std::optional<FrameIdentifier>& frameI
      setDragCaretRect({ });
  }
  
@@ -13975,7 +13978,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  void WebPageProxy::didStartDrag(const std::optional<FrameIdentifier>& targetFrameID)
  {
      if (!hasRunningProcess())
-@@ -5262,6 +5423,25 @@ void WebPageProxy::didStartDrag(const std::optional<FrameIdentifier>& targetFram
+@@ -5323,6 +5484,25 @@ void WebPageProxy::didStartDrag(const std::optional<FrameIdentifier>& targetFram
      discardQueuedMouseEvents();
  
      sendToProcessContainingFrame(targetFrameID, Messages::WebPage::DidStartDrag(targetFrameID));
@@ -14001,7 +14004,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  }
  
  void WebPageProxy::dragCancelled(const std::optional<FrameIdentifier>& frameID)
-@@ -5579,7 +5759,9 @@ void WebPageProxy::processNextQueuedMouseEvent()
+@@ -5640,7 +5820,9 @@ void WebPageProxy::processNextQueuedMouseEvent()
      auto eventType = event->type();
      startResponsivenessTimerForMouseEvent(*targetFrame, eventType);
  
@@ -14012,7 +14015,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  
  #if PLATFORM(MAC)
      bool eventMayStartDrag = !m_currentDragOperation && eventType == WebEventType::MouseMove && event->button() != WebMouseEventButton::None;
-@@ -5587,20 +5769,41 @@ void WebPageProxy::processNextQueuedMouseEvent()
+@@ -5648,20 +5830,41 @@ void WebPageProxy::processNextQueuedMouseEvent()
          sandboxExtensions = SandboxExtension::createHandlesForMachLookup({ "com.apple.iconservices"_s, "com.apple.iconservices.store"_s }, process->auditToken(), SandboxExtension::MachBootstrapOptions::EnableMachBootstrap);
  #endif
  
@@ -14065,7 +14068,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  }
  
  #if ENABLE(MAC_GESTURE_EVENTS)
-@@ -5941,6 +6144,8 @@ void WebPageProxy::wheelEventHandlingCompleted(bool wasHandled)
+@@ -6002,6 +6205,8 @@ void WebPageProxy::wheelEventHandlingCompleted(bool wasHandled)
  #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
      didFinishProcessingAllPendingWheelEvents();
  #endif
@@ -14074,7 +14077,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  }
  
  void WebPageProxy::cacheWheelEventScrollingAccelerationCurve(const NativeWebWheelEvent& nativeWheelEvent)
-@@ -6119,7 +6324,7 @@ static TrackingType mergeTrackingTypes(TrackingType a, TrackingType b)
+@@ -6180,7 +6385,7 @@ static TrackingType mergeTrackingTypes(TrackingType a, TrackingType b)
  
  void WebPageProxy::updateTouchEventTracking(const WebTouchEvent& touchStartEvent)
  {
@@ -14083,7 +14086,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      for (auto& touchPoint : touchStartEvent.touchPoints()) {
          auto location = touchPoint.locationInRootView();
          auto update = [this, location](TrackingType& trackingType, EventTrackingRegions::EventType eventType) {
-@@ -7618,6 +7823,7 @@ void WebPageProxy::authorizeDownloadForProcess(WebProcessProxy& processReceiving
+@@ -7667,6 +7872,7 @@ void WebPageProxy::authorizeDownloadForProcess(WebProcessProxy& processReceiving
  void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolicyDecision, PolicyAction action, API::Navigation* navigation, std::optional<std::pair<Ref<API::WebsitePolicies>, Ref<WebProcessProxy>>>&& websitePoliciesAndProcess, Ref<API::NavigationAction>&& navigationActionMoveIn, WillContinueLoadInNewProcess willContinueLoadInNewProcess, std::optional<SandboxExtension::Handle> sandboxExtensionHandle, std::optional<PolicyDecisionConsoleMessage>&& consoleMessage, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
  {
      Ref navigationAction = WTF::move(navigationActionMoveIn);
@@ -14091,7 +14094,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      if (!hasRunningProcess())
          return completionHandler(PolicyDecision { });
  
-@@ -10783,6 +10989,7 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
+@@ -10851,6 +11057,7 @@ void WebPageProxy::didDestroyNavigationShared(Ref<WebProcessProxy>&& process, We
      }
  
      m_navigationState->didDestroyNavigation(process->coreProcessIdentifier(), navigationID);
@@ -14099,7 +14102,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  
      cancelPendingBackForwardIframeRestore(navigationID, process->coreProcessIdentifier());
  
-@@ -11165,6 +11372,8 @@ void WebPageProxy::didFailProvisionalLoadForFrame(IPC::Connection& connection, F
+@@ -11233,6 +11440,8 @@ void WebPageProxy::didFailProvisionalLoadForFrame(IPC::Connection& connection, F
              return;
      }
  
@@ -14108,7 +14111,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      didFailProvisionalLoadForFrameShared(WTF::move(process), *frame, WTF::move(frameInfo), WTF::move(request), navigationID, WTF::move(provisionalURL), WTF::move(error), willContinueLoading, userData, willInternallyHandleFailure, ProvisionalLoadIsReplaced::No);
  }
  
-@@ -14388,6 +14597,8 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
+@@ -14476,6 +14685,8 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
              openerSite = WebCore::Site { openerOrigin };
      }
  
@@ -14117,7 +14120,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      auto completionHandler = [
          this,
          protectedThis = Ref { *this },
-@@ -14467,11 +14678,12 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
+@@ -14555,11 +14766,12 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
          }
  
          ASSERT(newPage->m_mainFrame);
@@ -14132,7 +14135,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
          ] mutable {
              reply(newPageID, WTF::move(parameters));
          };
-@@ -14525,6 +14737,7 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
+@@ -14613,6 +14825,7 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
      configuration->setWindowFeatures(WTF::move(windowFeatures));
      configuration->setOpenedMainFrameName(openedMainFrameName);
      configuration->setOpenedByScriptDomain(WTF::move(openedByScriptDomain));
@@ -14140,7 +14143,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  
      if (RefPtr openerFrame = originatingFrame; navigationActionData.hasOpener && openerFrame) {
          configuration->setRelatedPage(*this);
-@@ -14591,6 +14804,7 @@ void WebPageProxy::showPage()
+@@ -14679,6 +14892,7 @@ void WebPageProxy::showPage()
  #endif
  
      m_uiClient->showPage(this);
@@ -14148,7 +14151,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  }
  
  bool WebPageProxy::hasOpenedPage() const
-@@ -14749,6 +14963,10 @@ void WebPageProxy::askClientToClose()
+@@ -14837,6 +15051,10 @@ void WebPageProxy::askClientToClose()
      if (isClosed())
          return;
  
@@ -14159,7 +14162,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      WEBPAGEPROXY_RELEASE_LOG(Process, "askClientToClose:");
      if (RefPtr pageClient = this->pageClient())
          pageClient->clearAllEditCommands();
-@@ -14854,7 +15072,11 @@ void WebPageProxy::runJavaScriptAlert(IPC::Connection& connection, FrameIdentifi
+@@ -14942,7 +15160,11 @@ void WebPageProxy::runJavaScriptAlert(IPC::Connection& connection, FrameIdentifi
              reply();
              return completion();
          }
@@ -14172,7 +14175,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
              reply();
              completion();
          });
-@@ -14877,13 +15099,17 @@ void WebPageProxy::runJavaScriptConfirm(IPC::Connection& connection, FrameIdenti
+@@ -14965,13 +15187,17 @@ void WebPageProxy::runJavaScriptConfirm(IPC::Connection& connection, FrameIdenti
          if (RefPtr automationSession = configuration().processPool().automationSession())
              automationSession->willShowJavaScriptDialog(*this, message, std::nullopt);
      }
@@ -14191,7 +14194,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
              reply(result);
              completion();
          });
-@@ -14906,13 +15132,17 @@ void WebPageProxy::runJavaScriptPrompt(IPC::Connection& connection, FrameIdentif
+@@ -14994,13 +15220,17 @@ void WebPageProxy::runJavaScriptPrompt(IPC::Connection& connection, FrameIdentif
          if (RefPtr automationSession = configuration().processPool().automationSession())
              automationSession->willShowJavaScriptDialog(*this, message, defaultValue);
      }
@@ -14210,7 +14213,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
              reply(result);
              completion();
          });
-@@ -15171,6 +15401,8 @@ void WebPageProxy::runBeforeUnloadConfirmPanel(IPC::Connection& connection, Fram
+@@ -15257,6 +15487,8 @@ void WebPageProxy::runBeforeUnloadConfirmPanel(IPC::Connection& connection, Fram
              return;
          }
      }
@@ -14219,7 +14222,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  
      // Since runBeforeUnloadConfirmPanel() can spin a nested run loop we need to turn off the responsiveness timer and the tryClose timer.
      webProcess->stopResponsivenessTimer();
-@@ -15179,6 +15411,8 @@ void WebPageProxy::runBeforeUnloadConfirmPanel(IPC::Connection& connection, Fram
+@@ -15265,6 +15497,8 @@ void WebPageProxy::runBeforeUnloadConfirmPanel(IPC::Connection& connection, Fram
      m_uiClient->runBeforeUnloadConfirmPanel(*this, WTF::move(message), frame.get(), WTF::move(frameInfo),
          [weakThis = WeakPtr { *this }, completionHandler = WTF::move(reply), shouldResumeTimerAfterPrompt](bool shouldClose) mutable {
              RefPtr protectedThis = weakThis.get();
@@ -14228,7 +14231,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
              if (protectedThis && shouldResumeTimerAfterPrompt)
                  protectedThis->internals().tryCloseTimeoutTimer.startOneShot(tryCloseTimeoutDelay);
              completionHandler(shouldClose);
-@@ -16182,6 +16416,11 @@ void WebPageProxy::resourceLoadDidCompleteWithError(ResourceLoadInfo&& loadInfo,
+@@ -16268,6 +16502,11 @@ void WebPageProxy::resourceLoadDidCompleteWithError(ResourceLoadInfo&& loadInfo,
  }
  
  #if ENABLE(FULLSCREEN_API)
@@ -14240,7 +14243,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  WebFullScreenManagerProxy* WebPageProxy::fullScreenManager()
  {
      return m_fullScreenManager.get();
-@@ -16275,7 +16514,10 @@ void WebPageProxy::requestDOMPasteAccess(IPC::Connection& connection, DOMPasteAc
+@@ -16361,7 +16600,10 @@ void WebPageProxy::requestDOMPasteAccess(IPC::Connection& connection, DOMPasteAc
      // Independently validate transient activation in the UIProcess so that a compromised
      // WebContent process cannot bypass the WebCore-side check by calling this IPC directly.
      // See https://w3c.github.io/clipboard-apis/.
@@ -14252,7 +14255,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
          completionHandler(DOMPasteAccessResponse::DeniedForGesture);
          return;
      }
-@@ -16306,6 +16548,17 @@ void WebPageProxy::requestDOMPasteAccess(IPC::Connection& connection, DOMPasteAc
+@@ -16392,6 +16634,17 @@ void WebPageProxy::requestDOMPasteAccess(IPC::Connection& connection, DOMPasteAc
          }
      }
  
@@ -14270,7 +14273,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      protect(pageClient())->requestDOMPasteAccess(pasteAccessCategory, requiresInteraction, frameID, elementRect, originIdentifier, WTF::move(completionHandler));
  }
  
-@@ -16661,6 +16914,15 @@ void WebPageProxy::showContextMenuFromFrame(IPC::Connection& connection, FrameIn
+@@ -16747,6 +17000,15 @@ void WebPageProxy::showContextMenuFromFrame(IPC::Connection& connection, FrameIn
              return;
      }
  
@@ -14286,7 +14289,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      bool isMenuForDrag = false;
  #if HAVE(APPKIT_GESTURES_SUPPORT)
      // The web process can stamp any ID, so drop a menu that isn't for the pending request, from the process it went to.
-@@ -17461,6 +17723,8 @@ void WebPageProxy::mouseEventHandlingCompleted(bool handled, std::optional<Remot
+@@ -17555,6 +17817,8 @@ void WebPageProxy::mouseEventHandlingCompleted(bool handled, std::optional<Remot
          if (RefPtr automationSession = configuration().processPool().automationSession())
              automationSession->mouseEventsFlushedForPage(*this);
          didFinishProcessingAllPendingMouseEvents();
@@ -14295,7 +14298,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      }
  }
  
-@@ -17532,6 +17796,7 @@ void WebPageProxy::keyEventHandlingCompleted(bool handled)
+@@ -17626,6 +17890,7 @@ void WebPageProxy::keyEventHandlingCompleted(bool handled)
          if (RefPtr automationSession = configuration().processPool().automationSession())
              automationSession->keyboardEventsFlushedForPage(*this);
          didFinishProcessingAllPendingKeyEvents();
@@ -14303,7 +14306,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      }
  }
  
-@@ -18194,7 +18459,10 @@ void WebPageProxy::notifyClientOfProcessTermination(ProcessID processID, Process
+@@ -18292,7 +18557,10 @@ void WebPageProxy::notifyClientOfProcessTermination(ProcessID processID, Process
  {
      WEBPAGEPROXY_RELEASE_LOG_ERROR(Loading, "notifyClientOfProcessTermination: reason=%" PUBLIC_LOG_STRING ", scope=%" PUBLIC_LOG_STRING, processTerminationReasonToString(reason), processTerminationScopeToString(scope));
  
@@ -14315,7 +14318,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      if (m_loaderClient)
          handledByClient = reason != ProcessTerminationReason::RequestedByClient && m_loaderClient->processDidCrash(*this);
      else
-@@ -18988,6 +19256,8 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
+@@ -19090,6 +19358,8 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
      parameters.allowPostingLegacySynchronousMessages = m_configuration->allowPostingLegacySynchronousMessages();
      parameters.backgroundTextExtractionEnabled = m_configuration->backgroundTextExtractionEnabled();
  
@@ -14324,7 +14327,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
  #if ENABLE(APP_HIGHLIGHTS)
      parameters.appHighlightsVisible = appHighlightsVisibility() ? HighlightVisibility::Visible : HighlightVisibility::Hidden;
  #endif
-@@ -19195,9 +19465,69 @@ void WebPageProxy::allowGamepadAccess()
+@@ -19297,9 +19567,69 @@ void WebPageProxy::allowGamepadAccess()
  
  #endif // ENABLE(GAMEPAD)
  
@@ -14394,7 +14397,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      if (negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes) {
          m_navigationClient->shouldAllowLegacyTLS(*this, authenticationChallenge.get(), [this, protectedThis = Ref { *this }, authenticationChallenge] (bool shouldAllowLegacyTLS) {
              if (shouldAllowLegacyTLS)
-@@ -19325,6 +19655,12 @@ void WebPageProxy::requestGeolocationPermissionForFrame(IPC::Connection& connect
+@@ -19427,6 +19757,12 @@ void WebPageProxy::requestGeolocationPermissionForFrame(IPC::Connection& connect
              request->deny();
      };
  
@@ -14407,7 +14410,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
      // FIXME: Once iOS migrates to the new WKUIDelegate SPI, clean this up
      // and make it one UIClient call that calls the completionHandler with std::nullopt
      // if there is no delegate instead of returning the completionHandler
-@@ -19494,6 +19830,12 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
+@@ -19596,6 +19932,12 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
              shouldChangeDeniedToPrompt = false;
  
          if (sessionID().isEphemeral()) {
@@ -14420,7 +14423,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
              completionHandler(shouldChangeDeniedToPrompt ? PermissionState::Prompt : PermissionState::Denied);
              return;
          }
-@@ -19508,6 +19850,12 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
+@@ -19610,6 +19952,12 @@ void WebPageProxy::queryPermission(const ClientOrigin& clientOrigin, const Permi
          return;
      }
  
@@ -14434,7 +14437,7 @@ index abfa7a5bd403c924fe1dd277c61a15a5304de7d9..eafed2747d53e872a7073295b699793c
          completionHandler(shouldChangeDeniedToPrompt ? PermissionState::Prompt : PermissionState::Denied);
          return;
 diff --git a/Source/WebKit/UIProcess/WebPageProxy.h b/Source/WebKit/UIProcess/WebPageProxy.h
-index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598c579f498 100644
+index e496f989e313ecfdfff7ece826271db177cd71fd..616702d723c40d53f537be45cc9ab864be9918dd 100644
 --- a/Source/WebKit/UIProcess/WebPageProxy.h
 +++ b/Source/WebKit/UIProcess/WebPageProxy.h
 @@ -28,6 +28,7 @@
@@ -14474,16 +14477,16 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  class FloatRect;
  class FloatSize;
  class FontAttributeChanges;
-@@ -979,6 +995,8 @@ public:
- 
+@@ -980,6 +996,8 @@ public:
      RefPtr<WebAutomationSession> activeAutomationSession() const;
+     RefPtr<WebAutomationSession> automationSessionToNotify() const;
  
 +    InspectorDialogAgent* inspectorDialogAgent() { return m_inspectorDialogAgent; }
 +    void setInspectorDialogAgent(InspectorDialogAgent * dialogAgent) { m_inspectorDialogAgent = dialogAgent; }
      WebPageInspectorController& inspectorController() LIFETIME_BOUND { return m_inspectorController.get(); }
  
  #if PLATFORM(IOS_FAMILY)
-@@ -1022,6 +1040,7 @@ public:
+@@ -1027,6 +1045,7 @@ public:
      NODELETE bool hasSleepDisabler() const;
  
  #if ENABLE(FULLSCREEN_API)
@@ -14491,7 +14494,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
      NODELETE WebFullScreenManagerProxy* fullScreenManager();
      void setFullScreenClientForTesting(std::unique_ptr<WebKit::WebFullScreenManagerProxyClient>&&);
  
-@@ -1089,6 +1108,13 @@ public:
+@@ -1094,6 +1113,13 @@ public:
  
      void setPageLoadStateObserver(RefPtr<PageLoadStateObserverBase>&&);
  
@@ -14505,7 +14508,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
      void initializeWebPage(const WebCore::Site&, WebCore::SandboxFlags, WebCore::ReferrerPolicy);
      void setDrawingArea(RefPtr<DrawingAreaProxy>&&);
  
-@@ -1124,6 +1150,8 @@ public:
+@@ -1129,6 +1155,8 @@ public:
      RefPtr<API::Navigation> loadRequest(WebCore::ResourceRequest&&, WebCore::ShouldOpenExternalURLsPolicy, WebCore::NavigationUpgradeToHTTPSBehavior);
      RefPtr<API::Navigation> loadRequest(WebCore::ResourceRequest&&, WebCore::ShouldOpenExternalURLsPolicy, WebCore::NavigationUpgradeToHTTPSBehavior, std::unique_ptr<NavigationActionData>&&, API::Object* userData = nullptr, bool isRequestFromClientOrUserInput = true, WebCore::AllowFragmentNavigationToCurrentURL = WebCore::AllowFragmentNavigationToCurrentURL::No);
  
@@ -14514,7 +14517,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
      RefPtr<API::Navigation> loadFile(const String& fileURL, const String& resourceDirectoryURL, bool isAppInitiated = true, API::Object* userData = nullptr);
      RefPtr<API::Navigation> loadData(Ref<WebCore::SharedBuffer>&&, const String& MIMEType, const String& encoding, const String& baseURL, API::Object* userData = nullptr);
      RefPtr<API::Navigation> loadData(Ref<WebCore::SharedBuffer>&&, const String& MIMEType, const String& encoding, const String& baseURL, API::Object* userData, WebCore::ShouldOpenExternalURLsPolicy);
-@@ -1253,6 +1281,7 @@ public:
+@@ -1258,6 +1286,7 @@ public:
      void restoreSelectionInFocusedEditableElement();
  
      NODELETE PageClient* pageClient() const;
@@ -14522,7 +14525,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  
      void setViewNeedsDisplay(const WebCore::Region&);
      void requestScroll(const WebCore::FloatPoint& scrollPosition, const WebCore::IntPoint& scrollOrigin, WebCore::ScrollIsAnimated, WebCore::InterruptScrollAnimation);
-@@ -2020,6 +2049,9 @@ public:
+@@ -2025,6 +2054,9 @@ public:
  
      void backForwardRemovedItem(WebCore::BackForwardFrameItemIdentifier);
  
@@ -14532,7 +14535,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #if ENABLE(DRAG_SUPPORT)    
      // Drag and drop support.
      void dragEntered(WebCore::DragData&, const String& dragStorageName = String());
-@@ -2033,11 +2065,14 @@ public:
+@@ -2038,11 +2070,14 @@ public:
      void didStartDrag(const std::optional<WebCore::FrameIdentifier>& = std::nullopt);
      void dragCancelled(const std::optional<WebCore::FrameIdentifier>& = std::nullopt);
      void setDragCaretRect(const WebCore::IntRect&);
@@ -14547,7 +14550,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #endif
  #if PLATFORM(GTK) || PLATFORM(WPE)
      void startDrag(WebCore::SelectionData&&, OptionSet<WebCore::DragOperation>, std::optional<WebCore::ShareableBitmapHandle>&& dragImage, WebCore::IntPoint&& dragImageHotspot);
-@@ -2045,6 +2080,9 @@ public:
+@@ -2050,6 +2085,9 @@ public:
  #if ENABLE(MODEL_PROCESS)
      void modelDragEnded(const WebCore::NodeIdentifier);
  #endif
@@ -14557,7 +14560,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #endif
  
      void processDidBecomeUnresponsive(WebProcessProxy&);
-@@ -2343,6 +2381,7 @@ public:
+@@ -2348,6 +2386,7 @@ public:
  
      void setViewportSegments(const WebCore::ViewportSegments&);
  
@@ -14565,7 +14568,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
      void didReceiveAuthenticationChallengeProxy(Ref<AuthenticationChallengeProxy>&&, NegotiatedLegacyTLS);
      bool canShowLocalNetworkAccessPrompt(const WebCore::ClientOrigin&) const;
      void requestLocalNetworkAccessPermission(const WebCore::ClientOrigin&, WebCore::IPAddressSpace, CompletionHandler<void(bool)>&&);
-@@ -2376,6 +2415,8 @@ public:
+@@ -2381,6 +2420,8 @@ public:
      // TODO Replace RefPtr with Expected for error reporting https://webkit.org/b/300271
      RefPtr<ViewSnapshot> takeViewSnapshot(std::optional<WebCore::IntRect>&&);
      RefPtr<ViewSnapshot> takeViewSnapshot(std::optional<WebCore::IntRect>&&, ForceSoftwareCapturingViewportSnapshot);
@@ -14574,7 +14577,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #endif
  
      void serializeAndWrapCryptoKey(IPC::Connection&, WebCore::CryptoKeyData&&, CompletionHandler<void(std::optional<Vector<uint8_t>>&&)>&&);
-@@ -4392,6 +4433,7 @@ private:
+@@ -4406,6 +4447,7 @@ private:
      WebCore::RegistrableDomain m_openedByScriptDomain;
  
      const RefPtr<WebInspectorUIProxy> m_inspector;
@@ -14582,7 +14585,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  
      struct PendingUndoRedo {
          WebUndoStepID stepID;
-@@ -4403,6 +4445,7 @@ private:
+@@ -4417,6 +4459,7 @@ private:
      HashMap<WebCore::ProcessIdentifier, uint64_t> m_nextUndoRedoSequenceByProcess;
  
  #if ENABLE(FULLSCREEN_API)
@@ -14590,7 +14593,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
      RefPtr<WebFullScreenManagerProxy> m_fullScreenManager;
      std::unique_ptr<API::FullscreenClient> m_fullscreenClient;
  #endif
-@@ -4638,6 +4681,9 @@ private:
+@@ -4652,6 +4695,9 @@ private:
      bool m_mainFrameHasCustomContentProvider { false };
      bool m_didFinishLoadingDataForCustomContentProvider { false };
  
@@ -14600,7 +14603,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #if ENABLE(DRAG_SUPPORT)
      // Current drag destination details are delivered as an asynchronous response,
      // so we preserve them to be used when the next dragging delegate call is made.
-@@ -4647,7 +4693,22 @@ private:
+@@ -4661,7 +4707,22 @@ private:
      std::optional<WebCore::FrameIdentifier> m_dragSourceFrameID;
      // The process that named m_dragSourceFrameID.
      WeakPtr<WebProcessProxy> m_dragSourceProcess;
@@ -14623,7 +14626,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #endif
  
      bool m_mainFrameHasHorizontalScrollbar { false };
-@@ -4825,6 +4886,11 @@ private:
+@@ -4839,6 +4900,11 @@ private:
          RefPtr<API::Object> messageBody;
      };
      Vector<InjectedBundleMessage> m_pendingInjectedBundleMessages;
@@ -14636,7 +14639,7 @@ index a18e2f5b488c654169abbf4e66b6b712de95db7a..f3cb5a96e8a02f4e58ca109fc1577598
  #if PLATFORM(IOS_FAMILY) && ENABLE(DEVICE_ORIENTATION)
      RefPtr<WebDeviceOrientationUpdateProviderProxy> m_webDeviceOrientationUpdateProviderProxy;
 diff --git a/Source/WebKit/UIProcess/WebPageProxy.messages.in b/Source/WebKit/UIProcess/WebPageProxy.messages.in
-index e1bc6f337f0a9b0099973954f281b9660fb2823b..a1acff185004f23d41d7ea2be418354c520ee6ac 100644
+index 0e9ebb2a6d9ea0cdbbe64503ed45cd8d085e9279..c2ad89e25f264b1f3e3f4392b55952869413ba6d 100644
 --- a/Source/WebKit/UIProcess/WebPageProxy.messages.in
 +++ b/Source/WebKit/UIProcess/WebPageProxy.messages.in
 @@ -36,6 +36,7 @@ messages -> WebPageProxy {
@@ -14762,10 +14765,10 @@ index 2a818d8f1943c51ce8e0d9ff59a22b291ebee797..54753b06eff6a9374ce3e75df5efa076
      void setBoolValueForKey(const String&, bool value, bool ephemeral);
      void setDoubleValueForKey(const String&, double value, bool ephemeral);
 diff --git a/Source/WebKit/UIProcess/WebProcessCache.cpp b/Source/WebKit/UIProcess/WebProcessCache.cpp
-index cb440dcb247303a30f6c3c29a46b5629b9318e34..d7215fe74a6c0bcc68e83855c9d0ce631bc9f9f8 100644
+index d27305619a63ef75b7f2543f597919baca0a4ace..73b57d90c2256ce36b00ece33abe1f296274fffa 100644
 --- a/Source/WebKit/UIProcess/WebProcessCache.cpp
 +++ b/Source/WebKit/UIProcess/WebProcessCache.cpp
-@@ -131,6 +131,10 @@ bool WebProcessCache::canCacheProcess(WebProcessProxy& process) const
+@@ -137,6 +137,10 @@ bool WebProcessCache::canCacheProcess(WebProcessProxy& process) const
          return false;
      }
  
@@ -14777,10 +14780,10 @@ index cb440dcb247303a30f6c3c29a46b5629b9318e34..d7215fe74a6c0bcc68e83855c9d0ce63
  }
  
 diff --git a/Source/WebKit/UIProcess/WebProcessPool.cpp b/Source/WebKit/UIProcess/WebProcessPool.cpp
-index ec05fe800acd59b4cdd736ff15a4220e98c48c04..7d3411a5a89f6cfaa0261cccf9bc6de5115b8c66 100644
+index 6e30b2235758025bcfefa91ee051bd8eeb68db76..012ca4c299d1bc94c1ef8443912e742569efdd77 100644
 --- a/Source/WebKit/UIProcess/WebProcessPool.cpp
 +++ b/Source/WebKit/UIProcess/WebProcessPool.cpp
-@@ -459,9 +459,9 @@ void WebProcessPool::setAutomationClient(std::unique_ptr<API::AutomationClient>&
+@@ -457,9 +457,9 @@ void WebProcessPool::setAutomationClient(std::unique_ptr<API::AutomationClient>&
  void WebProcessPool::setOverrideLanguages(Vector<String>&& languages)
  {
      LOG_WITH_STREAM(Language, stream << "WebProcessPool is setting OverrideLanguages: " << languages);
@@ -14792,7 +14795,7 @@ index ec05fe800acd59b4cdd736ff15a4220e98c48c04..7d3411a5a89f6cfaa0261cccf9bc6de5
  
  #if ENABLE(GPU_PROCESS)
      if (RefPtr gpuProcess = GPUProcessProxy::singletonIfCreated())
-@@ -469,9 +469,10 @@ void WebProcessPool::setOverrideLanguages(Vector<String>&& languages)
+@@ -467,9 +467,10 @@ void WebProcessPool::setOverrideLanguages(Vector<String>&& languages)
  #endif
  #if USE(SOUP)
      for (Ref networkProcess : NetworkProcessProxy::allNetworkProcesses())
@@ -14804,7 +14807,7 @@ index ec05fe800acd59b4cdd736ff15a4220e98c48c04..7d3411a5a89f6cfaa0261cccf9bc6de5
  
  void WebProcessPool::fullKeyboardAccessModeChanged(bool fullKeyboardAccessEnabled)
  {
-@@ -1061,7 +1062,7 @@ void WebProcessPool::initializeNewWebProcess(WebProcessProxy& process, WebsiteDa
+@@ -1059,7 +1060,7 @@ void WebProcessPool::initializeNewWebProcess(WebProcessProxy& process, WebsiteDa
  #endif
  
      parameters.cacheModel = LegacyGlobalSettings::singleton().cacheModel();
@@ -14813,7 +14816,7 @@ index ec05fe800acd59b4cdd736ff15a4220e98c48c04..7d3411a5a89f6cfaa0261cccf9bc6de5
      LOG_WITH_STREAM(Language, stream << "WebProcessPool is initializing a new web process with overrideLanguages: " << parameters.overrideLanguages);
  
      parameters.urlSchemesRegisteredAsSecure = copyToVector(LegacyGlobalSettings::singleton().schemesToRegisterAsSecure());
-@@ -1667,6 +1668,12 @@ Ref<WebPageProxy> WebProcessPool::createWebPage(PageClient& pageClient, Ref<API:
+@@ -1665,6 +1666,12 @@ Ref<WebPageProxy> WebProcessPool::createWebPage(PageClient& pageClient, Ref<API:
      auto enhancedSecurity = (protect(pageConfiguration->preferences())->forceEnhancedSecurity() || pageConfiguration->isEnhancedSecurityEnabled() || pageConfiguration->isEnhancedSecurityEnabledByDefault(lockdownMode == WebProcessProxy::LockdownMode::Enabled) || useEnhancedSecurityFallback) ? EnhancedSecurity::EnabledPolicy : EnhancedSecurity::Disabled;
  
      RefPtr relatedPage = pageConfiguration->relatedPage();
@@ -14827,7 +14830,7 @@ index ec05fe800acd59b4cdd736ff15a4220e98c48c04..7d3411a5a89f6cfaa0261cccf9bc6de5
      if (siteIsolationEnabled)
          protect(pageConfiguration->preferences())->setMultiProcessBackForwardCacheEnabled(true);
 diff --git a/Source/WebKit/UIProcess/WebProcessProxy.cpp b/Source/WebKit/UIProcess/WebProcessProxy.cpp
-index 6b6d13e7c2a1b5c8a8ad428b5ac8b019ec5568bb..cb61a869a110d371e13f5d2c25f793160c43f7c5 100644
+index 8fc1610cec94217437e1a8da928b8e5970a7502e..beed8ba8f4f32c08dae7604821dee169f7879cc5 100644
 --- a/Source/WebKit/UIProcess/WebProcessProxy.cpp
 +++ b/Source/WebKit/UIProcess/WebProcessProxy.cpp
 @@ -283,6 +283,11 @@ Vector<Ref<WebProcessProxy>> WebProcessProxy::allProcesses()
@@ -14842,7 +14845,7 @@ index 6b6d13e7c2a1b5c8a8ad428b5ac8b019ec5568bb..cb61a869a110d371e13f5d2c25f79316
  RefPtr<WebProcessProxy> WebProcessProxy::processForIdentifier(ProcessIdentifier identifier)
  {
      return allProcessMap().get(identifier);
-@@ -866,6 +871,26 @@ void WebProcessProxy::getLaunchOptions(ProcessLauncher::LaunchOptions& launchOpt
+@@ -867,6 +872,26 @@ void WebProcessProxy::getLaunchOptions(ProcessLauncher::LaunchOptions& launchOpt
      if (WebKit::isInspectorProcessPool(processPool()))
          launchOptions.extraInitializationData.add<HashTranslatorASCIILiteral>("inspector-process"_s, "1"_s);
  
@@ -14870,12 +14873,12 @@ index 6b6d13e7c2a1b5c8a8ad428b5ac8b019ec5568bb..cb61a869a110d371e13f5d2c25f79316
  
      if (isPrewarmed())
 diff --git a/Source/WebKit/UIProcess/WebProcessProxy.h b/Source/WebKit/UIProcess/WebProcessProxy.h
-index 8b08691948f421529b70531d0e15db41f06d7112..090b6d95fcd757ad52bbbd62f3a239e7f2e2ba80 100644
+index 4c85186440c8e63affe08b6dd1f9ba36dbc9e8ec..161fbb5e354ad39f0b8755be36feb53a005f39f6 100644
 --- a/Source/WebKit/UIProcess/WebProcessProxy.h
 +++ b/Source/WebKit/UIProcess/WebProcessProxy.h
-@@ -229,6 +229,8 @@ public:
-     bool hasCommittedWebArchive() const { return m_hasCommittedWebArchive; }
-     void setHasCommittedWebArchive() { m_hasCommittedWebArchive = true; }
+@@ -228,6 +228,8 @@ public:
+     const std::pair<LoadedWebArchive, HashSet<WebCore::Site>>& allowedFirstPartiesForCookiesData() const LIFETIME_BOUND { return m_allowedFirstPartiesForCookies; }
+     bool mayHostWebArchive() const { return m_allowedFirstPartiesForCookies.first == LoadedWebArchive::Yes; }
  
 +    static Vector<Ref<WebProcessProxy>> allProcessesForInspector();
 +
@@ -14883,7 +14886,7 @@ index 8b08691948f421529b70531d0e15db41f06d7112..090b6d95fcd757ad52bbbd62f3a239e7
  
      unsigned suspendedPageCount() const;
 diff --git a/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp b/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp
-index 0689345fcb596772e9a8648a49353d44bfce0b25..ccf50f3e540a1919551d73eac12db3370323048d 100644
+index df3f36c2f3cab810221dbb16b73c7ce2939960bd..4728fc81f10979da0aff1a35617b0428bcd6bf81 100644
 --- a/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp
 +++ b/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp
 @@ -325,15 +325,10 @@ SOAuthorizationCoordinator& WebsiteDataStore::soAuthorizationCoordinator(const W
@@ -14921,7 +14924,7 @@ index 0689345fcb596772e9a8648a49353d44bfce0b25..ccf50f3e540a1919551d73eac12db337
  Vector<WebsiteDataStoreParameters> WebsiteDataStore::parametersFromEachWebsiteDataStore()
  {
      return WTF::map(allDataStores(), [](auto& entry) {
-@@ -2877,6 +2881,12 @@ void WebsiteDataStore::lastPageLoadNetworkActivityCompletionCodeForTesting(WebCo
+@@ -2876,6 +2880,12 @@ void WebsiteDataStore::lastPageLoadNetworkActivityCompletionCodeForTesting(WebCo
      protect(networkProcess())->lastPageLoadNetworkActivityCompletionCodeForTesting(m_sessionID, pageID, WTF::move(completionHandler));
  }
  
@@ -15544,10 +15547,10 @@ index 0000000000000000000000000000000000000000..f330aca55a4790766fa55df8178eedc0
 +
 +#endif // ENABLE(REMOTE_INSPECTOR)
 diff --git a/Source/WebKit/UIProcess/glib/WebProcessPoolGLib.cpp b/Source/WebKit/UIProcess/glib/WebProcessPoolGLib.cpp
-index 32a8bb0d9d069ac15f28175747ca001938c4193a..8babc508b41822713b1a92f42bc21f67adae268c 100644
+index bf1c7c43322ba4f5cf571d21a00171a54e06d7b4..91a046243e35f882cbf2289cf453120f7b615322 100644
 --- a/Source/WebKit/UIProcess/glib/WebProcessPoolGLib.cpp
 +++ b/Source/WebKit/UIProcess/glib/WebProcessPoolGLib.cpp
-@@ -127,6 +127,8 @@ static OptionSet<AvailableInputDevices> availableInputDevices()
+@@ -128,6 +128,8 @@ static OptionSet<AvailableInputDevices> availableInputDevices()
              return toAvailableInputDevices(gdk_seat_get_capabilities(seat));
      }
  #endif
@@ -16196,7 +16199,7 @@ index 0000000000000000000000000000000000000000..8adbd51bfecad2a273117588bf50f8f7
 +
 +#endif
 diff --git a/Source/WebKit/UIProcess/mac/PageClientImplMac.h b/Source/WebKit/UIProcess/mac/PageClientImplMac.h
-index 92c2658a281462e5a0ee527aaf9c7fdbfb322b75..c257c3af2d28ded09678a5a1e161acbd605253f3 100644
+index 4edfb4caac76be65e7358b6dab25e27991599631..4aac2e49d7fab59deb0f1074bcae604dad5498e4 100644
 --- a/Source/WebKit/UIProcess/mac/PageClientImplMac.h
 +++ b/Source/WebKit/UIProcess/mac/PageClientImplMac.h
 @@ -31,9 +31,11 @@
@@ -16242,7 +16245,7 @@ index 92c2658a281462e5a0ee527aaf9c7fdbfb322b75..c257c3af2d28ded09678a5a1e161acbd
      void navigationGestureWillEnd(bool willNavigate, WebBackForwardListItem&) override;
      void navigationGestureDidEnd(bool willNavigate, WebBackForwardListItem&) override;
 diff --git a/Source/WebKit/UIProcess/mac/PageClientImplMac.mm b/Source/WebKit/UIProcess/mac/PageClientImplMac.mm
-index d17ae60bfc48cd8d8355362fe69c89d2faa04d2c..5618eccc6d36a759b03d39c8cae37f74a3b04c7d 100644
+index a655172985ab3ea9d47f7353863707572af0791d..a66178fcfb376e88724c934eb268e25ac91d90f9 100644
 --- a/Source/WebKit/UIProcess/mac/PageClientImplMac.mm
 +++ b/Source/WebKit/UIProcess/mac/PageClientImplMac.mm
 @@ -82,6 +82,7 @@
@@ -16339,7 +16342,7 @@ index d17ae60bfc48cd8d8355362fe69c89d2faa04d2c..5618eccc6d36a759b03d39c8cae37f74
  RefPtr<ViewSnapshot> PageClientImpl::takeViewSnapshot(std::optional<WebCore::IntRect>&&)
  {
      return protect(m_impl)->takeViewSnapshot();
-@@ -1005,6 +1034,13 @@ WebCore::IntRect PageClientImpl::convertMainFrameCoordinatesInFullscreenPlacehol
+@@ -1015,6 +1044,13 @@ WebCore::IntRect PageClientImpl::convertMainFrameCoordinatesInFullscreenPlacehol
  
  #endif // ENABLE(FULLSCREEN_API)
  
@@ -16353,7 +16356,7 @@ index d17ae60bfc48cd8d8355362fe69c89d2faa04d2c..5618eccc6d36a759b03d39c8cae37f74
  void PageClientImpl::navigationGestureDidBegin()
  {
      protect(m_impl)->dismissContentRelativeChildWindowsWithAnimation(true);
-@@ -1187,6 +1223,9 @@ void PageClientImpl::requestScrollToRect(const WebCore::FloatRect& targetRect, c
+@@ -1197,6 +1233,9 @@ void PageClientImpl::requestScrollToRect(const WebCore::FloatRect& targetRect, c
  
  bool PageClientImpl::windowIsFrontWindowUnderMouse(const NativeWebMouseEvent& event)
  {
@@ -16649,7 +16652,7 @@ index 5604422fc2bfd5c742d18d24fe5427d1397cf7c6..f0699b454a35229c100a6b4d07f0f05a
      RefPtr<ViewSnapshot> takeViewSnapshot(ForceSoftwareCapturingViewportSnapshot);
      void saveBackForwardSnapshotForCurrentItem();
 diff --git a/Source/WebKit/UIProcess/mac/WebViewImpl.mm b/Source/WebKit/UIProcess/mac/WebViewImpl.mm
-index fccc24f966697287092b47dade3fa5087c23e341..199411d59485477f5b6a6964a0cd1a0fcc9b2e2d 100644
+index 95df34fe76a2cbbccb1739081b04cbb39e92eef7..fe06556d237acd77c3bbc230158c0ff272ed5035 100644
 --- a/Source/WebKit/UIProcess/mac/WebViewImpl.mm
 +++ b/Source/WebKit/UIProcess/mac/WebViewImpl.mm
 @@ -2977,6 +2977,11 @@ WebCore::ColorSpace WebViewImpl::colorSpace()
@@ -17471,10 +17474,10 @@ index b0c58d6faf2322b99b594cfe5d927795a6dbaf19..014741c5126e0f58ebeff4043c0ee56c
  
  void wpeToplevelWaylandSetOpaqueRectangles(WPEToplevelWayland* toplevel, WPERectangle* rects, unsigned rectsCount)
 diff --git a/Source/WebKit/WebKit.xcodeproj/project.pbxproj b/Source/WebKit/WebKit.xcodeproj/project.pbxproj
-index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101f7efa4aa 100644
+index 604f58396ab67229e4513c73bb3442de1c51291a..b38709f96ecb08cb98374e1c596720d283b7c1b3 100644
 --- a/Source/WebKit/WebKit.xcodeproj/project.pbxproj
 +++ b/Source/WebKit/WebKit.xcodeproj/project.pbxproj
-@@ -1656,6 +1656,7 @@
+@@ -1695,6 +1695,7 @@
  		5CABDC8722C40FED001EDE8E /* APIMessageListener.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CABDC8322C40FA7001EDE8E /* APIMessageListener.h */; };
  		5CADDE05215046BD0067D309 /* WKWebProcess.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C74300E21500492004BFA17 /* WKWebProcess.h */; settings = {ATTRIBUTES = (Private, ); }; };
  		5CAECB6627465AE400AB78D0 /* UnifiedSource115.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CAECB5E27465AE300AB78D0 /* UnifiedSource115.cpp */; };
@@ -17482,7 +17485,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  		5CAF7AA726F93AB00003F19E /* adattributiond.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CAF7AA526F93A950003F19E /* adattributiond.cpp */; };
  		5CAFDE452130846300B1F7E1 /* _WKInspector.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CAFDE422130843500B1F7E1 /* _WKInspector.h */; settings = {ATTRIBUTES = (Private, ); }; };
  		5CAFDE472130846A00B1F7E1 /* _WKInspectorInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CAFDE442130843600B1F7E1 /* _WKInspectorInternal.h */; };
-@@ -2532,6 +2533,18 @@
+@@ -2575,6 +2576,18 @@
  		DF0C5F28252ECB8E00D921DB /* WKDownload.h in Headers */ = {isa = PBXBuildFile; fileRef = DF0C5F24252ECB8D00D921DB /* WKDownload.h */; settings = {ATTRIBUTES = (Public, ); }; };
  		DF0C5F2A252ECB8E00D921DB /* WKDownloadDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = DF0C5F26252ECB8E00D921DB /* WKDownloadDelegate.h */; settings = {ATTRIBUTES = (Public, ); }; };
  		DF0C5F2B252ED44000D921DB /* WKDownloadInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = DF0C5F25252ECB8E00D921DB /* WKDownloadInternal.h */; };
@@ -17501,16 +17504,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  		DF462E0F23F22F5500EFF35F /* WKHTTPCookieStorePrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = DF462E0E23F22F5300EFF35F /* WKHTTPCookieStorePrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
  		DF462E1223F338BE00EFF35F /* WKContentWorldPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = DF462E1123F338AD00EFF35F /* WKContentWorldPrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
  		DF7A231C291B088D00B98DF3 /* WKSnapshotConfigurationPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = DF7A231B291B088D00B98DF3 /* WKSnapshotConfigurationPrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
-@@ -2645,6 +2658,8 @@
- 		E5BEF6822130C48000F31111 /* WebDataListSuggestionsDropdownIOS.h in Headers */ = {isa = PBXBuildFile; fileRef = E5BEF6802130C47F00F31111 /* WebDataListSuggestionsDropdownIOS.h */; };
- 		E5CB07DC20E1678F0022C183 /* WKFormColorControl.h in Headers */ = {isa = PBXBuildFile; fileRef = E5CB07DA20E1678F0022C183 /* WKFormColorControl.h */; };
- 		E5CBA76427A318E100DF7858 /* UnifiedSource120.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5CBA75F27A3187800DF7858 /* UnifiedSource120.cpp */; };
-+		E5CBA77427A318E100DF7858 /* UnifiedSource121.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5CBA76F27A3187800DF7858 /* UnifiedSource121.cpp */; };
-+		E5CBA78427A318E100DF7858 /* UnifiedSource122.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5CBA77F27A3187800DF7858 /* UnifiedSource122.cpp */; };
- 		E5CBA76527A318E100DF7858 /* UnifiedSource118.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5CBA76127A3187900DF7858 /* UnifiedSource118.cpp */; };
- 		E5CBA76627A318E100DF7858 /* UnifiedSource116.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5CBA76327A3187B00DF7858 /* UnifiedSource116.cpp */; };
- 		E5CBA76727A318E100DF7858 /* UnifiedSource119.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E5CBA76027A3187900DF7858 /* UnifiedSource119.cpp */; };
-@@ -2687,6 +2702,8 @@
+@@ -2727,6 +2740,8 @@
  		F3EEEE592DB318270038CC1D /* BidiBrowserAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = F3EEEE572DB318270038CC1D /* BidiBrowserAgent.h */; };
  		F3EEEE5A2DB318270038CC1D /* BidiBrowserAgent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F3EEEE582DB318270038CC1D /* BidiBrowserAgent.cpp */; };
  		F404455C2D5CFB56000E587E /* AppKitSoftLink.h in Headers */ = {isa = PBXBuildFile; fileRef = F404455A2D5CFB56000E587E /* AppKitSoftLink.h */; };
@@ -17519,7 +17513,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  		F409BA181E6E64BC009DA28E /* WKDragDestinationAction.h in Headers */ = {isa = PBXBuildFile; fileRef = F409BA171E6E64B3009DA28E /* WKDragDestinationAction.h */; settings = {ATTRIBUTES = (Private, ); }; };
  		F40C3B712AB401C5007A3567 /* WKDatePickerPopoverController.h in Headers */ = {isa = PBXBuildFile; fileRef = F40C3B6F2AB40167007A3567 /* WKDatePickerPopoverController.h */; };
  		F41145682CD939E0004CDBD1 /* _WKTouchEventGenerator.h in Headers */ = {isa = PBXBuildFile; fileRef = F41145652CD939E0004CDBD1 /* _WKTouchEventGenerator.h */; settings = {ATTRIBUTES = (Private, ); }; };
-@@ -6959,6 +6976,7 @@
+@@ -6991,6 +7006,7 @@
  		5CABDC8522C40FCC001EDE8E /* WKMessageListener.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKMessageListener.h; sourceTree = "<group>"; };
  		5CABE07A28F60E8A00D83FD9 /* WebPushMessage.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebPushMessage.serialization.in; sourceTree = "<group>"; };
  		5CADDE0D2151AA010067D309 /* AuthenticationChallengeDisposition.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AuthenticationChallengeDisposition.h; sourceTree = "<group>"; };
@@ -17527,7 +17521,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  		5CAECB5E27465AE300AB78D0 /* UnifiedSource115.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UnifiedSource115.cpp; sourceTree = "<group>"; };
  		5CAF7AA426F93A750003F19E /* adattributiond */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = adattributiond; sourceTree = BUILT_PRODUCTS_DIR; };
  		5CAF7AA526F93A950003F19E /* adattributiond.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = adattributiond.cpp; sourceTree = "<group>"; };
-@@ -8903,6 +8921,19 @@
+@@ -8940,6 +8956,19 @@
  		DF0C5F24252ECB8D00D921DB /* WKDownload.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKDownload.h; sourceTree = "<group>"; };
  		DF0C5F25252ECB8E00D921DB /* WKDownloadInternal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKDownloadInternal.h; sourceTree = "<group>"; };
  		DF0C5F26252ECB8E00D921DB /* WKDownloadDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKDownloadDelegate.h; sourceTree = "<group>"; };
@@ -17547,16 +17541,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  		DF462E0E23F22F5300EFF35F /* WKHTTPCookieStorePrivate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKHTTPCookieStorePrivate.h; sourceTree = "<group>"; };
  		DF462E1123F338AD00EFF35F /* WKContentWorldPrivate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKContentWorldPrivate.h; sourceTree = "<group>"; };
  		DF58C6311371AC5800F9A37C /* NativeWebWheelEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NativeWebWheelEvent.h; sourceTree = "<group>"; };
-@@ -9115,6 +9146,8 @@
- 		E5CBA76127A3187900DF7858 /* UnifiedSource118.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UnifiedSource118.cpp; sourceTree = "<group>"; };
- 		E5CBA76227A3187900DF7858 /* UnifiedSource117.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UnifiedSource117.cpp; sourceTree = "<group>"; };
- 		E5CBA76327A3187B00DF7858 /* UnifiedSource116.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UnifiedSource116.cpp; sourceTree = "<group>"; };
-+		E5CBA76F27A3187800DF7858 /* UnifiedSource121.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = UnifiedSource121.cpp; sourceTree = "<group>"; };
-+		E5CBA77F27A3187800DF7858 /* UnifiedSource122.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = UnifiedSource122.cpp; sourceTree = "<group>"; };
- 		E5DEFA6726F8F42600AB68DB /* PhotosUISPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PhotosUISPI.h; sourceTree = "<group>"; };
- 		E838FCAF2DE90BF800703353 /* ISO18013MobileDocumentRequest+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ISO18013MobileDocumentRequest+Extras.swift"; sourceTree = "<group>"; };
- 		E88885662DC914C400C572B8 /* WKISO18013Request.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKISO18013Request.h; sourceTree = "<group>"; };
-@@ -9178,6 +9211,9 @@
+@@ -9212,6 +9241,9 @@
  		F404455A2D5CFB56000E587E /* AppKitSoftLink.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppKitSoftLink.h; sourceTree = "<group>"; };
  		F404455B2D5CFB56000E587E /* AppKitSoftLink.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = AppKitSoftLink.mm; sourceTree = "<group>"; };
  		F4063DDE2D71481E00F3FE6E /* LLVMProfiling.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LLVMProfiling.h; sourceTree = "<group>"; };
@@ -17566,7 +17551,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  		F409BA171E6E64B3009DA28E /* WKDragDestinationAction.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKDragDestinationAction.h; sourceTree = "<group>"; };
  		F40C3B6F2AB40167007A3567 /* WKDatePickerPopoverController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKDatePickerPopoverController.h; sourceTree = "<group>"; };
  		F40C3B702AB40167007A3567 /* WKDatePickerPopoverController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKDatePickerPopoverController.mm; sourceTree = "<group>"; };
-@@ -9750,6 +9786,7 @@
+@@ -9735,6 +9767,7 @@
  				3766F9EE189A1241003CF19B /* JavaScriptCore.framework in Frameworks */,
  				3766F9F1189A1254003CF19B /* libicucore.dylib in Frameworks */,
  				7B9FC5BB28A5233B007570E7 /* libWebKitPlatform.a in Frameworks */,
@@ -17574,7 +17559,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				3766F9EF189A1244003CF19B /* QuartzCore.framework in Frameworks */,
  				37694525184FC6B600CDE21F /* Security.framework in Frameworks */,
  				37BEC4DD1948FC6A008B4286 /* WebCore.framework in Frameworks */,
-@@ -13218,6 +13255,7 @@
+@@ -13195,6 +13228,7 @@
  				990D28AF1C65203900986977 /* _WKAutomationSessionInternal.h */,
  				BC35BB81026B48A6A3BDAA80 /* _WKAutomationSessionPrivateForTesting.h */,
  				A197A4B2903C423281A84E16 /* _WKAutomationSessionTesting.mm */,
@@ -17582,7 +17567,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				5C4609E222430E4C009943C2 /* _WKContentRuleListAction.h */,
  				5C4609E322430E4D009943C2 /* _WKContentRuleListAction.mm */,
  				5C4609E422430E4D009943C2 /* _WKContentRuleListActionInternal.h */,
-@@ -15099,6 +15137,7 @@
+@@ -15076,6 +15110,7 @@
  				E34B110C27C46BC6006D2F2E /* libWebCoreTestShim.dylib */,
  				E34B110F27C46D09006D2F2E /* libWebCoreTestSupport.dylib */,
  				DDE992F4278D06D900F60D26 /* libWebKitAdditions.a */,
@@ -17590,7 +17575,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				57A9FF15252C6AEF006A2040 /* libWTF.a */,
  				5750F32A2032D4E500389347 /* LocalAuthentication.framework */,
  				570DAAB0230273D200E8FC04 /* NearField.framework */,
-@@ -15748,6 +15787,8 @@
+@@ -15726,6 +15761,8 @@
  				EB43329193327F9D842EE006 /* InspectorBackendSyncState.h */,
  				9197940423DBC4BB00257892 /* InspectorBrowserAgent.cpp */,
  				9197940323DBC4BB00257892 /* InspectorBrowserAgent.h */,
@@ -17599,7 +17584,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				AA1057000000000000000001 /* InspectorStorageAgent.cpp */,
  				AA1057000000000000000002 /* InspectorStorageAgent.h */,
  				FFB22701E87A6159367A8BFA /* InstrumentedFrameRecord.h */,
-@@ -16632,6 +16673,7 @@
+@@ -16610,6 +16647,7 @@
  				E1513C65166EABB200149FCB /* AuxiliaryProcessProxy.h */,
  				46A2B6061E5675A200C3DEDA /* BackgroundProcessResponsivenessTimer.cpp */,
  				46A2B6071E5675A200C3DEDA /* BackgroundProcessResponsivenessTimer.h */,
@@ -17607,7 +17592,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				5C6D69352AC3935D0099BDAF /* BrowsingContextGroup.cpp */,
  				5C6D69362AC3935D0099BDAF /* BrowsingContextGroup.h */,
  				5CA98549210BEB5A0057EB6B /* BrowsingWarning.h */,
-@@ -16666,6 +16708,8 @@
+@@ -16644,6 +16682,8 @@
  				5E55104200000000000D0004 /* GlobalPreferenceOverridesController.cpp */,
  				5E55104200000000000D0005 /* GlobalPreferenceOverridesController.h */,
  				2DD5A72A1EBF09A7009BA597 /* HiddenPageThrottlingAutoIncreasesCounter.h */,
@@ -17616,7 +17601,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				6B66536700BF1E284962150D /* JavaScriptEvaluationResultUIProcess.cpp */,
  				BEA5F04B29B81CF862585159 /* JavaScriptEvaluationResultUIProcess.h */,
  				FAC7C0B22D7022AF00E7297E /* JavaScriptEvaluationResultUIProcess.mm */,
-@@ -16703,6 +16747,7 @@
+@@ -16681,6 +16721,7 @@
  				4683569B21E81CC7006E27A3 /* ProvisionalPageProxy.cpp */,
  				4683569A21E81CC7006E27A3 /* ProvisionalPageProxy.h */,
  				411B89CB27B2B89600F9EBD3 /* QueryPermissionResultCallback.h */,
@@ -17624,7 +17609,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				5CCB54DC2A4FEA6A0005FAA8 /* RemotePageDrawingAreaProxy.cpp */,
  				5CCB54DB2A4FEA6A0005FAA8 /* RemotePageDrawingAreaProxy.h */,
  				FABBBC802D35AC6800820017 /* RemotePageFullscreenManagerProxy.cpp */,
-@@ -16838,6 +16883,8 @@
+@@ -16816,6 +16857,8 @@
  				BC7B6204129A0A6700D174A4 /* WebPageGroup.h */,
  				2D9EA3101A96D9EB002D2807 /* WebPageInjectedBundleClient.cpp */,
  				2D9EA30E1A96CBFF002D2807 /* WebPageInjectedBundleClient.h */,
@@ -17633,7 +17618,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				9B7F8A502C785725000057F3 /* WebPageLoadTiming.h */,
  				BC111B0B112F5E4F00337BAB /* WebPageProxy.cpp */,
  				BC032DCB10F4389F0058C15A /* WebPageProxy.h */,
-@@ -17030,6 +17077,7 @@
+@@ -17008,6 +17051,7 @@
  				BC646C1911DD399F006455B0 /* WKBackForwardListItemRef.h */,
  				BC646C1611DD399F006455B0 /* WKBackForwardListRef.cpp */,
  				BC646C1711DD399F006455B0 /* WKBackForwardListRef.h */,
@@ -17641,7 +17626,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				BCB9E24A1120E15C00A137E0 /* WKContext.cpp */,
  				BCB9E2491120E15C00A137E0 /* WKContext.h */,
  				1AE52F9319201F6B00A1FA37 /* WKContextConfigurationRef.cpp */,
-@@ -17544,8 +17592,11 @@
+@@ -17523,8 +17567,11 @@
  				B878B613133428DC006888E9 /* CorrectionPanel.h */,
  				B878B614133428DC006888E9 /* CorrectionPanel.mm */,
  				7AFA6F682A9F57C50055322A /* DisplayLinkMac.cpp */,
@@ -17653,7 +17638,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				514D9F5519119D35000063A7 /* ServicesController.h */,
  				514D9F5619119D35000063A7 /* ServicesController.mm */,
  				0773A93A3023B0FB002C57FE /* SpatialShim.swift */,
-@@ -17561,6 +17612,8 @@
+@@ -17540,6 +17587,8 @@
  				E568B92120A3AC6A00E3C856 /* WebDataListSuggestionsDropdownMac.mm */,
  				E55CD20124D09F1F0042DB9C /* WebDateTimePickerMac.h */,
  				E55CD20224D09F1F0042DB9C /* WebDateTimePickerMac.mm */,
@@ -17662,7 +17647,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				BC857E8512B71EBB00EDEB2E /* WebPageProxyMac.mm */,
  				BC5750951268F3C6006F0F12 /* WebPopupMenuProxyMac.h */,
  				BC5750961268F3C6006F0F12 /* WebPopupMenuProxyMac.mm */,
-@@ -18436,6 +18489,7 @@
+@@ -18414,6 +18463,7 @@
  				990D28AC1C6420CF00986977 /* _WKAutomationSessionDelegate.h in Headers */,
  				990D28B11C65208D00986977 /* _WKAutomationSessionInternal.h in Headers */,
  				C4450D54570C4383A25745E6 /* _WKAutomationSessionPrivateForTesting.h in Headers */,
@@ -17670,7 +17655,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				CD89ACBD2EA696A300C76423 /* _WKCaptionStyleMenuController.h in Headers */,
  				97C476282ECD33A6004D1492 /* _WKCaptionStyleMenuControllerInternal.h in Headers */,
  				5C4609E7224317B4009943C2 /* _WKContentRuleListAction.h in Headers */,
-@@ -18766,6 +18820,7 @@
+@@ -18744,6 +18794,7 @@
  				E164A2F2191AF14E0010737D /* BlobDataFileReferenceWithSandboxExtension.h in Headers */,
  				E170876C16D6CA6900F99226 /* BlobRegistryProxy.h in Headers */,
  				1A5705111BE410E600874AF1 /* BlockSPI.h in Headers */,
@@ -17678,7 +17663,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				5CA9854A210BEB640057EB6B /* BrowsingWarning.h in Headers */,
  				A7E69BCC2B2117A100D43D3F /* BufferAndBackendInfo.h in Headers */,
  				BC3065FA1259344E00E71278 /* CacheModel.h in Headers */,
-@@ -18983,8 +19038,12 @@
+@@ -18962,8 +19013,12 @@
  				C3EE0FDA0234F84002CAF7FD /* InspectorBackendSyncState.h in Headers */,
  				9197940523DBC4BB00257892 /* InspectorBrowserAgent.h in Headers */,
  				AA1057000000000000000006 /* InspectorCookieStoreHelpers.h in Headers */,
@@ -17691,7 +17676,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				AA1057000000000000000005 /* InspectorStorageAgent.h in Headers */,
  				A5E391FD2183C1F800C8FB31 /* InspectorTargetProxy.h in Headers */,
  				4BDF7EC4031BF40BCD025F85 /* InstrumentedFrameRecord.h in Headers */,
-@@ -19293,6 +19352,7 @@
+@@ -19271,6 +19326,7 @@
  				07E065142F19E01000ECDA2E /* RemoteGPU.h in Headers */,
  				0F6E7C532C4C386800F1DB85 /* RemoteGraphicsContextMessages.h in Headers */,
  				F451C0FE2703B263002BA03B /* RemoteGraphicsContextProxy.h in Headers */,
@@ -17699,7 +17684,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				2D47B56D1810714E003A3AEE /* RemoteLayerBackingStore.h in Headers */,
  				2DDF731518E95060004F5A66 /* RemoteLayerBackingStoreCollection.h in Headers */,
  				77B498602FB01000FC73FBEB /* RemoteLayerBackingStoreProperties.h in Headers */,
-@@ -19753,6 +19813,8 @@
+@@ -19731,6 +19787,8 @@
  				939EF87029D112EE00F23AEE /* WebPageInlines.h in Headers */,
  				9197940823DBC4CB00257892 /* WebPageInspectorAgentBase.h in Headers */,
  				A513F5402154A5D700662841 /* WebPageInspectorController.h in Headers */,
@@ -17708,7 +17693,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				C0CE72A11247E71D00BC0EC4 /* WebPageMessages.h in Headers */,
  				2D5C9D0619C81D8F00B3C5C1 /* WebPageOverlay.h in Headers */,
  				939EF86F29D0C17300F23AEE /* WebPageProxy.h in Headers */,
-@@ -22693,6 +22755,7 @@
+@@ -22705,6 +22763,7 @@
  				2749F6452146561E008380BF /* InjectedBundleRangeHandle.cpp in Sources */,
  				48E4FD912C91486DA934D031 /* InspectorPassthroughChannel.cpp in Sources */,
  				4FE57E1A10284A05A301B7AB /* IntPointCG.swift in Sources */,
@@ -17716,7 +17701,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				074D6A652F385435006089F6 /* IntRectCG.swift in Sources */,
  				5CF250AF2EE06491006A7172 /* IPCTesterReceiver.swift in Sources */,
  				5C448C662EE06E11008931C7 /* IPCTesterReceiverMessageReceiver.swift in Sources */,
-@@ -22722,6 +22785,7 @@
+@@ -22735,6 +22794,7 @@
  				41E242E026E0C908009A8C64 /* NetworkRTCUtilitiesCocoa.mm in Sources */,
  				FA5AAE9C2E6A217A00FE693D /* NetworkSoftLink.mm in Sources */,
  				DD4BDE7B2CA38213001A3339 /* ObjectiveCBlockConversions.swift in Sources */,
@@ -17724,7 +17709,7 @@ index 23603ffaf28fce9b3ceae114c8f7ecb7bd25e496..fcd2cdda426d812562dd3125b4480101
  				652C5CF187D079245D7A20DD /* PhoneNumberPossessionController.swift in Sources */,
  				AD68F1ED46BFEA0437BA3D85 /* PhoneNumberPossessionManaging.swift in Sources */,
  				1CB9138F2E8C6D500002BCB7 /* PlatformUnifiedSource1-ARC.mm in Sources */,
-@@ -23082,6 +23146,8 @@
+@@ -23055,6 +23115,8 @@
  				0732D6EB301D645100C2BFE7 /* WebPage+SPI.swift in Sources */,
  				071467782DFE84E500F77867 /* WebPage+Transferable.swift in Sources */,
  				07CB79962CE9435700199C49 /* WebPage.swift in Sources */,
@@ -17765,10 +17750,10 @@ index 98c0c18044627478cc2373f1d118c6d9b6da1e77..c9816be6c1ea0bf9888a68bbe193fd53
      void connectToCurrentFrame();
  
 diff --git a/Source/WebKit/WebProcess/Inspector/FrameNetworkAgentProxy.cpp b/Source/WebKit/WebProcess/Inspector/FrameNetworkAgentProxy.cpp
-index e78f12a3481d6ba8e318cf8f76fee0c1f490bf43..7f2312b918119b14d91a8dd655bead325512d66c 100644
+index a6c2684df5d8e4764ef06d096418ed74e5334a43..a10e52ff5574e33e59d982c99d6f67688e092a76 100644
 --- a/Source/WebKit/WebProcess/Inspector/FrameNetworkAgentProxy.cpp
 +++ b/Source/WebKit/WebProcess/Inspector/FrameNetworkAgentProxy.cpp
-@@ -539,7 +539,7 @@ static String webSocketPayloadData(const WebSocketFrame& frame)
+@@ -548,7 +548,7 @@ static String webSocketPayloadData(const WebSocketFrame& frame)
      return base64EncodeToString(frame.payload);
  }
  
@@ -17777,7 +17762,7 @@ index e78f12a3481d6ba8e318cf8f76fee0c1f490bf43..7f2312b918119b14d91a8dd655bead32
  {
      Ref page = m_page;
  
-@@ -553,7 +553,7 @@ void FrameNetworkAgentProxy::didCreateWebSocket(WebSocketChannelIdentifier ident
+@@ -562,7 +562,7 @@ void FrameNetworkAgentProxy::didCreateWebSocket(WebSocketChannelIdentifier ident
      }
  
      protect(WebProcess::singleton().parentProcessConnection())->send(
@@ -18047,10 +18032,10 @@ index fdafc6f4951624423c4dca7b3d068461404c546d..491c8e51073ddc0ddb76d710fd42dd0e
  
      // Message receivers
 diff --git a/Source/WebKit/WebProcess/WebCoreSupport/WebChromeClient.cpp b/Source/WebKit/WebProcess/WebCoreSupport/WebChromeClient.cpp
-index 0330b2ee7c8f467b0c2c484b8cfddde62197f7c7..ec6d231801e0f77ad656336de98d4d20ec14e9fb 100644
+index 0ce39ba4edb220103d837378a1bbfae5429fd061..f953bafaddce38b97052042602300880bb6d641d 100644
 --- a/Source/WebKit/WebProcess/WebCoreSupport/WebChromeClient.cpp
 +++ b/Source/WebKit/WebProcess/WebCoreSupport/WebChromeClient.cpp
-@@ -555,6 +555,9 @@ void WebChromeClient::addMessageToConsole(MessageSource source, MessageLevel lev
+@@ -554,6 +554,9 @@ void WebChromeClient::addMessageToConsole(MessageSource source, MessageLevel lev
      if (!page)
          return;
  
@@ -18243,7 +18228,7 @@ index 3e96dfa253574e7e9ffe2b2cfb0bd6dd47389e5c..285d7ea46fad7c57c10fe60149c37ad3
  }
  
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.cpp b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
-index 90bd458ce915658891002adfb8fa0f9e36aeef89..8a55174cfac5b2b4f1ad7c964af731972e3842da 100644
+index 6c841c552ad125af8d57460369ff8917b7782142..611f0545bd6e7087420234e675418030187abf4e 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.cpp
 @@ -1327,6 +1327,9 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
@@ -18467,7 +18452,7 @@ index 90bd458ce915658891002adfb8fa0f9e36aeef89..8a55174cfac5b2b4f1ad7c964af73197
  
      // Subframes get an assignment without site isolation too, through LoadDataInFrame.
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.h b/Source/WebKit/WebProcess/WebPage/WebPage.h
-index bdd8fa8fe0c9c75a7fe36682738ee43a95e6e4c7..b292eedb9ffbc476b6d40d46c5d72330734f6b80 100644
+index 25f4dd7dd1baa2caba17db0e04388ed397096110..e95c43db06d42422b7d2970941a8af3832879c19 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.h
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.h
 @@ -1582,6 +1582,9 @@ public:
@@ -18502,7 +18487,7 @@ index bdd8fa8fe0c9c75a7fe36682738ee43a95e6e4c7..b292eedb9ffbc476b6d40d46c5d72330
  
      void insertNewlineInQuotedContent();
  
-@@ -2333,6 +2341,7 @@ public:
+@@ -2336,6 +2344,7 @@ public:
      void showContextMenuFromFrame(const FrameInfoData&, const ContextMenuContextData&, const UserData&);
  #endif
      void loadRequest(LoadParameters&&);
@@ -18510,7 +18495,7 @@ index bdd8fa8fe0c9c75a7fe36682738ee43a95e6e4c7..b292eedb9ffbc476b6d40d46c5d72330
  
      void setObscuredContentInsets(const WebCore::FloatBoxExtent&);
  
-@@ -2599,6 +2608,7 @@ private:
+@@ -2602,6 +2611,7 @@ private:
      void updatePotentialTapSecurityOrigin(WebCore::FrameIdentifier, const WebTouchEvent&, bool wasHandled);
  #elif ENABLE(TOUCH_EVENTS)
      void touchEvent(Ref<WebTouchEvent>&&, CompletionHandler<void(std::optional<WebEventType>, bool)>&&);
@@ -18518,7 +18503,7 @@ index bdd8fa8fe0c9c75a7fe36682738ee43a95e6e4c7..b292eedb9ffbc476b6d40d46c5d72330
  #endif
  
  #if ENABLE(TWO_PHASE_CLICKS)
-@@ -3115,6 +3125,7 @@ private:
+@@ -3118,6 +3128,7 @@ private:
      bool m_useFixedLayout { false };
      bool m_isInRedo { false };
      bool m_isClosed { false };
@@ -18526,7 +18511,7 @@ index bdd8fa8fe0c9c75a7fe36682738ee43a95e6e4c7..b292eedb9ffbc476b6d40d46c5d72330
      bool m_tabToLinks { false };
  
      bool m_mainFrameIsScrollable { true };
-@@ -3543,6 +3554,7 @@ private:
+@@ -3546,6 +3557,7 @@ private:
      WebCore::ResourceResponse m_pendingRedirectResponseForInspector;
      std::optional<WebCore::RegistrableDomain> m_pendingUnpartitionedStorageSite;
      std::optional<WebCore::AgentClusterAssignment> m_pendingAgentClusterAssignment;
@@ -18535,7 +18520,7 @@ index bdd8fa8fe0c9c75a7fe36682738ee43a95e6e4c7..b292eedb9ffbc476b6d40d46c5d72330
      bool m_shouldConsiderEnhancedSecurityForInsecureResponseForCurrentNavigation { false };
      bool m_mainFrameProgressCompleted { false };
 diff --git a/Source/WebKit/WebProcess/WebPage/WebPage.messages.in b/Source/WebKit/WebProcess/WebPage/WebPage.messages.in
-index b0bc6711b1fc10e22eebdbab3128a4ade53f7d7c..c37e4209f8e94108ee98ef6f59d7ae5dd3d8fe0e 100644
+index f4d80eea1a2c8f7e24fb615fdd47f3daacd0f565..461a608351abb805e0f8f518bedce6b631ea6f8d 100644
 --- a/Source/WebKit/WebProcess/WebPage/WebPage.messages.in
 +++ b/Source/WebKit/WebProcess/WebPage/WebPage.messages.in
 @@ -93,10 +93,13 @@ messages -> WebPage WantsAsyncDispatchMessage {
@@ -18577,8 +18562,8 @@ index b0bc6711b1fc10e22eebdbab3128a4ade53f7d7c..c37e4209f8e94108ee98ef6f59d7ae5d
      LoadRequestWaitingForProcessLaunch(struct WebKit::LoadParameters loadParameters, URL resourceDirectoryURL, WebKit::WebPageProxyIdentifier pageID, bool checkAssumedReadAccessToResourceURL)
      LoadData(struct WebKit::LoadParameters loadParameters)
      LoadSimulatedRequestAndResponse(struct WebKit::LoadParameters loadParameters, WebCore::ResourceResponse simulatedResponse)
-@@ -460,6 +466,10 @@ messages -> WebPage WantsAsyncDispatchMessage {
-     [EnabledBy=SpatialPortalEnabled] UpdateVolumetricSceneSize(WebCore::NodeIdentifier nodeID, WebCore::FloatSize volumeSizeInMeters)
+@@ -461,6 +467,10 @@ messages -> WebPage WantsAsyncDispatchMessage {
+     [EnabledBy=SpatialPortalEnabled] SetVolumetricSceneInteractionRegionContexts(WebCore::NodeIdentifier nodeID, Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>> contexts)
  #endif
  
 +#if PLATFORM(MAC) && ENABLE(DRAG_SUPPORT)
@@ -18627,7 +18612,7 @@ index 5beee6f4e7099f8887818451e05631d1a95f1cbd..cfe898dcc631509235ac6df59656267e
      const auto& availableInputs = WebProcess::singleton().availableInputDevices();
      if (availableInputs.contains(AvailableInputDevices::Mouse))
 diff --git a/Source/WebKit/WebProcess/WebPage/mac/WebPageMac.mm b/Source/WebKit/WebProcess/WebPage/mac/WebPageMac.mm
-index f89d2161d56164ad569d1ff90adb37a9f77c23ab..ab88a82856da0d98c7fb10ab30ba612855ac996a 100644
+index 40858b92aef1ad10743a0cd2e7218194dc2d8449..bdd7c88fb252f367949b24b97fabe65ab614dbc8 100644
 --- a/Source/WebKit/WebProcess/WebPage/mac/WebPageMac.mm
 +++ b/Source/WebKit/WebProcess/WebPage/mac/WebPageMac.mm
 @@ -837,21 +837,37 @@ String WebPage::platformUserAgent(const URL&) const
@@ -31969,7 +31954,7 @@ index c800a5e1b1374afe6371c50617b541f6497050ca..4556072211727f052c7e65e64f034463
      "${WebKitTestRunner_DIR}/InjectedBundle/Bindings/AccessibilityController.idl"
      "${WebKitTestRunner_DIR}/InjectedBundle/Bindings/AccessibilityTextMarker.idl"
 diff --git a/Tools/WebKitTestRunner/TestController.cpp b/Tools/WebKitTestRunner/TestController.cpp
-index ed09ac2fa94ff6eeb0a1cd81b83cccb269ddffab..9869cbe19c966d13c7c54a8d616b0c07b01fe944 100644
+index 3431213ca72fb8e8215a975f223c764aa3fe7a74..6214ef07c75b97afea745489222d0ff7452823c4 100644
 --- a/Tools/WebKitTestRunner/TestController.cpp
 +++ b/Tools/WebKitTestRunner/TestController.cpp
 @@ -871,6 +871,7 @@ PlatformWebView* TestController::createOtherPlatformWebView(PlatformWebView* par
