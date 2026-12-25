@@ -89,6 +89,13 @@ export abstract class Browser extends SdkObject {
   _closeReason: string | undefined;
   _isBrowserCollocatedWithServer: boolean = true;
   private _server: BrowserServer;
+  // All contexts of this browser share one tracesDir (see BrowserOptions.tracesDir),
+  // and therefore the same content-addressed tracesDir/resources files: two contexts
+  // that capture identical content (the same stylesheet, the same screenshot bytes)
+  // write the same file name. This counts, per file name, how many still-recording or
+  // not-yet-discarded chunks reference it, so Tracing only deletes a resource on
+  // discard once no context's trace needs it any more.
+  readonly traceResourceRefCounts = new Map<string, number>();
 
   constructor(parent: SdkObject, options: BrowserOptions) {
     super(parent, 'browser');

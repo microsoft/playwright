@@ -1125,6 +1125,54 @@ test('TR-042 should save trace while a WebSocket keeps streaming frames', {
   expect(webSocketLines[1].lines).toEqual(webSocketLines[1].lines);
 });
 
+test('TR-057 discarding one context trace should not delete resources another context of the same browser server still needs', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44999' }
+}, async ({ browserType, server }, testInfo) => {
+  server.setRoute('/tr-057.css', (req, res) => {
+    res.setHeader('content-type', 'text/css');
+    res.end('body { color: red }');
+  });
+  server.setRoute('/tr-057.html', (req, res) => {
+    res.setHeader('content-type', 'text/html');
+    res.end(`<link id="s" rel="stylesheet" href="/tr-057.css"><button>b</button>`);
+  });
+
+  const browserServer = await browserType.launchServer();
+  try {
+    async function tracedContext() {
+      const browser = await browserType.connect(browserServer.wsEndpoint());
+      const context = await browser.newContext();
+      await context.tracing.start({ snapshots: true, screenshots: true });
+      const page = await context.newPage();
+      await page.goto(server.PREFIX + '/tr-057.html');
+      // Mutate the stylesheet in the same way in both contexts, so each captures a
+      // resource with identical content -- and therefore the same content hash,
+      // landing in the same shared, tracesDir/resources file.
+      await page.evaluate(() => (document.getElementById('s') as HTMLLinkElement).sheet!.insertRule('button { color: blue }'));
+      await page.click('button');
+      return { browser, context };
+    }
+
+    const a = await tracedContext();
+    const b = await tracedContext();
+
+    // A discards its trace. This used to unconditionally delete every resource file
+    // it had written, including the shared one B's trace still references, leaving
+    // B's stop() below to fail with ENOENT.
+    await a.context.tracing.stop();
+    await a.browser.close();
+
+    await b.context.tracing.stop({ path: testInfo.outputPath('b.zip') });
+    await b.browser.close();
+
+    const { resources } = await parseTraceRaw(testInfo.outputPath('b.zip'));
+    const css = Array.from(resources.values()).find(buffer => buffer.toString('utf8').includes('color: red'));
+    expect(css, 'the shared css resource must still be in B\'s trace after A discarded').toBeTruthy();
+  } finally {
+    await browserServer.close();
+  }
+});
+
 function expectRed(pixels: Buffer, offset: number) {
   const r = pixels.readUInt8(offset);
   const g = pixels.readUInt8(offset + 1);

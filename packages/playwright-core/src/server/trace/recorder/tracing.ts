@@ -99,6 +99,10 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   private _precreatedTracesDir: string | undefined;
   private _tracesTmpDir: string | undefined;
   private _allResources = new Set<string>();
+  // Shared with sibling BrowserContexts on the same browser server when _context is
+  // a BrowserContext (see Browser.traceResourceRefCounts); otherwise (APIRequestContext,
+  // whose tracesDir is never shared) a private map with the same, single-owner effect.
+  private _apiRequestContextResourceRefCounts?: Map<string, number>;
   private _contextCreatedEvent: trace.ContextCreatedTraceEvent;
   private _pendingHarEntries = new Set<har.Entry>();
   private _started = false;
@@ -508,6 +512,19 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
         if (this._state.crossChunkFiles.has(file))
           continue;
         this._allResources.delete(file);
+        if (file.startsWith('resources/')) {
+          // This resource's file name is content-addressed, so another context on the
+          // same browser server may have written the exact same file for its own,
+          // still-live or already-saved trace (see _appendResource). Only remove it
+          // from disk once no context's bookkeeping references it any more.
+          const refCounts = this._resourceRefCounts();
+          const remaining = (refCounts.get(file) ?? 1) - 1;
+          if (remaining > 0) {
+            refCounts.set(file, remaining);
+            continue;
+          }
+          refCounts.delete(file);
+        }
         this._fs.removeFile(path.join(this._state.tracesDir, file));
       }
       return undefined;
@@ -818,8 +835,20 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     if (this._allResources.has(file))
       return;
     this._allResources.add(file);
+    if (file.startsWith('resources/')) {
+      const refCounts = this._resourceRefCounts();
+      refCounts.set(file, (refCounts.get(file) ?? 0) + 1);
+    }
     const resourcePath = path.join(this._state!.tracesDir, file);
     this._fs.writeFile(resourcePath, buffer, true /* skipIfExists */);
+  }
+
+  private _resourceRefCounts(): Map<string, number> {
+    if (this._context instanceof BrowserContext)
+      return this._context._browser.traceResourceRefCounts;
+    if (!this._apiRequestContextResourceRefCounts)
+      this._apiRequestContextResourceRefCounts = new Map();
+    return this._apiRequestContextResourceRefCounts;
   }
 }
 
