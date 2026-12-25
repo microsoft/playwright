@@ -980,7 +980,7 @@ export class Frame extends SdkObject<FrameEventMap> {
       if (this._page.delegate.cspErrorsAsynchronousForInlineScripts)
         await context.evaluate(() => true);
       return result;
-    });
+    }, { tag: 'script', url });
 
     async function addScriptUrl(params: { url: string, type: string }): Promise<HTMLElement> {
       const script = document.createElement('script');
@@ -1026,7 +1026,7 @@ export class Frame extends SdkObject<FrameEventMap> {
       if (url !== null)
         return (await context.evaluateHandle(addStyleUrl, url)).asElement()!;
       return (await context.evaluateHandle(addStyleContent, content!)).asElement()!;
-    });
+    }, { tag: 'style', url });
 
     async function addStyleUrl(url: string): Promise<HTMLElement> {
       const link = document.createElement('link');
@@ -1055,7 +1055,21 @@ export class Frame extends SdkObject<FrameEventMap> {
     }
   }
 
-  private async _raceWithCSPError(func: () => Promise<dom.ElementHandle>): Promise<dom.ElementHandle> {
+  private _isMatchingCSPError(text: string, expected: { tag: 'script' | 'style', url: string | null }): boolean {
+    if (!text.includes('Content-Security-Policy') && !text.includes('Content Security Policy'))
+      return false;
+    const directivePattern = expected.tag === 'script' ? /\b(script-src(?:-elem)?|default-src)\b/i : /\b(style-src(?:-elem)?|default-src)\b/i;
+    if (!directivePattern.test(text))
+      return false;
+    if (expected.url) {
+      const uris = text.match(/https?:\/\/[^\s'"]+/gi);
+      if (uris && !uris.some(uri => uri.includes(expected.url!) || expected.url!.includes(uri)))
+        return false;
+    }
+    return true;
+  }
+
+  private async _raceWithCSPError(func: () => Promise<dom.ElementHandle>, expected: { tag: 'script' | 'style', url: string | null }): Promise<dom.ElementHandle> {
     const listeners: RegisteredListener[] = [];
     let result: dom.ElementHandle;
     let error: Error | undefined;
@@ -1065,7 +1079,7 @@ export class Frame extends SdkObject<FrameEventMap> {
       listeners.push(eventsHelper.addEventListener(this._page.browserContext, BrowserContext.Events.Console, (message: ConsoleMessage) => {
         if (message.page() !== this._page || message.type() !== 'error')
           return;
-        if (message.text().includes('Content-Security-Policy') || message.text().includes('Content Security Policy')) {
+        if (this._isMatchingCSPError(message.text(), expected)) {
           cspMessage = message;
           resolve();
         }
