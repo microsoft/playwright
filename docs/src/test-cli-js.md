@@ -327,7 +327,7 @@ npx playwright merge-reports ./reports
 
 ### Clear Cache
 
-Clear all Playwright caches.
+Clear Playwright Test's compilation cache. To remove installed browsers instead, see [Uninstall browsers](./browsers.md#uninstall-browsers).
 
 #### Syntax
 
