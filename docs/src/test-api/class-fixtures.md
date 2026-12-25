@@ -140,7 +140,8 @@ test('basic test', async ({ page }) => {
 * since: v1.10
 - type: <[APIRequestContext]>
 
-Isolated [APIRequestContext] instance for each test.
+Isolated [APIRequestContext] instance for each test. It has its own cookie storage, separate from the browser context.
+To share cookies with the browser, use [`property: BrowserContext.request`] or [`property: Page.request`].
 
 The instance respects configuration options such as [`property: TestOptions.storageState`],
 [`property: TestOptions.extraHTTPHeaders`] and [`property: TestOptions.baseURL`], like the
