@@ -8665,7 +8665,10 @@ export interface PlaywrightTestArgs {
    */
   page: Page;
   /**
-   * Isolated [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) instance for each test.
+   * Isolated [APIRequestContext](https://playwright.dev/docs/api/class-apirequestcontext) instance for each test. It
+   * has its own cookie storage, separate from the browser context. To share cookies with the browser, use
+   * [browserContext.request](https://playwright.dev/docs/api/class-browsercontext#browser-context-request) or
+   * [page.request](https://playwright.dev/docs/api/class-page#page-request).
    *
    * The instance respects configuration options such as
    * [testOptions.storageState](https://playwright.dev/docs/api/class-testoptions#test-options-storage-state),
