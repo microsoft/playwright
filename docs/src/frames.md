@@ -51,7 +51,7 @@ One can access frame objects using the [`method: Page.frame`] API:
 const frame = page.frame('frame-login');
 
 // Get frame using frame's URL
-const frame = page.frame({ url: /.*domain.*/ });
+const frameByUrl = page.frame({ url: /.*domain.*/ });
 
 // Interact with the frame
 await frame.fill('#username-input', 'John');
@@ -62,29 +62,33 @@ await frame.fill('#username-input', 'John');
 Frame frame = page.frame("frame-login");
 
 // Get frame using frame"s URL
-Frame frame = page.frameByUrl(Pattern.compile(".*domain.*"));
+Frame frameByUrl = page.frameByUrl(Pattern.compile(".*domain.*"));
 
 // Interact with the frame
 frame.fill("#username-input", "John");
 ```
 
 ```python async
+import re
+
 # Get frame using the frame's name attribute
 frame = page.frame('frame-login')
 
 # Get frame using frame's URL
-frame = page.frame(url=r'.*domain.*')
+frame = page.frame(url=re.compile(r'.*domain.*'))
 
 # Interact with the frame
 await frame.fill('#username-input', 'John')
 ```
 
 ```python sync
+import re
+
 # Get frame using the frame's name attribute
 frame = page.frame('frame-login')
 
 # Get frame using frame's URL
-frame = page.frame(url=r'.*domain.*')
+frame = page.frame(url=re.compile(r'.*domain.*'))
 
 # Interact with the frame
 frame.fill('#username-input', 'John')
@@ -98,11 +102,11 @@ var page = await context.NewPageAsync();
 var frame = page.Frame("frame-login");
 
 // Get frame using frame's URL
-var frame = page.FrameByUrl("*domain.");
+var frameByUrl = page.FrameByUrl(new Regex(".*domain.*"));
 
 // Get frame using any other selector
-var frameElementHandle = await page.EvaluateAsync("window.frames[1]");
-var frame = await frameElementHandle.ContentFrameAsync();
+var frameElementHandle = await page.QuerySelectorAsync(".frame-class");
+var frameBySelector = await frameElementHandle.ContentFrameAsync();
 
 // Interact with the frame
 await frame.FillAsync("#username-input", "John");
