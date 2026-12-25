@@ -1008,6 +1008,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CG-189` | `library/unit/codegen.spec.ts` | java › generatePlaywrightRequestCall with PATCH method and form data |
 | `CG-190` | `library/unit/codegen.spec.ts` | java › generatePlaywrightRequestCall with DELETE method and custom header |
 | `CG-191` | `library/unit/codegen.spec.ts` | java › escape sequences |
+| `CG-192` | `library/inspector/cli-codegen-java.spec.ts` | should save storage state through page.context() in junit |
+| `CG-193` | `library/inspector/cli-codegen-csharp.spec.ts` | should save storage state through Context in {nunit, mstest, xunit} *(3 copies)* |
 
 ### CH — Check
 

@@ -170,11 +170,12 @@ export class JavaLanguageGenerator implements LanguageGenerator {
     const formatter = new JavaScriptFormatter();
     if (this._mode === 'junit') {
       formatter.add(`
-      import com.microsoft.playwright.junit.UsePlaywright;
-      import com.microsoft.playwright.Page;
+      import com.microsoft.playwright.*;
+      import com.microsoft.playwright.junit.*;
       import com.microsoft.playwright.options.*;
-
-      ${options.contextOptions.recordHar ? `import java.nio.file.Paths;\n` : ''}import org.junit.jupiter.api.*;
+      import java.nio.file.*;
+      import java.util.*;
+      import org.junit.jupiter.api.*;
       import static com.microsoft.playwright.assertions.PlaywrightAssertions.*;
 
       @UsePlaywright
@@ -193,7 +194,8 @@ export class JavaLanguageGenerator implements LanguageGenerator {
     import com.microsoft.playwright.*;
     import com.microsoft.playwright.options.*;
     import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-    ${options.contextOptions.recordHar ? `import java.nio.file.Paths;\n` : ''}import java.util.*;
+    import java.nio.file.*;
+    import java.util.*;
 
     public class Example {
       public static void main(String[] args) {
@@ -210,7 +212,7 @@ export class JavaLanguageGenerator implements LanguageGenerator {
   }
 
   generateFooter(saveStorage: string | undefined): string {
-    const storageStateLine = saveStorage ? `\n      context.storageState(new BrowserContext.StorageStateOptions().setPath(${quote(saveStorage)}));\n` : '';
+    const storageStateLine = saveStorage ? `\n      ${this._mode === 'junit' ? 'page.context()' : 'context'}.storageState(new BrowserContext.StorageStateOptions().setPath(Paths.get(${quote(saveStorage)})));\n` : '';
     if (this._mode === 'junit') {
       return `${storageStateLine}  }
 }`;

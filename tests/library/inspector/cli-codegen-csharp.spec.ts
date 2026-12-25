@@ -320,3 +320,11 @@ public class Tests : PageTest
 }`;
   expect(await cli.text()).toContain(expected);
 });
+
+for (const testFramework of ['nunit', 'mstest', 'xunit'] as const) {
+  test(`CG-193 should save storage state through Context in ${testFramework}`, async ({ runCLI, server }, testInfo) => {
+    const saveFileName = testInfo.outputPath('save.json');
+    const cli = runCLI([`--target=csharp-${testFramework}`, `--save-storage=${saveFileName}`, server.EMPTY_PAGE]);
+    await cli.waitFor('await Context.StorageStateAsync(new()');
+  });
+}
