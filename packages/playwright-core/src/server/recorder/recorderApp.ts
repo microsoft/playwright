@@ -18,10 +18,12 @@ import fs from 'fs';
 import path from 'path';
 
 import mime from 'mime';
+import { createGuid } from '@utils/crypto';
 import { isUnderTest } from '@utils/debug';
 import { eventsHelper } from '@utils/eventsHelper';
 import { languageSet } from '@isomorphic/codegen/languages';
 import { generateCode } from '@isomorphic/codegen/language';
+import { dedent } from '@isomorphic/stringUtils';
 import { libPath } from '../../package';
 import { syncLocalStorageWithSettings } from '../launchApp';
 import { launchApp } from '../launchApp';
@@ -379,6 +381,7 @@ export class ProgrammaticRecorderApp {
     this._recorder = recorder;
     let lastAction: actions.ActionInContext | undefined;
     let lastActionPage: Page | undefined;
+    let lastActionId = '';
     const languages = [...languageSet()];
 
     // Only actions are generated, so the header options do not matter.
@@ -388,6 +391,12 @@ export class ProgrammaticRecorderApp {
       contextOptions: {},
     };
     const languageGenerator = languages.find(l => l.id === params.language) ?? languages.find(l => l.id === 'playwright-test')!;
+
+    // Unlike the recorder events, debugger updates reach all clients, e.g. the dashboard.
+    const reportToDebugger = (code: string) => {
+      if (code.trim())
+        inspectedContext.debugger().reportRecordedAction(lastActionId, dedent(code));
+    };
 
     this._listeners = [
       eventsHelper.addEventListener(recorder, RecorderEvent.ActionAdded, recordedAction => {
@@ -401,11 +410,14 @@ export class ProgrammaticRecorderApp {
           event = 'actionUpdated';
           // Signals already reported for the superseded action still belong to this one.
           actionInContext.signals.unshift(...lastAction!.signals);
+        } else {
+          lastActionId = `recorded-action@${createGuid()}`;
         }
         lastAction = actionInContext;
         lastActionPage = page;
         const code = languageGenerator.generateAction(actionInContext, languageGeneratorOptions);
         onEvent({ event, data: actionInContext.action, page, code });
+        reportToDebugger(code);
       }),
       eventsHelper.addEventListener(recorder, RecorderEvent.SignalAdded, signalInContext => {
         const page = findPageByGuid(inspectedContext, signalInContext.pageGuid);
@@ -419,6 +431,7 @@ export class ProgrammaticRecorderApp {
           code = languageGenerator.generateAction(lastAction, languageGeneratorOptions);
         }
         onEvent({ event: 'signalAdded', data: signalInContext.signal, page, code });
+        reportToDebugger(code);
       }),
     ];
   }

@@ -272,6 +272,47 @@ test('should release keys when the dashboard disconnects', {
   await expect(page.locator('input')).toHaveValue('a');
 });
 
+test('should show recorded typing in the actions panel', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44994' },
+}, async ({ cli, server, startDashboardServer }) => {
+  server.setContent('/', '<input autofocus>', 'text/html');
+  await cli('open', server.PREFIX);
+
+  const { dashboard } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.getByRole('button', { name: 'Show actions panel' }).click();
+  await cli('recording-start');
+
+  await dashboard.locator('.screen').focus();
+  await dashboard.keyboard.type('ab');
+  const recordedActions = dashboard.locator('.debugger-call-title').filter({ hasText: 'await ' });
+  await expect(recordedActions).toHaveText([`await page.getByRole('textbox').fill('ab');`]);
+});
+
+test('should show recorded click that opens a popup in the actions panel', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44994' },
+}, async ({ cli, server, startDashboardServer }) => {
+  server.setContent('/popup', 'popup', 'text/html');
+  server.setContent('/', `<button style="position: fixed; inset: 0; width: 100%; height: 100%" onclick="window.open('/popup')">Submit</button>`, 'text/html');
+  await cli('open', server.PREFIX);
+
+  const { dashboard } = await startInteractiveDashboard(startDashboardServer);
+  await dashboard.getByRole('button', { name: 'Show actions panel' }).click();
+  await cli('recording-start');
+
+  await dashboard.locator('img#display').click();
+  const code = [
+    `const page1Promise = page.waitForEvent('popup');`,
+    `await page.getByRole('button', { name: 'Submit' }).click();`,
+    `const page1 = await page1Promise;`,
+  ].join('\n');
+  const recordedActions = dashboard.locator('.debugger-call-title').filter({ hasText: 'await ' });
+  await expect(recordedActions).toHaveText([code]);
+  expect(await recordedActions.textContent()).toBe(code);
+
+  const { output } = await cli('recording-stop');
+  expect(output).toContain(code);
+});
+
 test('save recording streams WebM bytes to the chosen file', async ({ cli, server, startDashboardServer }) => {
   await cli('open', server.EMPTY_PAGE);
 

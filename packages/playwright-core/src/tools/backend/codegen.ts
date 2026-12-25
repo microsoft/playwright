@@ -18,6 +18,7 @@ import { CSharpLanguageGenerator } from '@isomorphic/codegen/csharp';
 import { JavaLanguageGenerator } from '@isomorphic/codegen/java';
 import { JavaScriptLanguageGenerator } from '@isomorphic/codegen/javascript';
 import { PythonLanguageGenerator } from '@isomorphic/codegen/python';
+import { dedent } from '@isomorphic/stringUtils';
 
 import type * as actions from '@isomorphic/codegen/actions';
 import type { LanguageGenerator } from '@isomorphic/codegen/types';
@@ -84,11 +85,4 @@ function createGenerator(language: CodegenLanguage): LanguageGenerator {
     case 'java': return new JavaLanguageGenerator('library');
     case 'csharp': return new CSharpLanguageGenerator('library');
   }
-}
-
-export function dedent(text: string): string {
-  const lines = text.split('\n');
-  const indents = lines.filter(line => line.trim()).map(line => line.length - line.trimStart().length);
-  const indent = indents.length ? Math.min(...indents) : 0;
-  return lines.map(line => line.substring(indent)).join('\n');
 }

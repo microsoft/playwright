@@ -125,6 +125,13 @@ export function escapeForAttributeSelector(value: string | RegExp, exact: boolea
   return `"${value.replace(/\\/g, '\\\\').replace(/["]/g, '\\"')}"${exact ? 's' : 'i'}`;
 }
 
+export function dedent(text: string): string {
+  const lines = text.split('\n');
+  const indents = lines.filter(line => line.trim()).map(line => line.length - line.trimStart().length);
+  const indent = indents.length ? Math.min(...indents) : 0;
+  return lines.map(line => line.substring(indent)).join('\n');
+}
+
 export function trimString(input: string, cap: number, suffix: string = ''): string {
   if (input.length <= cap)
     return input;

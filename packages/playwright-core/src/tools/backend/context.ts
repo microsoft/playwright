@@ -19,14 +19,14 @@ import os from 'os';
 import path from 'path';
 
 import debug from 'debug';
-import { escapeRegExp, escapeWithQuotes } from '@isomorphic/stringUtils';
+import { dedent, escapeRegExp, escapeWithQuotes } from '@isomorphic/stringUtils';
 import { urlMatches } from '@isomorphic/urlMatch';
 import { disposeAll } from '@isomorphic/disposable';
 import { eventsHelper } from '@utils/eventsHelper';
 import { isPathInside, isSystemDirectory, isWritableDirectory, resolveSymlinks, sanitizeForFilePath } from '@utils/fileUtils';
 import { playwright } from '../../inprocess';
 
-import { dedent, languageGeneratorId, secretCode } from './codegen';
+import { languageGeneratorId, secretCode } from './codegen';
 import { Tab } from './tab';
 import { throwIfExecutableMissing } from '../utils/browserErrors';
 

@@ -183,6 +183,11 @@ export class Debugger extends SdkObject<DebuggerEventMap> implements Instrumenta
     this._flushApiCalls();
   }
 
+  reportRecordedAction(id: string, code: string) {
+    if (this._apiCallsEnabled)
+      this.emit(Debugger.Events.ApiCallsUpdated, [{ id, title: code, newLogEntries: [], status: 'success' }]);
+  }
+
   private _scheduleApiCallsFlush() {
     if (this._apiCallsFlushTimer || !this._apiCallsWithPendingUpdates.size)
       return;
