@@ -2202,11 +2202,13 @@ Frame frame = page.frameByUrl(Pattern.compile(".*domain.*"));
 ```
 
 ```py
-frame = page.frame(url=r".*domain.*")
+import re
+
+frame = page.frame(url=re.compile(r".*domain.*"))
 ```
 
 ```csharp
-var frame = page.FrameByUrl(".*domain.*");
+var frame = page.FrameByUrl(new Regex(".*domain.*"));
 ```
 
 ### param: Page.frame.frameSelector

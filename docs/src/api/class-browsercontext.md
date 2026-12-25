@@ -1815,7 +1815,7 @@ value. Will throw an error if the context closes before the event is fired. Retu
 ```js
 const pagePromise = context.waitForEvent('page');
 await page.getByRole('button').click();
-const page = await pagePromise;
+const newPage = await pagePromise;
 ```
 
 ```java
