@@ -843,6 +843,10 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
         Tracing._tracingsByDir.delete(this._registeredTracesDir);
     }
     this._registeredTracesDir = undefined;
+    // Once unregistered, another tracing sharing this tracesDir may delete
+    // resources this instance recorded. Drop the cache so that a later
+    // restart rewrites resources instead of trusting stale entries.
+    this._allResources.clear();
   }
 
   private _isResourceReferencedByOtherTracing(tracesDir: string, file: string): boolean {

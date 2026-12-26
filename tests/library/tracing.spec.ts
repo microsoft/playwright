@@ -1125,7 +1125,7 @@ test('TR-042 should save trace while a WebSocket keeps streaming frames', {
   expect(webSocketLines[1].lines).toEqual(webSocketLines[1].lines);
 });
 
-test('discarding a trace preserves shared snapshot resources needed by another context', async ({ browserType, server }, testInfo) => {
+test('TR-050 discarding a trace preserves shared snapshot resources needed by another context', async ({ browserType, server }, testInfo) => {
   const tracesDir = testInfo.outputPath('shared-traces');
   const browser = await browserType.launch({ tracesDir });
   try {
@@ -1152,6 +1152,54 @@ test('discarding a trace preserves shared snapshot resources needed by another c
     await contextB.tracing.stop({ path: tracePathB });
     const { resources } = await parseTraceRaw(tracePathB);
     expect([...resources.values()].some(buf => buf.toString('utf8').includes('color: blue'))).toBe(true);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('TR-051 restarting tracing rewrites shared snapshot resources deleted by another context', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44999' },
+}, async ({ browserType, server }, testInfo) => {
+  const tracesDir = testInfo.outputPath('shared-traces');
+  const browser = await browserType.launch({ tracesDir });
+  try {
+    const contextA = await browser.newContext();
+    const contextB = await browser.newContext();
+
+    for (const context of [contextA, contextB]) {
+      await context.tracing.start({ snapshots: true, screenshots: true });
+      const page = await context.newPage();
+      await page.goto(server.PREFIX + '/one-style.html');
+      await page.evaluate(() => document.styleSheets[0].insertRule('body { color: blue }'));
+      await page.click('body');
+    }
+
+    const resourcesDir = path.join(tracesDir, 'resources');
+    const sharedResource = () => fs.readdirSync(resourcesDir).filter(file =>
+      fs.readFileSync(path.join(resourcesDir, file), 'utf8').includes('color: blue'));
+    await expect.poll(sharedResource).toHaveLength(1);
+
+    // Save context B first, then discard context A. With B stopped, A deletes
+    // the shared stylesheet resource from the traces directory.
+    const firstTracePath = testInfo.outputPath('first.zip');
+    await contextB.tracing.stop({ path: firstTracePath });
+    await contextA.tracing.stop();
+    await expect.poll(sharedResource).toHaveLength(0);
+
+    // Restart tracing on context B and repeat the same stylesheet change.
+    // The resource must be written again, not skipped due to a stale cache.
+    await contextB.tracing.start({ snapshots: true, screenshots: true });
+    const page = await contextB.newPage();
+    await page.goto(server.PREFIX + '/one-style.html');
+    await page.evaluate(() => document.styleSheets[0].insertRule('body { color: blue }'));
+    await page.click('body');
+    const secondTracePath = testInfo.outputPath('second.zip');
+    await contextB.tracing.stop({ path: secondTracePath });
+
+    for (const tracePath of [firstTracePath, secondTracePath]) {
+      const { resources } = await parseTraceRaw(tracePath);
+      expect([...resources.values()].some(buf => buf.toString('utf8').includes('color: blue'))).toBe(true);
+    }
   } finally {
     await browser.close();
   }
