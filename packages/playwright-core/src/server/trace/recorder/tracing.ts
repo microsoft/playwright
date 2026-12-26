@@ -92,6 +92,8 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   private _screencastListeners: RegisteredListener[] = [];
   private _pageTracingRecorders = new Map<Page, ScreencastTracingRecorder>();
   private _eventListeners: RegisteredListener[] = [];
+  private static _tracingsByDir = new Map<string, Set<Tracing>>();
+  private _registeredTracesDir: string | undefined;
   private _context: BrowserContext | APIRequestContext;
   // Note: state should only be touched inside API methods, but not inside trace operations.
   private _state: RecordingState | undefined;
@@ -162,6 +164,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     const traceName = options.name || createGuid();
 
     const tracesDir = this._createTracesDirIfNeeded();
+    this._registerTracesDir(tracesDir);
 
     // Init the state synchronously.
     this._state = {
@@ -351,6 +354,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     this._coverageRecorder = undefined;
     await coverageRecorder?.uninstall();
     await this._fs.sync().finally(() => {
+      this._unregisterTracesDir();
       this._state = undefined;
     });
   }
@@ -368,6 +372,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   abort() {
+    this._unregisterTracesDir();
     this._snapshotter?.dispose();
     this._harTracer.stop();
   }
@@ -508,6 +513,9 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
         if (this._state.crossChunkFiles.has(file))
           continue;
         this._allResources.delete(file);
+        // Content-addressed resources may still be referenced by another context sharing this tracesDir.
+        if (this._isResourceReferencedByOtherTracing(this._state.tracesDir, file))
+          continue;
         this._fs.removeFile(path.join(this._state.tracesDir, file));
       }
       return undefined;
@@ -812,6 +820,44 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     // Do not flush (console) events, they are too noisy, unless we are in ui mode (live).
     const flush = this._state!.options.live || (event.type !== 'event' && event.type !== 'console' && event.type !== 'log');
     this._fs.appendFile(this._state!.traceFile, JSON.stringify(visited) + '\n', flush);
+  }
+
+  private _registerTracesDir(tracesDir: string) {
+    this._unregisterTracesDir();
+    this._registeredTracesDir = tracesDir;
+    let tracings = Tracing._tracingsByDir.get(tracesDir);
+    if (!tracings) {
+      tracings = new Set();
+      Tracing._tracingsByDir.set(tracesDir, tracings);
+    }
+    tracings.add(this);
+  }
+
+  private _unregisterTracesDir() {
+    if (!this._registeredTracesDir)
+      return;
+    const tracings = Tracing._tracingsByDir.get(this._registeredTracesDir);
+    if (tracings) {
+      tracings.delete(this);
+      if (!tracings.size)
+        Tracing._tracingsByDir.delete(this._registeredTracesDir);
+    }
+    this._registeredTracesDir = undefined;
+    // Once unregistered, another tracing sharing this tracesDir may delete
+    // resources this instance recorded. Drop the cache so that a later
+    // restart rewrites resources instead of trusting stale entries.
+    this._allResources.clear();
+  }
+
+  private _isResourceReferencedByOtherTracing(tracesDir: string, file: string): boolean {
+    const tracings = Tracing._tracingsByDir.get(tracesDir);
+    if (!tracings)
+      return false;
+    for (const other of tracings) {
+      if (other !== this && other._allResources.has(file))
+        return true;
+    }
+    return false;
   }
 
   private _appendResource(file: string, buffer: Buffer) {

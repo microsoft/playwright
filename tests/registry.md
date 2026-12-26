@@ -5228,6 +5228,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `TR-047` | `library/chromium/tracing.spec.ts` | should return a buffer |
 | `TR-048` | `library/chromium/tracing.spec.ts` | should work without options |
 | `TR-049` | `library/chromium/tracing.spec.ts` | should support a buffer without a path |
+| `TR-050` | `library/tracing.spec.ts` | discarding a trace preserves shared snapshot resources needed by another context |
+| `TR-051` | `library/tracing.spec.ts` | restarting tracing rewrites shared snapshot resources deleted by another context |
 
 ### TV — Trace viewer
 
