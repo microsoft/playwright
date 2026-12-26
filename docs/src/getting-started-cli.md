@@ -347,10 +347,7 @@ playwright-cli show --port=9223         # serve the dashboard over HTTP instead 
 playwright-cli show --annotate          # ask the user for UI review or design feedback
 ```
 
-The dashboard provides:
-
-- **Session grid** — all active sessions grouped by workspace, each with a live screencast preview, session name, current URL, and page title. Click any session to zoom in. You can also close running sessions or delete the data of inactive ones.
-- **Session detail** — a live view of the selected session with tab bar, navigation controls, and full remote control. Click into the viewport to take over mouse and keyboard; press Escape to release.
+The dashboard lists sessions and tabs in a sidebar, grouped by workspace, and shows a live view of the selected tab with navigation controls and full remote control. Click into the viewport to take over mouse and keyboard; press Escape to release.
 
 With `--annotate`, the user draws boxes on the live page and types comments. The agent receives the annotated screenshot, the snapshot of the marked region, and the notes.
 
