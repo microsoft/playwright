@@ -68,7 +68,7 @@
 
 .network-request-details-table td:nth-of-type(2) {
   word-break: break-all;
-  vertical-align: center;
+  vertical-align: middle;
 }
 
 .network-request-details-tab .cm-wrapper {
