@@ -759,6 +759,23 @@ await page.Locator("#age").SelectOptionAsync(new[] { "2" });`);
     expect(message.text()).toBe('2');
   });
 
+  test('CG-194 should generate C# code that clears a multiple select', async ({ openRecorder }) => {
+    const { page, recorder } = await openRecorder();
+    await recorder.setContentAndWait(`
+      <select id="choices" multiple>
+        <option value="first" selected>First</option>
+        <option value="second">Second</option>
+      </select>
+    `);
+
+    await recorder.hoverOverElement('select');
+    const sourcesPromise = recorder.waitForOutput('JavaScript', 'selectOption([])');
+    await page.locator('select').selectOption([]);
+    const sources = await sourcesPromise;
+    await expect(page.locator('select')).toHaveValues([]);
+    expect(sources.get('C#')!.text).toContain('SelectOptionAsync(System.Array.Empty<string>());');
+  });
+
   test('CG-027 should select with size attribute', async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 

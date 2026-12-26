@@ -154,7 +154,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
       case 'fill':
         return `await ${subject}.${this._asLocator(action.selector)}.FillAsync(${quote(action.text)});`;
       case 'setInputFiles':
-        return `await ${subject}.${this._asLocator(action.selector)}.SetInputFilesAsync(${formatObject(action.files)});`;
+        return `await ${subject}.${this._asLocator(action.selector)}.SetInputFilesAsync(${formatStringArray(action.files)});`;
       case 'press': {
         const modifiers = toKeyboardModifiers(action.modifiers);
         const shortcut = [...modifiers, action.key].join('+');
@@ -163,7 +163,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
       case 'navigate':
         return `await ${subject}.GotoAsync(${quote(action.url)});`;
       case 'select':
-        return `await ${subject}.${this._asLocator(action.selector)}.SelectOptionAsync(${formatObject(action.options)});`;
+        return `await ${subject}.${this._asLocator(action.selector)}.SelectOptionAsync(${formatStringArray(action.options)});`;
       case 'assertText':
         return `await Expect(${subject}.${this._asLocator(action.selector)}).${action.substring ? 'ToContainTextAsync' : 'ToHaveTextAsync'}(${quote(action.text)});`;
       case 'assertChecked':
@@ -246,6 +246,10 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
       storageStateLine += `    }\n}\n`;
     return storageStateLine;
   }
+}
+
+function formatStringArray(values: string[]): string {
+  return values.length ? formatObject(values) : 'System.Array.Empty<string>()';
 }
 
 function formatObject(value: any, indent = '    ', name = ''): string {
