@@ -1186,7 +1186,7 @@ print(result) # prints "myId text 56"
 ```
 
 ```csharp
-var result = await page.GetByTestId("myId").EvaluateAsync<string>("(element, [x, y]) => element.textContent + ' ' + x * y)", new[] { 7, 8 });
+var result = await page.GetByTestId("myId").EvaluateAsync<string>("(element, [x, y]) => element.textContent + ' ' + x * y", new[] { 7, 8 });
 Console.WriteLine(result); // prints "myId text 56"
 ```
 
