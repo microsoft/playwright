@@ -29,6 +29,7 @@ const redirectStatus = [301, 302, 303, 307, 308];
 export class HarBackend {
   readonly id: string;
   private _harFile: har.HARFile;
+  private _index?: { first: Map<string, number>, next: Uint32Array, start: number };
   private _zipFile: ZipFile | null;
   private _baseDir: string | null;
 
@@ -93,13 +94,46 @@ export class HarBackend {
     return buffer;
   }
 
-  private async _harFindResponse(url: string, method: string, headers: HeadersArray, postData: Buffer | undefined): Promise<har.Entry | undefined> {
+  private *_entriesForUrl(url: string) {
     const harLog = this._harFile.log;
+    const entries = harLog.entries;
+    if (!Array.isArray(entries) || entries.length > 1_000_000) {
+      for (const entry of harLog.entries) {
+        if (entry.request.url === url)
+          yield entry;
+      }
+      return;
+    }
+
+    // Index one batch per lookup, working backwards to preserve recording order.
+    const index = this._index ??= { first: new Map<string, number>(), next: new Uint32Array(entries.length), start: entries.length };
+    const limit = Math.max(0, index.start - 2048);
+    while (index.start > limit) {
+      const key = entries[index.start - 1]?.request?.url;
+      if (typeof key !== 'string')
+        break; // Leave malformed entries to the original scan.
+      const i = --index.start;
+      index.next[i] = index.first.get(key) ?? entries.length;
+      index.first.set(key, i);
+    }
+
+    // Another lookup can extend the index while a POST body is being read.
+    const start = index.start;
+    const first = index.first.get(url) ?? entries.length;
+    for (let i = 0; i < start; ++i) {
+      if (entries[i].request.url === url)
+        yield entries[i];
+    }
+    for (let i = first; i < entries.length; i = index.next[i])
+      yield entries[i];
+  }
+
+  private async _harFindResponse(url: string, method: string, headers: HeadersArray, postData: Buffer | undefined): Promise<har.Entry | undefined> {
     const visited = new Set<har.Entry>();
     while (true) {
       const entries: har.Entry[] = [];
-      for (const candidate of harLog.entries) {
-        if (candidate.request.url !== url || candidate.request.method !== method)
+      for (const candidate of this._entriesForUrl(url)) {
+        if (candidate.request.method !== method)
           continue;
         if (method === 'POST' && postData && candidate.request.postData) {
           const buffer = await this._loadContent(candidate.request.postData);

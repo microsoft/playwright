@@ -368,6 +368,29 @@ it('HA-088 should round-trip har with postData', async ({ contextFactory, server
   expect(await page2.evaluate(fetchFunction, '4').catch(e => e)).toBeTruthy();
 });
 
+it('HA-124 should preserve HAR entry order across index batches during concurrent POST requests', async ({ context, server }, testInfo) => {
+  const harPath = testInfo.outputPath('test.har');
+  fs.writeFileSync(testInfo.outputPath('body'), 'other');
+  const request = { url: server.PREFIX + '/echo', method: 'POST', headers: [], postData: { text: 'same' } };
+  // With 2048 entries per batch, the three POSTs are indexed in separate lookups.
+  const entries = [
+    { request: { ...request, postData: { _file: 'body' } }, response: { status: 200, headers: [], content: { text: 'first' } } },
+    { request, response: { status: 200, headers: [], content: { text: 'middle' } } },
+    ...Array(4094).fill({ request: { url: server.PREFIX + '/other', method: 'GET' } }),
+    { request, response: { status: 200, headers: [], content: { text: 'last' } } },
+  ];
+  fs.writeFileSync(harPath, JSON.stringify({ log: { entries } }));
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  await context.routeFromHAR(harPath);
+  const results = await page.evaluate(async () => {
+    const post = (body: string) => fetch('/echo', { method: 'POST', body }).then(r => r.text());
+    const concurrent = await Promise.all([post('same'), post('same')]);
+    return [...concurrent, await post('same'), await post('other')];
+  });
+  expect(results).toEqual(['middle', 'middle', 'middle', 'first']);
+});
+
 it('HA-089 should record overridden requests to har', async ({ contextFactory, server }, testInfo) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29190' });
   server.setRoute('/echo', async (req, res) => {
