@@ -1011,6 +1011,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CG-191` | `library/unit/codegen.spec.ts` | java › escape sequences |
 | `CG-192` | `library/inspector/cli-codegen-java.spec.ts` | should save storage state through page.context() in junit |
 | `CG-193` | `library/inspector/cli-codegen-csharp.spec.ts` | should save storage state through Context in {nunit, mstest, xunit} *(3 copies)* |
+| `CG-194` | `library/inspector/cli-codegen-1.spec.ts` | cli codegen › should generate C# code that clears a multiple select |
 
 ### CH — Check
 
@@ -3521,6 +3522,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `KB-051` | `page/page-keyboard.spec.ts` | should type after context menu was opened |
 | `KB-052` | `page/page-keyboard.spec.ts` | should have correct Keydown/Keyup order when pressing Escape key |
 | `KB-053` | `page/page-keyboard.spec.ts` | should close dialog on Escape key press in contenteditable |
+| `KB-054` | `page/page-keyboard.spec.ts` | should reject an unknown shortcut key without sending events |
 
 ### LC — Locale
 
