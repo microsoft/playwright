@@ -153,6 +153,10 @@ export class Keyboard {
     }
 
     const tokens = split(key);
+    if (tokens.length > 1) {
+      for (const token of tokens)
+        this._keyDescriptionForString(token);
+    }
     key = tokens[tokens.length - 1];
     for (let i = 0; i < tokens.length - 1; ++i)
       await this.down(progress, tokens[i]);

@@ -3519,6 +3519,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `KB-051` | `page/page-keyboard.spec.ts` | should type after context menu was opened |
 | `KB-052` | `page/page-keyboard.spec.ts` | should have correct Keydown/Keyup order when pressing Escape key |
 | `KB-053` | `page/page-keyboard.spec.ts` | should close dialog on Escape key press in contenteditable |
+| `KB-054` | `page/page-keyboard.spec.ts` | should reject an unknown key in a shortcut before pressing any keys |
 
 ### LC — Locale
 
