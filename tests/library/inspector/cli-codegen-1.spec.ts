@@ -769,7 +769,7 @@ await page.Locator("#age").SelectOptionAsync(new[] { "2" });`);
     `);
 
     await recorder.hoverOverElement('select');
-    const sourcesPromise = recorder.waitForOutput('JavaScript', "selectOption([])");
+    const sourcesPromise = recorder.waitForOutput('JavaScript', 'selectOption([])');
     await page.locator('select').selectOption([]);
     const sources = await sourcesPromise;
     await expect(page.locator('select')).toHaveValues([]);
