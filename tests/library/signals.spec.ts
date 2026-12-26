@@ -19,6 +19,7 @@ import { playwrightTest as test, expect } from '../config/browserTest';
 import { execSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
+import path from 'path';
 
 test.slow();
 
@@ -140,5 +141,34 @@ test.describe('signals', () => {
     process.kill(remoteServer.child().pid, 'SIGTERM');
     expect(await remoteServer.childExitCode()).toBe(null);
     expect(await remoteServer.childSignal()).toBe('SIGTERM');
+  });
+
+  test('SI-011 should handle SIGINT as the run-server browser exits', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45005' },
+  }, async ({ childProcess, browserType, mode }, testInfo) => {
+    test.skip(mode !== 'default', 'Starting remote server is not supported in remote modes');
+
+    const preload = testInfo.outputPath('sigint-on-browser-exit.cjs');
+    fs.writeFileSync(preload, `
+      const off = process.off;
+      process.off = function(event, listener) {
+        if (event === 'exit' && process.listenerCount('SIGINT')) {
+          // Queue SIGINT before the browser's process handlers are removed.
+          process.kill(process.pid, 'SIGINT');
+          console.log('%%SIGINT%%');
+        }
+        return off.call(this, event, listener);
+      };
+    `);
+    const remoteServer = childProcess({
+      command: ['node', '--require', preload, path.join(__dirname, '../../packages/playwright-core/cli.js'), 'run-server'],
+    });
+    await remoteServer.waitForOutput('Listening on ');
+    const endpoint = /Listening on (\S+)/.exec(remoteServer.stdout)![1];
+    const browser = await browserType.connect(endpoint);
+    await browser.newPage();
+    await browser.close();
+    await remoteServer.waitForOutput('%%SIGINT%%');
+    await expect(remoteServer.exited).resolves.toEqual({ exitCode: 130, signal: null });
   });
 });

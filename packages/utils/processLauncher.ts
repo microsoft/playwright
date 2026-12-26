@@ -76,7 +76,7 @@ function exitHandler() {
 }
 
 let sigintHandlerCalled = false;
-function sigintHandler() {
+export function sigintHandler() {
   const exitWithCode130 = () => {
     // Give tests a chance to see that launched process did exit and dispatch any async calls.
     if (isUnderTest()) {
@@ -119,7 +119,8 @@ const processHandlers = {
   SIGHUP: sighupHandler,
 };
 function addProcessHandlerIfNeeded(name: 'exit' | 'SIGINT' | 'SIGTERM' | 'SIGHUP') {
-  if (!installedHandlers.has(name)) {
+  // Leave handlers installed by the caller in place when the last browser exits.
+  if (!installedHandlers.has(name) && !process.listenerCount(name, processHandlers[name])) {
     installedHandlers.add(name);
     process.on(name, processHandlers[name]);
   }

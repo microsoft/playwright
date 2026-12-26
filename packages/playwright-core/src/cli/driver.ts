@@ -19,7 +19,7 @@
 import fs from 'fs';
 
 import { PipeTransport } from '@utils/pipeTransport';
-import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
+import { gracefullyProcessExitDoNotHang, sigintHandler } from '@utils/processLauncher';
 import { playwright } from '../inprocess';
 import { PlaywrightServer } from '../remote/playwrightServer';
 import { DispatcherConnection, PlaywrightDispatcher, RootDispatcher, createPlaywright } from '../server';
@@ -83,6 +83,8 @@ export async function runServer(options: RunServerOptions) {
     unsafe,
   } = options;
   const server = new PlaywrightServer({ mode: extension ? 'extension' : 'default', path, maxConnections, artifactsDir, unsafe });
+  // Keep SIGINT handling installed even while the last browser's handlers are removed.
+  process.on('SIGINT', sigintHandler);
   const wsEndpoint = await server.listen(port, host, allowedHosts);
   process.on('exit', () => server.close().catch(console.error));
   console.log('Listening on ' + wsEndpoint);
