@@ -57,6 +57,7 @@ export type ContextConfig = {
   saveSession?: boolean;
   secrets?: Record<string, string>;
   redactUrlParams?: string[];
+  showSensitiveHeaders?: boolean;
   sharedBrowserContext?: boolean;
   snapshot?: {
     mode?: 'full' | 'none';
@@ -584,7 +585,15 @@ export class Context {
     };
   }
 
+  redactSensitiveHeaders(text: string): string {
+    if (this.config.showSensitiveHeaders)
+      return text;
+    // Call log lines can be wrapped in ANSI colors.
+    return text.replace(/^((?:\x1b\[[0-9;]*m)*[ \t]*-[ \t]+(?:cookie|set-cookie|authorization|proxy-authorization):[ \t]*)[^\r\n\x1b]*/gmi, '$1<redacted>');
+  }
+
   redactSecrets(text: string): string {
+    text = this.redactSensitiveHeaders(text);
     for (const [secretName, secretValue] of Object.entries(this.config.secrets ?? {})) {
       if (!secretValue)
         continue;
