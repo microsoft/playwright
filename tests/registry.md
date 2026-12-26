@@ -794,6 +794,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CD-056` | `library/chromium/connect-over-cdp.spec.ts` | should respect the test id attribute in strict mode errors |
 | `CD-057` | `library/chromium/connect-over-cdp.spec.ts` | should connect to an existing page that activated a prerender |
 | `CD-058` | `library/chromium/connect-over-cdp.spec.ts` | should click in a background page with noDefaults |
+| `CD-059` | `library/chromium/connect-over-cdp.spec.ts` | should not attribute a child frame request to the main frame when connecting to a busy page |
 
 ### CF — Code frame
 
