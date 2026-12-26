@@ -2469,6 +2469,9 @@ scheme.PageScreencastFrameEvent = tObject({
   viewportWidth: tInt,
   viewportHeight: tInt,
 });
+scheme.PageWebmcpToolsUpdatedEvent = tObject({
+  frame: tChannel(['Frame']),
+});
 scheme.PageWebSocketRouteEvent = tObject({
   webSocketRoute: tChannel(['WebSocketRoute']),
 });
@@ -2850,7 +2853,7 @@ scheme.PageScreencastFrameAckResult = tOptional(tObject({}));
 scheme.PageScreencastStopParams = tOptional(tObject({}));
 scheme.PageScreencastStopResult = tOptional(tObject({}));
 scheme.PageUpdateSubscriptionParams = tObject({
-  event: tEnum(['console', 'dialog', 'dialogClosed', 'fileChooser', 'request', 'response', 'requestFinished', 'requestFailed']),
+  event: tEnum(['console', 'dialog', 'dialogClosed', 'fileChooser', 'request', 'response', 'requestFinished', 'requestFailed', 'webmcpToolsUpdated']),
   enabled: tBoolean,
 });
 scheme.PageUpdateSubscriptionResult = tOptional(tObject({}));

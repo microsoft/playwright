@@ -69,7 +69,7 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
     this._eventToSubscriptionMapping = mapping;
   }
 
-  private _updateSubscription(event: string | symbol, enabled: boolean) {
+  _updateSubscription(event: string | symbol, enabled: boolean) {
     const protocolEvent = this._eventToSubscriptionMapping.get(String(event));
     if (protocolEvent)
       (this._channel as any).updateSubscription({ event: protocolEvent, enabled }).catch(() => {});

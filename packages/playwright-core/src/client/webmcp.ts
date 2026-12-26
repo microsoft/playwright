@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import { EventEmitter } from './eventEmitter';
+import { Events } from './events';
 import { parseResult, serializeArgument } from './jsHandle';
 
 import type { Frame } from './frame';
@@ -22,11 +24,40 @@ import type * as channels from './channels';
 
 export type WebMCPTool = channels.FrameWebmcpToolsResult['tools'][number];
 
-export class WebMCP implements api.WebMCP {
+type Listener = (...args: any[]) => void;
+
+export class WebMCP extends EventEmitter implements api.WebMCP {
   private _frame: Frame;
 
   constructor(frame: Frame) {
+    super();
     this._frame = frame;
+  }
+
+  override addListener(event: string | symbol, listener: Listener): this {
+    super.addListener(event, listener);
+    this._updateSubscription(event);
+    return this;
+  }
+
+  override prependListener(event: string | symbol, listener: Listener): this {
+    super.prependListener(event, listener);
+    this._updateSubscription(event);
+    return this;
+  }
+
+  override removeListener(event: string | symbol, listener: Listener): this {
+    super.removeListener(event, listener);
+    this._updateSubscription(event);
+    return this;
+  }
+
+  private _updateSubscription(event: string | symbol) {
+    if (event !== Events.WebMCP.ToolsUpdated)
+      return;
+    // All frames share the subscription of the page.
+    const page = this._frame._page!;
+    page._updateSubscription(event, page.frames().some(frame => frame.webmcp.listenerCount(event)));
   }
 
   async tools(options: { timeout?: number } = {}): Promise<WebMCPTool[]> {

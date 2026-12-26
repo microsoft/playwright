@@ -22,6 +22,21 @@ for (const tool of await page.webmcp.tools())
 const result = await page.webmcp.callTool('add', { a: 2, b: 40 });
 ```
 
+## event: WebMCP.toolsUpdated
+* since: v1.67
+
+Fired when the frame registers or unregisters tools, including declarative tools. Use [`method: WebMCP.tools`] to read the current list of tools. Navigation and frame detachment reset the frame's tools without firing this event.
+
+[`property: Page.webmcp`] reports the main frame's tools only. Listen on a child frame's [`property: Frame.webmcp`] for its tools.
+
+:::note
+WebMCP events are currently supported only in Chromium with WebMCP enabled.
+:::
+
+```js
+page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
+```
+
 ## async method: WebMCP.callTool
 * since: v1.64
 - returns: <[Serializable]>

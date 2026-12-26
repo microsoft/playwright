@@ -124,6 +124,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     this.addObjectListener(Page.Events.FrameAttached, frame => this._onFrameAttached(frame));
     this.addObjectListener(Page.Events.FrameDetached, frame => this._onFrameDetached(frame));
     this.addObjectListener(Page.Events.LocatorHandlerTriggered, (uid: number) => this._dispatchEvent('locatorHandlerTriggered', { uid }));
+    this.addObjectListener(Page.Events.WebMCPToolsUpdated, frame => {
+      if (this._subscriptions.has('webmcpToolsUpdated'))
+        this._dispatchEvent('webmcpToolsUpdated', { frame: FrameDispatcher.from(this.parentScope(), frame) });
+    });
     this.addObjectListener(Page.Events.WebSocket, webSocket => this._dispatchEvent('webSocket', { webSocket: WebSocketDispatcher.from(this, webSocket) }));
     this.addObjectListener(Page.Events.Worker, worker => this._dispatchEvent('worker', { worker: new WorkerDispatcher(this, worker) }));
     // Ensure client knows about all frames.
@@ -271,6 +275,8 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     // Note: progress is ignored because this operation is not cancellable and should not block in the browser anyway.
     if (params.event === 'fileChooser')
       await this._page.setFileChooserInterceptedBy(progress, params.enabled, this);
+    if (params.event === 'webmcpToolsUpdated' && params.enabled)
+      await this._page.mainFrame().webmcp.enableEvents(progress);
     if (params.enabled)
       this._subscriptions.add(params.event);
     else

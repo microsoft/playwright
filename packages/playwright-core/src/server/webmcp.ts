@@ -47,6 +47,15 @@ export class WebMCP {
     this._frame = frame;
   }
 
+  // Enables events for all frames of the page.
+  async enableEvents(progress: Progress): Promise<void> {
+    await progress.race(this._frame._page.delegate.enableWebMCPEvents?.() ?? Promise.resolve());
+  }
+
+  toolsUpdated() {
+    this._frame._page.emit('webmcptoolsupdated', this._frame);
+  }
+
   async tools(progress: Progress): Promise<WebMCPToolInfo[]> {
     assertBrowserSupport(this._frame._page);
     const tools: WebMCPToolDescription[] = await this._frame.evaluateExpression(progress, `${kScriptSource}.tools()`, { world: 'utility' });

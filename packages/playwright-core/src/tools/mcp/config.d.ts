@@ -215,6 +215,13 @@ export type Config = {
   redactUrlParams?: string[];
 
   /**
+   * Show Cookie, Set-Cookie, Authorization and Proxy-Authorization values in error call logs.
+   * These values are replaced with `<redacted>` by default. Configured secrets are still redacted.
+   * Like `secrets`, this is a convenience and not a security feature.
+   */
+  showSensitiveHeaders?: boolean;
+
+  /**
    * The directory for automatically named output files, for example a screenshot taken without an
    * explicit file name. Files with an explicit name are resolved against the workspace root instead
    * and are not affected by this option.

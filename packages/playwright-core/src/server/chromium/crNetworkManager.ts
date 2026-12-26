@@ -31,6 +31,7 @@ import type * as frames from '../frames';
 import type { Page, Worker } from '../page';
 import type * as types from '../types';
 import type { HttpCredentials } from '@protocol/structs';
+import type { CRPage } from './crPage';
 import type { CRServiceWorker } from './crServiceWorker';
 
 
@@ -318,12 +319,16 @@ export class CRNetworkManager {
     if (!frame && this._page && requestPausedEvent && requestPausedEvent.frameId)
       frame = this._page.frameManager.frame(requestPausedEvent.frameId);
 
-    // Check if it's main resource request interception.
-    if (!frame && this._page && requestWillBeSentEvent.frameId && !this._page.frameManager.mainFrame()) {
-      // Main resource request for the page is being intercepted before we receive the frame tree,
-      // so the main frame is not created yet, and this request must belong to the main frame.
-      // Precreate it here for the purposes of request interception. It will be updated
-      // later as soon as we receive frame tree from the page.
+    if (!frame && this._page && !this._page.frameManager.mainFrame() &&
+        requestWillBeSentEvent.frameId === (this._page.delegate as CRPage)._targetId) {
+      // Main resource request for a new page is being intercepted before we receive the frame tree,
+      // so the main frame is not created yet. Precreate it here for the purposes of request
+      // interception. It will be updated later as soon as we receive the frame tree.
+      //
+      // When we attach to a page that is already loading, a child frame request can also arrive
+      // before the frame tree, and must not be attributed to the main frame. The main frame id
+      // of a new page is equal to the target id. This is not true after a prerender activation,
+      // but then we get the main frame from the frame tree.
       frame = this._page.frameManager.frameAttached(requestWillBeSentEvent.frameId, null);
     }
 

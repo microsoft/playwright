@@ -190,6 +190,101 @@ test('empty secret value is ignored', async ({ startClient, server }) => {
   });
 });
 
+test('redacts sensitive headers in request error call logs', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1931' },
+}, async ({ startClient, server }) => {
+  server.setRoute('/unauthorized', (req, res) => {
+    res.writeHead(401, {
+      'Set-Cookie': ['session=RESPONSE_CANARY; Path=/', 'refresh=REFRESH_CANARY; Path=/'],
+      'Content-Type': 'text/plain',
+    });
+    res.end('Unauthorized');
+  });
+
+  const { client } = await startClient({
+    config: {
+      browser: {
+        contextOptions: {
+          extraHTTPHeaders: {
+            'Authorization': 'Bearer AUTH_CANARY',
+            'pRoXy-AuThOrIzAtIoN': 'Basic PROXY_CANARY',
+            'X-Diagnostic': 'keep-me',
+          },
+        },
+      },
+    },
+  });
+
+  const setup = await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async (page) => {
+        await page.context().addCookies([{ name: 'session', value: 'COOKIE_CANARY', url: '${server.PREFIX}' }]);
+      }`,
+    },
+  });
+  expect(setup.isError).toBeFalsy();
+
+  const response = await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async (page) => {
+        await page.context().request.get('${server.PREFIX}/unauthorized', { failOnStatusCode: true });
+      }`,
+    },
+  });
+  expect(response).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('401 Unauthorized'),
+  });
+  const error = parseResponse(response).error;
+  expect(error).toContain('Call log:');
+  expect(error).toContain('cookie: <redacted>');
+  expect(error).toContain('Authorization: <redacted>');
+  expect(error).toContain('pRoXy-AuThOrIzAtIoN: <redacted>');
+  expect(error).toContain('set-cookie: <redacted>');
+  expect(error).toContain('X-Diagnostic: keep-me');
+  expect(error).toContain('content-type: text/plain');
+  expect(JSON.stringify(response)).not.toContain('CANARY');
+});
+
+test('can show sensitive headers without disabling configured secrets', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1931' },
+}, async ({ startClient, server }) => {
+  server.setRoute('/unauthorized', (req, res) => {
+    res.writeHead(401, { 'Set-Cookie': 'session=RESPONSE_CANARY; Path=/' });
+    res.end('Unauthorized');
+  });
+  const { client } = await startClient({
+    args: ['--show-sensitive-headers'],
+    config: {
+      secrets: { TOKEN: 'AUTH_CANARY' },
+      browser: {
+        contextOptions: {
+          extraHTTPHeaders: {
+            Cookie: 'session=COOKIE_CANARY',
+            Authorization: 'Bearer AUTH_CANARY',
+          },
+        },
+      },
+    },
+  });
+  const response = await client.callTool({
+    name: 'browser_run_code_unsafe',
+    arguments: {
+      code: `async (page) => {
+        await page.context().request.get('${server.PREFIX}/unauthorized', { failOnStatusCode: true });
+      }`,
+    },
+  });
+  expect(response).toHaveResponse({ isError: true });
+  const error = parseResponse(response).error;
+  expect(error).toContain('Cookie: session=COOKIE_CANARY');
+  expect(error).toContain('set-cookie: session=RESPONSE_CANARY; Path=/');
+  expect(error).toContain('Authorization: Bearer <secret>TOKEN</secret>');
+  expect(JSON.stringify(response)).not.toContain('AUTH_CANARY');
+});
+
 test('redacts url parameter values', { annotation: [
   { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1791' },
   { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43799' },

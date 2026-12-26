@@ -105,6 +105,7 @@ export class BrowserBackend extends EventEmitter<{ disconnected: [], dynamictool
     const json = !!rawArguments._meta?.json;
     const context = this._context!;
     const formatError = (message: string): mcpServer.CallToolResult => {
+      message = context.redactSecrets(message);
       const text = json ? JSON.stringify({ isError: true, error: message }, null, 2) : `### Error\n${message}`;
       return {
         content: [{ type: 'text' as const, text: context.config.skillMode ? terminalSafeText(text, json) : text }],

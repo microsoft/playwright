@@ -274,3 +274,224 @@ test('WM-014 should list and call tools in cross-origin and nested frames', asyn
   expect(await frame.webmcp.callTool('echo-frame')).toEqual({ content: [{ type: 'text', text: 'frame' }] });
   expect(await nested.webmcp.callTool('echo-nested')).toEqual({ content: [{ type: 'text', text: 'nested' }] });
 });
+
+test.describe('WebMCP events', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'WebMCP events are only supported in Chromium');
+
+  test('WM-016 should emit toolsupdated during page load', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', registerScript(kAdd));
+    const events: unknown[][] = [];
+    page.webmcp.on('toolsupdated', (...args) => events.push(args));
+
+    await page.goto(server.PREFIX + '/');
+    await expect.poll(() => events).toEqual([[]]);
+    expect(await page.webmcp.tools()).toEqual([{
+      name: 'add',
+      description: 'Adds two numbers',
+      inputSchema: kAddSchema,
+      annotations: { readOnly: true },
+    }]);
+  });
+
+  test('WM-017 should emit toolsupdated without listing tools first', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    let updates = 0;
+    page.webmcp.on('toolsupdated', () => ++updates);
+
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'late', description: 'Registered later', async execute() {} });
+    });
+    await expect.poll(() => updates).toBe(1);
+    expect(await page.webmcp.tools()).toEqual([{ name: 'late', description: 'Registered later' }]);
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'later', description: 'Registered after listing', async execute() {} });
+    });
+    await expect.poll(() => updates).toBe(2);
+  });
+
+  test('WM-018 should emit toolsupdated when a tool is removed', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(async schema => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      const controller = (window as any).controller = new AbortController();
+      await modelContext.registerTool({
+        name: 'add',
+        description: 'Adds two numbers',
+        inputSchema: schema,
+        annotations: { readOnlyHint: true },
+        async execute() {},
+      }, { signal: controller.signal });
+    }, kAddSchema);
+    let updates = 0;
+    page.webmcp.on('toolsupdated', () => ++updates);
+
+    await page.evaluate(() => (window as any).controller.abort());
+    await expect.poll(() => updates).toBe(1);
+    expect(await page.webmcp.tools()).toEqual([]);
+  });
+
+  test('WM-019 should track tools registered again under the same name', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    let updates = 0;
+    page.webmcp.on('toolsupdated', () => ++updates);
+
+    await page.evaluate(async () => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      for (const description of ['First registration', 'Second registration']) {
+        const controller = new AbortController();
+        await modelContext.registerTool({ name: 'echo', description, async execute() {} }, { signal: controller.signal });
+        controller.abort();
+      }
+    });
+    await expect.poll(() => updates).toBe(4);
+    expect(await page.webmcp.tools()).toEqual([]);
+  });
+
+  test('WM-020 should reset tools on navigation without emitting toolsupdated', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', registerScript(kAdd));
+    await page.goto(server.PREFIX + '/');
+    let updates = 0;
+    page.webmcp.on('toolsupdated', () => ++updates);
+
+    await page.goto(server.EMPTY_PAGE);
+    expect(await page.webmcp.tools()).toEqual([]);
+    expect(updates).toBe(0);
+  });
+
+  for (const crossOrigin of [false, true]) {
+    test(`WM-${crossOrigin ? '022' : '021'} should scope events to ${crossOrigin ? 'cross-origin' : 'same-origin'} frames`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+      let mainUpdates = 0;
+      let childUpdates = 0;
+      serve(server, '/', `<iframe allow="tools" src="${crossOrigin ? server.CROSS_PROCESS_PREFIX : server.PREFIX}/frame.html"></iframe>`);
+      serve(server, '/frame.html', '');
+
+      await page.goto(server.PREFIX + '/');
+      const childFrame = page.frames()[1];
+      page.webmcp.on('toolsupdated', () => ++mainUpdates);
+      childFrame.webmcp.on('toolsupdated', () => ++childUpdates);
+      await page.evaluate(() => {
+        const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+        modelContext.registerTool({ name: 'add', description: 'Adds two numbers', async execute() {} });
+      });
+      await childFrame.evaluate(() => {
+        const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+        modelContext.registerTool({ name: 'add', description: 'Adds in the child frame', async execute() {} });
+      });
+      await expect.poll(() => mainUpdates).toBe(1);
+      await expect.poll(() => childUpdates).toBe(1);
+      expect(await page.webmcp.tools()).toEqual([expect.objectContaining({ description: 'Adds two numbers' })]);
+      expect(await page.frames()[1].webmcp.tools()).toEqual([expect.objectContaining({ description: 'Adds in the child frame' })]);
+      await page.locator('iframe').evaluate(iframe => iframe.remove());
+      expect(childUpdates).toBe(1);
+      expect(mainUpdates).toBe(1);
+    });
+  }
+
+  test('WM-023 should emit toolsupdated for declarative tools', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    let updates = 0;
+    page.webmcp.on('toolsupdated', () => ++updates);
+
+    await page.setContent(`
+      <form toolname="subscribe" tooldescription="Subscribes to the newsletter">
+        <input name="email" type="email">
+        <button>Subscribe</button>
+      </form>
+    `);
+    await expect.poll(() => updates).toBe(1);
+    expect(await page.webmcp.tools()).toEqual([expect.objectContaining({
+      name: 'subscribe',
+      description: 'Subscribes to the newsletter',
+      inputSchema: expect.objectContaining({ type: 'object', properties: { email: { type: 'string' } } }),
+    })]);
+  });
+
+  test('WM-024 should emit toolsupdated when declarative tools are removed', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', `<form toolname="subscribe" tooldescription="Subscribes to the newsletter"><button>Subscribe</button></form>`);
+    await page.goto(server.PREFIX + '/');
+    let updates = 0;
+    page.webmcp.on('toolsupdated', () => ++updates);
+
+    await page.locator('form').evaluate(form => form.remove());
+    await expect.poll(() => updates).toBe(1);
+    expect(await page.webmcp.tools()).toEqual([]);
+  });
+
+  test('WM-025 should subscribe only while tool event listeners are present', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    await page.goto(server.EMPTY_PAGE);
+    let protocolUpdates = 0;
+    (page as any)._channel.on('webmcpToolsUpdated', () => ++protocolUpdates);
+
+    let onceUpdates = 0;
+    page.webmcp.once('toolsupdated', () => ++onceUpdates);
+
+    await page.evaluate(async () => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      const controller = (window as any).controller = new AbortController();
+      await modelContext.registerTool({ name: 'echo', description: 'Echoes', async execute() {} }, { signal: controller.signal });
+    });
+    await expect.poll(() => onceUpdates).toBe(1);
+    expect(protocolUpdates).toBe(1);
+
+    await page.evaluate(() => (window as any).controller.abort());
+    expect(await page.webmcp.tools()).toEqual([]);
+    expect(protocolUpdates).toBe(1);
+
+    let updates = 0;
+    const onUpdated = () => ++updates;
+    page.webmcp.on('toolsupdated', onUpdated);
+    page.webmcp.on('toolsupdated', onUpdated);
+    page.webmcp.removeListener('toolsupdated', onUpdated);
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'echo', description: 'Echoes', async execute() {} });
+    });
+    await expect.poll(() => updates).toBe(1);
+    expect(onceUpdates).toBe(1);
+    expect(protocolUpdates).toBe(2);
+
+    page.webmcp.removeListener('toolsupdated', onUpdated);
+    await page.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'late', description: 'Registered later', async execute() {} });
+    });
+    expect(await page.webmcp.tools()).toHaveLength(2);
+    expect(protocolUpdates).toBe(2);
+  });
+
+  test('WM-026 should keep events in one frame when another frame removes its listener', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/', `<iframe src="${server.PREFIX}/frame.html"></iframe>`);
+    serve(server, '/frame.html', '');
+    await page.goto(server.PREFIX + '/');
+    const childFrame = page.frames()[1];
+    let childUpdates = 0;
+    const onMainUpdated = () => {};
+    page.webmcp.on('toolsupdated', onMainUpdated);
+    childFrame.webmcp.on('toolsupdated', () => ++childUpdates);
+    page.webmcp.off('toolsupdated', onMainUpdated);
+
+    await childFrame.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'add', description: 'Adds two numbers', async execute() {} });
+    });
+    await expect.poll(() => childUpdates).toBe(1);
+  });
+
+  test('WM-027 should emit toolsupdated in a cross-origin frame attached after subscribing', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44936' } }, async ({ page, server }) => {
+    serve(server, '/frame.html', '');
+    await page.goto(server.EMPTY_PAGE);
+    page.webmcp.on('toolsupdated', () => {});
+    await page.setContent(`<iframe allow="tools" src="${server.CROSS_PROCESS_PREFIX}/frame.html"></iframe>`);
+    const childFrame = page.frames()[1];
+    let childUpdates = 0;
+    childFrame.webmcp.on('toolsupdated', () => ++childUpdates);
+
+    await childFrame.evaluate(() => {
+      const modelContext = (document as any).modelContext || (navigator as any).modelContext;
+      modelContext.registerTool({ name: 'add', description: 'Adds two numbers', async execute() {} });
+    });
+    await expect.poll(() => childUpdates).toBe(1);
+  });
+});

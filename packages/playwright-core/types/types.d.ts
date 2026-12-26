@@ -24388,6 +24388,72 @@ export interface WebError {
  */
 export interface WebMCP {
   /**
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to read the current list of
+   * tools. Navigation and frame detachment reset the frame's tools without firing this event.
+   *
+   * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
+   * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
+   *
+   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   *
+   * ```js
+   * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
+   * ```
+   *
+   */
+  on(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
+   */
+  once(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to read the current list of
+   * tools. Navigation and frame detachment reset the frame's tools without firing this event.
+   *
+   * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
+   * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
+   *
+   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   *
+   * ```js
+   * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
+   * ```
+   *
+   */
+  addListener(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  removeListener(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Removes an event listener added by `on` or `addListener`.
+   */
+  off(event: 'toolsupdated', listener: () => any): this;
+
+  /**
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use
+   * [webMCP.tools([options])](https://playwright.dev/docs/api/class-webmcp#web-mcp-tools) to read the current list of
+   * tools. Navigation and frame detachment reset the frame's tools without firing this event.
+   *
+   * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) reports the main frame's tools only. Listen
+   * on a child frame's [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp) for its tools.
+   *
+   * **NOTE** WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   *
+   * ```js
+   * page.webmcp.on('toolsupdated', async () => console.log(await page.webmcp.tools()));
+   * ```
+   *
+   */
+  prependListener(event: 'toolsupdated', listener: () => any): this;
+
+  /**
    * Calls a tool registered by the frame and returns its result. The result is whatever the tool's `execute` function
    * resolved to, typically an object with a `content` array. A result with `isError: true` is returned as is. The
    * method throws when the tool is not registered or its `execute` function throws.

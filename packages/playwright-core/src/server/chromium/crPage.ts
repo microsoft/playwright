@@ -71,6 +71,7 @@ export class CRPage implements PageDelegate {
   readonly utilityWorldName: string;
   readonly _mainFrameSession: FrameSession;
   readonly _sessions = new Map<Protocol.Target.TargetID, FrameSession>();
+  _webMCPEventsPromise: Promise<void> | undefined;
   readonly _videoRecorders = new Set<CRVideoRecorder>();
   readonly _page: Page;
   readonly rawMouse: RawMouseImpl;
@@ -242,6 +243,11 @@ export class CRPage implements PageDelegate {
 
   async updateFileChooserInterception() {
     await this._forAllFrameSessions(frame => frame._updateFileChooserInterception(false));
+  }
+
+  async enableWebMCPEvents() {
+    this._webMCPEventsPromise ??= this._forAllFrameSessions(frame => frame._enableWebMCPEvents());
+    await this._webMCPEventsPromise;
   }
 
   async reload(): Promise<void> {
@@ -506,6 +512,8 @@ class FrameSession {
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextCreated', event => this._onExecutionContextCreated(event.context)),
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextDestroyed', event => this._onExecutionContextDestroyed(event.executionContextId)),
       eventsHelper.addEventListener(this._client, 'Runtime.executionContextsCleared', event => this._onExecutionContextsCleared()),
+      eventsHelper.addEventListener(this._client, 'WebMCP.toolsAdded', event => this._onWebMCPToolsUpdated(event)),
+      eventsHelper.addEventListener(this._client, 'WebMCP.toolsRemoved', event => this._onWebMCPToolsUpdated(event)),
     ]);
   }
 
@@ -626,6 +634,8 @@ class FrameSession {
       if (!skipDefaultOverrides)
         promises.push(this._updateEmulateMedia());
       promises.push(this._updateFileChooserInterception(true));
+      if (this._crPage._webMCPEventsPromise)
+        promises.push(this._enableWebMCPEvents());
       for (const initScript of this._crPage._page.allInitScripts())
         promises.push(this._evaluateOnNewDocument(initScript, 'main', true /* runImmediately */));
     }
@@ -1198,6 +1208,18 @@ class FrameSession {
     if (initial && !enabled)
       return;
     await this._client.send('Page.setInterceptFileChooserDialog', { enabled }).catch(() => {}); // target can be closed.
+  }
+
+  async _enableWebMCPEvents() {
+    // Older Chromium versions do not have the WebMCP protocol domain.
+    await this._client._sendMayFail('WebMCP.enable');
+  }
+
+  private _onWebMCPToolsUpdated(event: Protocol.WebMCP.toolsAddedPayload | Protocol.WebMCP.toolsRemovedPayload) {
+    for (const frameId of new Set(event.tools.map(tool => tool.frameId))) {
+      if (!this._eventBelongsToStaleFrame(frameId))
+        this._page.frameManager.frame(frameId)!.webmcp.toolsUpdated();
+    }
   }
 
   async _evaluateOnNewDocument(initScript: InitScript, world: types.World, runImmediately?: boolean): Promise<void> {
