@@ -153,6 +153,11 @@ export class Keyboard {
     }
 
     const tokens = split(key);
+    for (const token of tokens) {
+      const keyString = resolveSmartModifierString(token);
+      if (!usKeyboardLayout.has(keyString))
+        throw new NonRecoverableDOMError(`Unknown key: "${keyString}"`);
+    }
     key = tokens[tokens.length - 1];
     for (let i = 0; i < tokens.length - 1; ++i)
       await this.down(progress, tokens[i]);

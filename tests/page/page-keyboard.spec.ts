@@ -833,3 +833,21 @@ it('KB-053 should close dialog on Escape key press in contenteditable', {
   await expect(dialog).toHaveJSProperty('open', false);
   await expect(widget).not.toBeVisible();
 });
+
+it('KB-054 should reject an unknown shortcut key without sending events', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45017' }
+}, async ({ page }) => {
+  await page.setContent('<input>');
+  await page.locator('input').focus();
+  const events = await page.evaluateHandle(() => {
+    const events: string[] = [];
+    for (const type of ['keydown', 'keypress', 'keyup'])
+      document.addEventListener(type, () => events.push(type));
+    return events;
+  });
+
+  await expect(page.keyboard.press('Shift+NotARealKey')).rejects.toThrow('Unknown key: "NotARealKey"');
+  expect.soft(await events.jsonValue()).toEqual([]);
+  await page.keyboard.press('KeyA');
+  await expect(page.locator('input')).toHaveValue('a');
+});
