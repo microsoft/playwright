@@ -26,6 +26,7 @@ test('CG-141 should print the correct imports and context options', async ({ run
   const expectedResult = `import com.microsoft.playwright.*;
 import com.microsoft.playwright.options.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import java.nio.file.*;
 import java.util.*;
 
 public class Example {
@@ -85,7 +86,7 @@ test('CG-145 should print load/save storage_state', async ({ runCLI, server }, t
   await cli.waitFor(expectedResult1);
 
   const expectedResult2 = `
-      context.storageState(new BrowserContext.StorageStateOptions().setPath("${saveFileName.replace(/\\/g, '\\\\')}"))`;
+      context.storageState(new BrowserContext.StorageStateOptions().setPath(Paths.get("${saveFileName.replace(/\\/g, '\\\\')}")))`;
   await cli.waitFor(expectedResult2);
 });
 
@@ -113,10 +114,11 @@ test('CG-147 should work with --save-har and --save-har-glob as java-junit', asy
 
 test('CG-148 should print the correct imports in junit', async ({ runCLI, server }) => {
   const cli = runCLI(['--target=java-junit', server.EMPTY_PAGE]);
-  const expectedImportResult = `import com.microsoft.playwright.junit.UsePlaywright;
-import com.microsoft.playwright.Page;
+  const expectedImportResult = `import com.microsoft.playwright.*;
+import com.microsoft.playwright.junit.*;
 import com.microsoft.playwright.options.*;
-
+import java.nio.file.*;
+import java.util.*;
 import org.junit.jupiter.api.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.*;`;
   await cli.waitFor(expectedImportResult);
@@ -124,10 +126,11 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.*;`;
 
 test('CG-149 should print a valid basic program in junit', async ({ runCLI, server }) => {
   const cli = runCLI(['--target=java-junit', server.EMPTY_PAGE]);
-  const expectedResult = `import com.microsoft.playwright.junit.UsePlaywright;
-import com.microsoft.playwright.Page;
+  const expectedResult = `import com.microsoft.playwright.*;
+import com.microsoft.playwright.junit.*;
 import com.microsoft.playwright.options.*;
-
+import java.nio.file.*;
+import java.util.*;
 import org.junit.jupiter.api.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.*;
 
@@ -139,4 +142,10 @@ public class TestExample {
   }
 }`;
   await cli.waitFor(expectedResult);
+});
+
+test('CG-192 should save storage state through page.context() in junit', async ({ runCLI, server }, testInfo) => {
+  const saveFileName = testInfo.outputPath('save.json');
+  const cli = runCLI(['--target=java-junit', `--save-storage=${saveFileName}`, server.EMPTY_PAGE]);
+  await cli.waitFor('page.context().storageState(');
 });

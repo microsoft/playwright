@@ -241,7 +241,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
 
   generateFooter(saveStorage: string | undefined): string {
     const offset = this._mode === 'library' ? '' : '        ';
-    let storageStateLine = saveStorage ? `\n${offset}await context.StorageStateAsync(new()\n${offset}{\n${offset}    Path = ${quote(saveStorage)}\n${offset}});\n` : '';
+    let storageStateLine = saveStorage ? `\n${offset}await ${this._mode === 'library' ? 'context' : 'Context'}.StorageStateAsync(new()\n${offset}{\n${offset}    Path = ${quote(saveStorage)}\n${offset}});\n` : '';
     if (this._mode !== 'library')
       storageStateLine += `    }\n}\n`;
     return storageStateLine;
