@@ -485,15 +485,16 @@ test('browser_network_request request-body part saves binary to a file', {
   });
   expect(fs.readFileSync(test.info().outputPath('upload.bin'))).toEqual(Buffer.from(bytes));
   expect(savedBody).toHaveResponse({
-    result: './upload.bin',
+    result: '- [Request body](./upload.bin)',
   });
 
   const body = parseResponse(await client.callTool({
     name: 'browser_network_request',
     arguments: { index, part: 'request-body' },
   }));
-  expect(body.result).toMatch(/^\.playwright-mcp[\\/]request-.*\.octetstream$/);
-  expect(fs.readFileSync(path.resolve(test.info().outputPath(), body.result.trim()))).toEqual(Buffer.from(bytes));
+  expect(body.result).toMatch(/^- \[Request body\]\(\.playwright-mcp[\\/]request-.*\.octetstream\)$/);
+  const bodyPath = body.result.match(/^- \[Request body\]\((.*)\)$/)![1];
+  expect(fs.readFileSync(path.resolve(test.info().outputPath(), bodyPath))).toEqual(Buffer.from(bytes));
 });
 
 test('browser_network_request response-body part saves binary to a file', async ({ client, server }) => {

@@ -223,14 +223,8 @@ async function renderRequestPart(request: playwright.Request, part: RequestPart,
     if (data === null)
       return;
     const contentType = request.headers()['content-type'];
-    if (isTextualMimeType(contentType ?? '')) {
-      await response.addResult('Request body', data.toString('utf-8'), { prefix: 'request', ext: 'txt', suggestedFilename });
-      return;
-    }
-    const ext = getExtensionForMimeType(contentType);
-    const resolved = await response.resolveClientOutputFile({ prefix: 'request', ext, suggestedFilename }, 'Request body');
-    await fs.promises.writeFile(resolved.fileName, data);
-    response.addTextResult(resolved.relativeName);
+    const isTextual = isTextualMimeType(contentType ?? '');
+    await response.addResult('Request body', isTextual ? data.toString('utf-8') : data, { prefix: 'request', ext: isTextual ? 'txt' : getExtensionForMimeType(contentType), suggestedFilename });
     return;
   }
   const httpResponse = request.existingResponse();
