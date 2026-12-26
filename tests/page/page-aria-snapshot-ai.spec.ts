@@ -821,6 +821,25 @@ it('AR-181 should snapshot a lazy iframe before and after it loads', { annotatio
   expect(await snapshotForAI(page)).toContain('button "Inside frame"');
 });
 
+it('AR-182 should wait for an iframe that is still loading', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44987' } }, async ({ page, server, browserName }) => {
+  it.fixme(browserName === 'firefox', 'Firefox has an execution context in the initial empty document, so the snapshot does not wait');
+
+  server.setRoute('/slow-iframe.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    setTimeout(() => res.end('<button>Inside frame</button>'), 1000);
+  });
+  await page.goto(server.EMPTY_PAGE);
+  await Promise.all([
+    page.waitForRequest('**/slow-iframe.html'),
+    page.evaluate(() => {
+      const iframe = document.createElement('iframe');
+      iframe.src = '/slow-iframe.html';
+      document.body.appendChild(iframe);
+    }),
+  ]);
+  expect(await snapshotForAI(page)).toContain('button "Inside frame"');
+});
+
 it('AR-081 should support many properties on iframes', async ({ page }) => {
   await page.setContent(`
     <input id="regular-input" placeholder="Regular input">

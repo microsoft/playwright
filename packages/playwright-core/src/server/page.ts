@@ -1178,8 +1178,8 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       // Non-strict, because pages with nested framesets have multiple "frameset" elements.
       const target = { selector: selector || documentRootSelector, strict: options.strict ?? !!selector };
       const resolvedFrames = await progress.race(frame.selectors.resolveFramesForSelector(target));
-      // Lazy frames may have no execution context until they start loading.
-      if (isChildSnapshot && resolvedFrames.some(({ frame, info }) => !frame.url() && !frame.existingContext(info.world)))
+      // Lazy frames may have no execution context until they start loading. Still wait for the frames that are loading.
+      if (isChildSnapshot && resolvedFrames.some(({ frame, info }) => !frame.url() && !frame.existingContext(info.world) && !frame.pendingDocument()))
         return undefined;
       const frameOffsets: Record<number, types.Point> = {};
       for (const { frame: resolvedFrame } of resolvedFrames)
