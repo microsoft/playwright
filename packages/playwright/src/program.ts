@@ -224,7 +224,7 @@ const testOptions: [string, { description: string, choices?: string[], preset?: 
   ['--max-failures <N>', { description: `Stop after the first N failures` }],
   ['--no-deps', { description: `Do not run project dependencies` }],
   ['--output <dir>', { description: `Folder for output artifacts (default: "test-results")` }],
-  ['--only-changed [ref]', { description: `Only run test files that have been changed between 'HEAD' and 'ref'. Defaults to running all uncommitted changes. Only supports Git.` }],
+  ['--only-changed [ref]', { description: `Run changed test files and tests that depend on changed files. Playwright compares the working tree with the specified Git ref (default: HEAD).` }],
   ['--pass-with-no-tests', { description: `Makes test run succeed even if no tests were found` }],
   ['--project <project-name...>', { description: `Only run tests from the specified list of projects, supports '*' wildcard (default: run all projects)` }],
   ['--quiet', { description: `Suppress stdio` }],
