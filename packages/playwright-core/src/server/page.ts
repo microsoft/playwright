@@ -1170,7 +1170,7 @@ async function frameOffsetForAriaSnapshot(progress: Progress, frame: frames.Fram
   }
 }
 
-async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
+async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames.Frame, selector: string | undefined, options: AriaSnapshotOptions, isChildSnapshot = false): Promise<{ json: AriaSnapshotJSON, baseURI: string }> {
   const documentRootSelector = 'body,frameset,:root:not(html)';
   const snapshot = await frame.retryWithProgressAndTimeouts(progress, [1000, 2000, 4000, 8000], async (progress, continuePolling) => {
     try {
@@ -1179,6 +1179,9 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       // Non-strict, because pages with nested framesets have multiple "frameset" elements.
       const target = { selector: selector || documentRootSelector, strict: options.strict ?? !!selector };
       const resolvedFrames = await progress.race(frame.selectors.resolveFramesForSelector(target));
+      // Lazy frames may have no execution context until they start loading. Still wait for the frames that are loading.
+      if (isChildSnapshot && resolvedFrames.some(({ frame, info }) => !frame.url() && !frame.existingContext(info.world) && !frame.pendingDocument()))
+        return undefined;
       const frameOffsets: Record<number, types.Point> = {};
       for (const { frame: resolvedFrame } of resolvedFrames)
         frameOffsets[resolvedFrame.seq] = await frameOffsetForAriaSnapshot(progress, resolvedFrame, options);
@@ -1201,6 +1204,8 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       return continuePolling;
     }
   });
+  if (!snapshot)
+    return { json: [], baseURI: '' };
 
   // Only fetch child snapshots for iframes that were actually rendered (not filtered by depth).
   const renderedIframeRefs = snapshot.iframeRefs.filter(ref => ref in snapshot.iframeDepths);
@@ -1209,7 +1214,7 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
     // Non-strict, because child frameset documents have multiple "frameset" elements.
     const frameRootSelector = `aria-ref=${ref} >> internal:control=enter-frame >> ${documentRootSelector}`;
     try {
-      return await ariaSnapshotWithBaseURIForFrame(progress, snapshot.resolvedFrame, frameRootSelector, { ...options, depth: childDepth, strict: false });
+      return await ariaSnapshotWithBaseURIForFrame(progress, snapshot.resolvedFrame, frameRootSelector, { ...options, depth: childDepth, strict: false }, true);
     } catch {
       return undefined;
     }
@@ -1221,7 +1226,7 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       return;
     if (node.role === 'iframe' && typeof node.ref === 'string') {
       const childSnapshot = childSnapshots[renderedIframeRefs.indexOf(node.ref)];
-      if (childSnapshot && options.mode === 'ai')
+      if (childSnapshot?.baseURI && options.mode === 'ai')
         node.baseURI = childSnapshot.baseURI;
       if (childSnapshot?.json.length) {
         delete node.text;
