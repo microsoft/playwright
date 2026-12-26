@@ -492,7 +492,7 @@ test('browser_network_request request-body part saves binary to a file', {
     name: 'browser_network_request',
     arguments: { index, part: 'request-body' },
   }));
-  expect(body.result).toMatch(/^\.playwright-mcp\/request-.*\.octetstream$/);
+  expect(body.result).toMatch(/^\.playwright-mcp[\\/]request-.*\.octetstream$/);
   expect(fs.readFileSync(path.resolve(test.info().outputPath(), body.result.trim()))).toEqual(Buffer.from(bytes));
 });
 
