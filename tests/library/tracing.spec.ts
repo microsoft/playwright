@@ -1125,6 +1125,38 @@ test('TR-042 should save trace while a WebSocket keeps streaming frames', {
   expect(webSocketLines[1].lines).toEqual(webSocketLines[1].lines);
 });
 
+test('discarding a trace preserves shared snapshot resources needed by another context', async ({ browserType, server }, testInfo) => {
+  const tracesDir = testInfo.outputPath('shared-traces');
+  const browser = await browserType.launch({ tracesDir });
+  try {
+    const contextA = await browser.newContext();
+    const contextB = await browser.newContext();
+
+    for (const context of [contextA, contextB]) {
+      await context.tracing.start({ snapshots: true, screenshots: true });
+      const page = await context.newPage();
+      await page.goto(server.PREFIX + '/one-style.html');
+      await page.evaluate(() => document.styleSheets[0].insertRule('body { color: blue }'));
+      await page.click('body');
+    }
+
+    const resourcesDir = path.join(tracesDir, 'resources');
+    const sharedResource = () => fs.readdirSync(resourcesDir).filter(file =>
+      fs.readFileSync(path.join(resourcesDir, file), 'utf8').includes('color: blue'));
+    await expect.poll(sharedResource).toHaveLength(1);
+
+    // Discard context A's trace while context B still needs the shared stylesheet resource.
+    await contextA.tracing.stop();
+
+    const tracePathB = testInfo.outputPath('traceB.zip');
+    await contextB.tracing.stop({ path: tracePathB });
+    const { resources } = await parseTraceRaw(tracePathB);
+    expect([...resources.values()].some(buf => buf.toString('utf8').includes('color: blue'))).toBe(true);
+  } finally {
+    await browser.close();
+  }
+});
+
 function expectRed(pixels: Buffer, offset: number) {
   const r = pixels.readUInt8(offset);
   const g = pixels.readUInt8(offset + 1);
