@@ -361,6 +361,9 @@ function launchOptionsHash(options: LaunchOptionsWithTimeout) {
 function filterLaunchOptions(options: LaunchOptionsWithTimeout, isExtension: boolean, unsafe: boolean): LaunchOptionsWithTimeout {
   const allowUnsafe = isExtension || unsafe;
   return {
+    // runServer() handles these signals. SIGHUP is not there, because a permanent handler would defeat nohup.
+    handleSIGINT: false,
+    handleSIGTERM: false,
     channel: options.channel,
     args: allowUnsafe ? options.args : undefined,
     ignoreAllDefaultArgs: allowUnsafe ? options.ignoreAllDefaultArgs : undefined,

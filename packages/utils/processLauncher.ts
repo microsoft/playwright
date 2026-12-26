@@ -76,7 +76,7 @@ function exitHandler() {
 }
 
 let sigintHandlerCalled = false;
-function sigintHandler() {
+export function sigintHandler() {
   const exitWithCode130 = () => {
     // Give tests a chance to see that launched process did exit and dispatch any async calls.
     if (isUnderTest()) {
