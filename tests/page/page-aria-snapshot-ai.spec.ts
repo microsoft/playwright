@@ -799,6 +799,28 @@ it('AR-080 return empty snapshot when iframe is not loaded', { annotation: { typ
   `);
 });
 
+it('AR-181 should snapshot a lazy iframe before and after it loads', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44987' } }, async ({ page, server }) => {
+  server.setRoute('/lazy-iframe.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<h1>Title</h1><div style="height: 9000px"></div><iframe loading="lazy" src="/iframe-content.html"></iframe>');
+  });
+  server.setRoute('/iframe-content.html', (req, res) => {
+    res.setHeader('Content-Type', 'text/html');
+    res.end('<button>Inside frame</button>');
+  });
+  await page.goto(server.PREFIX + '/lazy-iframe.html');
+
+  // Child frame timeouts return a partial snapshot, so disable the timeout to catch the wait.
+  const snapshot = await snapshotForAI(page, { timeout: 0 });
+  expect(snapshot).toContain('heading "Title"');
+  expect(snapshot).toContain('- iframe');
+  expect(snapshot).not.toContain('Inside frame');
+
+  await page.locator('iframe').scrollIntoViewIfNeeded();
+  await expect(page.frameLocator('iframe').getByRole('button')).toHaveText('Inside frame');
+  expect(await snapshotForAI(page)).toContain('button "Inside frame"');
+});
+
 it('AR-081 should support many properties on iframes', async ({ page }) => {
   await page.setContent(`
     <input id="regular-input" placeholder="Regular input">
