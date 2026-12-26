@@ -190,7 +190,6 @@ export class WVPage implements PageDelegate {
 
   pdf?: ((options: PagePdfParams) => Promise<Buffer>) | undefined;
   coverage?: (() => any) | undefined;
-  cspErrorsAsynchronousForInlineScripts?: boolean | undefined;
 
   private _setSession(session: WVSession) {
     eventsHelper.removeEventListeners(this._sessionListeners);

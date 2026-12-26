@@ -95,7 +95,7 @@ it('AT-010 should throw when added with content to the CSP page', async ({ page,
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
   await page.addScriptTag({ content: 'window["__injected"] = 35;' }).catch(e => error = e);
-  expect(error).toBeTruthy();
+  expect(error.message).toMatch(/Content[- ]Security[- ]Policy/);
 });
 
 it('AT-011 should throw when added with URL to the CSP page', async ({ page, server, isAndroid }) => {
@@ -104,7 +104,7 @@ it('AT-011 should throw when added with URL to the CSP page', async ({ page, ser
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
   await page.addScriptTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedfile.js' }).catch(e => error = e);
-  expect(error).toBeTruthy();
+  expect(error.message).toMatch(/Content[- ]Security[- ]Policy/);
 });
 
 it('AT-012 should throw a nice error when the request fails', async ({ page, server }) => {
@@ -114,10 +114,27 @@ it('AT-012 should throw a nice error when the request fails', async ({ page, ser
   expect(error.message).toContain(url);
 });
 
-it('AT-021 should ignore CSP errors from a request made by the added script', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44984' } }, async ({ page, server }) => {
+it('AT-021 should ignore unrelated CSP errors when added with URL', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44984' } }, async ({ page, server }) => {
   server.setCSP('/empty.html', `connect-src 'none'`);
   await page.goto(server.EMPTY_PAGE);
-  const handle = await page.addScriptTag({ content: `fetch('/blocked').catch(() => {}); window['__injected'] = 35;` });
-  expect(handle.asElement()).not.toBeNull();
+  server.setRoute('/slow', async (request, response) => {
+    await page.evaluate(() => fetch('/blocked').catch(() => {}));
+    response.setHeader('Content-Type', 'text/javascript');
+    response.end(`window['__injected'] = 35;`);
+  });
+  await page.addScriptTag({ url: '/slow' });
   expect(await page.evaluate(() => window['__injected'])).toBe(35);
+});
+
+it('AT-022 should ignore CSP errors caused by the added content', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44984' } }, async ({ page, server }) => {
+  server.setCSP('/empty.html', `connect-src 'none'`);
+  await page.goto(server.EMPTY_PAGE);
+  await page.addScriptTag({ content: `fetch('/blocked').catch(() => {}); window['__injected'] = 35;` });
+  expect(await page.evaluate(() => window['__injected'])).toBe(35);
+});
+
+it('AT-023 should not throw when the added content navigates the page', async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  await page.addScriptTag({ content: `location.href = '/title.html'` });
+  await page.waitForURL('**/title.html');
 });
