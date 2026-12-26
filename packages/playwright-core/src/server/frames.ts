@@ -46,7 +46,6 @@ import type { ConsoleMessage } from './console';
 import type { ElementStateWithoutStable, FrameExpectParams, InjectedScript } from '@injected/injectedScript';
 import type { Progress } from './progress';
 import type { ScreenshotOptions } from './screenshotter';
-import type { RegisteredListener } from '@utils/eventsHelper';
 import type * as channels from './channels';
 import type { AriaSnapshotJSON } from '@isomorphic/ariaSnapshot';
 
@@ -971,14 +970,14 @@ export class Frame extends SdkObject<FrameEventMap> {
       throw new Error('Provide an object with a `url`, `path` or `content` property');
 
     const context = await this.mainContext();
-    return this._raceWithCSPError(async () => {
+    return this._rethrowWithCSPError(context, url ?? 'script', async () => {
       if (url !== null)
         return (await context.evaluateHandle(addScriptUrl, { url, type })).asElement()!;
       const result = (await context.evaluateHandle(addScriptContent, { content: content!, type })).asElement()!;
-      // Another round trip to the browser to ensure that we receive CSP error messages
-      // (if any) logged asynchronously in a separate task on the content main thread.
-      if (this._page.delegate.cspErrorsAsynchronousForInlineScripts)
-        await context.evaluate(() => true);
+      // The violation event is dispatched in a separate task, so check for it in another round trip.
+      // This fails when the script has navigated the page, which means that it was not blocked.
+      if (await result.evaluate(script => (script as any).__playwright_blocked_by_csp__).catch(() => false))
+        throw new Error('Script was blocked by Content Security Policy');
       return result;
     });
 
@@ -1002,6 +1001,10 @@ export class Frame extends SdkObject<FrameEventMap> {
       script.text = params.content;
       let error = null;
       script.onerror = e => error = e;
+      script.addEventListener('securitypolicyviolation', e => {
+        if (e.disposition === 'enforce')
+          (script as any).__playwright_blocked_by_csp__ = true;
+      });
       document.head.appendChild(script);
       if (error)
         throw error;
@@ -1022,7 +1025,7 @@ export class Frame extends SdkObject<FrameEventMap> {
       throw new Error('Provide an object with a `url`, `path` or `content` property');
 
     const context = await this.mainContext();
-    return this._raceWithCSPError(async () => {
+    return this._rethrowWithCSPError(context, url ?? 'style', async () => {
       if (url !== null)
         return (await context.evaluateHandle(addStyleUrl, url)).asElement()!;
       return (await context.evaluateHandle(addStyleContent, content!)).asElement()!;
@@ -1050,34 +1053,33 @@ export class Frame extends SdkObject<FrameEventMap> {
         style.onerror = rej;
       });
       document.head.appendChild(style);
+      // Firefox does not fire any load events for a blocked style.
+      if (!style.sheet)
+        throw new Error('Style was blocked by Content Security Policy');
       await promise;
       return style;
     }
   }
 
-  private async _raceWithCSPError(func: () => Promise<dom.ElementHandle>): Promise<dom.ElementHandle> {
-    const listeners: RegisteredListener[] = [];
-    let result: dom.ElementHandle;
-    let error: Error | undefined;
-    let cspMessage: ConsoleMessage | undefined;
-    const actionPromise = func().then(r => result = r).catch(e => error = e);
-    const errorPromise = new Promise<void>(resolve => {
-      listeners.push(eventsHelper.addEventListener(this._page.browserContext, BrowserContext.Events.Console, (message: ConsoleMessage) => {
-        if (message.page() !== this._page || message.type() !== 'error')
-          return;
-        if (message.text().includes('Content-Security-Policy') || message.text().includes('Content Security Policy')) {
-          cspMessage = message;
-          resolve();
-        }
-      }));
+  // Unrelated CSP errors may be logged at any time, so they never fail the action on their own.
+  private async _rethrowWithCSPError<T>(context: dom.FrameExecutionContext, messageFilter: string, action: () => Promise<T>): Promise<T> {
+    let cspError: string | undefined;
+    const listener = eventsHelper.addEventListener(this._page.browserContext, BrowserContext.Events.Console, (message: ConsoleMessage) => {
+      if (message.page() !== this._page || message.type() !== 'error')
+        return;
+      const text = message.text();
+      if (/Content[- ]Security[- ]Policy/.test(text) && text.includes(messageFilter))
+        cspError = text;
     });
-    await Promise.race([actionPromise, errorPromise]);
-    eventsHelper.removeEventListeners(listeners);
-    if (cspMessage)
-      throw new Error(cspMessage.text());
-    if (error)
-      throw error;
-    return result!;
+    try {
+      return await action();
+    } catch (error) {
+      // Firefox logs CSP errors asynchronously, make another round trip to receive them.
+      await context.evaluate(() => true).catch(() => {});
+      throw cspError ? new Error(cspError) : error;
+    } finally {
+      eventsHelper.removeEventListeners([listener]);
+    }
   }
 
   async retryWithProgressAndBackoff<R>(progress: Progress, action: (progress: Progress, continuePolling: symbol) => Promise<R | symbol>): Promise<R> {

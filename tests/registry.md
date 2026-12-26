@@ -342,6 +342,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AT-018` | `page/page-add-style-tag.spec.ts` | should work with content |
 | `AT-019` | `page/page-add-style-tag.spec.ts` | should throw when added with content to the CSP page |
 | `AT-020` | `page/page-add-style-tag.spec.ts` | should throw when added with URL to the CSP page |
+| `AT-021` | `page/page-add-script-tag.spec.ts` | should ignore unrelated CSP errors when added with URL |
+| `AT-022` | `page/page-add-script-tag.spec.ts` | should ignore CSP errors caused by the added content |
+| `AT-023` | `page/page-add-script-tag.spec.ts` | should not throw when the added content navigates the page |
+| `AT-024` | `page/page-add-style-tag.spec.ts` | should ignore unrelated CSP errors when added with URL |
 
 ### AU — Authentication
 

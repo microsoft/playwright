@@ -73,7 +73,7 @@ it('AT-019 should throw when added with content to the CSP page', async ({ page,
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
   await page.addStyleTag({ content: 'body { background-color: green; }' }).catch(e => error = e);
-  expect(error).toBeTruthy();
+  expect(error.message).toMatch(/Content[- ]Security[- ]Policy/);
 });
 
 it('AT-020 should throw when added with URL to the CSP page', async ({ page, server, isAndroid }) => {
@@ -82,5 +82,17 @@ it('AT-020 should throw when added with URL to the CSP page', async ({ page, ser
   await page.goto(server.PREFIX + '/csp.html');
   let error = null;
   await page.addStyleTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedstyle.css' }).catch(e => error = e);
-  expect(error).toBeTruthy();
+  expect(error.message).toMatch(/Content[- ]Security[- ]Policy/);
+});
+
+it('AT-024 should ignore unrelated CSP errors when added with URL', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44984' } }, async ({ page, server }) => {
+  server.setCSP('/empty.html', `connect-src 'none'`);
+  await page.goto(server.EMPTY_PAGE);
+  server.setRoute('/slow', async (request, response) => {
+    await page.evaluate(() => fetch('/blocked').catch(() => {}));
+    response.setHeader('Content-Type', 'text/css');
+    response.end(`body { color: rgb(0, 128, 0); }`);
+  });
+  await page.addStyleTag({ url: '/slow' });
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(0, 128, 0)');
 });
