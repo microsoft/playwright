@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from './fixtures';
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
 
@@ -114,6 +115,85 @@ test('a page tool can be called directly', async ({ startClient, server, mcpBrow
   expect(await client.callTool({ name: 'webmcp_add', arguments: { a: 2, b: 40 } })).toHaveResponse({
     result: expect.stringContaining('"text": "42"'),
   });
+});
+
+test('a tool registered after a snapshot updates the MCP tool list', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44928' } }, async ({ startClient, server, mcpBrowser }) => {
+  test.skip(mcpBrowser === 'firefox', 'WebMCP events are only supported in Chromium');
+  let register: (() => void) | undefined;
+  server.setRoute('/register', (req, res) => {
+    register = () => res.end();
+  });
+  server.setContent('/', registerScript(`fetch('/register').then(() => { ${kAdd} });`), 'text/html');
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
+
+  let changes = 0;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => { ++changes; });
+  await expect.poll(() => !!register).toBe(true);
+  register!();
+  await expect.poll(() => changes).toBe(1);
+
+  expect((await client.listTools()).tools.map(tool => tool.name)).toContain('webmcp_add');
+  expect(await client.callTool({ name: 'webmcp_add', arguments: { a: 2, b: 40 } })).toHaveResponse({
+    result: expect.stringContaining('"text": "42"'),
+  });
+});
+
+test('unregistering an iframe tool updates the MCP tool list', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44928' } }, async ({ startClient, server, mcpBrowser }) => {
+  test.skip(mcpBrowser === 'firefox', 'WebMCP events are only supported in Chromium');
+  let unregister: (() => void) | undefined;
+  server.setRoute('/unregister', (req, res) => {
+    unregister = () => res.end();
+  });
+  server.setContent('/frame', registerScript(`
+    const controller = new AbortController();
+    modelContext.registerTool({
+      name: 'add', description: 'Adds two numbers', async execute() {},
+    }, { signal: controller.signal });
+    fetch('/unregister').then(() => controller.abort());
+  `), 'text/html');
+  server.setContent('/', '<iframe allow="tools" src="/frame"></iframe>', 'text/html');
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  expect((await client.listTools()).tools.map(tool => tool.name)).toContain('webmcp_add');
+
+  let changes = 0;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => { ++changes; });
+  await expect.poll(() => !!unregister).toBe(true);
+  unregister!();
+  await expect.poll(() => changes).toBe(1);
+
+  expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
+  expect(await client.callTool({ name: 'webmcp_add', arguments: { a: 1, b: 1 } })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('Tool "webmcp_add" not found'),
+  });
+});
+
+test('detaching an iframe updates the MCP tool list', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44928' } }, async ({ startClient, server, mcpBrowser }) => {
+  test.skip(mcpBrowser === 'firefox', 'Firefox does not list tools registered in iframes');
+  let detach: (() => void) | undefined;
+  server.setRoute('/detach', (req, res) => {
+    detach = () => res.end();
+  });
+  server.setContent('/frame', registerScript(kAdd), 'text/html');
+  server.setContent('/', `<iframe allow="tools" src="/frame"></iframe>
+    <script>fetch('/detach').then(() => document.querySelector('iframe').remove());</script>`, 'text/html');
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  expect((await client.listTools()).tools.map(tool => tool.name)).toContain('webmcp_add');
+
+  let changes = 0;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => { ++changes; });
+  await expect.poll(() => !!detach).toBe(true);
+  detach!();
+  await expect.poll(() => changes).toBe(1);
+
+  expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
 });
 
 test('a page tool that answers with isError fails the call', async ({ startClient, server, mcpBrowser }) => {

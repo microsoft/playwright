@@ -150,6 +150,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _initializedPromise: Promise<void>;
   private _recentEventEntries: EventEntry[] = [];
   private _webmcpTools: WebMCPListing | undefined;
+  private _webmcpToolsUpdateId = 0;
   private _lastPageSnapshot: PageSnapshot | undefined;
   private _consoleLog: LogFile;
   private _disposables: Disposable[];
@@ -198,6 +199,25 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         this._downloadStarted(download).catch(e => debug('pw:tools:error')(e));
       }),
     ];
+    if (context.config.webmcp !== false) {
+      const onFrameAttached = (frame: playwright.Frame) => {
+        frame.webmcp.on('toolsupdated', this._onWebMCPToolsUpdated);
+      };
+      for (const frame of p.frames())
+        onFrameAttached(frame);
+      this._disposables.push(
+          eventsHelper.addEventListener(p, 'frameattached', onFrameAttached),
+          eventsHelper.addEventListener(p, 'framenavigated', this._onWebMCPToolsUpdated),
+          eventsHelper.addEventListener(p, 'framedetached', frame => {
+            frame.webmcp.off('toolsupdated', this._onWebMCPToolsUpdated);
+            this._onWebMCPToolsUpdated();
+          }),
+          { dispose: async () => {
+            for (const frame of p.frames())
+              frame.webmcp.off('toolsupdated', this._onWebMCPToolsUpdated);
+          } },
+      );
+    }
     // eslint-disable-next-line no-restricted-syntax
     (page as any)[tabSymbol] = this;
     const wallTime = Date.now();
@@ -631,15 +651,20 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return this._webmcpTools;
   }
 
+  private _onWebMCPToolsUpdated = () => {
+    void this.updateWebMCPTools().catch(e => debug('pw:tools:error')(e));
+  };
+
   async updateWebMCPTools(): Promise<void> {
     if (this.context.config.webmcp === false)
       return;
     if (this._javaScriptBlocked())
       return;
+    const updateId = ++this._webmcpToolsUpdateId;
     const listing = await listWebMCPTools(this);
     // A dialog that opened while probing produces the same empty listing as a page
     // with no tools, so keep what we had rather than clobbering the cache with it.
-    if (this._javaScriptBlocked())
+    if (this._javaScriptBlocked() || updateId !== this._webmcpToolsUpdateId)
       return;
     this._webmcpTools = listing;
     this.context.maybeNotifyWebMCPToolsChanged();
