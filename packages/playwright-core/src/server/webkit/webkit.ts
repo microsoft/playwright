@@ -58,6 +58,8 @@ export class WebKit extends BrowserType {
       ...env,
       // Cookie jar is only used by the Windows port of WebKit.
       CURL_COOKIE_JAR_PATH: process.platform === 'win32' && options.channel !== 'webkit-wsl' && isPersistent ? path.join(userDataDir, 'cookiejar.db') : undefined,
+      // Prevent GStreamer from suspending muted hidden videos before metadata loads on Linux.
+      WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS: env.WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS ?? '1',
     };
   }
 
