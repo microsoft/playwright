@@ -119,8 +119,7 @@ const processHandlers = {
   SIGHUP: sighupHandler,
 };
 function addProcessHandlerIfNeeded(name: 'exit' | 'SIGINT' | 'SIGTERM' | 'SIGHUP') {
-  // Leave handlers installed by the caller in place when the last browser exits.
-  if (!installedHandlers.has(name) && !process.listenerCount(name, processHandlers[name])) {
+  if (!installedHandlers.has(name)) {
     installedHandlers.add(name);
     process.on(name, processHandlers[name]);
   }

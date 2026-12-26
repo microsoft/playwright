@@ -171,4 +171,20 @@ test.describe('signals', () => {
     await remoteServer.waitForOutput('%%SIGINT%%');
     await expect(remoteServer.exited).resolves.toEqual({ exitCode: 130, signal: null });
   });
+
+  test('SI-012 should exit run-server with a running browser on SIGTERM', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45005' },
+  }, async ({ childProcess, browserType, mode }) => {
+    test.skip(mode !== 'default', 'Starting remote server is not supported in remote modes');
+
+    const remoteServer = childProcess({
+      command: ['node', path.join(__dirname, '../../packages/playwright-core/cli.js'), 'run-server'],
+    });
+    await remoteServer.waitForOutput('Listening on ');
+    const endpoint = /Listening on (\S+)/.exec(remoteServer.stdout)![1];
+    const browser = await browserType.connect(endpoint);
+    await browser.newPage();
+    process.kill(remoteServer.process.pid!, 'SIGTERM');
+    expect(await remoteServer.exited).toEqual({ exitCode: 143, signal: null });
+  });
 });

@@ -83,8 +83,9 @@ export async function runServer(options: RunServerOptions) {
     unsafe,
   } = options;
   const server = new PlaywrightServer({ mode: extension ? 'extension' : 'default', path, maxConnections, artifactsDir, unsafe });
-  // Keep SIGINT handling installed even while the last browser's handlers are removed.
+  // The server owns these signals for its whole lifetime, see filterLaunchOptions().
   process.on('SIGINT', sigintHandler);
+  process.on('SIGTERM', () => gracefullyProcessExitDoNotHang(143));
   const wsEndpoint = await server.listen(port, host, allowedHosts);
   process.on('exit', () => server.close().catch(console.error));
   console.log('Listening on ' + wsEndpoint);
