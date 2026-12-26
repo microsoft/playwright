@@ -455,6 +455,48 @@ test('browser_network_request returns individual parts', async ({ client, server
   expect(responseBody!.result).toBe('{"name":"John Doe"}');
 });
 
+test('browser_network_request request-body part saves binary to a file', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1928' },
+}, async ({ client, server }) => {
+  const bytes = [0x00, 0x01, 0x02, 0xff, 0xfe, 0x41, 0x42];
+  server.setContent('/upload', '', 'text/plain');
+  expect((await client.callTool({ name: 'browser_navigate', arguments: { url: server.EMPTY_PAGE } })).isError).toBeFalsy();
+  expect((await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: `async () => {
+        await fetch('/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: new Uint8Array(${JSON.stringify(bytes)}),
+        });
+      }`,
+    },
+  })).isError).toBeFalsy();
+
+  const list = parseResponse(await client.callTool({ name: 'browser_network_requests' }));
+  const match = list.result.match(/^(\d+)\. \[POST\] [^ ]+\/upload =>/m);
+  expect(match).not.toBeNull();
+  const index = Number(match![1]);
+
+  const savedBody = await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index, part: 'request-body', filename: 'upload.bin' },
+  });
+  expect(fs.readFileSync(test.info().outputPath('upload.bin'))).toEqual(Buffer.from(bytes));
+  expect(savedBody).toHaveResponse({
+    result: '- [Request body](./upload.bin)',
+  });
+
+  const body = parseResponse(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index, part: 'request-body' },
+  }));
+  expect(body.result).toMatch(/^- \[Request body\]\(\.playwright-mcp[\\/]request-.*\.octetstream\)$/);
+  const bodyPath = body.result.match(/^- \[Request body\]\((.*)\)$/)![1];
+  expect(fs.readFileSync(path.resolve(test.info().outputPath(), bodyPath))).toEqual(Buffer.from(bytes));
+});
+
 test('browser_network_request response-body part saves binary to a file', async ({ client, server }) => {
   const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   server.setContent('/', `
