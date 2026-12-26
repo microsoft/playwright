@@ -628,6 +628,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
 | `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 | `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
+| `BT-112` | `library/browsertype-connect.spec.ts` | {launchServer, run-server} › socks proxy › should forward requests while the client event loop is busy *(2 copies)* |
 
 ### BU — Before unload
 

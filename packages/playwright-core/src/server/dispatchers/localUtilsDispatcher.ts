@@ -26,6 +26,7 @@ import { JsonPipeDispatcher } from '../dispatchers/jsonPipeDispatcher';
 import { PipeTransport } from '../pipeTransport';
 import { Progress } from '../progress';
 import { SocksInterceptor } from '../socksInterceptor';
+import { SocksTransport } from '../socksTransport';
 import { WebSocketTransport } from '../transport';
 
 import type { HarBackend } from '../harBackend';
@@ -93,11 +94,13 @@ export class LocalUtilsDispatcher extends Dispatcher<SdkObject, channels.LocalUt
       'x-playwright-proxy': params.exposeNetwork ?? '',
       ...params.headers,
     };
-    const transport = await WebSocketTransport.connect(progress, params.endpoint, { headers: wsHeaders, followRedirects: true, debugLogHeader: 'x-playwright-debug-log' });
-    const socksInterceptor = new SocksInterceptor(transport, params.exposeNetwork, params.socksProxyRedirectPortForTest);
+    const transport = params.exposeNetwork
+      ? await SocksTransport.connect(progress, params.endpoint, params.exposeNetwork, wsHeaders, params.socksProxyRedirectPortForTest)
+      : await WebSocketTransport.connect(progress, params.endpoint, { headers: wsHeaders, followRedirects: true, debugLogHeader: 'x-playwright-debug-log' });
+    const socksInterceptor = params.exposeNetwork ? undefined : new SocksInterceptor(transport, params.exposeNetwork, params.socksProxyRedirectPortForTest);
     const pipe = new JsonPipeDispatcher(this);
     transport.onmessage = json => {
-      if (socksInterceptor.interceptMessage(json))
+      if (socksInterceptor?.interceptMessage(json))
         return;
       const cb = () => {
         try {

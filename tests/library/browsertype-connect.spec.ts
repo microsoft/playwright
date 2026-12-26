@@ -880,6 +880,29 @@ for (const kind of ['launchServer', 'run-server'] as const) {
         expect(reachedOriginalTarget).toBe(true);
       });
 
+      test('BT-112 should forward requests while the client event loop is busy', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44990' } }, async ({ server, startRemoteServer, connect }) => {
+        server.setRoute('/busy', (req, res) => {
+          const deadline = Date.now() + 35_000;
+          while (Date.now() < deadline) {}
+          res.end('busy');
+        });
+        server.setRoute('/late', (req, res) => res.end('late'));
+        const remoteServer = await startRemoteServer(kind);
+        const browser = await connect(remoteServer.wsEndpoint(), { exposeNetwork: '<loopback>' });
+        const page = await browser.newPage();
+        await page.goto(server.EMPTY_PAGE);
+        const result = await page.evaluate(async () => {
+          const busy = fetch('/busy').then(response => response.text());
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const late = fetch('/late').then(response => response.text());
+          return Promise.allSettled([busy, late]);
+        });
+        expect(result).toEqual([
+          { status: 'fulfilled', value: 'busy' },
+          { status: 'fulfilled', value: 'late' },
+        ]);
+      });
+
       test('BT-081 should proxy localhost requests @smoke', async ({ startRemoteServer, server, browserName, connect, platform, dummyServerPort }, testInfo) => {
         test.skip(browserName === 'webkit' && platform === 'darwin', 'no localhost proxying');
 
