@@ -84,3 +84,21 @@ it('AT-020 should throw when added with URL to the CSP page', async ({ page, ser
   await page.addStyleTag({ url: server.CROSS_PROCESS_PREFIX + '/injectedstyle.css' }).catch(e => error = e);
   expect(error).toBeTruthy();
 });
+
+it('should not throw when an unrelated connect-src CSP error occurs while loading', async ({ page, server }) => {
+  await page.route('**/*', async route => {
+    const url = route.request().url();
+    if (url.endsWith('/injectedstyle.css')) {
+      await new Promise(f => setTimeout(f, 200));
+      await route.fulfill({ contentType: 'text/css', body: 'body { color: rgb(0, 128, 0); }' });
+      return;
+    }
+    await route.fulfill({
+      headers: { 'content-type': 'text/html', 'content-security-policy': `connect-src 'self'` },
+      body: `<body><script>setInterval(() => fetch('http://blocked.test/').catch(() => {}), 50)</script></body>`,
+    });
+  });
+  await page.goto(server.EMPTY_PAGE);
+  await page.addStyleTag({ url: server.PREFIX + '/injectedstyle.css' });
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(0, 128, 0)');
+});
