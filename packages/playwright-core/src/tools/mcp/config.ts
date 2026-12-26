@@ -77,6 +77,7 @@ export type CLIOptions = {
   saveSession?: boolean;
   secrets?: Record<string, string>;
   sharedBrowserContext?: boolean;
+  showSensitiveHeaders?: boolean;
   snapshotBoxes?: boolean;
   snapshotMode?: 'full' | 'none';
   storageState?: string;
@@ -427,6 +428,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     secrets: cliOptions.secrets,
     redactUrlParams: cliOptions.redactUrlParams,
     sharedBrowserContext: cliOptions.sharedBrowserContext,
+    showSensitiveHeaders: cliOptions.showSensitiveHeaders,
     snapshot: cliOptions.snapshotMode || cliOptions.snapshotBoxes !== undefined ? { mode: cliOptions.snapshotMode, boxes: cliOptions.snapshotBoxes } : undefined,
     outputDir: cliOptions.outputDir,
     outputMaxSize: cliOptions.outputMaxSize,
@@ -506,6 +508,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.redactUrlParams = commaSeparatedList(e.PLAYWRIGHT_MCP_REDACT_URL_PARAMS);
   options.remoteHeader = headerParser(envToString(e.PLAYWRIGHT_MCP_REMOTE_HEADERS));
   options.secrets = dotenvFileLoader(e.PLAYWRIGHT_MCP_SECRETS_FILE);
+  options.showSensitiveHeaders = envToBoolean(e.PLAYWRIGHT_MCP_SHOW_SENSITIVE_HEADERS);
   options.storageState = envToString(e.PLAYWRIGHT_MCP_STORAGE_STATE);
   options.testIdAttribute = envToString(e.PLAYWRIGHT_MCP_TEST_ID_ATTRIBUTE);
   options.timeoutAction = numberParser(e.PLAYWRIGHT_MCP_TIMEOUT_ACTION);

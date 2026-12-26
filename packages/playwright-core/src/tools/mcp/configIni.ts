@@ -172,6 +172,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'secrets.*': 'string',
   'saveVideo': 'size',
   'sharedBrowserContext': 'boolean',
+  'showSensitiveHeaders': 'boolean',
   'outputDir': 'string',
   'outputMaxSize': 'number',
   'imageResponses': 'string',

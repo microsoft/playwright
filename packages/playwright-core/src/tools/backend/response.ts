@@ -149,7 +149,7 @@ export class Response {
   }
 
   addError(error: string) {
-    this._errors.push(error);
+    this._errors.push(this._context.redactSensitiveHeaders(error));
   }
 
   addCode(code: string) {
