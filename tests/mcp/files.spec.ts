@@ -633,7 +633,7 @@ test('browser_drop files', async ({ client, server }, testInfo) => {
     name: 'browser_evaluate',
     arguments: { function: '() => window.__dropInfo' },
   })).toHaveResponse({
-    result: expect.stringContaining(`"text": "hello"`),
+    result: expect.stringContaining(`"text":"hello"`),
   });
 });
 

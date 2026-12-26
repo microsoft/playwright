@@ -92,7 +92,7 @@ test('browser_evaluate object', { annotation: { type: 'issue', description: 'htt
       function: '() => ({ title: document.title, url: document.URL })',
     },
   })).toHaveResponse({
-    result: JSON.stringify({ title: 'Title', url: server.HELLO_WORLD }, null, 2),
+    result: JSON.stringify({ title: 'Title', url: server.HELLO_WORLD }),
     code: `await page.evaluate('() => ({ title: document.title, url: document.URL })');`,
   });
 
@@ -173,7 +173,7 @@ test('browser_evaluate expression', async ({ client, server }) => {
       function: '[1,2,3].map(x => x*2)',
     },
   })).toHaveResponse({
-    result: `[\n  2,\n  4,\n  6\n]`,
+    result: `[2,4,6]`,
     code: `await page.evaluate('() => ([1,2,3].map(x => x*2))');`,
   });
 

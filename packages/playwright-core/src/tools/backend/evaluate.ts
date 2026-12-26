@@ -75,7 +75,7 @@ const evaluate = defineTabTool({
       if (params.format === 'string') {
         text = String(evalResult.result);
       } else if (params.format === 'json' || isJSONValue(evalResult.result)) {
-        text = JSON.stringify(evalResult.result, null, 2);
+        text = JSON.stringify(evalResult.result, null, params.filename ? 2 : undefined);
         if (text === undefined)
           throw new Error('Evaluation result cannot be represented as JSON.');
         ext = 'json';

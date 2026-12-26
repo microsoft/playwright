@@ -100,7 +100,7 @@ test.describe('crash recovery', () => {
       name: 'browser_evaluate',
       arguments: { function: `() => ({ cookie: document.cookie, storage: localStorage.getItem('user') })` },
     })).toHaveResponse({
-      result: JSON.stringify({ cookie: 'user=alice', storage: 'alice' }, null, 2),
+      result: JSON.stringify({ cookie: 'user=alice', storage: 'alice' }),
     });
   });
 
