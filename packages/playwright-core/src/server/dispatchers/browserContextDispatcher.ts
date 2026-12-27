@@ -133,6 +133,14 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
           ...this.serializeConsoleMessage(message, workerDispatcher || pageDispatcher!),
         });
       }
+      const hasPageTextListener = this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('consoleText'));
+      if (this._subscriptions.has('consoleText') || hasPageTextListener) {
+        this._dispatchEvent('consoleText', {
+          page: pageDispatcher,
+          worker: workerDispatcher,
+          ...this._serializeConsoleText(message),
+        });
+      }
     });
     this._dialogHandler = dialog => {
       if (!this._shouldDispatchEvent(dialog.page(), 'dialog'))
@@ -217,14 +225,20 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
 
   serializeConsoleMessage(message: ConsoleMessage, jsScope: PageDispatcher | WorkerDispatcher) {
     return {
-      type: message.type(),
-      text: message.text(),
+      ...this._serializeConsoleText(message),
       args: message.args().map(a => {
         const elementHandle = a.asElement();
         if (elementHandle)
           return ElementHandleDispatcher.from(FrameDispatcher.from(this, elementHandle._frame), elementHandle);
         return JSHandleDispatcher.fromJSHandle(jsScope, a);
       }),
+    };
+  }
+
+  private _serializeConsoleText(message: ConsoleMessage) {
+    return {
+      type: message.type(),
+      text: message.text(),
       location: message.location(),
       timestamp: message.timestamp(),
     };

@@ -1419,6 +1419,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CM-018` | `page/page-event-console.spec.ts` | clearConsoleMessages should work |
 | `CM-019` | `page/page-event-console.spec.ts` | consoleMessages since-navigation filter should work |
 | `CM-020` | `page/page-event-console.spec.ts` | pageErrors since-navigation filter should work |
+| `CM-021` | `page/page-event-console.spec.ts` | should stream console text without argument handles |
+| `CM-022` | `page/page-event-console.spec.ts` | should keep console arguments with a console text listener |
+| `CM-023` | `page/page-event-console.spec.ts` | should stream context console text without argument handles |
+| `CM-024` | `page/page-event-console.spec.ts` | should remove console text subscriptions independently |
 
 ### CN — Channels
 
@@ -5677,6 +5681,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WO-030` | `library/browsercontext-service-worker-policy.spec.ts` | block › should not throw error on about:blank |
 | `WO-031` | `library/browsercontext-service-worker-policy.spec.ts` | block › should not throw error in opaque sandboxed iframe |
 | `WO-032` | `page/workers.spec.ts` | should run a shared worker after redirected dedicated workers |
+| `WO-033` | `page/workers.spec.ts` | should report worker console text on page and context |
 
 ### WS — WebSocket
 

@@ -222,6 +222,42 @@ page.Console += async (_, msg) =>
 await page.EvaluateAsync("console.log('hello', 5, { foo: 'bar' })");
 ```
 
+## event: Page.consoleText
+* since: v1.67
+- argument: <[Object]>
+  - `type` <[string]> Console message type, as in [`method: ConsoleMessage.type`].
+  - `text` <[string]> Text of the console message.
+  - `location` <[Object]> Location of the console API call.
+    - `url` <[string]> URL of the resource.
+    - `line` <[int]> Zero-based line number.
+    - `column` <[int]> Zero-based column number.
+  - `timestamp` <[float]> Time in milliseconds since the Unix epoch.
+  - `page` <[null]|[Page]> Page that produced the message, if any.
+  - `worker` <[null]|[Worker]> Worker that produced the message, if any.
+
+Emitted for the same console messages as [`event: Page.console`], but without creating or transferring
+argument handles. Use this event when you only need console diagnostics, not the logged objects.
+
+This subscription is independent of [`event: Page.console`]. Regular console listeners still receive
+[ConsoleMessage] objects with arguments. Subscribing to the regular event, or calling
+[`method: Page.consoleMessages`], still creates argument handles.
+
+**Usage**
+
+```js
+page.on('consoletext', message => {
+  console.log(message.type, message.text, message.location);
+});
+```
+
+```python async
+page.on("consoletext", lambda message: print(message["type"], message["text"], message["location"]))
+```
+
+```python sync
+page.on("consoletext", lambda message: print(message["type"], message["text"], message["location"]))
+```
+
 ## event: Page.crash
 * since: v1.8
 - argument: <[Page]>

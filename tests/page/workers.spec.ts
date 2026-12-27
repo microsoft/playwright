@@ -75,6 +75,25 @@ it('WO-004 should report console logs', async function({ page }) {
   expect(page.url()).not.toContain('blob');
 });
 
+it('WO-033 should report worker console text on page and context', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page, browserName, browserMajorVersion }) => {
+  it.skip(browserName === 'chromium' && browserMajorVersion < 143, 'needs workerScriptLoaded event');
+
+  const [worker] = await Promise.all([
+    page.waitForEvent('worker'),
+    page.evaluate(() => new Worker(URL.createObjectURL(new Blob(['42'], { type: 'application/javascript' })))),
+  ]);
+  const [pageMessage, contextMessage] = await Promise.all([
+    page.waitForEvent('consoletext'),
+    page.context().waitForEvent('consoletext'),
+    worker.evaluate(() => console.log('worker message', { foo: 'bar' })),
+  ]);
+
+  expect(pageMessage).toBe(contextMessage);
+  expect(pageMessage.text).toContain('worker message');
+  expect(pageMessage.page).toBe(page);
+  expect(pageMessage.worker).toBe(worker);
+});
+
 it('WO-005 should have timestamp on worker console messages', async function({ page, isAndroid, channel }) {
   it.skip(isAndroid, 'there is a time difference between android emulator and host machine');
   it.skip(channel === 'webkit-wsl', 'there is a time difference between WSL VM and host machine');

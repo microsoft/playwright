@@ -18,6 +18,90 @@
 import { test as it, expect } from './pageTest';
 import util from 'util';
 
+import type { Page } from 'playwright-core';
+
+function countClientHandles(page: Page): number {
+  const connection = (page as Page & { _connection: { _objects: Map<string, { _type: string }> } })._connection;
+  return [...connection._objects.values()].filter(object => object._type === 'JSHandle' || object._type === 'ElementHandle').length;
+}
+
+it('CM-021 should stream console text without argument handles', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page, server }) => {
+  const before = countClientHandles(page);
+  const messages = [];
+  page.on('consoletext', message => messages.push(message));
+
+  server.setContent('/consoletext.html', `<body><script>
+    for (let i = 0; i < 300; i++)
+      console.log('message', { i }, document.body);
+  </script></body>`, 'text/html');
+  await page.goto(server.PREFIX + '/consoletext.html');
+
+  expect(messages).toHaveLength(300);
+  expect(messages[0]).toEqual({
+    type: 'log',
+    text: expect.stringContaining('message'),
+    location: { url: server.PREFIX + '/consoletext.html', line: 2, column: expect.any(Number) },
+    timestamp: expect.any(Number),
+    page,
+    worker: null,
+  });
+  expect(countClientHandles(page)).toBe(before);
+  await page.clearConsoleMessages();
+  expect(countClientHandles(page)).toBe(before);
+});
+
+it('CM-022 should keep console arguments with a console text listener', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page }) => {
+  const [text, message] = await Promise.all([
+    page.waitForEvent('consoletext'),
+    page.context().waitForEvent('console'),
+    page.evaluate(() => console.log({ foo: 'bar' }, document.body)),
+  ]);
+
+  expect(text.text).toBe(message.text());
+  expect(text.type).toBe(message.type());
+  const { url, line, column } = message.location();
+  expect(text.location).toEqual({ url, line, column });
+  expect(text.timestamp).toBe(message.timestamp());
+  expect(await message.args()[0].jsonValue()).toEqual({ foo: 'bar' });
+  expect(await message.args()[1].asElement().evaluate(element => element.tagName)).toBe('BODY');
+});
+
+it('CM-023 should stream context console text without argument handles', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page }) => {
+  const before = countClientHandles(page);
+  const [message] = await Promise.all([
+    page.context().waitForEvent('consoletext'),
+    page.evaluate(() => console.log('context message', { foo: 'bar' })),
+  ]);
+
+  expect(message.text).toContain('context message');
+  expect(message.page).toBe(page);
+  expect(countClientHandles(page)).toBe(before);
+});
+
+it('CM-024 should remove console text subscriptions independently', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page }) => {
+  const textMessages = [];
+  const consoleMessages = [];
+  const onText = message => textMessages.push(message);
+  const onConsole = message => consoleMessages.push(message);
+  page.on('consoletext', onText);
+  page.on('console', onConsole);
+  await page.evaluate(() => console.log({ first: true }));
+  page.removeListener('consoletext', onText);
+  await page.evaluate(() => console.log({ second: true }));
+
+  expect(textMessages).toHaveLength(1);
+  expect(consoleMessages).toHaveLength(2);
+  expect(await consoleMessages[1].args()[0].jsonValue()).toEqual({ second: true });
+
+  page.on('consoletext', onText);
+  page.removeListener('console', onConsole);
+  const before = countClientHandles(page);
+  await page.evaluate(() => console.log({ third: true }));
+  expect(textMessages).toHaveLength(2);
+  expect(consoleMessages).toHaveLength(2);
+  expect(countClientHandles(page)).toBe(before);
+});
+
 it('CM-001 should work @smoke', async ({ page, browserName, isBidi }) => {
   let message = null;
   page.once('console', m => message = m);

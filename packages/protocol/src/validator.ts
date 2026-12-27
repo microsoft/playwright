@@ -741,6 +741,19 @@ scheme.BrowserContextConsoleEvent = tObject({
   page: tChannel(['Page']),
   worker: tChannel(['Worker']),
 });
+scheme.BrowserContextConsoleTextEvent = tObject({
+  type: tString,
+  text: tString,
+  location: tObject({
+    url: tString,
+    lineNumber: tInt,
+    columnNumber: tInt,
+  }),
+  timestamp: tFloat,
+}, {
+  page: tChannel(['Page']),
+  worker: tChannel(['Worker']),
+});
 scheme.BrowserContextCloseEvent = tOptional(tObject({}));
 scheme.BrowserContextDialogEvent = tObject({
   dialog: tChannel(['Dialog']),
@@ -969,7 +982,7 @@ scheme.BrowserContextCreateTempFilesResult = tObject({
   rootDir: tChannel(['WritableStream']),
 });
 scheme.BrowserContextUpdateSubscriptionParams = tObject({
-  event: tEnum(['console', 'dialog', 'dialogClosed', 'request', 'response', 'requestFinished', 'requestFailed']),
+  event: tEnum(['console', 'consoleText', 'dialog', 'dialogClosed', 'request', 'response', 'requestFinished', 'requestFailed']),
   enabled: tBoolean,
 });
 scheme.BrowserContextUpdateSubscriptionResult = tOptional(tObject({}));
@@ -2853,7 +2866,7 @@ scheme.PageScreencastFrameAckResult = tOptional(tObject({}));
 scheme.PageScreencastStopParams = tOptional(tObject({}));
 scheme.PageScreencastStopResult = tOptional(tObject({}));
 scheme.PageUpdateSubscriptionParams = tObject({
-  event: tEnum(['console', 'dialog', 'dialogClosed', 'fileChooser', 'request', 'response', 'requestFinished', 'requestFailed', 'webmcpToolsUpdated']),
+  event: tEnum(['console', 'consoleText', 'dialog', 'dialogClosed', 'fileChooser', 'request', 'response', 'requestFinished', 'requestFailed', 'webmcpToolsUpdated']),
   enabled: tBoolean,
 });
 scheme.PageUpdateSubscriptionResult = tOptional(tObject({}));

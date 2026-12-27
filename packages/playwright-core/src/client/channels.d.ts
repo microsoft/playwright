@@ -1296,6 +1296,7 @@ export type BrowserContextInitializer = {
 export interface BrowserContextEventTarget {
   on(event: 'bindingCall', callback: (params: BrowserContextBindingCallEvent) => void): this;
   on(event: 'console', callback: (params: BrowserContextConsoleEvent) => void): this;
+  on(event: 'consoleText', callback: (params: BrowserContextConsoleTextEvent) => void): this;
   on(event: 'close', callback: (params: BrowserContextCloseEvent) => void): this;
   on(event: 'dialog', callback: (params: BrowserContextDialogEvent) => void): this;
   on(event: 'dialogClosed', callback: (params: BrowserContextDialogClosedEvent) => void): this;
@@ -1359,6 +1360,18 @@ export type BrowserContextConsoleEvent = {
   type: string,
   text: string,
   args: JSHandleChannel[],
+  location: {
+    url: string,
+    lineNumber: number,
+    columnNumber: number,
+  },
+  timestamp: number,
+  page?: PageChannel,
+  worker?: WorkerChannel,
+};
+export type BrowserContextConsoleTextEvent = {
+  type: string,
+  text: string,
   location: {
     url: string,
     lineNumber: number,
@@ -1687,7 +1700,7 @@ export type BrowserContextCreateTempFilesResult = {
   writableStreams: WritableStreamChannel[],
 };
 export type BrowserContextUpdateSubscriptionParams = {
-  event: 'console' | 'dialog' | 'dialogClosed' | 'request' | 'response' | 'requestFinished' | 'requestFailed',
+  event: 'console' | 'consoleText' | 'dialog' | 'dialogClosed' | 'request' | 'response' | 'requestFinished' | 'requestFailed',
   enabled: boolean,
 };
 export type BrowserContextUpdateSubscriptionOptions = {
@@ -1794,6 +1807,7 @@ export type BrowserContextCredentialsDeleteResult = void;
 export interface BrowserContextEvents {
   'bindingCall': BrowserContextBindingCallEvent;
   'console': BrowserContextConsoleEvent;
+  'consoleText': BrowserContextConsoleTextEvent;
   'close': BrowserContextCloseEvent;
   'dialog': BrowserContextDialogEvent;
   'dialogClosed': BrowserContextDialogClosedEvent;
@@ -4684,7 +4698,7 @@ export type PageScreencastStopParams = {};
 export type PageScreencastStopOptions = {};
 export type PageScreencastStopResult = void;
 export type PageUpdateSubscriptionParams = {
-  event: 'console' | 'dialog' | 'dialogClosed' | 'fileChooser' | 'request' | 'response' | 'requestFinished' | 'requestFailed' | 'webmcpToolsUpdated',
+  event: 'console' | 'consoleText' | 'dialog' | 'dialogClosed' | 'fileChooser' | 'request' | 'response' | 'requestFinished' | 'requestFailed' | 'webmcpToolsUpdated',
   enabled: boolean,
 };
 export type PageUpdateSubscriptionOptions = {

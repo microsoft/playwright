@@ -284,6 +284,7 @@ BrowserContext:
           type: enum
           literals:
           - console
+          - consoleText
           - dialog
           - dialogClosed
           - request
@@ -374,6 +375,12 @@ BrowserContext:
     console:
       parameters:
         $mixin: ConsoleMessage
+        page: Page?
+        worker: Worker?
+
+    consoleText:
+      parameters:
+        $mixin: ConsoleText
         page: Page?
         worker: Worker?
 

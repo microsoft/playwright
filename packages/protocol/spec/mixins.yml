@@ -235,3 +235,16 @@ ConsoleMessage:
         lineNumber: int
         columnNumber: int
     timestamp: float
+
+ConsoleText:
+  type: mixin
+  properties:
+    type: string
+    text: string
+    location:
+      type: object
+      properties:
+        url: string
+        lineNumber: int
+        columnNumber: int
+    timestamp: float
