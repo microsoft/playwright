@@ -1,57 +1,57 @@
 # Security model
 
-Playwright automates browsers for testing, scripting and AI agents. It runs with the rights of the user who starts it, and it gives full control of the browsers that it starts to the code that drives it.
+Check your report against the list below before you send it to MSRC (see [SECURITY.md](SECURITY.md)). A report that matches an item is not a vulnerability, and we close it as "by design". For Playwright MCP and Playwright CLI, also check the [list of Playwright MCP](https://github.com/microsoft/playwright-mcp/blob/main/SECURITY_MODEL.md).
 
-**Playwright is not a security boundary.** It is made to automate content that you trust. To work with untrusted content, isolate Playwright and its browsers in a container or a virtual machine.
+## Not a vulnerability
 
-This document lists the reports that we do not consider vulnerabilities. We close them as "by design" without a fix, and we may still fix a gap as a regular bug. To report a vulnerability, see [SECURITY.md](SECURITY.md). For Playwright MCP and Playwright CLI, see also the [security model of Playwright MCP](https://github.com/microsoft/playwright-mcp/blob/main/SECURITY_MODEL.md).
+### Your code, configuration or environment
 
-## What we do not consider a vulnerability
+The attack needs a change to the test files, `playwright.config`, fixtures, reporters, global setup, the command line, environment variables or other project files. Whoever can change them can already run code as you.
 
-### Your code, configuration and environment
+Examples: prototype pollution through the configuration; `PLAYWRIGHT_DOWNLOAD_HOST` that points to a malicious host; a project file that makes Playwright read or write a file.
 
-Playwright runs your test files, your configuration (`playwright.config.ts`), fixtures, reporters, global setup and the code that you give it. It reads its command line, its environment variables (for example `PLAYWRIGHT_DOWNLOAD_HOST`) and the files of your project. All of these are trusted: whoever can change them can already run code as you.
+### A client of a Playwright server
 
-A report that a crafted configuration, environment variable or project file makes Playwright run code, read or write a file, or skip a check is not a vulnerability.
+The attacker connects to `browserType.launchServer()`, `npx playwright run-server` or `browser.bind()`. A client has full control of Playwright, as the OS user that runs the server. The limits on paths for remote clients are for convenience.
 
-### Clients of a Playwright server
+Examples: `saveAs()` writes a file anywhere on the server host; `setInputFiles()` with `localPaths` or `localDirectory` reads files of the server; a trace name, a HAR path or a video directory outside of the folders of the server; `executablePath` or `args` run a program; a remote client gets `LocalUtils`.
 
-`browserType.launchServer()`, `npx playwright run-server` and `browser.bind()` give the client that connects full control of Playwright. The client acts as the OS user that runs the server. It can launch browsers with their options, and read and write files on the server host, for example with `download.saveAs()`, `setInputFiles()`, tracing, HAR and video recording.
+### Another client of the same server
 
-Where Playwright limits what a remote client can do, for example the paths that it accepts, the limit is for convenience. It is not a security boundary.
+A Playwright server is not multi-tenant. It does not isolate its clients from each other.
 
-### Clients of one server are not isolated
-
-A Playwright server is not multi-tenant. It does not isolate its clients from each other: one client can see and change the browsers, contexts and files of another.
+Examples: a client sees, changes or closes the contexts of another client; `newContextForReuse()` skips the isolation of contexts.
 
 ### Network access to a server
 
-A Playwright server has no authentication. By default it listens on the loopback interface. When you give it a host, for example `--host 0.0.0.0`, every client that can reach the port on that network gets full control.
+The server listens on a non-loopback host, for example `--host 0.0.0.0`. It has no authentication. Restrict access to the port with your network configuration (a firewall, `docker run -p 127.0.0.1:3000:3000`, a proxy). `allowedHosts` and `wsPath` are not access control.
 
-Restrict access to the port with lower-level means: a firewall, a private network, `docker run -p 127.0.0.1:3000:3000`, or an authenticating proxy. Options such as `allowedHosts` and `wsPath` do not replace them. See [Docker](https://playwright.dev/docs/docker).
+Examples: `run-server` has no authentication; the Docker command publishes the server; a network client sends a `Host` header that `allowedHosts` accepts.
 
-### Local processes and other users of the machine
+Not covered: a cross-site web page in the user's browser.
 
-Playwright does not defend against other processes on the same machine, under your account or under another account. They can read command lines and temporary files, and connect to ports on the loopback interface. The local servers of Playwright keep out cross-site web pages, not local processes. To isolate users, use separate machines, containers or virtual machines.
+### A process on the same machine
 
-### Browsers that Playwright starts
+The attacker runs a process on the machine, under any account.
 
-Playwright configures browsers to automate trusted content. The Chromium sandbox is off by default (`chromiumSandbox`), and the Docker images are not meant for untrusted websites. Options such as `ignoreHTTPSErrors`, `bypassCSP`, `args` and `executablePath` do what they say. A page that gets out of the browser through a bug of the browser is a bug of the browser: report it to the browser vendor.
+Examples: the secret path of a server in `/proc/<pid>/cmdline`; a connection to a port on `127.0.0.1`; a file in a temporary folder or in the compilation cache; a predictable socket path.
 
-To visit untrusted websites, turn on the sandbox and run the browser in a container or a virtual machine. See [Docker](https://playwright.dev/docs/docker).
+Not covered: a cross-site web page in the user's browser.
+
+### Untrusted web content in the browser
+
+Playwright is not a security boundary. It automates content that you trust: the Chromium sandbox is off by default (`chromiumSandbox`), and the Docker images are not meant for untrusted websites. To visit untrusted websites, use a container or a virtual machine.
+
+Examples: the browser runs with `--no-sandbox`; `ignoreHTTPSErrors`, `bypassCSP` or `args` weaken the browser; a page gets out of the browser through a bug of the browser (report it to the browser vendor).
 
 ### Experimental features
 
-The WebDriver BiDi support of Playwright is experimental. This document does not cover it. Report its problems as regular GitHub issues.
+Examples: a problem in the WebDriver BiDi support. Report it as a GitHub issue.
 
 ### Published CVEs in dependencies
 
-We update the bundled dependencies, the browsers and the Node.js of the language ports when CVEs are published, as [UPDATE_POLICY.md](UPDATE_POLICY.md) describes. A report that only names a published CVE in a dependency is not necessary.
+Examples: Playwright bundles a version of Node.js, an npm package or a browser that has a published CVE. We update them as [UPDATE_POLICY.md](UPDATE_POLICY.md) describes.
 
 ### Denial of service
 
-A crash, a hang, or high use of memory, CPU or the network in a developer tool is a bug, not a vulnerability. File a GitHub issue.
-
-## Before you report
-
-Show how an attacker gets the result without any of the access above: without a change to your code, configuration or environment, without a connection to a Playwright server, and without a process on your machine.
+Examples: a crafted file makes Playwright crash or hang; high use of memory, CPU or the network. Report it as a GitHub issue.

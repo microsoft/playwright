@@ -42,4 +42,4 @@ Microsoft follows the principle of [Coordinated Vulnerability Disclosure](https:
 
 ## Security model
 
-See [SECURITY_MODEL.md](SECURITY_MODEL.md) for the reports that we do not consider vulnerabilities and close as "by design".
+Before you report, check [SECURITY_MODEL.md](SECURITY_MODEL.md). We close the reports that it lists as "by design".
