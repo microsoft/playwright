@@ -29,7 +29,6 @@ import { Browser } from '../server/browser';
 import { nullProgress, ProgressController } from '../server/progress';
 
 import type { AndroidDevice } from '../server/android/android';
-import type http from 'http';
 import type { Playwright } from '../server/playwright';
 import type { LaunchOptions as LaunchOptionsWithoutTimeout } from '../server/types';
 
@@ -73,9 +72,6 @@ export class PlaywrightServer {
       },
 
       onUpgrade: (request, socket) => {
-        const browserName = requestedBrowserName(request, new URL(request.url!, 'http://localhost'));
-        if (browserName !== null && browserName !== 'chromium' && browserName !== 'firefox' && browserName !== 'webkit')
-          return { error: `HTTP/${request.httpVersion} 400 Bad Request\r\n\r\nUnknown browser: ${browserName}` };
         const uaError = userAgentVersionMatchesErrorMessage(request.headers['user-agent'] || '');
         if (uaError)
           return { error: `HTTP/${request.httpVersion} 428 Precondition Required\r\n\r\n${uaError}` };
@@ -89,7 +85,8 @@ export class PlaywrightServer {
       },
 
       onConnection: (request, url, ws, id) => {
-        const browserName = requestedBrowserName(request, url);
+        const browserHeader = request.headers['x-playwright-browser'];
+        const browserName = url.searchParams.get('browser') || (Array.isArray(browserHeader) ? browserHeader[0] : browserHeader) || null;
         const proxyHeader = request.headers['x-playwright-proxy'];
         const proxyValue = url.searchParams.get('proxy') || (Array.isArray(proxyHeader) ? proxyHeader[0] : proxyHeader);
 
@@ -322,11 +319,6 @@ export class PlaywrightServer {
     for (const browser of this._playwright.allBrowsers())
       await browser.close(nullProgress, { reason: 'Server closed' });
   }
-}
-
-function requestedBrowserName(request: http.IncomingMessage, url: URL): string | null {
-  const browserHeader = request.headers['x-playwright-browser'];
-  return url.searchParams.get('browser') ?? (Array.isArray(browserHeader) ? browserHeader[0] : browserHeader) ?? null;
 }
 
 function userAgentVersionMatchesErrorMessage(userAgent: string) {

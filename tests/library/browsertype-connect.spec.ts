@@ -1225,27 +1225,6 @@ test('BT-114 run-server should allow any web Origin with wildcard allowedHosts',
   await server.close();
 });
 
-for (const source of ['query', 'header']) {
-  test(`BT-115 run-server should reject an invalid browser ${source} before starting a SOCKS proxy`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess, connect }) => {
-    const process = childProcess({
-      command: ['node', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'run-server'],
-      env: { DEBUG: 'pw:server' },
-    });
-    await process.waitForOutput('Listening on ');
-    const wsEndpoint = process.output.match(/Listening on (.*)/)![1].trim();
-    for (const browser of ['__proto__', 'toString', 'android', 'CHROMIUM', '']) {
-      const error = await connect(source === 'query' ? `${wsEndpoint}?browser=${browser}` : wsEndpoint, {
-        headers: source === 'header' ? { 'x-playwright-browser': browser } : {},
-        exposeNetwork: '<loopback>',
-      }).catch(e => e);
-      expect(error.message).toContain('400 Bad Request');
-      expect(error.message).toContain('Unknown browser');
-    }
-    expect(process.output).not.toContain('started socks proxy');
-    expect((await fetch(wsEndpoint.replace('ws:', 'http:'))).status).toBe(200);
-  });
-}
-
 function webSocketUpgradeStatus(wsEndpoint: string, headers: Record<string, string>): Promise<number> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsEndpoint, { headers });

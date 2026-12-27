@@ -635,7 +635,6 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-112` | `library/browsertype-connect.spec.ts` | run-server should check Origin on a public bind address |
 | `BT-113` | `library/browsertype-connect.spec.ts` | run-server should require the same host and port without allowedHosts |
 | `BT-114` | `library/browsertype-connect.spec.ts` | run-server should allow any web Origin with wildcard allowedHosts |
-| `BT-115` | `library/browsertype-connect.spec.ts` | run-server should reject an invalid browser {query, header} before starting a SOCKS proxy *(2 copies)* |
 | `BT-116` | `library/browsertype-launch-server.spec.ts` | launch server › should accept an Origin from allowedHosts |
 
 ### BU — Before unload
