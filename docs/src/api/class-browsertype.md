@@ -488,6 +488,8 @@ List of `Host` header values that the server accepts, for example `['playwright:
 
 This list replaces the default one. By default, a server on a loopback address accepts only `localhost`, `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts any value.
 
+For WebSocket upgrades from web pages, the `Origin` must have the same host and port as the request's `Host` header, or match an entry in this list. Pass `['*']` to allow any web origin. This check applies to every listening address. Requests without an `Origin` header and requests from browser extensions are accepted; an empty or invalid origin is rejected.
+
 ### option: BrowserType.launchServer.host
 * since: v1.45
 - `host` <[string]>

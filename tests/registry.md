@@ -632,6 +632,11 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
 | `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 | `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
+| `BT-112` | `library/browsertype-connect.spec.ts` | run-server should check Origin on a public bind address |
+| `BT-113` | `library/browsertype-connect.spec.ts` | run-server should require the same host and port without allowedHosts |
+| `BT-114` | `library/browsertype-connect.spec.ts` | run-server should allow any web Origin with wildcard allowedHosts |
+| `BT-115` | `library/browsertype-connect.spec.ts` | run-server should reject an invalid browser {query, header} before starting a SOCKS proxy *(2 copies)* |
+| `BT-116` | `library/browsertype-launch-server.spec.ts` | launch server › should accept an Origin from allowedHosts |
 
 ### BU — Before unload
 

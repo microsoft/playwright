@@ -56,7 +56,7 @@ export class WSServer {
   private _delegate: WSServerDelegate;
   // Allowed Host headers for HTTP requests. null disables the check (server bound to a public address).
   private _allowedHosts: Set<string> | null = null;
-  // Host header values from the user. They replace the default list for the Host check, not for the Origin check.
+  // Host header values from the user, also allowed as web page origins.
   private _userAllowedHosts: string[] | undefined;
 
   constructor(delegate: WSServerDelegate) {
@@ -110,7 +110,7 @@ export class WSServer {
         socket.destroy();
         return;
       }
-      if (!this._isAllowedHost(request) || !this._isAllowedOrigin(request.headers.origin)) {
+      if (!this._isAllowedHost(request) || !this._isAllowedOrigin(request)) {
         socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
         socket.destroy();
         return;
@@ -154,8 +154,9 @@ export class WSServer {
     return !!host && this._userAllowedHosts.includes(host);
   }
 
-  private _isAllowedOrigin(origin: string | undefined): boolean {
-    if (!this._allowedHosts || !origin)
+  private _isAllowedOrigin(request: http.IncomingMessage): boolean {
+    const origin = request.headers.origin;
+    if (origin === undefined)
       return true;
     try {
       const url = new URL(origin);
@@ -163,9 +164,8 @@ export class WSServer {
       // extensions are allowed.
       if (url.protocol !== 'http:' && url.protocol !== 'https:')
         return true;
-      const hostname = url.hostname.toLowerCase();
-      const bracketed = hostname.includes(':') ? `[${hostname}]` : hostname;
-      return this._allowedHosts.has(hostname) || this._allowedHosts.has(bracketed);
+      const host = url.host.toLowerCase();
+      return host === request.headers.host?.toLowerCase() || !!this._userAllowedHosts?.some(allowed => allowed === '*' || allowed === host);
     } catch {
       return false;
     }

@@ -1180,6 +1180,87 @@ test('BT-108 run-server should accept only the Host headers from --allowed-hosts
   await server.close();
 });
 
+test('BT-112 run-server should check Origin on a public bind address', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess }) => {
+  const process = childProcess({
+    command: [
+      'node', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'run-server',
+      '--host', '0.0.0.0', '--allowed-hosts', 'localhost:3000,proxy.internal:4000',
+    ],
+  });
+  await process.waitForOutput('Listening on ');
+  const wsEndpoint = process.output.match(/Listening on (.*)/)![1].trim();
+  const cases: [string | undefined, number][] = [
+    [undefined, 101],
+    ['http://localhost:3000', 101],
+    ['https://LOCALHOST:3000', 101],
+    ['https://proxy.internal:4000', 101],
+    ['http://localhost:3001', 403],
+    ['https://example.com', 403],
+    ['', 403],
+    ['null', 403],
+    ['not an origin', 403],
+    ['chrome-extension://extension-id', 101],
+    ['vscode-webview://webview-id', 101],
+  ];
+  for (const [origin, status] of cases) {
+    await test.step(`Origin: ${origin}`, async () => {
+      expect(await webSocketUpgradeStatus(wsEndpoint, { Host: 'localhost:3000', ...(origin === undefined ? {} : { Origin: origin }) })).toBe(status);
+    });
+  }
+});
+
+test('BT-113 run-server should require the same host and port without allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess }) => {
+  const server = new RunServer();
+  await server.start(childProcess);
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: 'https://localhost:3000' })).toBe(101);
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: 'http://localhost:3001' })).toBe(403);
+  await server.close();
+});
+
+test('BT-114 run-server should allow any web Origin with wildcard allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess }) => {
+  const server = new RunServer();
+  await server.start(childProcess, { allowedHosts: ['*'] });
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: 'https://example.com' })).toBe(101);
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: '' })).toBe(403);
+  await server.close();
+});
+
+for (const source of ['query', 'header']) {
+  test(`BT-115 run-server should reject an invalid browser ${source} before starting a SOCKS proxy`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess, connect }) => {
+    const process = childProcess({
+      command: ['node', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'run-server'],
+      env: { DEBUG: 'pw:server' },
+    });
+    await process.waitForOutput('Listening on ');
+    const wsEndpoint = process.output.match(/Listening on (.*)/)![1].trim();
+    for (const browser of ['__proto__', 'toString', 'android', 'CHROMIUM', '']) {
+      const error = await connect(source === 'query' ? `${wsEndpoint}?browser=${browser}` : wsEndpoint, {
+        headers: source === 'header' ? { 'x-playwright-browser': browser } : {},
+        exposeNetwork: '<loopback>',
+      }).catch(e => e);
+      expect(error.message).toContain('400 Bad Request');
+      expect(error.message).toContain('Unknown browser');
+    }
+    expect(process.output).not.toContain('started socks proxy');
+    expect((await fetch(wsEndpoint.replace('ws:', 'http:'))).status).toBe(200);
+  });
+}
+
+function webSocketUpgradeStatus(wsEndpoint: string, headers: Record<string, string>): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsEndpoint, { headers });
+    ws.once('open', () => {
+      ws.close();
+      resolve(101);
+    });
+    ws.once('unexpected-response', (request, response) => {
+      resolve(response.statusCode!);
+      request.destroy();
+    });
+    ws.once('error', reject);
+  });
+}
+
 test('BT-094 should filter local paths from unsafe launch options', async ({ connect, startRemoteServer, server, trace }, testInfo) => {
   test.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/42394' });
   test.skip(trace === 'on', 'the test starts its own tracing');

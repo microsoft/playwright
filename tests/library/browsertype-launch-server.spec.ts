@@ -104,9 +104,14 @@ it.describe('launch server', () => {
     // The list replaces the default one.
     const defaultHostError = await browserType.connect(browserServer.wsEndpoint()).catch(e => e);
     expect(defaultHostError.message).toContain('403 Forbidden');
-    // The option does not allow web pages of that host.
-    const originError = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000', Origin: 'http://playwright:3000' } }).catch(e => e);
-    expect(originError.message).toContain('403 Forbidden');
+    await browserServer.close();
+  });
+
+  it('BT-116 should accept an Origin from allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ browserType }) => {
+    const browserServer = await browserType.launchServer({ allowedHosts: ['playwright:3000', 'proxy.internal:4000'] });
+    const browser = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000', Origin: 'https://proxy.internal:4000' } });
+    expect(browser.isConnected()).toBe(true);
+    await browser.close();
     await browserServer.close();
   });
 
