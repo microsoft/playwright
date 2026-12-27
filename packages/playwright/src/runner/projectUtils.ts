@@ -90,28 +90,43 @@ export function buildTeardownToSetupsMap(projects: commonConfig.FullProjectInter
   return result;
 }
 
-export function buildProjectsClosure(projects: commonConfig.FullProjectInternal[], hasTests?: (project: commonConfig.FullProjectInternal) => boolean): Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'> {
-  const result = new Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'>();
-  const visit = (depth: number, project: commonConfig.FullProjectInternal) => {
-    if (depth > 100) {
+function traverseProjects(
+  roots: commonConfig.FullProjectInternal[],
+  getDependencies: (project: commonConfig.FullProjectInternal) => commonConfig.FullProjectInternal[],
+  visit: (project: commonConfig.FullProjectInternal, isDependency: boolean) => void,
+) {
+  const visiting = new Set<commonConfig.FullProjectInternal>();
+  const visited = new Set<commonConfig.FullProjectInternal>();
+  const walk = (project: commonConfig.FullProjectInternal, isDependency: boolean) => {
+    if (visiting.has(project)) {
       const error = new Error('Circular dependency detected between projects.');
       error.stack = '';
       throw error;
     }
-
-    if (depth === 0 && hasTests && !hasTests(project))
+    // A project first seen at the top level can also be a dependency.
+    visit(project, isDependency);
+    if (visited.has(project))
       return;
 
-    if (result.get(project) !== 'dependency')
-      result.set(project, depth ? 'dependency' : 'top-level');
-
-    for (const dep of project.deps)
-      visit(depth + 1, dep);
+    visiting.add(project);
+    for (const dependency of getDependencies(project))
+      walk(dependency, true);
     if (project.teardown)
-      visit(depth + 1, project.teardown);
+      walk(project.teardown, true);
+    visiting.delete(project);
+    visited.add(project);
   };
-  for (const p of projects)
-    visit(0, p);
+  for (const project of roots)
+    walk(project, false);
+}
+
+export function buildProjectsClosure(projects: commonConfig.FullProjectInternal[], hasTests?: (project: commonConfig.FullProjectInternal) => boolean): Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'> {
+  const result = new Map<commonConfig.FullProjectInternal, 'top-level' | 'dependency'>();
+  const roots = hasTests ? projects.filter(hasTests) : projects;
+  traverseProjects(roots, project => project.deps, (project, isDependency) => {
+    if (result.get(project) !== 'dependency')
+      result.set(project, isDependency ? 'dependency' : 'top-level');
+  });
   return result;
 }
 
@@ -127,20 +142,7 @@ export function buildDependentProjects(forProjects: commonConfig.FullProjectInte
       reverseDeps.get(dep)!.push(project);
   }
   const result = new Set<commonConfig.FullProjectInternal>();
-  const visit = (depth: number, project: commonConfig.FullProjectInternal) => {
-    if (depth > 100) {
-      const error = new Error('Circular dependency detected between projects.');
-      error.stack = '';
-      throw error;
-    }
-    result.add(project);
-    for (const reverseDep of reverseDeps.get(project)!)
-      visit(depth + 1, reverseDep);
-    if (project.teardown)
-      visit(depth + 1, project.teardown);
-  };
-  for (const forProject of forProjects)
-    visit(0, forProject);
+  traverseProjects(forProjects, project => reverseDeps.get(project)!, project => result.add(project));
   return result;
 }
 

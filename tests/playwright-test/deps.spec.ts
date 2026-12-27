@@ -339,6 +339,44 @@ test('should report circular dependencies', async ({ runInlineTest }) => {
   expect(result.output).toContain('Circular dependency detected between projects.');
 });
 
+test('should list a long chain of project dependencies without reporting a cycle', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45044' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: Array.from({ length: 102 }, (_, i) => ({
+          name: 'project-' + i,
+          dependencies: i ? ['project-' + (i - 1)] : [],
+        })),
+      };
+    `,
+    'test.spec.ts': `
+      import { test } from '@playwright/test';
+      test('pass', () => {});
+    `,
+  }, { list: true });
+  expect(result.exitCode).toBe(0);
+  expect(result.output).toContain('Total: 102 tests in 1 file');
+});
+
+test('should list projects with shared dependencies', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45044' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      const projects = [];
+      for (let i = 0; i < 32; ++i) {
+        const dependencies = i ? ['a' + (i - 1), 'b' + (i - 1)] : [];
+        projects.push({ name: 'a' + i, dependencies }, { name: 'b' + i, dependencies });
+      }
+      export default { projects };
+    `,
+    'test.spec.ts': `
+      import { test } from '@playwright/test';
+      test('pass', () => {});
+    `,
+  }, { list: true });
+  expect(result.exitCode).toBe(0);
+  expect(result.output).toContain('Total: 64 tests in 1 file');
+});
+
 test('should run dependency in each shard', async ({ runInlineTest }) => {
   const files = {
     'playwright.config.ts': `
