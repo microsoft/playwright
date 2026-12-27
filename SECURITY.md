@@ -39,3 +39,7 @@ We prefer all communications to be in English.
 Microsoft follows the principle of [Coordinated Vulnerability Disclosure](https://aka.ms/security.md/cvd).
 
 <!-- END MICROSOFT SECURITY.MD BLOCK -->
+
+## Security model
+
+See [SECURITY_MODEL.md](SECURITY_MODEL.md) for what Playwright protects, what it trusts, and which reports we close as "by design" without a fix.
