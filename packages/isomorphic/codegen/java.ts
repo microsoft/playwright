@@ -250,7 +250,20 @@ function formatLaunchOptions(options: any): string {
     lines.push(`  .setChannel(${quote(options.channel)})`);
   if (typeof options.headless === 'boolean')
     lines.push(`  .setHeadless(false)`);
+  if (options.proxy)
+    lines.push(`  .setProxy(${formatProxy(options.proxy)})`);
   return lines.join('\n');
+}
+
+function formatProxy(proxy: NonNullable<BrowserContextOptions['proxy']>): string {
+  let result = `new Proxy(${quote(proxy.server)})`;
+  if (proxy.bypass)
+    result += `.setBypass(${quote(proxy.bypass)})`;
+  if (proxy.username)
+    result += `.setUsername(${quote(proxy.username)})`;
+  if (proxy.password)
+    result += `.setPassword(${quote(proxy.password)})`;
+  return result;
 }
 
 function formatContextOptions(contextOptions: BrowserContextOptions, deviceName: string | undefined): string {
@@ -272,12 +285,21 @@ function formatContextOptions(contextOptions: BrowserContextOptions, deviceName:
     lines.push(`  .setGeolocation(${options.geolocation.latitude}, ${options.geolocation.longitude})`);
   if (options.hasTouch)
     lines.push(`  .setHasTouch(${options.hasTouch})`);
+  // The codegen command sets a single pair of credentials, never an array.
+  if (options.httpCredentials && !Array.isArray(options.httpCredentials))
+    lines.push(`  .setHttpCredentials(${quote(options.httpCredentials.username)}, ${quote(options.httpCredentials.password)})`);
+  if (options.ignoreHTTPSErrors)
+    lines.push(`  .setIgnoreHTTPSErrors(true)`);
   if (options.isMobile)
     lines.push(`  .setIsMobile(${options.isMobile})`);
   if (options.locale)
     lines.push(`  .setLocale(${quote(options.locale)})`);
+  if (options.permissions)
+    lines.push(`  .setPermissions(Arrays.asList(${options.permissions.map(p => quote(p)).join(', ')}))`);
   if (options.proxy)
-    lines.push(`  .setProxy(new Proxy(${quote(options.proxy.server)}))`);
+    lines.push(`  .setProxy(${formatProxy(options.proxy)})`);
+  if (options.screen)
+    lines.push(`  .setScreenSize(${options.screen.width}, ${options.screen.height})`);
   if (options.serviceWorkers)
     lines.push(`  .setServiceWorkers(ServiceWorkerPolicy.${options.serviceWorkers.toUpperCase()})`);
   if (options.storageState)

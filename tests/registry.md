@@ -1016,6 +1016,11 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CG-192` | `library/inspector/cli-codegen-java.spec.ts` | should save storage state through page.context() in junit |
 | `CG-193` | `library/inspector/cli-codegen-csharp.spec.ts` | should save storage state through Context in {nunit, mstest, xunit} *(3 copies)* |
 | `CG-194` | `library/inspector/cli-codegen-1.spec.ts` | cli codegen › should generate C# code that clears a multiple select |
+| `CG-196` | `library/inspector/cli-codegen-java.spec.ts` | should print the geolocation permission |
+| `CG-197` | `library/inspector/cli-codegen-java.spec.ts` | should print the http credentials |
+| `CG-198` | `library/inspector/cli-codegen-java.spec.ts` | should print the option to ignore https errors |
+| `CG-199` | `library/inspector/cli-codegen-java.spec.ts` | should print the proxy launch option |
+| `CG-200` | `library/inspector/cli-codegen-java.spec.ts` | should print the screen size of a device |
 
 ### CH — Check
 

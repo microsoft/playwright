@@ -70,6 +70,7 @@ test('CG-144 should print the correct context options when using a device and ad
         .setDeviceScaleFactor(2)
         .setHasTouch(true)
         .setIsMobile(true)
+        .setScreenSize(414, 896)
         .setUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/XXXX Mobile/15E148 Safari/604.1")
         .setViewportSize(414, 715));`;
   const text = await cli.text();
@@ -148,4 +149,47 @@ test('CG-192 should save storage state through page.context() in junit', async (
   const saveFileName = testInfo.outputPath('save.json');
   const cli = runCLI(['--target=java-junit', `--save-storage=${saveFileName}`, server.EMPTY_PAGE]);
   await cli.waitFor('page.context().storageState(');
+});
+
+test('CG-196 should print the geolocation permission', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45035' } }, async ({ runCLI, server }) => {
+  const cli = runCLI(['--geolocation=37.819722,-122.478611', '--target=java', server.EMPTY_PAGE]);
+  const expectedResult = `BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+        .setGeolocation(37.819722, -122.478611)
+        .setPermissions(Arrays.asList("geolocation")));`;
+  await cli.waitFor(expectedResult);
+});
+
+test('CG-197 should print the http credentials', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45035' } }, async ({ runCLI, server }) => {
+  const cli = runCLI(['--http-credentials=user:pass', '--target=java', server.EMPTY_PAGE]);
+  const expectedResult = `BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+        .setHttpCredentials("user", "pass"));`;
+  await cli.waitFor(expectedResult);
+});
+
+test('CG-198 should print the option to ignore https errors', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45035' } }, async ({ runCLI, server }) => {
+  const cli = runCLI(['--ignore-https-errors', '--target=java', server.EMPTY_PAGE]);
+  const expectedResult = `BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+        .setIgnoreHTTPSErrors(true));`;
+  await cli.waitFor(expectedResult);
+});
+
+test('CG-199 should print the proxy launch option', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45035' } }, async ({ runCLI, channel, browserName, server, proxyServer }) => {
+  proxyServer.forwardTo(server.PORT);
+  const cli = runCLI([
+    `--proxy-server=http://user:pass@${proxyServer.HOST}`,
+    '--proxy-bypass=example.com',
+    '--target=java',
+    server.EMPTY_PAGE]);
+  const expectedResult = `Browser browser = playwright.${browserName}().launch(new BrowserType.LaunchOptions()
+        ${launchOptions(channel)}
+        .setProxy(new Proxy("http://${proxyServer.HOST}").setBypass("example.com").setUsername("user").setPassword("pass")));`;
+  await cli.waitFor(expectedResult);
+});
+
+test('CG-200 should print the screen size of a device', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45035' } }, async ({ browserName, runCLI, server }) => {
+  test.skip(browserName !== 'chromium');
+
+  const cli = runCLI(['--device=Pixel 5', '--target=java', server.EMPTY_PAGE]);
+  await cli.waitFor(`
+        .setScreenSize(393, 851)`);
 });
