@@ -222,41 +222,26 @@ page.Console += async (_, msg) =>
 await page.EvaluateAsync("console.log('hello', 5, { foo: 'bar' })");
 ```
 
-## event: Page.consoleText
-* since: v1.67
-- argument: <[Object]>
-  - `type` <[string]> Console message type, as in [`method: ConsoleMessage.type`].
-  - `text` <[string]> Text of the console message.
-  - `location` <[Object]> Location of the console API call.
-    - `url` <[string]> URL of the resource.
-    - `line` <[int]> Zero-based line number.
-    - `column` <[int]> Zero-based column number.
-  - `timestamp` <[float]> Time in milliseconds since the Unix epoch.
-  - `page` <[null]|[Page]> Page that produced the message, if any.
-  - `worker` <[null]|[Worker]> Worker that produced the message, if any.
-
-Emitted for the same console messages as [`event: Page.console`], but without creating or transferring
-argument handles. Use this event when you only need console diagnostics, not the logged objects.
-
-This subscription is independent of [`event: Page.console`]. Regular console listeners still receive
-[ConsoleMessage] objects with arguments. Subscribing to the regular event, or calling
-[`method: Page.consoleMessages`], still creates argument handles.
+To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
 
 **Usage**
 
 ```js
-page.on('consoletext', message => {
-  console.log(message.type, message.text, message.location);
-});
+page.on('console', message => {
+  console.log(message.type(), message.text(), message.location());
+}, { omitArgs: true });
 ```
 
-```python async
-page.on("consoletext", lambda message: print(message["type"], message["text"], message["location"]))
-```
+### option: Page.console.omitArgs
+* since: v1.67
+- `omitArgs` <[boolean]>
 
-```python sync
-page.on("consoletext", lambda message: print(message["type"], message["text"], message["location"]))
-```
+When `true`, this listener receives [ConsoleMessage] objects whose [`method: ConsoleMessage.args`] is
+empty. Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+
+The option is per listener. Other listeners still receive arguments unless they also omit them.
+Argument handles are not created or transferred for this subscription, but regular console listeners
+and [`method: Page.consoleMessages`] can still create them.
 
 ## event: Page.crash
 * since: v1.8

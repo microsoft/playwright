@@ -122,30 +122,29 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       const page = Page.fromNullable(event.page);
       const consoleMessage = new ConsoleMessage(event, page, worker);
       worker?.emit(Events.Worker.Console, consoleMessage);
-      page?.emit(Events.Page.Console, consoleMessage);
+      page?._emitConsoleMessage(consoleMessage, false);
       if (worker && this._serviceWorkers.has(worker)) {
         const scope = this._serviceWorkerScope(worker);
         for (const page of this._pages) {
           if (scope && page.url().startsWith(scope))
-            page.emit(Events.Page.Console, consoleMessage);
+            page._emitConsoleMessage(consoleMessage, false);
         }
       }
-      this.emit(Events.BrowserContext.Console, consoleMessage);
+      this._emitConsoleMessage(consoleMessage, false);
     });
     this._channel.on('consoleText', event => {
       const worker = Worker.fromNullable(event.worker);
       const page = Page.fromNullable(event.page);
-      const { url, lineNumber: line, columnNumber: column } = event.location;
-      const message = { type: event.type, text: event.text, location: { url, line, column }, timestamp: event.timestamp, page, worker };
-      page?.emit(Events.Page.ConsoleText, message);
+      const message = new ConsoleMessage({ ...event, args: [] }, page, worker);
+      page?._emitConsoleMessage(message, true);
       if (worker && this._serviceWorkers.has(worker)) {
         const scope = this._serviceWorkerScope(worker);
         for (const page of this._pages) {
           if (scope && page.url().startsWith(scope))
-            page.emit(Events.Page.ConsoleText, message);
+            page._emitConsoleMessage(message, true);
         }
       }
-      this.emit(Events.BrowserContext.ConsoleText, message);
+      this._emitConsoleMessage(message, true);
     });
     this._channel.on('pageError', ({ error, page, location }) => {
       const pageObject = Page.from(page);
@@ -194,7 +193,6 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
 
     this._setEventToSubscriptionMapping(new Map<string, channels.BrowserContextUpdateSubscriptionParams['event']>([
       [Events.BrowserContext.Console, 'console'],
-      [Events.BrowserContext.ConsoleText, 'consoleText'],
       [Events.BrowserContext.Dialog, 'dialog'],
       [Events.BrowserContext.DialogClosed, 'dialogClosed'],
       [Events.BrowserContext.Request, 'request'],

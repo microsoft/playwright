@@ -15,7 +15,36 @@
  */
 
 import { browserTest as test, expect } from '../config/browserTest';
-import type { ElementHandle } from 'playwright-core';
+import type { ConsoleMessage, ElementHandle } from 'playwright-core';
+
+test('BC-090 should omit context console arguments with a regular page listener', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ context, page }) => {
+  const textMessages: ConsoleMessage[] = [];
+  context.on('console', message => textMessages.push(message), { omitArgs: true });
+  const [message] = await Promise.all([
+    page.waitForEvent('console'),
+    page.evaluate(() => console.log({ foo: 'bar' })),
+  ]);
+  expect(textMessages).toHaveLength(1);
+  expect(textMessages[0].text()).toBe(message.text());
+  expect(textMessages[0].args()).toEqual([]);
+  expect(await message.args()[0].jsonValue()).toEqual({ foo: 'bar' });
+});
+
+test('BC-091 should not transfer omitted console arguments from unrelated pages', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ context, page }) => {
+  const otherPage = await context.newPage();
+  const messages: ConsoleMessage[] = [];
+  page.on('console', message => messages.push(message), { omitArgs: true });
+  const channel = (context as typeof context & { _channel: { on(event: string, listener: (message: unknown) => void): void } })._channel;
+  const events: unknown[] = [];
+  channel.on('consoleText', message => events.push(message));
+  await otherPage.evaluate(() => console.log({ unrelated: true }));
+  expect(events).toHaveLength(0);
+  expect(messages).toHaveLength(0);
+  await page.evaluate(() => console.log({ related: true }));
+  expect(events).toHaveLength(1);
+  expect(messages).toHaveLength(1);
+  expect(messages[0].args()).toEqual([]);
+});
 
 test('BC-032 console event should work @smoke', async ({ page }) => {
   const [, message] = await Promise.all([

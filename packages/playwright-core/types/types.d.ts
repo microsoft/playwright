@@ -1003,77 +1003,30 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Emitted for the same console messages as
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console), but without creating or
-   * transferring argument handles. Use this event when you only need console diagnostics, not the logged objects.
-   *
-   * This subscription is independent of
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console). Regular console listeners
-   * still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects with arguments.
-   * Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * **Usage**
    *
    * ```js
-   * page.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * page.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  on(event: 'consoletext', listener: (data: {
+  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -1299,58 +1252,19 @@ export interface Page {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
-   */
-  once(event: 'consoletext', listener: (data: {
+  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
@@ -1470,77 +1384,30 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Emitted for the same console messages as
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console), but without creating or
-   * transferring argument handles. Use this event when you only need console diagnostics, not the logged objects.
-   *
-   * This subscription is independent of
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console). Regular console listeners
-   * still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects with arguments.
-   * Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * **Usage**
    *
    * ```js
-   * page.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * page.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  addListener(event: 'consoletext', listener: (data: {
+  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -1771,57 +1638,6 @@ export interface Page {
   /**
    * Removes an event listener added by `on` or `addListener`.
    */
-  removeListener(event: 'consoletext', listener: (data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
   removeListener(event: 'crash', listener: (page: Page) => any): this;
 
   /**
@@ -1923,57 +1739,6 @@ export interface Page {
    * Removes an event listener added by `on` or `addListener`.
    */
   off(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
-  off(event: 'consoletext', listener: (data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
 
   /**
    * Removes an event listener added by `on` or `addListener`.
@@ -2093,77 +1858,30 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Emitted for the same console messages as
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console), but without creating or
-   * transferring argument handles. Use this event when you only need console diagnostics, not the logged objects.
-   *
-   * This subscription is independent of
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console). Regular console listeners
-   * still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects with arguments.
-   * Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * **Usage**
    *
    * ```js
-   * page.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * page.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  prependListener(event: 'consoletext', listener: (data: {
+  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -5814,169 +5532,18 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  waitForEvent(event: 'console', optionsOrPredicate?: { predicate?: (consoleMessage: ConsoleMessage) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((consoleMessage: ConsoleMessage) => boolean | Promise<boolean>)): Promise<ConsoleMessage>;
-
-  /**
-   * Emitted for the same console messages as
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console), but without creating or
-   * transferring argument handles. Use this event when you only need console diagnostics, not the logged objects.
-   *
-   * This subscription is independent of
-   * [page.on('console')](https://playwright.dev/docs/api/class-page#page-event-console). Regular console listeners
-   * still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects with arguments.
-   * Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * **Usage**
    *
    * ```js
-   * page.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * page.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  waitForEvent(event: 'consoletext', optionsOrPredicate?: { predicate?: (data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => boolean | Promise<boolean>)): Promise<{
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }>;
+  waitForEvent(event: 'console', optionsOrPredicate?: { predicate?: (consoleMessage: ConsoleMessage) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((consoleMessage: ConsoleMessage) => boolean | Promise<boolean>)): Promise<ConsoleMessage>;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -9993,78 +9560,28 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Emitted for the same console messages as
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console),
-   * but without creating or transferring argument handles. To listen for messages from one page, use
-   * [page.on('consoletext')](https://playwright.dev/docs/api/class-page#page-event-console-text).
-   *
-   * This subscription is independent of
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console).
-   * Regular console listeners still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage)
-   * objects with arguments. Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
-   *
-   * **Usage**
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * ```js
-   * context.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * context.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  on(event: 'consoletext', listener: (data: {
+  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -10248,58 +9765,19 @@ export interface BrowserContext {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
-   */
-  once(event: 'consoletext', listener: (data: {
+  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
@@ -10412,78 +9890,28 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Emitted for the same console messages as
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console),
-   * but without creating or transferring argument handles. To listen for messages from one page, use
-   * [page.on('consoletext')](https://playwright.dev/docs/api/class-page#page-event-console-text).
-   *
-   * This subscription is independent of
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console).
-   * Regular console listeners still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage)
-   * objects with arguments. Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
-   *
-   * **Usage**
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * ```js
-   * context.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * context.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  addListener(event: 'consoletext', listener: (data: {
+  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -10672,57 +10100,6 @@ export interface BrowserContext {
   /**
    * Removes an event listener added by `on` or `addListener`.
    */
-  removeListener(event: 'consoletext', listener: (data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
   removeListener(event: 'dialog', listener: (dialog: Dialog) => any): this;
 
   /**
@@ -10814,57 +10191,6 @@ export interface BrowserContext {
    * Removes an event listener added by `on` or `addListener`.
    */
   off(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Removes an event listener added by `on` or `addListener`.
-   */
-  off(event: 'consoletext', listener: (data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
 
   /**
    * Removes an event listener added by `on` or `addListener`.
@@ -10977,78 +10303,28 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
-
-  /**
-   * Emitted for the same console messages as
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console),
-   * but without creating or transferring argument handles. To listen for messages from one page, use
-   * [page.on('consoletext')](https://playwright.dev/docs/api/class-page#page-event-console-text).
-   *
-   * This subscription is independent of
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console).
-   * Regular console listeners still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage)
-   * objects with arguments. Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
-   *
-   * **Usage**
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * ```js
-   * context.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * context.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  prependListener(event: 'consoletext', listener: (data: {
+  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
+     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
+     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
+     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+     *
+     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
+     * are not created or transferred for this subscription, but regular console listeners and
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
+     * create them.
      */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => any): this;
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -11978,170 +11254,16 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   */
-  waitForEvent(event: 'console', optionsOrPredicate?: { predicate?: (consoleMessage: ConsoleMessage) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((consoleMessage: ConsoleMessage) => boolean | Promise<boolean>)): Promise<ConsoleMessage>;
-
-  /**
-   * Emitted for the same console messages as
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console),
-   * but without creating or transferring argument handles. To listen for messages from one page, use
-   * [page.on('consoletext')](https://playwright.dev/docs/api/class-page#page-event-console-text).
-   *
-   * This subscription is independent of
-   * [browserContext.on('console')](https://playwright.dev/docs/api/class-browsercontext#browser-context-event-console).
-   * Regular console listeners still receive [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage)
-   * objects with arguments. Subscribing to the regular event, or calling
-   * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages), still creates
-   * argument handles.
-   *
-   * **Usage**
+   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
    *
    * ```js
-   * context.on('consoletext', message => {
-   *   console.log(message.type, message.text, message.location);
-   * });
+   * context.on('console', message => {
+   *   console.log(message.type(), message.text(), message.location());
+   * }, { omitArgs: true });
    * ```
    *
    */
-  waitForEvent(event: 'consoletext', optionsOrPredicate?: { predicate?: (data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((data: {
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }) => boolean | Promise<boolean>)): Promise<{
-    /**
-     * Console message type, as in
-     * [consoleMessage.type()](https://playwright.dev/docs/api/class-consolemessage#console-message-type).
-     */
-    type: string;
-
-    /**
-     * Text of the console message.
-     */
-    text: string;
-
-    /**
-     * Location of the console API call.
-     */
-    location: {
-      /**
-       * URL of the resource.
-       */
-      url: string;
-
-      /**
-       * Zero-based line number.
-       */
-      line: number;
-
-      /**
-       * Zero-based column number.
-       */
-      column: number;
-    };
-
-    /**
-     * Time in milliseconds since the Unix epoch.
-     */
-    timestamp: number;
-
-    /**
-     * Page that produced the message, if any.
-     */
-    page: null|Page;
-
-    /**
-     * Worker that produced the message, if any.
-     */
-    worker: null|Worker;
-  }>;
+  waitForEvent(event: 'console', optionsOrPredicate?: { predicate?: (consoleMessage: ConsoleMessage) => boolean | Promise<boolean>, timeout?: number, signal?: AbortSignal } | ((consoleMessage: ConsoleMessage) => boolean | Promise<boolean>)): Promise<ConsoleMessage>;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**

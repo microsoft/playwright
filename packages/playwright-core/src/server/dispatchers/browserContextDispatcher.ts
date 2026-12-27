@@ -133,7 +133,8 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
           ...this.serializeConsoleMessage(message, workerDispatcher || pageDispatcher!),
         });
       }
-      const hasPageTextListener = this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('consoleText'));
+      const hasPageTextListener = message.page() ? pageDispatcher?._subscriptions.has('consoleText') :
+        this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('consoleText'));
       if (this._subscriptions.has('consoleText') || hasPageTextListener) {
         this._dispatchEvent('consoleText', {
           page: pageDispatcher,

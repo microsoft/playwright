@@ -496,6 +496,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC-083` | `library/browsercontext-reuse.spec.ts` | reuse {launch, connect} › should update viewport and media *(2 copies)* |
 | `BC-084` | `library/browsercontext-basic.spec.ts` | should locate only visible elements when configured |
 | `BC-089` | `library/browsercontext-pages.spec.ts` | should click in a page opened in the background |
+| `BC-090` | `library/browsercontext-events.spec.ts` | should omit context console arguments with a regular page listener |
+| `BC-091` | `library/browsercontext-events.spec.ts` | should not transfer omitted console arguments from unrelated pages |
 
 ### BP — Browsers path
 
@@ -1423,6 +1425,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CM-022` | `page/page-event-console.spec.ts` | should keep console arguments with a console text listener |
 | `CM-023` | `page/page-event-console.spec.ts` | should stream context console text without argument handles |
 | `CM-024` | `page/page-event-console.spec.ts` | should remove console text subscriptions independently |
+| `CM-025` | `page/page-event-console.spec.ts` | should omit console arguments per listener on the same page |
+| `CM-026` | `page/page-event-console.spec.ts` | should remove all console listeners with omitted arguments |
+| `CM-027` | `page/page-event-console.spec.ts` | should keep console history arguments with omitted listener arguments |
 
 ### CN — Channels
 

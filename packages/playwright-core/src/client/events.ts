@@ -42,7 +42,6 @@ export const Events = {
 
   BrowserContext: {
     Console: 'console',
-    ConsoleText: 'consoletext',
     Close: 'close',
     Dialog: 'dialog',
     DialogClosed: 'dialogclosed',
@@ -72,7 +71,6 @@ export const Events = {
     Close: 'close',
     Crash: 'crash',
     Console: 'console',
-    ConsoleText: 'consoletext',
     Dialog: 'dialog',
     DialogClosed: 'dialogclosed',
     Download: 'download',

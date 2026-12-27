@@ -163,41 +163,24 @@ await page.EvaluateAsync("console.log('hello', 5, { foo: 'bar' })");
 ```
 
 
-## event: BrowserContext.consoleText
-* since: v1.67
-- argument: <[Object]>
-  - `type` <[string]> Console message type, as in [`method: ConsoleMessage.type`].
-  - `text` <[string]> Text of the console message.
-  - `location` <[Object]> Location of the console API call.
-    - `url` <[string]> URL of the resource.
-    - `line` <[int]> Zero-based line number.
-    - `column` <[int]> Zero-based column number.
-  - `timestamp` <[float]> Time in milliseconds since the Unix epoch.
-  - `page` <[null]|[Page]> Page that produced the message, if any.
-  - `worker` <[null]|[Worker]> Worker that produced the message, if any.
-
-Emitted for the same console messages as [`event: BrowserContext.console`], but without creating or
-transferring argument handles. To listen for messages from one page, use [`event: Page.consoleText`].
-
-This subscription is independent of [`event: BrowserContext.console`]. Regular console listeners still
-receive [ConsoleMessage] objects with arguments. Subscribing to the regular event, or calling
-[`method: Page.consoleMessages`], still creates argument handles.
-
-**Usage**
+To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
 
 ```js
-context.on('consoletext', message => {
-  console.log(message.type, message.text, message.location);
-});
+context.on('console', message => {
+  console.log(message.type(), message.text(), message.location());
+}, { omitArgs: true });
 ```
 
-```python async
-context.on("consoletext", lambda message: print(message["type"], message["text"], message["location"]))
-```
+### option: BrowserContext.console.omitArgs
+* since: v1.67
+- `omitArgs` <[boolean]>
 
-```python sync
-context.on("consoletext", lambda message: print(message["type"], message["text"], message["location"]))
-```
+When `true`, this listener receives [ConsoleMessage] objects whose [`method: ConsoleMessage.args`] is
+empty. Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+
+The option is per listener. Other listeners still receive arguments unless they also omit them.
+Argument handles are not created or transferred for this subscription, but regular console listeners
+and [`method: Page.consoleMessages`] can still create them.
 
 ## event: BrowserContext.dialog
 * since: v1.34
