@@ -91,6 +91,38 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync()
     ]);
   });
 
+  test('CG-195 should double click with options', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45033' } }, async ({ openRecorder }) => {
+    const { page, recorder } = await openRecorder();
+
+    await recorder.setContentAndWait(`<button>Submit</button>`);
+
+    const [sources] = await Promise.all([
+      recorder.waitForOutput('JavaScript', 'dblclick'),
+      page.dblclick('button', { modifiers: ['Shift'] }),
+    ]);
+
+    expect.soft(sources.get('JavaScript')!.text).toContain(`
+  await page.getByRole('button', { name: 'Submit' }).dblclick({
+    modifiers: ['Shift']
+  });`);
+
+    expect.soft(sources.get('Python')!.text).toContain(`
+    page.get_by_role("button", name="Submit").dblclick(modifiers=["Shift"])`);
+
+    expect.soft(sources.get('Python Async')!.text).toContain(`
+    await page.get_by_role("button", name="Submit").dblclick(modifiers=["Shift"])`);
+
+    expect.soft(sources.get('Java')!.text).toContain(`
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Submit")).dblclick(new Locator.DblclickOptions()
+        .setModifiers(Arrays.asList(KeyboardModifier.SHIFT)));`);
+
+    expect.soft(sources.get('C#')!.text).toContain(`
+await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync(new()
+{
+    Modifiers = new[] { KeyboardModifier.Shift },
+});`);
+  });
+
   test('CG-003 should click twice', async ({ openRecorder }) => {
     const { recorder } = await openRecorder();
 
