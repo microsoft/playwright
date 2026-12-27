@@ -4,19 +4,9 @@ Playwright automates browsers for testing, scripting and AI agents. It runs with
 
 **Playwright is not a security boundary.** It is made to automate content that you trust. To work with untrusted content, isolate Playwright and its browsers in a container or a virtual machine.
 
-This document says what we treat as a vulnerability, what Playwright trusts, and which reports we close as "by design" without a fix. To report a vulnerability, see [SECURITY.md](SECURITY.md). For Playwright MCP and Playwright CLI, see also the [security model of Playwright MCP](https://github.com/microsoft/playwright-mcp/blob/main/SECURITY_MODEL.md).
+This document lists the reports that we do not consider vulnerabilities. We close them as "by design" without a fix, and we may still fix a gap as a regular bug. To report a vulnerability, see [SECURITY.md](SECURITY.md). For Playwright MCP and Playwright CLI, see also the [security model of Playwright MCP](https://github.com/microsoft/playwright-mcp/blob/main/SECURITY_MODEL.md).
 
-## What we treat as a vulnerability
-
-Only these cases:
-
-- **A web page connects to a Playwright server.** A cross-site web page in your browser connects to the Trace Viewer, UI Mode, the HTML report server, `npx playwright run-server`, `browser.bind()` or another server of Playwright.
-- **A trace or an archive gets out.** A trace that you open in the Trace Viewer runs script in the viewer or reads your files, or an archive that Playwright extracts writes outside of its folder.
-- **A server listens where you did not ask.** A Playwright server listens on a host other than the one that you give it.
-
-## What Playwright trusts
-
-A report that only crosses one of the lines below is not a vulnerability. We close it as "by design". We may still fix a gap as a regular bug.
+## What we do not consider a vulnerability
 
 ### Your code, configuration and environment
 
@@ -64,4 +54,4 @@ A crash, a hang, or high use of memory, CPU or the network in a developer tool i
 
 ## Before you report
 
-Show how an attacker gets the result without any of the trusted access above: without a change to your code, configuration or environment, without a connection to a Playwright server, and without a process on your machine. Name the case in [What we treat as a vulnerability](#what-we-treat-as-a-vulnerability).
+Show how an attacker gets the result without any of the access above: without a change to your code, configuration or environment, without a connection to a Playwright server, and without a process on your machine.

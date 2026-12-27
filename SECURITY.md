@@ -42,4 +42,4 @@ Microsoft follows the principle of [Coordinated Vulnerability Disclosure](https:
 
 ## Security model
 
-See [SECURITY_MODEL.md](SECURITY_MODEL.md) for what we treat as a vulnerability, what Playwright trusts, and which reports we close as "by design" without a fix.
+See [SECURITY_MODEL.md](SECURITY_MODEL.md) for the reports that we do not consider vulnerabilities and close as "by design".
