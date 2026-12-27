@@ -123,7 +123,7 @@ export class JavaLanguageGenerator implements LanguageGenerator {
         if (action.clickCount === 2)
           method = 'dblclick';
         const options = toClickOptionsForSourceCode(action);
-        const optionsText = formatClickOptions(options);
+        const optionsText = formatClickOptions(options, method === 'dblclick' ? 'DblclickOptions' : 'ClickOptions');
         return `${subject}.${this._asLocator(action.selector)}.${method}(${optionsText});`;
       }
       case 'hover': {
@@ -291,7 +291,7 @@ function formatContextOptions(contextOptions: BrowserContextOptions, deviceName:
   return lines.join('\n');
 }
 
-function formatClickOptions(options: types.MouseClickOptions) {
+function formatClickOptions(options: types.MouseClickOptions, className: 'ClickOptions' | 'DblclickOptions') {
   const lines = [];
   if (options.button)
     lines.push(`  .setButton(MouseButton.${options.button.toUpperCase()})`);
@@ -303,7 +303,7 @@ function formatClickOptions(options: types.MouseClickOptions) {
     lines.push(`  .setPosition(${options.position.x}, ${options.position.y})`);
   if (!lines.length)
     return '';
-  lines.unshift(`new Locator.ClickOptions()`);
+  lines.unshift(`new Locator.${className}()`);
   return lines.join('\n');
 }
 
