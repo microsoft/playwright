@@ -896,7 +896,7 @@ await page.GetByTestId("testid").HoverAsync();`);
     expect.soft(sources2.get('C#')!.text).toContain(`await Expect(page.Locator("#second")).ToHaveValueAsync("bar2")`);
   });
 
-  test('CG-086 should assert visibility', async ({ openRecorder }) => {
+  test('CG-086 should assert visibility', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45061' } }, async ({ openRecorder }) => {
     const { recorder } = await openRecorder();
 
     await recorder.setContentAndWait(`<input>`);
@@ -911,6 +911,7 @@ await page.GetByTestId("testid").HoverAsync();`);
     expect.soft(sources1.get('Python')!.text).toContain(`expect(page.get_by_role("textbox")).to_be_visible()`);
     expect.soft(sources1.get('Python Async')!.text).toContain(`await expect(page.get_by_role("textbox")).to_be_visible()`);
     expect.soft(sources1.get('Java')!.text).toContain(`assertThat(page.getByRole(AriaRole.TEXTBOX)).isVisible()`);
+    expect.soft(sources1.get('C#')!.text).toContain('using static Microsoft.Playwright.Assertions;');
     expect.soft(sources1.get('C#')!.text).toContain(`await Expect(page.GetByRole(AriaRole.Textbox)).ToBeVisibleAsync()`);
   });
 
