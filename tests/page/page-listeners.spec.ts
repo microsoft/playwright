@@ -18,6 +18,8 @@
 import { iso } from '../../packages/playwright-core/lib/coreBundle';
 import { test as it, expect } from './pageTest';
 
+import type { BrowserContextChannel } from '../../packages/playwright-core/src/client/channels';
+
 const { ManualPromise } = iso;
 
 // This test is mostly for type checking, the actual tests are in the library/events.
@@ -66,4 +68,19 @@ it('EE-003 wait should throw', async ({ page }) => {
   const removePromise = page.removeAllListeners('console', { behavior: 'wait' });
   releaseHandler.resolve();
   await expect(removePromise).rejects.toThrow('Error in handler');
+});
+
+it('EE-061 should stop console events on the channel after removeAllListeners', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45069' },
+}, async ({ page }) => {
+  const { _channel } = page.context() as unknown as { _channel: BrowserContextChannel };
+  let events = 0;
+  _channel.on('console', () => ++events);
+  page.on('console', () => {});
+  await page.evaluate(() => console.log({ before: true }));
+  expect(events).toBe(1);
+
+  await page.removeAllListeners('console');
+  await page.evaluate(() => console.log({ after: true }));
+  expect(events).toBe(1);
 });
