@@ -28,6 +28,7 @@ function capitalize(browserName: string): string {
 test('CG-150 should print the correct imports and context options', async ({ browserName, channel, runCLI, server }) => {
   const cli = runCLI(['--target=csharp', server.EMPTY_PAGE]);
   const expectedResult = `using Microsoft.Playwright;
+using static Microsoft.Playwright.Assertions;
 using System;
 using System.Threading.Tasks;
 

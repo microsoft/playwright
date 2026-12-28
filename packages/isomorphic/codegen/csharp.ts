@@ -193,6 +193,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
     const formatter = new CSharpFormatter(0);
     formatter.add(`
       using Microsoft.Playwright;
+      using static Microsoft.Playwright.Assertions;
       using System;
       using System.Threading.Tasks;
 
