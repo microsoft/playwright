@@ -135,7 +135,22 @@ Example:
     }
   }
 
-  // 6. Roll firefox browser patches from the playwright-browsers checkout.
+  // 6. Record the upstream ffmpeg commit. It comes from the archive, so it always matches the binary.
+  if (browserName === 'ffmpeg') {
+    console.log('\nUpdating ffmpeg baseHash in browsers.json...');
+    const buildInfoPath = path.join(executable.directory, 'BUILD_INFO.json');
+    if (!fs.existsSync(buildInfoPath))
+      throw new Error(`ffmpeg r${revision} has no BUILD_INFO.json, builds before r1014 cannot be rolled`);
+    const buildInfo = JSON.parse(fs.readFileSync(buildInfoPath, 'utf8'));
+    const baseHash = buildInfo.sources.find(source => source.name === 'ffmpeg')?.revision;
+    if (!/^[0-9a-f]{40}$/.test(baseHash))
+      throw new Error(`Invalid ffmpeg revision "${baseHash}" in ${buildInfoPath}`);
+    for (const descriptor of descriptors)
+      descriptor.baseHash = baseHash;
+    fs.writeFileSync(path.join(CORE_PATH, 'browsers.json'), JSON.stringify(browsersJSON, null, 2) + '\n');
+  }
+
+  // 7. Roll firefox browser patches from the playwright-browsers checkout.
   if (browserTypeName === 'firefox') {
     console.log('\nRolling firefox browser patches from the playwright-browsers checkout...');
     const rollScript = path.join(__dirname, '..', 'browser_patches', 'roll_from_upstream.sh');
@@ -143,12 +158,12 @@ Example:
   }
 
   if (browserType && descriptors[0].installByDefault) {
-    // 7. Generate types.
+    // 8. Generate types.
     console.log('\nGenerating protocol types...');
     const executablePath = registry.findExecutable(browserName).executablePathOrDie();
     await protocolGenerator.generateProtocol(browserName, executablePath);
 
-    // 8. Update docs.
+    // 9. Update docs.
     console.log('\nUpdating documentation...');
     execSync('npm run doc -- --allow-dirty', { stdio: 'inherit' });
   }
