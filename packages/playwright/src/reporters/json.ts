@@ -155,13 +155,17 @@ class JSONReporter implements ReporterV2 {
       }
     }
 
+    const specsByTitle = new MultiMap<string, JSONReportSpec>();
+    for (const spec of to.specs)
+      specsByTitle.set(spec.title, spec);
     for (const spec of from.specs || []) {
-      const toSpec = to.specs.find(s => s.title === spec.title && this._locationMatches(s, spec));
+      const toSpec = specsByTitle.get(spec.title).find(s => this._locationMatches(s, spec));
       if (toSpec) {
         toSpec.tests.push(...spec.tests);
         toSpec.ok &&= spec.ok;
       } else {
         to.specs.push(spec);
+        specsByTitle.set(spec.title, spec);
       }
     }
   }
