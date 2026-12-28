@@ -23,10 +23,6 @@ import { program } from 'commander';
 import { setBoxedStackPrefixes } from '@utils/stackTrace';
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
 import { builtInReporters, config, configLoader } from './common';
-import { runTests, clearCache, runTestServerAction } from './cli/testActions';
-import { showReport, mergeReports } from './cli/reportActions';
-import { TestServerBackend, testServerBackendTools } from './mcp/test/testBackend';
-import { ClaudeGenerator, CodexGenerator, OpencodeGenerator, VSCodeGenerator, CopilotGenerator } from './agents/generateAgents';
 import { packageRoot, packageJSON } from './package';
 
 export { program };
@@ -60,6 +56,7 @@ function addTestCommand(program: Command) {
     const postDashCount = dashDashIndex >= 0 ? process.argv.length - 1 - dashDashIndex : 0;
     const testFilters = args.slice(0, args.length - postDashCount);
     try {
+      const { runTests } = await import('./cli/testActions');
       await runTests(testFilters, opts);
     } catch (e) {
       console.error(e);
@@ -82,6 +79,7 @@ function addClearCacheCommand(program: Command) {
   command.description('clears build and test caches');
   command.option('-c, --config <file>', `Configuration file, or a test directory with optional "playwright.config.{m,c}?{js,ts}"`);
   command.action(async opts => {
+    const { clearCache } = await import('./cli/testActions');
     await clearCache(opts);
   });
 }
@@ -93,6 +91,7 @@ function addTestServerCommand(program: Command) {
   command.option('--host <host>', 'Host to start the server on', 'localhost');
   command.option('--port <port>', 'Port to start the server on', '0');
   command.action(async opts => {
+    const { runTestServerAction } = await import('./cli/testActions');
     await runTestServerAction(opts);
   });
 }
@@ -101,6 +100,7 @@ function addShowReportCommand(program: Command) {
   const command = program.command('show-report [report]');
   command.description('show HTML report');
   command.action(async (report, options) => {
+    const { showReport } = await import('./cli/reportActions');
     await showReport(report, options.host, +options.port);
   });
   command.option('--host <host>', 'Host to serve report on', 'localhost');
@@ -121,6 +121,7 @@ function addMergeReportsCommand(program: Command) {
   command.description('merge multiple blob reports (for sharded tests) into a single report');
   command.action(async (dir, options) => {
     try {
+      const { mergeReports } = await import('./cli/reportActions');
       await mergeReports(dir, options);
     } catch (e) {
       console.error(e);
@@ -145,6 +146,7 @@ function addTestMCPServerCommand(program: Command) {
   command.option('--host <host>', 'host to bind server to. Default is localhost. Use 0.0.0.0 to bind to all interfaces.');
   command.option('--port <port>', 'port to listen on for SSE transport.');
   command.action(async options => {
+    const { TestServerBackend, testServerBackendTools } = await import('./mcp/test/testBackend');
     tools.setupExitWatchdog();
     const factory: tools.ServerBackendFactory = {
       name: 'Playwright Test Runner',
@@ -168,6 +170,7 @@ function addInitAgentsCommand(program: Command) {
   command.option('--project <project>', 'Project to use for seed test');
   command.option('--prompts', 'Whether to include prompts in the agent initialization');
   command.action(async opts => {
+    const { ClaudeGenerator, CodexGenerator, OpencodeGenerator, VSCodeGenerator, CopilotGenerator } = await import('./agents/generateAgents');
     const loadedConfig = await configLoader.loadConfigFromFile(opts.config);
     if (opts.loop === 'opencode') {
       await OpencodeGenerator.init(loadedConfig, opts.project, opts.prompts);
