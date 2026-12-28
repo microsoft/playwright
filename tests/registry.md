@@ -801,6 +801,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CD-057` | `library/chromium/connect-over-cdp.spec.ts` | should connect to an existing page that activated a prerender |
 | `CD-058` | `library/chromium/connect-over-cdp.spec.ts` | should click in a background page with noDefaults |
 | `CD-059` | `library/chromium/connect-over-cdp.spec.ts` | should not attribute a child frame request to the main frame when connecting to a busy page |
+| `CD-060` | `library/chromium/session.spec.ts` | should emit close event for browser CDP session when browser closes |
+| `CD-061` | `library/chromium/connect-over-cdp.spec.ts` | should emit close event on CDPSessions when connectOverCDP disconnects |
 
 ### CF — Code frame
 

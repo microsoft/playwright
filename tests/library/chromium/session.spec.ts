@@ -209,3 +209,18 @@ browserTest('CD-052 should work with newBrowserCDPSession', async function({ bro
 
   await session.detach();
 });
+
+browserTest('CD-060 should emit close event for browser CDP session when browser closes', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45055' },
+}, async function({ browserType }) {
+  const browser = await browserType.launch();
+  try {
+    const session = await browser.newBrowserCDPSession();
+    const closed: any[] = [];
+    session.on('close', s => closed.push(s));
+    await browser.close();
+    expect(closed).toEqual([session]);
+  } finally {
+    await browser.close();
+  }
+});

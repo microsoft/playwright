@@ -239,6 +239,33 @@ test('CD-006 should reject pending CDPSession calls when the browser is killed',
   expect(error.message).toContain('Target page, context or browser has been closed');
 });
 
+test('CD-061 should emit close event on CDPSessions when connectOverCDP disconnects', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45055' },
+}, async ({ browserType }, testInfo) => {
+  const port = 9339 + testInfo.workerIndex;
+  const browserServer = await browserType.launch({
+    args: ['--remote-debugging-port=' + port]
+  });
+  try {
+    const cdpBrowser = await browserType.connectOverCDP({
+      endpointURL: `http://127.0.0.1:${port}/`,
+    });
+    const context = cdpBrowser.contexts()[0];
+    const page = await context.newPage();
+    const pageSession = await context.newCDPSession(page);
+    const browserSession = await cdpBrowser.newBrowserCDPSession();
+    const pageClosed: any[] = [];
+    const browserClosed: any[] = [];
+    pageSession.on('close', s => pageClosed.push(s));
+    browserSession.on('close', s => browserClosed.push(s));
+    await cdpBrowser.close();
+    expect(pageClosed).toEqual([pageSession]);
+    expect(browserClosed).toEqual([browserSession]);
+  } finally {
+    await browserServer.close();
+  }
+});
+
 test('CD-007 should write traces to provided artifactsDir on connectOverCDP', async ({ browserType, toImpl, trace }, testInfo) => {
   test.skip(trace === 'on');
 
