@@ -38,10 +38,10 @@
     },
     {
       "name": "ffmpeg",
-      "revision": "1013",
+      "revision": "1014",
       "installByDefault": true,
       "repository": "https://github.com/FFmpeg/FFmpeg",
-      "baseHash": "af25a4bfd2503caf3ee485b27b99b620302f5718"
+      "baseHash": "74e4393595cf2b5857f0da925c4e0dd74ea306e5"
     },
     {
       "name": "winldd",
