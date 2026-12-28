@@ -634,8 +634,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
 | `BT-112` | `library/browsertype-connect.spec.ts` | run-server should check Origin on a public bind address |
 | `BT-113` | `library/browsertype-connect.spec.ts` | run-server should require the same host and port without allowedHosts |
-| `BT-114` | `library/browsertype-connect.spec.ts` | run-server should allow any web Origin with wildcard allowedHosts |
-| `BT-116` | `library/browsertype-launch-server.spec.ts` | launch server › should accept an Origin from allowedHosts |
+| `BT-114` | `library/browsertype-connect.spec.ts` | run-server should keep the Origin check on loopback with wildcard allowedHosts |
 
 ### BU — Before unload
 
@@ -4225,7 +4224,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 
 | ID | File | Title |
 |---|---|---|
-| `PC-001` | `library/playwright-client.spec.ts` | should connect from a page and drive the same browser |
+| `PC-002` | `library/playwright-client.spec.ts` | should not connect from a web page to a bound browser |
 
 ### PD — PDF
 

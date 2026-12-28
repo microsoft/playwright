@@ -56,7 +56,7 @@ export class WSServer {
   private _delegate: WSServerDelegate;
   // Allowed Host headers for HTTP requests. null disables the check (server bound to a public address).
   private _allowedHosts: Set<string> | null = null;
-  // Host header values from the user, also allowed as web page origins.
+  // Host header values from the user. They replace the default list for the Host check, not for the Origin check.
   private _userAllowedHosts: string[] | undefined;
 
   constructor(delegate: WSServerDelegate) {
@@ -154,6 +154,9 @@ export class WSServer {
     return !!host && this._userAllowedHosts.includes(host);
   }
 
+  // A web page can connect only from the origin of the server: the same host and port as the Host header.
+  // allowedHosts does not widen this. On a loopback server the Origin must also be a loopback name: a page
+  // of another name reached the server through DNS rebinding, also when allowedHosts turns off the Host check.
   private _isAllowedOrigin(request: http.IncomingMessage): boolean {
     const origin = request.headers.origin;
     if (origin === undefined)
@@ -164,8 +167,13 @@ export class WSServer {
       // extensions are allowed.
       if (url.protocol !== 'http:' && url.protocol !== 'https:')
         return true;
-      const host = url.host.toLowerCase();
-      return host === request.headers.host?.toLowerCase() || !!this._userAllowedHosts?.some(allowed => allowed === '*' || allowed === host);
+      if (url.host.toLowerCase() !== request.headers.host?.toLowerCase())
+        return false;
+      if (!this._allowedHosts)
+        return true;
+      const hostname = url.hostname.toLowerCase();
+      const bracketed = hostname.includes(':') ? `[${hostname}]` : hostname;
+      return this._allowedHosts.has(hostname) || this._allowedHosts.has(bracketed);
     } catch {
       return false;
     }

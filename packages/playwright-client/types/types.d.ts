@@ -18666,10 +18666,10 @@ export interface BrowserType<Unused = {}> {
      * `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts
      * any value.
      *
-     * For WebSocket upgrades from web pages, the `Origin` must have the same host and port as the request's `Host`
-     * header, or match an entry in this list. Pass `['*']` to allow any web origin. This check applies to every listening
-     * address. Requests without an `Origin` header and requests from browser extensions are accepted; an empty or invalid
-     * origin is rejected.
+     * A web page can connect only from the origin of the server: its `Origin` header must have the host and the port of
+     * the `Host` header. On a loopback address, the `Origin` must also be `localhost`, `127.0.0.1` or `[::1]`. This list
+     * does not change the `Origin` check. Clients that send no `Origin` header, and browser extensions, are accepted. An
+     * empty or invalid `Origin` is rejected.
      */
     allowedHosts?: Array<string>;
 

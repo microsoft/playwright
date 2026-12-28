@@ -23,35 +23,25 @@ it.skip(({ mode }) => mode !== 'default');
 
 const kBundlePath = path.join(__dirname, '..', '..', 'packages', 'playwright-client', 'lib', 'index.mjs');
 
-it('PC-001 should connect from a page and drive the same browser', async ({ browser, browserName, channel, server }) => {
-  // Expose this very browser over a WebSocket endpoint. In WSL the browser runs in the
-  // guest and reaches the host over mirrored networking, which mirrors the IPv4 loopback
-  // but not the host's IPv6 `::1`; bind to 127.0.0.1 so the in-page client can connect back.
+it('PC-002 should not connect from a web page to a bound browser', async ({ browser, browserName, channel, server }) => {
+  // In WSL the browser runs in the guest and reaches the host over mirrored networking, which
+  // mirrors the IPv4 loopback but not the host's IPv6 `::1`; bind to 127.0.0.1.
   const { endpoint } = await browser.bind('playwright-client-test', { port: 0, host: channel === 'webkit-wsl' ? '127.0.0.1' : undefined });
 
-  // Serve the built browser client bundle.
   server.setRoute('/playwright-client.mjs', (req, res) => {
     res.writeHead(200, { 'content-type': 'text/javascript' });
     res.end(fs.readFileSync(kBundlePath));
   });
 
-  // A page we keep a direct handle to — the in-page client will click its button.
-  server.setContent('/button.html', `<button onclick="this.textContent = 'clicked by client'">click me</button>`, 'text/html');
-  const target = await browser.newPage();
-  await target.goto(server.PREFIX + '/button.html');
-
-  // The host page loads the client bundle and connects back to this same browser.
+  // The page has the origin of the test server, not of the bound browser, so the server refuses it.
   const hostPage = await browser.newPage();
   await hostPage.goto(server.EMPTY_PAGE);
-  await hostPage.evaluate(async ({ bundleUrl, endpoint, browserName }) => {
+  const result = await hostPage.evaluate(async ({ bundleUrl, endpoint, browserName }) => {
     const { connect } = await import(bundleUrl);
-    const remoteBrowser = await connect(endpoint, browserName, {});
-    const page = remoteBrowser.contexts().flatMap(context => context.pages()).find(page => page.url().endsWith('/button.html'));
-    await page.click('button');
+    return await connect(endpoint, browserName, {}).then(() => 'connected', () => 'refused');
   }, { bundleUrl: server.PREFIX + '/playwright-client.mjs', endpoint, browserName });
+  expect(result).toBe('refused');
 
-  // Verify directly through our own handle to the automated browser.
-  expect(await target.locator('button').textContent()).toBe('clicked by client');
-
+  await hostPage.close();
   await browser.unbind();
 });

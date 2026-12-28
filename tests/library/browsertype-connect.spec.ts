@@ -1193,7 +1193,7 @@ test('BT-112 run-server should check Origin on a public bind address', { annotat
     [undefined, 101],
     ['http://localhost:3000', 101],
     ['https://LOCALHOST:3000', 101],
-    ['https://proxy.internal:4000', 101],
+    ['https://proxy.internal:4000', 403],
     ['http://localhost:3001', 403],
     ['https://example.com', 403],
     ['', 403],
@@ -1217,10 +1217,13 @@ test('BT-113 run-server should require the same host and port without allowedHos
   await server.close();
 });
 
-test('BT-114 run-server should allow any web Origin with wildcard allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess }) => {
+test('BT-114 run-server should keep the Origin check on loopback with wildcard allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45041' } }, async ({ childProcess }) => {
   const server = new RunServer();
   await server.start(childProcess, { allowedHosts: ['*'] });
-  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: 'https://example.com' })).toBe(101);
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: 'http://localhost:3000' })).toBe(101);
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: 'https://example.com' })).toBe(403);
+  // DNS rebinding: the page and the Host header have the same name, which is not a loopback name.
+  expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'example.com:3000', Origin: 'http://example.com:3000' })).toBe(403);
   expect(await webSocketUpgradeStatus(server.wsEndpoint(), { Host: 'localhost:3000', Origin: '' })).toBe(403);
   await server.close();
 });
