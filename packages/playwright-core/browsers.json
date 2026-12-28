@@ -31,6 +31,7 @@
         "mac14-arm64": "2251"
       },
       "browserVersion": "27.2",
+      "repository": "https://github.com/WebKit/WebKit",
       "baseHash": "d0e8a3a41a4bcd70b457466fa332d8ec11a5502e",
       "canonicalRevision": "331545",
       "title": "WebKit"
@@ -39,6 +40,7 @@
       "name": "ffmpeg",
       "revision": "1013",
       "installByDefault": true,
+      "repository": "https://github.com/FFmpeg/FFmpeg",
       "baseHash": "af25a4bfd2503caf3ee485b27b99b620302f5718"
     },
     {
