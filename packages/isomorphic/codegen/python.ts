@@ -267,7 +267,11 @@ function formatContextOptions(options: BrowserContextOptions, deviceName: string
   const device = deviceName && deviceDescriptors[deviceName];
   if (!device)
     return formatOptions(options, false, asDict);
-  return `**playwright.devices[${quote(deviceName!)}]` + formatOptions(sanitizeDeviceOptions(device, options), true, asDict);
+  const overrides = sanitizeDeviceOptions(device, options);
+  // Python rejects duplicate keyword arguments, so merge overrides into a single dictionary first.
+  const merge = !asDict && Object.keys(overrides).some(key => key in device);
+  const args = `**playwright.devices[${quote(deviceName!)}]` + formatOptions(overrides, true, asDict || merge);
+  return merge ? `**{${args}}` : args;
 }
 
 class PythonFormatter {
