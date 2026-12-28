@@ -17,6 +17,7 @@
 import path from 'path';
 import fs from 'fs';
 
+import { MultiMap } from '@isomorphic/multimap';
 import sourceMapSupport from 'source-map-support';
 import { toPosixPath } from '@utils/fileUtils';
 
@@ -358,7 +359,8 @@ export async function loadTestList(config: FullConfigInternal, filePath: string)
   try {
     const content = await fs.promises.readFile(filePath, 'utf-8');
     const lines = content.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
-    const descriptions = lines.map(line => {
+    const descriptionsByFile = new MultiMap<string, { project?: string, titlePath: string[] }>();
+    for (const line of lines) {
       const delimiter = line.includes('›') ? '›' : '>';
       const tokens = line.split(delimiter).map(token => token.trim());
       let project: string | undefined;
@@ -368,21 +370,22 @@ export async function loadTestList(config: FullConfigInternal, filePath: string)
         project = tokens[0].substring(1, tokens[0].length - 1);
         tokens.shift();
       }
-      return { project, file: toPosixPath(parseLocationArg(tokens[0]).file), titlePath: tokens.slice(1) };
-    });
-    const testFilter = (test: testNs.TestCase) => descriptions.some(d => {
+      const file = toPosixPath(parseLocationArg(tokens[0]).file);
+      descriptionsByFile.set(file, { project, titlePath: tokens.slice(1) });
+    }
+    const testFilter = (test: testNs.TestCase) => {
+      const relativeFile = toPosixPath(path.relative(config.config.rootDir, test.location.file));
+      const descriptions = descriptionsByFile.get(relativeFile);
+      if (!descriptions.length)
+        return false;
       // Note: there is no root yet at the time of filtering.
       const [projectName, , ...titles] = test.titlePath();
-      if (d.project !== undefined && d.project !== projectName)
-        return false;
-      const relativeFile = toPosixPath(path.relative(config.config.rootDir, test.location.file));
-      if (relativeFile !== d.file)
-        return false;
-      return d.titlePath.length <= titles.length && d.titlePath.every((_, index) => titles[index] === d.titlePath[index]);
-    });
+      return descriptions.some(d => (d.project === undefined || d.project === projectName) &&
+          d.titlePath.length <= titles.length && d.titlePath.every((title, index) => titles[index] === title));
+    };
     const fileFilter = (file: string) => {
       const relativeFile = toPosixPath(path.relative(config.config.rootDir, file));
-      return descriptions.some(d => d.file === relativeFile);
+      return descriptionsByFile.has(relativeFile);
     };
     return { testFilter, fileFilter };
   } catch (e) {
