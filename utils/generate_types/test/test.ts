@@ -20,6 +20,15 @@ type AssertType<T, S> = S extends T ? AssertNotAny<S> : false;
 type AssertNotAny<S> = {notRealProperty: number} extends S ? false : true;
 
 declare const page: playwright.Page;
+page.on('console', message => {
+  const text: string = message.text();
+  const args: playwright.JSHandle[] = message.args();
+}, { omitArgs: true });
+page.context().once('console', message => message.page(), { omitArgs: true });
+// @ts-expect-error omitArgs is a console listener option.
+page.on('request', request => request.url(), { omitArgs: true });
+// @ts-expect-error consoletext is not a public event.
+page.on('consoletext', () => {});
 // @ts-expect-error annotate is not a Screencast.start option.
 page.screencast.start({ annotate: { position: 'top-left' } });
 

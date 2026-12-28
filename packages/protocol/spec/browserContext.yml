@@ -284,6 +284,7 @@ BrowserContext:
           type: enum
           literals:
           - console
+          - consoleText
           - dialog
           - dialogClosed
           - request

@@ -31,6 +31,7 @@ import type { EventEmitter as EventEmitterType } from 'events';
 type EventType = string | symbol;
 type Listener = (...args: any[]) => any;
 type EventMap = Record<EventType, Listener | Listener[]>;
+export type ListenerOptions = { omitArgs?: boolean };
 
 export class EventEmitter implements EventEmitterType {
 
@@ -62,6 +63,10 @@ export class EventEmitter implements EventEmitterType {
   }
 
   emit(type: EventType, ...args: any[]): boolean {
+    return this._emit(type, () => args);
+  }
+
+  _emit(type: EventType, argsFor: (omitArgs: boolean) => any[] | undefined): boolean {
     const events = this._events;
     if (events === undefined)
       return false;
@@ -70,13 +75,11 @@ export class EventEmitter implements EventEmitterType {
     if (handler === undefined)
       return false;
 
-    if (typeof handler === 'function') {
-      this._callHandler(type, handler, args);
-    } else {
-      const len = handler.length;
-      const listeners = handler.slice();
-      for (let i = 0; i < len; ++i)
-        this._callHandler(type, listeners[i], args);
+    const listeners = typeof handler === 'function' ? [handler] : handler.slice();
+    for (const listener of listeners) {
+      const args = argsFor(omitsArgs(listener));
+      if (args)
+        this._callHandler(type, listener, args);
     }
     return true;
   }
@@ -111,16 +114,20 @@ export class EventEmitter implements EventEmitterType {
     this.emit('error', error);
   }
 
-  addListener(type: EventType, listener: Listener): this {
-    return this._addListener(type, listener, false);
+  addListener(type: EventType, listener: Listener, options?: ListenerOptions): this {
+    return this._addListener(type, listener, false, options);
   }
 
-  on(type: EventType, listener: Listener): this {
-    return this._addListener(type, listener, false);
+  on(type: EventType, listener: Listener, options?: ListenerOptions): this {
+    return this._addListener(type, listener, false, options);
   }
 
-  private _addListener(type: EventType, listener: Listener, prepend: boolean): this {
+  private _addListener(type: EventType, listener: Listener, prepend: boolean, options?: ListenerOptions): this {
     checkListener(listener);
+    if (options?.omitArgs) {
+      const wrapper = wrappedListener(listener) ? listener : Object.assign(listener.bind(this), { listener });
+      listener = Object.assign(wrapper, { omitArgs: true });
+    }
     let events = this._events;
     let existing;
     if (events === undefined) {
@@ -178,19 +185,19 @@ export class EventEmitter implements EventEmitterType {
     return this;
   }
 
-  prependListener(type: EventType, listener: Listener): this {
-    return this._addListener(type, listener, true);
+  prependListener(type: EventType, listener: Listener, options?: ListenerOptions): this {
+    return this._addListener(type, listener, true, options);
   }
 
-  once(type: EventType, listener: Listener): this {
+  once(type: EventType, listener: Listener, options?: ListenerOptions): this {
     checkListener(listener);
-    this.on(type, new OnceWrapper(this, type, listener).wrapperFunction);
+    this.on(type, new OnceWrapper(this, type, listener).wrapperFunction, options);
     return this;
   }
 
-  prependOnceListener(type: EventType, listener: Listener): this {
+  prependOnceListener(type: EventType, listener: Listener, options?: ListenerOptions): this {
     checkListener(listener);
-    this.prependListener(type, new OnceWrapper(this, type, listener).wrapperFunction);
+    this.prependListener(type, new OnceWrapper(this, type, listener).wrapperFunction, options);
     return this;
   }
 
@@ -404,4 +411,8 @@ function unwrapListeners(arr: Listener[]): Listener[] {
 
 function wrappedListener(l: Listener): Listener {
   return (l as any).listener;
+}
+
+export function omitsArgs(l: Listener): boolean {
+  return !!(l as any).omitArgs;
 }

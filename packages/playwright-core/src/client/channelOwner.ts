@@ -20,11 +20,12 @@ import { isUnderTest } from '@utils/debug';
 import { debugLogger } from '@utils/debugLogger';
 import { currentZone } from '@utils/zones';
 import { ValidationError, maybeFindValidator } from '@protocol/validator';
-import { EventEmitter } from './eventEmitter';
+import { EventEmitter, omitsArgs } from './eventEmitter';
 import { captureLibraryStackTrace } from './clientStackTrace';
 
 import type { ClientInstrumentation } from './clientInstrumentation';
 import type { Connection } from './connection';
+import type { ListenerOptions } from './eventEmitter';
 import type { Logger } from './types';
 import type { ValidatorContext } from '@protocol/validator';
 import type * as channels from './channels';
@@ -70,43 +71,63 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
   }
 
   _updateSubscription(event: string | symbol, enabled: boolean) {
-    const protocolEvent = this._eventToSubscriptionMapping.get(String(event));
+    this._sendSubscription(this._subscriptionFor(event, false), enabled);
+  }
+
+  private _sendSubscription(protocolEvent: string | undefined, enabled: boolean) {
     if (protocolEvent)
       (this._channel as any).updateSubscription({ event: protocolEvent, enabled }).catch(() => {});
   }
 
-  override on(event: string | symbol, listener: Listener): this {
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, true);
-    super.on(event, listener);
+  private _subscriptionFor(event: string | symbol, omitArgs: boolean): string | undefined {
+    const mapping = this._eventToSubscriptionMapping;
+    return (omitArgs && mapping.get(`${String(event)}:omitArgs`)) || mapping.get(String(event));
+  }
+
+  private _hasSubscribers(event: string | symbol, protocolEvent: string | undefined): boolean {
+    return this.rawListeners(event).some(listener => this._subscriptionFor(event, omitsArgs(listener)) === protocolEvent);
+  }
+
+  private _subscribe(event: string | symbol, options?: ListenerOptions) {
+    const protocolEvent = this._subscriptionFor(event, !!options?.omitArgs);
+    if (!this._hasSubscribers(event, protocolEvent))
+      this._sendSubscription(protocolEvent, true);
+  }
+
+  private _unsubscribe(event: string | symbol) {
+    for (const protocolEvent of new Set([this._subscriptionFor(event, false), this._subscriptionFor(event, true)])) {
+      if (!this._hasSubscribers(event, protocolEvent))
+        this._sendSubscription(protocolEvent, false);
+    }
+  }
+
+  override on(event: string | symbol, listener: Listener, options?: ListenerOptions): this {
+    this._subscribe(event, options);
+    super.on(event, listener, options);
     return this;
   }
 
-  override addListener(event: string | symbol, listener: Listener): this {
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, true);
-    super.addListener(event, listener);
+  override addListener(event: string | symbol, listener: Listener, options?: ListenerOptions): this {
+    this._subscribe(event, options);
+    super.addListener(event, listener, options);
     return this;
   }
 
-  override prependListener(event: string | symbol, listener: Listener): this {
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, true);
-    super.prependListener(event, listener);
+  override prependListener(event: string | symbol, listener: Listener, options?: ListenerOptions): this {
+    this._subscribe(event, options);
+    super.prependListener(event, listener, options);
     return this;
   }
 
   override off(event: string | symbol, listener: Listener): this {
     super.off(event, listener);
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, false);
+    this._unsubscribe(event);
     return this;
   }
 
   override removeListener(event: string | symbol, listener: Listener): this {
     super.removeListener(event, listener);
-    if (!this.listenerCount(event))
-      this._updateSubscription(event, false);
+    this._unsubscribe(event);
     return this;
   }
 

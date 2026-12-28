@@ -249,6 +249,7 @@ class TypesGenerator {
         params,
         eventName,
         comment: value.comment,
+        options: value.argsArray.find(arg => arg.name === 'options'),
       });
     }
     return descriptions;
@@ -268,12 +269,13 @@ class TypesGenerator {
     }
     const indent = exportMembersAsGlobals ? '' : '  ';
     for (const method of ['on', 'once', 'addListener', 'removeListener', 'off', 'prependListener']) {
-      for (const { eventName, params, comment } of eventDescriptions) {
+      for (const { eventName, params, comment, options } of eventDescriptions) {
         if ((method === 'on' || method === 'addListener' || method === 'prependListener') && comment)
           parts.push(this.writeComment(comment, indent));
         else
           parts.push(this.writeComment(commentForMethod[method], indent));
-        parts.push(`  ${method}(event: '${eventName}', listener: (${params}) => any): this;\n`);
+        const listenerOptions = options && !['removeListener', 'off'].includes(method) ? `, options?: ${this.stringifyComplexType(options.type, 'in', indent, [classDesc.name, eventName, 'options'])}` : '';
+        parts.push(`  ${method}(event: '${eventName}', listener: (${params}) => any${listenerOptions}): this;\n`);
       }
     }
 

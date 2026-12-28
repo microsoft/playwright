@@ -1003,8 +1003,24 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+   * ```
+   *
    */
-  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -1230,7 +1246,16 @@ export interface Page {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
@@ -1350,8 +1375,24 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+   * ```
+   *
    */
-  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -1802,8 +1843,24 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+   * ```
+   *
    */
-  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -5452,6 +5509,13 @@ export interface Page {
    *   console.log(...values);
    * });
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
+   * ```
+   *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
@@ -9472,8 +9536,24 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+   * ```
+   *
    */
-  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -9657,7 +9737,16 @@ export interface BrowserContext {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
@@ -9770,8 +9859,24 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+   * ```
+   *
    */
-  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -10163,8 +10268,24 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+   * ```
+   *
    */
-  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
+  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
+    /**
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
+     */
+    omitArgs?: boolean;
+  }): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -11092,6 +11213,13 @@ export interface BrowserContext {
    *   console.log(...values);
    * });
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
+   * ```
+   *
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
+   *
+   * ```js
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
