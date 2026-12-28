@@ -290,6 +290,54 @@ test('trace snapshot replays sub-resource stylesheets from the archive', async (
   expect(stdout).toContain('rgb(255, 0, 0)');
 });
 
+test('trace snapshot resolves element refs', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45057' } }, async ({ runTraceCli }) => {
+  const { stdout: listOutput } = await runTraceCli(['actions', '--grep', 'Click']);
+  const match = listOutput.match(/^\s+(\d+)\.\s/m);
+  expect(match).toBeTruthy();
+  const ordinal = match![1];
+
+  const { stdout: snapshotOut, exitCode: snapCode } = await runTraceCli(['snapshot', '--phase', 'before', ordinal]);
+  expect(snapCode).toBe(0);
+  const refMatch = snapshotOut.match(/button "Click me" \[ref=((?:f\d+)?e\d+)\]/);
+  expect(refMatch).toBeTruthy();
+  const ref = refMatch![1];
+
+  const evalRes = await runTraceCli([
+    'snapshot', '--phase', 'before', ordinal,
+    '--', 'eval', 'el => el.id', ref,
+  ]);
+  expect(evalRes.exitCode).toBe(0);
+  expect(evalRes.stdout).toContain('"btn"');
+
+  const subtreeRes = await runTraceCli([
+    'snapshot', '--phase', 'before', ordinal,
+    '--', 'snapshot', ref,
+  ]);
+  expect(subtreeRes.exitCode).toBe(0);
+  expect(subtreeRes.stdout).toContain('button "Click me"');
+  expect(subtreeRes.stdout).not.toContain('Hello World');
+});
+
+test('trace snapshot resolves inner frame refs', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45057' } }, async ({ runTraceCli }) => {
+  const { stdout: listOutput } = await runTraceCli(['actions', '--grep', 'Click']);
+  const ordinals = [...listOutput.matchAll(/^\s+(\d+)\.\s/gm)].map(m => m[1]);
+  expect(ordinals.length).toBeGreaterThanOrEqual(2);
+  const innerClickOrdinal = ordinals[ordinals.length - 1];
+
+  const { stdout: snapshotOut, exitCode: snapCode } = await runTraceCli(['snapshot', '--phase', 'after', innerClickOrdinal]);
+  expect(snapCode).toBe(0);
+  const refMatch = snapshotOut.match(/paragraph \[ref=(f\d+e\d+)\]: Innermost/);
+  expect(refMatch).toBeTruthy();
+  const ref = refMatch![1];
+
+  const { stdout, exitCode } = await runTraceCli([
+    'snapshot', '--phase', 'after', innerClickOrdinal,
+    '--', 'eval', 'el => el.textContent', ref,
+  ]);
+  expect(exitCode).toBe(0);
+  expect(stdout).toContain('"Innermost"');
+});
+
 test('trace screenshot saves image file', async ({ runTraceCli }, testInfo) => {
   const { stdout: listOutput } = await runTraceCli(['actions', '--grep', 'Navigate']);
   const match = listOutput.match(/^\s+(\d+)\.\s/m);

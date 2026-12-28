@@ -190,6 +190,8 @@ async function runCommandOnSnapshot(server: { url: string, stop: () => Promise<v
     if (!command)
       throw new Error(`Unknown command: ${args._[0]}`);
     const { toolName, toolParams } = parseCommand(command, args as Record<string, string> & { _: string[] });
+    if (toolParams.target || toolParams.startTarget || toolParams.endTarget)
+      await page.ariaSnapshotJSON({ mode: 'ai' });
     const result = await backend.callTool(toolName, toolParams);
     const text = result.content[0]?.type === 'text' ? result.content[0].text : undefined;
     if (text)
