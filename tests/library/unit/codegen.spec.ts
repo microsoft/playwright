@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { PythonLanguageGenerator } from '../../../packages/isomorphic/codegen/python';
 import { getAPIRequestCodeGen } from '../../../packages/trace-viewer/src/ui/codegen';
 
 test.describe('javascript', () => {
@@ -226,6 +227,19 @@ await page.request.get('http://example.com/foo', {
 
 test.describe('python', () => {
   const impl = getAPIRequestCodeGen('python');
+
+  test('CG-196 should merge device overrides before passing keyword arguments to new_context', () => {
+    for (const isAsync of [false, true]) {
+      const generator = new PythonLanguageGenerator(isAsync, false);
+      const header = generator.generateHeader({
+        browserName: 'chromium',
+        launchOptions: {},
+        deviceName: 'Pixel 2',
+        contextOptions: { viewport: { width: 800, height: 600 }, userAgent: 'custom' },
+      });
+      expect(header).toContain('browser.new_context(**{**playwright.devices["Pixel 2"], "user_agent": "custom", "viewport": {"width":800,"height":600}})');
+    }
+  });
 
   test('CG-173 generatePlaywrightRequestCall', () => {
     expect(impl.generatePlaywrightRequestCall({
