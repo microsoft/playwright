@@ -197,9 +197,12 @@ export class CRSession extends SdkObject<Protocol.EventMap & ConnectionEventMap>
   }
 
   dispose() {
+    if (this._closed)
+      return;
     this._closed = true;
     this._connection._sessions.delete(this._sessionId);
     this._rejectPendingCallbacks(`Internal server error, session closed.`);
+    this.emit(ConnectionEvents.Disconnected);
   }
 
   private _rejectPendingCallbacks(message: string) {
@@ -221,14 +224,18 @@ export class CDPSession extends SdkObject {
 
   private _session: CRSession;
   private _listeners: RegisteredListener[] = [];
+  private _closed = false;
 
   constructor(parentSession: CRSession, sessionId: string) {
     super(parentSession, 'cdp-session');
     this._session = parentSession.createChildSession(sessionId, (method, params) => this.emit(CDPSession.Events.Event, { method, params }));
-    this._listeners = [eventsHelper.addEventListener(parentSession, 'Target.detachedFromTarget', (event: Protocol.Target.detachedFromTargetPayload) => {
-      if (event.sessionId === sessionId)
-        this._onClose();
-    })];
+    this._listeners = [
+      eventsHelper.addEventListener(parentSession, 'Target.detachedFromTarget', (event: Protocol.Target.detachedFromTargetPayload) => {
+        if (event.sessionId === sessionId)
+          this._onClose();
+      }),
+      eventsHelper.addEventListener(this._session, ConnectionEvents.Disconnected, () => this._onClose()),
+    ];
   }
 
   async send(progress: Progress, method: string, params?: any) {
@@ -249,6 +256,9 @@ export class CDPSession extends SdkObject {
   }
 
   private _onClose() {
+    if (this._closed)
+      return;
+    this._closed = true;
     eventsHelper.removeEventListeners(this._listeners);
     this._session.dispose();
     this.emit(CDPSession.Events.Closed);
