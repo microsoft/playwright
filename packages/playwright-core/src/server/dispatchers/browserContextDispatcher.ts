@@ -124,22 +124,15 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     this.addObjectListener(BrowserContext.Events.Console, (message: ConsoleMessage) => {
       const pageDispatcher = PageDispatcher.fromNullable(this, message.page());
       const workerDispatcher = WorkerDispatcher.fromNullable(this, message.worker());
-      // The client decides which pages get a message, for example the pages in the scope of a service worker. So a listener on any page counts.
-      const hasPageListener = this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('console'));
-      if (this._subscriptions.has('console') || hasPageListener || workerDispatcher?._subscriptions.has('console')) {
+      // The client decides which pages get a message without a page, for example the pages in the scope of a service worker. So a listener on any page counts.
+      const hasListener = (event: 'console' | 'consoleText') => this._shouldDispatchEvent(message.page(), event) ||
+        (!message.page() && this._context.pages().some(page => this._shouldDispatchEvent(page, event)));
+      const needsArgs = hasListener('console') || !!workerDispatcher?._subscriptions.has('console');
+      if (needsArgs || hasListener('consoleText')) {
         this._dispatchEvent('console', {
           page: pageDispatcher,
           worker: workerDispatcher,
-          ...this.serializeConsoleMessage(message, workerDispatcher || pageDispatcher!),
-        });
-      }
-      const hasPageTextListener = message.page() ? pageDispatcher?._subscriptions.has('consoleText') :
-        this._context.pages().some(page => this.connection.existingDispatcher<PageDispatcher>(page)?._subscriptions.has('consoleText'));
-      if (this._subscriptions.has('consoleText') || hasPageTextListener) {
-        this._dispatchEvent('consoleText', {
-          page: pageDispatcher,
-          worker: workerDispatcher,
-          ...this._serializeConsoleText(message),
+          ...this.serializeConsoleMessage(message, workerDispatcher || pageDispatcher!, !needsArgs),
         });
       }
     });
@@ -224,22 +217,16 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     return false;
   }
 
-  serializeConsoleMessage(message: ConsoleMessage, jsScope: PageDispatcher | WorkerDispatcher) {
+  serializeConsoleMessage(message: ConsoleMessage, jsScope: PageDispatcher | WorkerDispatcher, omitArgs = false) {
     return {
-      ...this._serializeConsoleText(message),
-      args: message.args().map(a => {
+      type: message.type(),
+      text: message.text(),
+      args: omitArgs ? undefined : message.args().map(a => {
         const elementHandle = a.asElement();
         if (elementHandle)
           return ElementHandleDispatcher.from(FrameDispatcher.from(this, elementHandle._frame), elementHandle);
         return JSHandleDispatcher.fromJSHandle(jsScope, a);
       }),
-    };
-  }
-
-  private _serializeConsoleText(message: ConsoleMessage) {
-    return {
-      type: message.type(),
-      text: message.text(),
       location: message.location(),
       timestamp: message.timestamp(),
     };

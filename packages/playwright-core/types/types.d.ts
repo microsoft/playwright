@@ -1003,27 +1003,21 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
-   *
-   * **Usage**
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * page.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
   on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -1254,14 +1248,11 @@ export interface Page {
    */
   once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -1384,27 +1375,21 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
-   *
-   * **Usage**
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * page.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
   addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -1858,27 +1843,21 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
-   *
-   * **Usage**
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * page.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
   prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -5532,14 +5511,11 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
-   *
-   * **Usage**
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * page.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
@@ -9560,25 +9536,21 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * context.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
   on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -9767,14 +9739,11 @@ export interface BrowserContext {
    */
   once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -9890,25 +9859,21 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * context.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
   addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -10303,25 +10268,21 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * context.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
   prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
     /**
-     * When `true`, this listener receives [ConsoleMessage](https://playwright.dev/docs/api/class-consolemessage) objects
-     * whose [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args) is empty.
-     * Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
-     *
-     * The option is per listener. Other listeners still receive arguments unless they also omit them. Argument handles
-     * are not created or transferred for this subscription, but regular console listeners and
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) can still
-     * create them.
+     * Whether to call this listener with messages that have empty
+     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
+     * handles are not created, unless another listener or
+     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
+     * Defaults to `false`.
      */
     omitArgs?: boolean;
   }): this;
@@ -11254,12 +11215,11 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
+   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
+   * are many messages:
    *
    * ```js
-   * context.on('console', message => {
-   *   console.log(message.type(), message.text(), message.location());
-   * }, { omitArgs: true });
+   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */

@@ -97,6 +97,23 @@ it('WO-033 should report worker console text on page and context', { annotation:
   expect(pageMessage.args()).toEqual([]);
 });
 
+it('WO-034 should keep reporting worker console logs after another listener is removed', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page, browserName, browserMajorVersion }) => {
+  it.skip(browserName === 'chromium' && browserMajorVersion < 143, 'needs workerScriptLoaded event');
+
+  const [worker] = await Promise.all([
+    page.waitForEvent('worker'),
+    page.evaluate(() => new Worker(URL.createObjectURL(new Blob(['42'], { type: 'application/javascript' })))),
+  ]);
+  const messages: string[] = [];
+  worker.on('console', message => messages.push(message.text()));
+  await Promise.all([
+    worker.waitForEvent('console'),
+    worker.evaluate(() => console.log('first')),
+  ]);
+  await worker.evaluate(() => console.log('second'));
+  await expect.poll(() => messages).toEqual(['first', 'second']);
+});
+
 it('WO-005 should have timestamp on worker console messages', async function({ page, isAndroid, channel }) {
   it.skip(isAndroid, 'there is a time difference between android emulator and host machine');
   it.skip(channel === 'webkit-wsl', 'there is a time difference between WSL VM and host machine');

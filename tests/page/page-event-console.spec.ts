@@ -146,6 +146,32 @@ it('CM-027 should keep console history arguments with omitted listener arguments
   expect(await history[0].args()[0].jsonValue()).toEqual({ foo: 'bar' });
 });
 
+it('CM-028 should call console listeners in order with omitted arguments', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page }) => {
+  const calls: string[] = [];
+  page.on('console', () => calls.push('second'), { omitArgs: true });
+  page.on('console', () => calls.push('third'));
+  page.prependListener('console', () => calls.push('first'), { omitArgs: true });
+  page.context().on('console', () => calls.push('fourth'));
+  await page.evaluate(() => console.log('hello'));
+  expect(calls).toEqual(['first', 'second', 'third', 'fourth']);
+});
+
+it('CM-029 should receive all messages after consoleMessages with omitted arguments', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ page }) => {
+  await page.evaluate(() => {
+    let i = 0;
+    const log = () => {
+      for (let j = 0; j < 5; j++)
+        console.log('message' + i++);
+      if (i < 100)
+        setTimeout(log, 0);
+    };
+    setTimeout(log, 0);
+  });
+  const messages = await page.consoleMessages();
+  page.on('console', message => messages.push(message), { omitArgs: true });
+  await expect.poll(() => messages.map(message => message.text())).toEqual(Array.from({ length: 100 }, (_, i) => 'message' + i));
+});
+
 it('CM-001 should work @smoke', async ({ page, browserName, isBidi }) => {
   let message = null;
   page.once('console', m => message = m);

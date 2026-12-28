@@ -378,12 +378,6 @@ BrowserContext:
         page: Page?
         worker: Worker?
 
-    consoleText:
-      parameters:
-        $mixin: ConsoleText
-        page: Page?
-        worker: Worker?
-
     close:
 
     dialog:

@@ -226,21 +226,8 @@ ConsoleMessage:
     type: string
     text: string
     args:
-      type: array
+      type: array?
       items: JSHandle
-    location:
-      type: object
-      properties:
-        url: string
-        lineNumber: int
-        columnNumber: int
-    timestamp: float
-
-ConsoleText:
-  type: mixin
-  properties:
-    type: string
-    text: string
     location:
       type: object
       properties:

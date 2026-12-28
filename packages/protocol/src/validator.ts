@@ -730,27 +730,14 @@ scheme.BrowserContextBindingCallEvent = tObject({
 scheme.BrowserContextConsoleEvent = tObject({
   type: tString,
   text: tString,
+  location: tObject({
+    url: tString,
+    lineNumber: tInt,
+    columnNumber: tInt,
+  }),
+  timestamp: tFloat,
+}, {
   args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
-  location: tObject({
-    url: tString,
-    lineNumber: tInt,
-    columnNumber: tInt,
-  }),
-  timestamp: tFloat,
-}, {
-  page: tChannel(['Page']),
-  worker: tChannel(['Worker']),
-});
-scheme.BrowserContextConsoleTextEvent = tObject({
-  type: tString,
-  text: tString,
-  location: tObject({
-    url: tString,
-    lineNumber: tInt,
-    columnNumber: tInt,
-  }),
-  timestamp: tFloat,
-}, {
   page: tChannel(['Page']),
   worker: tChannel(['Worker']),
 });
@@ -1280,13 +1267,14 @@ scheme.ElectronApplicationCloseEvent = tOptional(tObject({}));
 scheme.ElectronApplicationConsoleEvent = tObject({
   type: tString,
   text: tString,
-  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   location: tObject({
     url: tString,
     lineNumber: tInt,
     columnNumber: tInt,
   }),
   timestamp: tFloat,
+}, {
+  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
 });
 scheme.ElectronApplicationBrowserWindowParams = tObject({
   page: tChannel(['Page']),
@@ -2515,13 +2503,14 @@ scheme.PageConsoleMessagesResult = tObject({
   messages: tArray(tObject({
     type: tString,
     text: tString,
-    args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
     location: tObject({
       url: tString,
       lineNumber: tInt,
       columnNumber: tInt,
     }),
     timestamp: tFloat,
+  }, {
+    args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   })),
 });
 scheme.PageEmulateMediaParams = tObject({}, {
@@ -3403,13 +3392,14 @@ scheme.WorkerInitializer = tObject({
 scheme.WorkerConsoleEvent = tObject({
   type: tString,
   text: tString,
-  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   location: tObject({
     url: tString,
     lineNumber: tInt,
     columnNumber: tInt,
   }),
   timestamp: tFloat,
+}, {
+  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
 });
 scheme.WorkerCloseEvent = tOptional(tObject({}));
 scheme.WorkerWebSocketEvent = tObject({

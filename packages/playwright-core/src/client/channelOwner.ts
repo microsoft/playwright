@@ -20,17 +20,15 @@ import { isUnderTest } from '@utils/debug';
 import { debugLogger } from '@utils/debugLogger';
 import { currentZone } from '@utils/zones';
 import { ValidationError, maybeFindValidator } from '@protocol/validator';
-import { EventEmitter } from './eventEmitter';
+import { EventEmitter, omitsArgs } from './eventEmitter';
 import { captureLibraryStackTrace } from './clientStackTrace';
-import { kNoTimeout } from './timeoutSettings';
 
 import type { ClientInstrumentation } from './clientInstrumentation';
 import type { Connection } from './connection';
+import type { ListenerOptions } from './eventEmitter';
 import type { Logger } from './types';
 import type { ValidatorContext } from '@protocol/validator';
 import type * as channels from './channels';
-import type { ListenerOptions } from './eventEmitter';
-import type { ConsoleMessage } from './consoleMessage';
 
 type Listener = (...args: any[]) => void;
 
@@ -46,7 +44,6 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
   _logger: Logger | undefined;
   readonly _instrumentation: ClientInstrumentation;
   private _eventToSubscriptionMapping: Map<string, string> = new Map();
-  private _consoleSubscriptions = new Set<string>();
   _wasCollected: boolean = false;
 
   constructor(parent: ChannelOwner | Connection, type: string, guid: string, initializer: channels.InitializerTraits<T>) {
@@ -74,69 +71,64 @@ export abstract class ChannelOwner<T extends channels.Channel = channels.Channel
   }
 
   _updateSubscription(event: string | symbol, enabled: boolean) {
-    if (event === 'console' && (this._type === 'Page' || this._type === 'BrowserContext')) {
-      for (const [protocolEvent, omitArgs] of [['console', false], ['consoleText', true]] as const) {
-        const subscribed = this._hasListeners(event, options => !!options.omitArgs === omitArgs);
-        if (subscribed === this._consoleSubscriptions.has(protocolEvent))
-          continue;
-        if (subscribed)
-          this._consoleSubscriptions.add(protocolEvent);
-        else
-          this._consoleSubscriptions.delete(protocolEvent);
-        (this._channel as T & Pick<channels.PageChannel, 'updateSubscription'>).updateSubscription({ event: protocolEvent, enabled: subscribed }, kNoTimeout).catch(() => {});
-      }
-      return;
-    }
-    const protocolEvent = this._eventToSubscriptionMapping.get(String(event));
+    this._sendSubscription(this._subscriptionFor(event, false), enabled);
+  }
+
+  private _sendSubscription(protocolEvent: string | undefined, enabled: boolean) {
     if (protocolEvent)
       (this._channel as any).updateSubscription({ event: protocolEvent, enabled }).catch(() => {});
   }
 
+  private _subscriptionFor(event: string | symbol, omitArgs: boolean): string | undefined {
+    const mapping = this._eventToSubscriptionMapping;
+    return (omitArgs && mapping.get(`${String(event)}:omitArgs`)) || mapping.get(String(event));
+  }
+
+  private _hasSubscribers(event: string | symbol, protocolEvent: string | undefined): boolean {
+    return this.rawListeners(event).some(listener => this._subscriptionFor(event, omitsArgs(listener)) === protocolEvent);
+  }
+
+  private _subscribe(event: string | symbol, options?: ListenerOptions) {
+    const protocolEvent = this._subscriptionFor(event, !!options?.omitArgs);
+    if (!this._hasSubscribers(event, protocolEvent))
+      this._sendSubscription(protocolEvent, true);
+  }
+
+  private _unsubscribe(event: string | symbol) {
+    for (const protocolEvent of new Set([this._subscriptionFor(event, false), this._subscriptionFor(event, true)])) {
+      if (!this._hasSubscribers(event, protocolEvent))
+        this._sendSubscription(protocolEvent, false);
+    }
+  }
+
   override on(event: string | symbol, listener: Listener, options?: ListenerOptions): this {
-    return this.addListener(event, listener, options);
+    this._subscribe(event, options);
+    super.on(event, listener, options);
+    return this;
   }
 
   override addListener(event: string | symbol, listener: Listener, options?: ListenerOptions): this {
-    const hadListeners = this.listenerCount(event);
+    this._subscribe(event, options);
     super.addListener(event, listener, options);
-    if (!hadListeners || event === 'console')
-      this._updateSubscription(event, true);
     return this;
   }
 
   override prependListener(event: string | symbol, listener: Listener, options?: ListenerOptions): this {
-    const hadListeners = this.listenerCount(event);
+    this._subscribe(event, options);
     super.prependListener(event, listener, options);
-    if (!hadListeners || event === 'console')
-      this._updateSubscription(event, true);
     return this;
   }
 
   override off(event: string | symbol, listener: Listener): this {
     super.off(event, listener);
-    if (!this.listenerCount(event) || event === 'console')
-      this._updateSubscription(event, false);
+    this._unsubscribe(event);
     return this;
   }
 
   override removeListener(event: string | symbol, listener: Listener): this {
     super.removeListener(event, listener);
-    if (!this.listenerCount(event) || event === 'console')
-      this._updateSubscription(event, false);
+    this._unsubscribe(event);
     return this;
-  }
-
-  override removeAllListeners(event?: string | symbol): this;
-  override removeAllListeners(event: string | symbol | undefined, options: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): Promise<void>;
-  override removeAllListeners(event?: string | symbol, options?: { behavior?: 'wait' | 'ignoreErrors' | 'default' }): this | Promise<void> {
-    const result = options ? super.removeAllListeners(event, options) : super.removeAllListeners(event);
-    if (event === undefined || event === 'console')
-      this._updateSubscription('console', false);
-    return result;
-  }
-
-  _emitConsoleMessage(message: ConsoleMessage, omitArgs: boolean) {
-    this._emit('console', [message], options => !!options.omitArgs === omitArgs);
   }
 
   _adopt(child: ChannelOwner<any>) {

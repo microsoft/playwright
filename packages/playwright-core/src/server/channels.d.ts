@@ -1297,7 +1297,6 @@ export type BrowserContextInitializer = {
 export interface BrowserContextEventTarget {
   _dispatchEvent(event: 'bindingCall', params?: BrowserContextBindingCallEvent): void;
   _dispatchEvent(event: 'console', params?: BrowserContextConsoleEvent): void;
-  _dispatchEvent(event: 'consoleText', params?: BrowserContextConsoleTextEvent): void;
   _dispatchEvent(event: 'close', params?: BrowserContextCloseEvent): void;
   _dispatchEvent(event: 'dialog', params?: BrowserContextDialogEvent): void;
   _dispatchEvent(event: 'dialogClosed', params?: BrowserContextDialogClosedEvent): void;
@@ -1360,19 +1359,7 @@ export type BrowserContextBindingCallEvent = {
 export type BrowserContextConsoleEvent = {
   type: string,
   text: string,
-  args: JSHandleChannel[],
-  location: {
-    url: string,
-    lineNumber: number,
-    columnNumber: number,
-  },
-  timestamp: number,
-  page?: PageChannel,
-  worker?: WorkerChannel,
-};
-export type BrowserContextConsoleTextEvent = {
-  type: string,
-  text: string,
+  args?: JSHandleChannel[],
   location: {
     url: string,
     lineNumber: number,
@@ -1808,7 +1795,6 @@ export type BrowserContextCredentialsDeleteResult = void;
 export interface BrowserContextEvents {
   'bindingCall': BrowserContextBindingCallEvent;
   'console': BrowserContextConsoleEvent;
-  'consoleText': BrowserContextConsoleTextEvent;
   'close': BrowserContextCloseEvent;
   'dialog': BrowserContextDialogEvent;
   'dialogClosed': BrowserContextDialogClosedEvent;
@@ -2252,7 +2238,7 @@ export type ElectronApplicationCloseEvent = {};
 export type ElectronApplicationConsoleEvent = {
   type: string,
   text: string,
-  args: JSHandleChannel[],
+  args?: JSHandleChannel[],
   location: {
     url: string,
     lineNumber: number,
@@ -4163,7 +4149,7 @@ export type PageConsoleMessagesResult = {
   messages: {
     type: string,
     text: string,
-    args: JSHandleChannel[],
+    args?: JSHandleChannel[],
     location: {
       url: string,
       lineNumber: number,
@@ -5366,7 +5352,7 @@ export interface WorkerChannel extends WorkerEventTarget, Channel {
 export type WorkerConsoleEvent = {
   type: string,
   text: string,
-  args: JSHandleChannel[],
+  args?: JSHandleChannel[],
   location: {
     url: string,
     lineNumber: number,

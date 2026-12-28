@@ -222,26 +222,52 @@ page.Console += async (_, msg) =>
 await page.EvaluateAsync("console.log('hello', 5, { foo: 'bar' })");
 ```
 
-To receive console diagnostics without argument handles, pass `{ omitArgs: true }` when adding a listener:
-
-**Usage**
+If you do not need the arguments, receive the messages without argument handles. This uses less memory when there are
+many messages:
 
 ```js
-page.on('console', message => {
-  console.log(message.type(), message.text(), message.location());
-}, { omitArgs: true });
+page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
+```
+
+```java
+page.onConsoleMessage(
+    msg -> System.out.println(msg.type() + " " + msg.text()),
+    new Page.OnConsoleMessageOptions().setOmitArgs(true));
+```
+
+```python async
+page.on("console", lambda msg: print(msg.type, msg.text), omit_args=True)
+```
+
+```python sync
+page.on("console", lambda msg: print(msg.type, msg.text), omit_args=True)
+```
+
+```csharp
+page.ConsoleWithoutArgs += (_, msg) => Console.WriteLine($"{msg.Type} {msg.Text}");
 ```
 
 ### option: Page.console.omitArgs
 * since: v1.67
+* langs: js, python, java
 - `omitArgs` <[boolean]>
 
-When `true`, this listener receives [ConsoleMessage] objects whose [`method: ConsoleMessage.args`] is
-empty. Text, type, location, timestamp, page and worker remain available. Defaults to `false`.
+Whether to call this listener with messages that have empty [`method: ConsoleMessage.args`]. Argument handles are not
+created, unless another listener or [`method: Page.consoleMessages`] needs them. Defaults to `false`.
 
-The option is per listener. Other listeners still receive arguments unless they also omit them.
-Argument handles are not created or transferred for this subscription, but regular console listeners
-and [`method: Page.consoleMessages`] can still create them.
+## event: Page.consoleWithoutArgs
+* since: v1.67
+* langs: csharp
+- argument: <[ConsoleMessage]>
+
+The same as [`event: Page.console`], but the messages have empty [`method: ConsoleMessage.args`]. Argument handles are
+not created, unless a [`event: Page.console`] listener or [`method: Page.consoleMessages`] needs them.
+
+**Usage**
+
+```csharp
+page.ConsoleWithoutArgs += (_, msg) => Console.WriteLine($"{msg.Type} {msg.Text}");
+```
 
 ## event: Page.crash
 * since: v1.8

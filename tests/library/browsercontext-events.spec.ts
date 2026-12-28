@@ -36,7 +36,7 @@ test('BC-091 should not transfer omitted console arguments from unrelated pages'
   page.on('console', message => messages.push(message), { omitArgs: true });
   const channel = (context as typeof context & { _channel: { on(event: string, listener: (message: unknown) => void): void } })._channel;
   const events: unknown[] = [];
-  channel.on('consoleText', message => events.push(message));
+  channel.on('console', message => events.push(message));
   await otherPage.evaluate(() => console.log({ unrelated: true }));
   expect(events).toHaveLength(0);
   expect(messages).toHaveLength(0);
@@ -44,6 +44,20 @@ test('BC-091 should not transfer omitted console arguments from unrelated pages'
   expect(events).toHaveLength(1);
   expect(messages).toHaveLength(1);
   expect(messages[0].args()).toEqual([]);
+});
+
+test('BC-092 should omit console arguments with a regular listener on another page', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45032' } }, async ({ context, page }) => {
+  const otherPage = await context.newPage();
+  otherPage.on('console', () => {});
+  const messages: ConsoleMessage[] = [];
+  page.on('console', message => messages.push(message), { omitArgs: true });
+  const channel = (context as typeof context & { _channel: { on(event: string, listener: (message: { args?: unknown[] }) => void): void } })._channel;
+  const events: { args?: unknown[] }[] = [];
+  channel.on('console', message => events.push(message));
+  await page.evaluate(() => console.log({ foo: 'bar' }));
+  expect(messages).toHaveLength(1);
+  expect(events).toHaveLength(1);
+  expect(events[0].args).toBe(undefined);
 });
 
 test('BC-032 console event should work @smoke', async ({ page }) => {

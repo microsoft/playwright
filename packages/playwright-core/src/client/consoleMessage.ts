@@ -54,7 +54,7 @@ export class ConsoleMessage implements api.ConsoleMessage {
   }
 
   args(): JSHandle[] {
-    return this._event.args.map(JSHandle.from);
+    return (this._event.args ?? []).map(JSHandle.from);
   }
 
   location(): ReturnType<api.ConsoleMessage['location']> {
