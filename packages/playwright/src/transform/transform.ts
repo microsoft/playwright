@@ -436,7 +436,9 @@ function isRelativeSpecifier(specifier: string) {
 }
 
 async function nextTask() {
-  return new Promise(resolve => setTimeout(resolve, 0));
+  // The synchronous loader populates the compilation cache in-process, so there are no messages
+  // to wait for. Avoid setTimeout() there, because it takes at least 1ms per test file.
+  return new Promise<void>(resolve => loaderChannel ? setTimeout(resolve, 0) : setImmediate(resolve));
 }
 
 let loaderChannel: PortTransport | undefined;
