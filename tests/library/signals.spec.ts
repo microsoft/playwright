@@ -165,7 +165,7 @@ test.describe('signals', () => {
     });
     await remoteServer.waitForOutput('Listening on ');
     const endpoint = /Listening on (\S+)/.exec(remoteServer.stdout)![1];
-    const browser = await browserType.connect(endpoint);
+    const browser = await browserType.connect(endpoint, { launchOptions: (browserType as any)._playwright._defaultLaunchOptions });
     await browser.newPage();
     await browser.close();
     await remoteServer.waitForOutput('%%SIGINT%%');
@@ -182,7 +182,7 @@ test.describe('signals', () => {
     });
     await remoteServer.waitForOutput('Listening on ');
     const endpoint = /Listening on (\S+)/.exec(remoteServer.stdout)![1];
-    const browser = await browserType.connect(endpoint);
+    const browser = await browserType.connect(endpoint, { launchOptions: (browserType as any)._playwright._defaultLaunchOptions });
     await browser.newPage();
     process.kill(remoteServer.process.pid!, 'SIGTERM');
     expect(await remoteServer.exited).toEqual({ exitCode: 143, signal: null });
