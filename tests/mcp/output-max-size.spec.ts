@@ -17,7 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { test, expect } from './fixtures';
+import { test, expect, parseResponse } from './fixtures';
 
 test('evicts oldest evictable files before write exceeds cap, pinned session.md survives', async ({ startClient, server }, testInfo) => {
   const outputDir = testInfo.outputPath('output');
@@ -68,4 +68,40 @@ test('oversize single file evicts everything and still writes', async ({ startCl
   await client.callTool({ name: 'browser_take_screenshot' });
 
   expect(fs.readdirSync(outputDir)).toHaveLength(1);
+});
+
+test('binary response-body file is not evicted by outputMaxSize on the same call', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45080' },
+}, async ({ startClient, server }, testInfo) => {
+  const outputDir = testInfo.outputPath('output');
+  const { client } = await startClient({
+    config: {
+      outputDir,
+      outputMaxSize: 100,
+    },
+  });
+
+  const pngBytes = Buffer.alloc(256, 0x89);
+  server.setContent('/', `<button onclick="fetch('/image.png')">Fetch</button>`, 'text/html');
+  server.setRoute('/image.png', (_req, res) => {
+    res.setHeader('Content-Type', 'image/png');
+    res.end(pngBytes);
+  });
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  await client.callTool({ name: 'browser_click', arguments: { element: 'Fetch', target: 'e2' } });
+
+  const list = parseResponse(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: true },
+  }));
+  const match = list!.result!.match(/^(\d+)\. \[GET\] [^ ]+\/image\.png =>/m);
+  expect(match).not.toBeNull();
+
+  const detail = parseResponse(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: Number(match![1]), part: 'response-body' },
+  }));
+  const bodyPath = path.resolve(testInfo.outputPath(), detail!.result!.trim());
+  expect(fs.readFileSync(bodyPath)).toEqual(pngBytes);
 });

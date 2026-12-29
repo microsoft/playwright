@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import fs from 'fs';
-
 import * as z from 'zod';
 
 import { getExtensionForMimeType, isTextualMimeType } from '@isomorphic/mimeType';
@@ -273,7 +271,7 @@ async function saveResponseBody(request: playwright.Request, response: ToolRespo
     return undefined;
   const ext = getExtensionForMimeType(httpResponse.headers()['content-type']);
   const resolved = await response.resolveClientOutputFile({ prefix: 'response', ext, suggestedFilename }, 'Response body');
-  await fs.promises.writeFile(resolved.fileName, body);
+  await response.writeFile(resolved, body);
   return resolved.relativeName;
 }
 
