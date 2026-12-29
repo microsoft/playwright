@@ -1,6 +1,6 @@
 # Security of Playwright servers
 
-This is the target design. The servers move to it step by step.
+How the servers that Playwright starts protect the user, and from whom.
 
 | Attacker | Do we protect from it? |
 |---|---|
