@@ -246,14 +246,7 @@ async function extractReportZip(zipPath: string): Promise<string> {
   // Default Node behavior on SIGINT/SIGTERM is to terminate, which fires 'exit'.
   process.on('exit', cleanup);
   try {
-    await extractZip(zipPath, {
-      dir: tempDir,
-      onEntry: entry => {
-        const mode = entry.externalFileAttributes >>> 16;
-        if ((mode & fs.constants.S_IFMT) === fs.constants.S_IFLNK)
-          throw new Error(`Symbolic link "${entry.fileName}" is not allowed`);
-      },
-    });
+    await extractZip(zipPath, { dir: tempDir });
   } catch (e) {
     cleanup();
     throw new Error(`Failed to extract report from "${zipPath}": ${e.message}`);

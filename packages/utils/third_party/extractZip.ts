@@ -53,6 +53,8 @@ export interface Options {
    * yauzl instance
    */
   onEntry?: (entry: Entry, zipfile: ZipFile) => void;
+  /** Create symbolic links from the archive, defaults to `false`: such entries are skipped */
+  allowSymlinks?: boolean;
 }
 
 class Extractor {
@@ -155,6 +157,11 @@ class Extractor {
       isDir = (madeBy === 0 && entry.externalFileAttributes === 16);
 
     debug('extracting entry', { filename: entry.fileName, isDir, isSymlink: symlink });
+
+    if (symlink && !this.opts.allowSymlinks) {
+      debug('skipping symlink', entry.fileName);
+      return;
+    }
 
     const procMode = this.getExtractedMode(mode, isDir) & 0o777;
 
