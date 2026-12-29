@@ -101,9 +101,16 @@ const context = await browser.newContext({
 });
 ```
 
-```python
-desktop_chrome = playwright.devices["Desktop Chrome"]
-context = browser.new_context(**desktop_chrome, user_agent=None)
+```python sync
+desktop_chrome = playwright.devices["Desktop Chrome"].copy()
+del desktop_chrome["user_agent"]
+context = browser.new_context(**desktop_chrome)
+```
+
+```python async
+desktop_chrome = playwright.devices["Desktop Chrome"].copy()
+del desktop_chrome["user_agent"]
+context = await browser.new_context(**desktop_chrome)
 ```
 
 ```csharp
