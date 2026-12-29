@@ -198,6 +198,8 @@ export class Tab extends EventEmitter<TabEventsInterface> {
         this._downloadStarted(download).catch(e => debug('pw:tools:error')(e));
       }),
     ];
+    if (context.config.webmcp !== false)
+      this._listenForWebMCPTools();
     // eslint-disable-next-line no-restricted-syntax
     (page as any)[tabSymbol] = this;
     const wallTime = Date.now();
@@ -631,15 +633,43 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return this._webmcpTools;
   }
 
+  private _listenForWebMCPTools() {
+    let pendingUpdate: Promise<void> | undefined;
+    const update = () => {
+      // A page registers many tools while it loads, list them once.
+      pendingUpdate ??= this.waitForLoadState('load').then(() => {
+        pendingUpdate = undefined;
+        return this.updateWebMCPTools();
+      }).catch(e => debug('pw:tools:error')(e));
+    };
+    const listen = (frame: playwright.Frame) => void frame.webmcp.on('toolsupdated', update);
+    // Navigation and detachment drop the tools of a frame without an event.
+    const updateIfHadTools = (frame: playwright.Frame) => {
+      if (this._webmcpTools?.frames.some(entry => entry.frame === frame && entry.tools.length))
+        update();
+    };
+    this.page.frames().forEach(listen);
+    this._disposables.push(
+        eventsHelper.addEventListener(this.page, 'frameattached', listen),
+        eventsHelper.addEventListener(this.page, 'framenavigated', updateIfHadTools),
+        eventsHelper.addEventListener(this.page, 'framedetached', updateIfHadTools),
+        { dispose: async () => this.page.frames().forEach(frame => frame.webmcp.off('toolsupdated', update)) },
+    );
+  }
+
   async updateWebMCPTools(): Promise<void> {
     if (this.context.config.webmcp === false)
       return;
     if (this._javaScriptBlocked())
       return;
+    const previous = this._webmcpTools;
     const listing = await listWebMCPTools(this);
     // A dialog that opened while probing produces the same empty listing as a page
     // with no tools, so keep what we had rather than clobbering the cache with it.
     if (this._javaScriptBlocked())
+      return;
+    // The page navigated while probing, the listing is for the old document.
+    if (previous && !this._webmcpTools)
       return;
     this._webmcpTools = listing;
     this.context.maybeNotifyWebMCPToolsChanged();
