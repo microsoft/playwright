@@ -781,6 +781,60 @@ it('ST-034 should round-trip typed arrays in IndexedDB', async ({ page, server, 
   expect(entries).toEqual(names.sort().map(name => [name, name, '2,3']));
 });
 
+it('ST-035 should round-trip cyclic and shared references in IndexedDB', async ({ page, server, contextFactory }, testInfo) => {
+  await page.goto(server.EMPTY_PAGE);
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('references', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('store');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction('store', 'readwrite');
+      const store = transaction.objectStore('store');
+      const object: any = { name: 'object' };
+      object.self = object;
+      const array: any[] = ['array'];
+      array.push(array);
+      const child = { name: 'child' };
+      store.put(object, 'object');
+      store.put(array, 'array');
+      store.put({ first: child, second: child }, 'shared');
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }));
+
+  const path = testInfo.outputPath('storage-state.json');
+  await page.context().storageState({ indexedDB: true, path });
+  const context = await contextFactory({ storageState: path });
+  const restoredPage = await context.newPage();
+  await restoredPage.goto(server.EMPTY_PAGE);
+  const result = await restoredPage.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('references', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const transaction = db.transaction('store', 'readonly');
+    const store = transaction.objectStore('store');
+    transaction.oncomplete = () => db.close();
+    const [object, array, shared] = await Promise.all(['object', 'array', 'shared'].map(key => new Promise<any>((resolve, reject) => {
+      const request = store.get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    })));
+    return {
+      object: object.name === 'object' && object.self === object,
+      array: array[0] === 'array' && array[1] === array,
+      shared: shared.first.name === 'child' && shared.first === shared.second,
+    };
+  });
+  expect(result).toEqual({ object: true, array: true, shared: true });
+});
+
 it('ST-033 should read IndexedDB values in the encoding of older versions', async ({ contextFactory, server }) => {
   const storageState = {
     cookies: [],

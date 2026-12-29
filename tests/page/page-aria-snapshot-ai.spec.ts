@@ -1143,3 +1143,31 @@ it('AR-093 should not include hidden iframes', async ({ page }) => {
   expect(snapshot).not.toContain('Hidden');
   expect(snapshot).not.toContain('None');
 });
+
+it('AR-183 should respect depth limit across iframe boundaries', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45085' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <nav>
+      <iframe srcdoc="<h3><a href='https://example.com'>Title</a></h3>">Your browser does not support iframes.</iframe>
+    </nav>
+  `);
+
+  const depth1 = await snapshotForAI(page, { depth: 1 });
+  expect(depth1).toContainYaml(`
+    - navigation [ref=e2]:
+      - iframe [ref=e3]
+  `);
+  expect(depth1).not.toContain('Your browser does not support iframes');
+  expect(depth1).not.toContain('baseURI');
+  expect(depth1).not.toContain('heading');
+
+  const depth2 = await snapshotForAI(page, { depth: 2 });
+  expect(depth2).toContainYaml(`
+    - navigation [ref=e2]:
+      - iframe [ref=e3]:
+        - /baseURI: about:blank
+        - heading "Title" [level=3] [ref=f1e2]
+  `);
+  expect(depth2).not.toContain('link');
+});

@@ -168,3 +168,13 @@ test('blocked works (wildcard port)', async ({ server, startClient }) => {
   const result = await fetchPageText(client, server.PREFIX + '/ppp');
   expect(result).toMatch(BLOCK_MESSAGE);
 });
+
+test('allowed works on the default port (wildcard port)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45101' } }, async ({ server, startClient }) => {
+  server.setContent('/ppp', 'content:PPP', 'text/html');
+  const { client } = await startClient({
+    args: ['--allowed-origins', 'http://non-existent.test:*', `--proxy-server=${server.HOST}`],
+  });
+  expect(await fetchPage(client, 'http://non-existent.test/ppp')).toHaveResponse({
+    snapshot: expect.stringContaining('content:PPP'),
+  });
+});

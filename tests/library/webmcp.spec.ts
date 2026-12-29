@@ -15,6 +15,7 @@
  */
 
 import { browserTest as test, expect } from '../config/browserTest';
+import { kRegisterAnnotatedWebMCPTool } from '../config/utils';
 
 test.use({
   launchOptions: async ({ launchOptions, browserName }, use) => {
@@ -29,7 +30,7 @@ test.use({
       });
       return;
     }
-    await use({ ...launchOptions, args: [...(launchOptions.args ?? []), '--enable-features=WebMCP'] });
+    await use({ ...launchOptions, args: [...(launchOptions.args ?? []), '--enable-features=WebMCP,WebMCPv2'] });
   },
 });
 
@@ -39,18 +40,18 @@ test.skip(({ isBidi }) => isBidi, 'WebMCP is not implemented over BiDi');
 function registerScript(tools: string) {
   return `<script>
     const modelContext = document.modelContext || navigator.modelContext;
+    ${kRegisterAnnotatedWebMCPTool}
     ${tools}
   </script>`;
 }
 
 const kAdd = `
-  modelContext.registerTool({
+  registerAnnotatedTool({
     name: 'add',
     description: 'Adds two numbers',
     inputSchema: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] },
-    annotations: { readOnlyHint: true },
     async execute(input) { return { content: [{ type: 'text', text: String(input.a + input.b) }] }; },
-  });
+  }, { readOnly: true });
 `;
 
 const kAddSchema = { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] };
@@ -124,8 +125,8 @@ test('WM-005 should throw when the tool throws', async ({ page, server, browserN
   await page.goto(server.PREFIX + '/');
 
   const error = await page.webmcp.callTool('throwing').catch(e => e);
-  // Chromium does not report the error that the tool threw.
-  expect(error.message).toMatch(browserName === 'chromium' ? /the invocation failed|Tool execution failed/ : /boom/);
+  // Chromium before 162 does not report the error that the tool threw.
+  expect(error.message).toMatch(browserName === 'chromium' ? /the invocation failed|Tool execution failed|ToolExecutionError: boom/ : /boom/);
 });
 
 test('WM-006 should throw for an unknown tool', async ({ page, server }) => {
@@ -273,6 +274,41 @@ test('WM-014 should list and call tools in cross-origin and nested frames', asyn
   expect(await nested.webmcp.tools()).toEqual([{ name: 'echo-nested', description: 'Echoes nested' }]);
   expect(await frame.webmcp.callTool('echo-frame')).toEqual({ content: [{ type: 'text', text: 'frame' }] });
   expect(await nested.webmcp.callTool('echo-nested')).toEqual({ content: [{ type: 'text', text: 'nested' }] });
+});
+
+test('WM-028 should list consequential and untrusted content annotations', async ({ page, server, browserName, browserMajorVersion }) => {
+  test.skip(browserName !== 'chromium' || browserMajorVersion < 154, 'The consequential annotation needs Chromium 154 or later');
+  serve(server, '/', registerScript(`
+    registerAnnotatedTool({
+      name: 'checkout',
+      description: 'Places the order',
+      inputSchema: { type: 'object' },
+      async execute() {},
+    }, { consequential: true });
+    registerAnnotatedTool({
+      name: 'reviews',
+      description: 'Lists the reviews',
+      inputSchema: { type: 'object' },
+      async execute() {},
+    }, { readOnly: true, untrustedContent: true });
+  `));
+  await page.goto(server.PREFIX + '/');
+
+  const tools = (await page.webmcp.tools()).sort((a, b) => a.name.localeCompare(b.name));
+  expect(tools).toEqual([
+    {
+      name: 'checkout',
+      description: 'Places the order',
+      inputSchema: { type: 'object' },
+      annotations: { consequential: true },
+    },
+    {
+      name: 'reviews',
+      description: 'Lists the reviews',
+      inputSchema: { type: 'object' },
+      annotations: { readOnly: true, untrustedContent: true },
+    },
+  ]);
 });
 
 test.describe('WebMCP events', () => {

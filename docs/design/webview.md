@@ -1,7 +1,7 @@
 # WebView (iOS Safari) Backend Reference
 
 Notes for developing the **stock-Mobile-Safari** backend in
-[packages/playwright-core/src/server/webkit/webview/](../../../packages/playwright-core/src/server/webkit/webview/).
+[packages/playwright-core/src/server/webkit/webview/](../../packages/playwright-core/src/server/webkit/webview/).
 The regular WebKit backend one level up (`webkit/`) runs against a
 Playwright-patched WebKit build; the `webview/` folder targets unmodified
 Safari on real iOS/iPadOS or the iOS Simulator over the standard Web Inspector
@@ -20,7 +20,7 @@ git -C ~/playwright-webkit show upstream/main:Source/JavaScriptCore/inspector/pr
 ```
 
 **Not available** — anything added by the Playwright commits on top of upstream
-WebKit. [bootstrap.diff](../../../browser_patches/webkit/patches/bootstrap.diff) is a copy
+WebKit. [bootstrap.diff](../../browser_patches/webkit/patches/bootstrap.diff) is a copy
 of them as one patch; the commits themselves are:
 
 ```bash
@@ -144,7 +144,7 @@ everything else is done by the fixture.
 
 ## CI
 
-[.github/workflows/pr-tests-webview-simulator.yml](../../../.github/workflows/pr-tests-webview-simulator.yml)
+[.github/workflows/pr-tests-webview-simulator.yml](../../.github/workflows/pr-tests-webview-simulator.yml)
 runs the same suite on `macos-15` (booted iOS Simulator +
 `brew install ios-webkit-debug-proxy`). Triggers: `workflow_dispatch`, and
 `pull_request` only when paths under `tests/webview/**`, the `webview/` source

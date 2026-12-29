@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from './fixtures';
+import { kRegisterAnnotatedWebMCPTool } from '../config/utils';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
 
@@ -36,20 +37,19 @@ function webmcpConfig(mcpBrowser: string | undefined): Config {
       },
     };
   }
-  return { browser: { launchOptions: { args: ['--enable-features=WebMCP'] } } };
+  return { browser: { launchOptions: { args: ['--enable-features=WebMCP,WebMCPv2'] } } };
 }
 
 const kRegisterAdd = `
-  const modelContext = document.modelContext || navigator.modelContext;
-  modelContext.registerTool({
+  ${kRegisterAnnotatedWebMCPTool}
+  registerAnnotatedTool({
     name: 'add',
     description: 'Adds two numbers',
     inputSchema: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] },
-    annotations: { readOnlyHint: true },
     async execute(input) {
       return { content: [{ type: 'text', text: String(input.a + input.b) }] };
     },
-  });
+  }, { readOnly: true });
 `;
 
 test('browser_navigate reports available WebMCP tools', async ({ startClient, server, mcpBrowser }) => {

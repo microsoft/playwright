@@ -14,7 +14,15 @@
  * limitations under the License.
  */
 
-import { test, expect } from './fixtures';
+import { test, expect, mcpServerPath } from './fixtures';
+
+test('help lists all optional capabilities', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1937' } }, async ({ childProcess }) => {
+  const process = childProcess({
+    command: ['node', ...mcpServerPath, '--help'],
+  });
+  expect(await process.exitCode).toBe(0);
+  expect(process.stdout.replace(/\s+/g, ' ')).toContain('--caps <caps> comma-separated list of additional capabilities to enable, possible values: config, devtools, network, pdf, storage, testing, vision.');
+});
 
 test('test snapshot tool list', async ({ client }) => {
   const { tools } = await client.listTools();

@@ -10,6 +10,12 @@ The attack needs a change to the test files, `playwright.config`, fixtures, repo
 
 Examples: prototype pollution through the configuration; `PLAYWRIGHT_DOWNLOAD_HOST` that points to a malicious host; a project file that makes Playwright read or write a file.
 
+### HTML reports
+
+An HTML report is trusted, like the project that made it. When you open it with `npx playwright show-report`, its page runs in your browser and the report server gives it the files of the report. Open only reports that you trust.
+
+Examples: a report folder or a report zip with a symlink to a file outside of the report; the script of a report reads a file through the report server.
+
 ### A client of a Playwright server
 
 The attacker connects to `browserType.launchServer()`, `npx playwright run-server` or `browser.bind()`. A client has full control of Playwright, as the OS user that runs the server. The limits on paths for remote clients are for convenience.

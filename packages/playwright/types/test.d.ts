@@ -4593,7 +4593,7 @@ export interface TestType<TestArgs extends {}, WorkerArgs extends {}> {
      *
      * @param options
      */
-    configure: (options: { mode?: 'default' | 'parallel' | 'serial', retries?: number, timeout?: number, lock?: string | string[] }) => void;
+    configure: (options: { mode?: 'default' | 'parallel' | 'serial', retries?: number | Array<{ count: number, condition?: RegExp }>, timeout?: number, lock?: string | string[] }) => void;
   };
 
   /**

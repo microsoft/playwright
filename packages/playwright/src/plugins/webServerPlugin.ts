@@ -156,14 +156,14 @@ export class WebServerPlugin implements TestRunnerPlugin {
       stderr: this._options.wait?.stderr ? '' : undefined,
     };
 
-    launchedProcess.stdout!.on('data', data => {
+    launchedProcess.stdout!.setEncoding('utf8').on('data', data => {
       if (debugWebServer.enabled || this._options.stdout === 'pipe')
-        this._reporter!.onStdOut?.(prefixOutputLines(data.toString(), this._options.name));
+        this._reporter!.onStdOut?.(prefixOutputLines(data, this._options.name));
     });
 
-    launchedProcess.stderr!.on('data', data => {
+    launchedProcess.stderr!.setEncoding('utf8').on('data', data => {
       if (debugWebServer.enabled || (this._options.stderr === 'pipe' || !this._options.stderr))
-        this._reporter!.onStdErr?.(prefixOutputLines(data.toString(), this._options.name));
+        this._reporter!.onStdErr?.(prefixOutputLines(data, this._options.name));
     });
 
     const resolveStdioPromise = () => {
@@ -176,7 +176,7 @@ export class WebServerPlugin implements TestRunnerPlugin {
       launchedProcess[stdio]!.on('data', data => {
         if (!this._options.wait?.[stdio] || stdioWaitCollectors[stdio] === undefined)
           return;
-        stdioWaitCollectors[stdio] += stripVTControlCharacters(data.toString());
+        stdioWaitCollectors[stdio] += stripVTControlCharacters(data);
         this._options.wait[stdio].lastIndex = 0;
         const result = this._options.wait[stdio].exec(stdioWaitCollectors[stdio]);
         if (result) {

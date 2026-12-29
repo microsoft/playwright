@@ -385,7 +385,7 @@ export function isTextNodeNotRendered(text: Text): boolean {
   return false;
 }
 
-function getIdRefs(element: Element, ref: string | null): Element[] {
+export function getIdRefs(element: Element, ref: string | null): Element[] {
   if (!ref)
     return [];
   const root = enclosingShadowRootOrDocument(element);

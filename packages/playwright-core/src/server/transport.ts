@@ -94,7 +94,7 @@ export class WebSocketTransport implements ConnectionTransport {
         transport._ws.close();
       });
       transport._ws.on('unexpected-response', (request: ClientRequest, response: IncomingMessage) => {
-        if (options.followRedirects && !hadRedirects && (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 307 || response.statusCode === 308)) {
+        if (options.followRedirects && !hadRedirects && response.headers.location && (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 307 || response.statusCode === 308)) {
           fulfill({ redirect: response });
           transport._ws.close();
           return;
@@ -119,9 +119,11 @@ export class WebSocketTransport implements ConnectionTransport {
       if (result.redirect) {
         // Strip authorization headers from the redirected request.
         const newHeaders = Object.fromEntries(Object.entries(options.headers || {}).filter(([name]) => {
-          return !name.includes('access-key') && name.toLowerCase() !== 'authorization';
+          const lower = name.toLowerCase();
+          return !lower.includes('access-key') && lower !== 'authorization';
         }));
-        return WebSocketTransport._connect(progress, result.redirect.headers.location!, { ...options, headers: newHeaders }, true /* hadRedirects */);
+        const redirectUrl = new URL(result.redirect.headers.location!, url).href;
+        return WebSocketTransport._connect(progress, redirectUrl, { ...options, headers: newHeaders }, true /* hadRedirects */);
       }
       return transport;
     } catch (error) {

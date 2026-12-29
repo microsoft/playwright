@@ -6,7 +6,7 @@
 Instances are accessed through [`property: Frame.webmcp`]. [`property: Page.webmcp`] is the instance of the main frame.
 
 :::note
-WebMCP is an experimental browser feature. Chromium enables it with the `--enable-features=WebMCP` launch argument, Firefox with the `dom.modelcontext.enabled` and `dom.modelcontext.testing.enabled` preferences. WebKit does not implement it.
+WebMCP is an experimental browser feature. Chromium enables it with the `--enable-features=WebMCP,WebMCPv2` launch argument, Firefox with the `dom.modelcontext.enabled` and `dom.modelcontext.testing.enabled` preferences. WebKit does not implement it.
 :::
 
 Tool names, descriptions, input schemas and results are provided by the page, so treat them as untrusted input.

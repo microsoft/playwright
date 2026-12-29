@@ -1113,6 +1113,40 @@ for (const stdio of ['stdout', 'stderr']) {
     expect(result.output).toContain('server started');
   });
 
+  test(`should wait for ${stdio} with a UTF-8 character split across chunks`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45108' },
+  }, async ({ interactWithTestRunner, server }) => {
+    server.setRoute('/continue', async (_, res) => {
+      // Make sure the runner has read the first chunk before writing the last byte.
+      await testProcess.waitForOutput('Ready');
+      res.end();
+    });
+    const testProcess = await interactWithTestRunner({
+      'server.js': `
+        const message = Buffer.from('Ready ✓');
+        process.${stdio}.write(message.subarray(0, -1));
+        fetch('${server.PREFIX}/continue').then(() => process.${stdio}.write(message.subarray(-1)));
+        process.stdin.resume();
+      `,
+      'playwright.config.ts': `
+        export default {
+          webServer: {
+            command: 'node --no-warnings server.js',
+            stdout: 'pipe',
+            wait: { ${stdio}: /Ready ✓/ },
+            timeout: 5000,
+          },
+        };
+      `,
+      'test.spec.ts': `
+        import { test } from '@playwright/test';
+        test('pass', () => {});
+      `,
+    });
+    await testProcess.cleanExit();
+    expect(testProcess.output).not.toContain('\uFFFD');
+  });
+
   test(`should wait for ${stdio} with ANSI escape codes`, async ({ runInlineTest }) => {
     const result = await runInlineTest({
       'test.spec.ts': `

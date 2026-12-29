@@ -29,7 +29,7 @@ type RegisteredTool = {
   name: string;
   description?: string;
   inputSchema?: unknown;
-  annotations?: Record<string, boolean | undefined>;
+  annotations?: Record<string, boolean | string | undefined>;
   source?: Window | null;
   window?: Window;
 };
@@ -111,10 +111,11 @@ export class WebMCPScript {
       name: tool.name,
       description: tool.description ?? '',
       inputSchema: this._parseInputSchema(tool.inputSchema),
+      // Chromium 162+ reports enum hints, older versions and Firefox report boolean hints.
       annotations: annotations ? {
-        readOnly: annotations.readOnlyHint,
-        untrustedContent: annotations.untrustedContentHint,
-        consequential: annotations.consequentialHint,
+        readOnly: annotations.readOnlyHint === true || annotations.effectHint === 'none',
+        untrustedContent: annotations.untrustedContentHint === true || annotations.outputTrustHint === 'untrusted',
+        consequential: annotations.consequentialHint === true || annotations.effectHint === 'consequential',
       } : undefined,
     };
   }

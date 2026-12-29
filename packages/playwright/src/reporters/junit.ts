@@ -226,9 +226,12 @@ class JUnitReporter implements ReporterV2 {
       entry.children!.push(properties);
 
     const skipped = test.outcome() === 'skipped';
+    // A serial test can be skipped before it first runs on a retry.
+    const firstIndex = Math.max(0, test.results.findIndex(result => result.status !== 'skipped'));
+    const firstResult = test.results[firstIndex];
     let results = test.results;
     if (this.includeRetries && !skipped)
-      results = [test.ok() ? results[results.length - 1] : results[0]];
+      results = [test.ok() ? results[results.length - 1] : firstResult];
     entry.attributes!.time = results.reduce((acc, value) => acc + value.duration, 0) / 1000;
     await this._appendStdIO(entry, results);
 
@@ -251,13 +254,13 @@ class JUnitReporter implements ReporterV2 {
 
     if (this.includeRetries) {
       // Add <rerunFailure>/<rerunError> for each subsequent retry.
-      for (let i = 1; i < test.results.length; i++) {
+      for (let i = firstIndex + 1; i < test.results.length; i++) {
         const result = test.results[i];
         if (result.status === 'passed' || result.status === 'skipped')
           continue;
         entry.children!.push(await this._buildRetryEntry(result, 'rerun'));
       }
-      return this._addFailureEntry(test, classifyError(test.results[0].error), entry);
+      return this._addFailureEntry(test, classifyError(firstResult.error), entry);
     }
 
     if (test.ok())

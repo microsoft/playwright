@@ -924,3 +924,24 @@ it('AR-173 should snapshot option and optgroup with label attribute', { annotati
         - option "Large"
   `);
 });
+
+it('AR-187 should respect aria-owns inside shadow dom', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45089' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <div id="host"></div>
+    <p id="p">Light</p>
+    <script>
+      const s = document.getElementById('host').attachShadow({ mode: 'open' });
+      s.innerHTML = '<a href="about:blank" aria-owns="p">Link</a><p id="p">Owned</p>';
+    </script>
+  `);
+
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - link "Link Owned":
+      - /url: about:blank
+      - text: Link
+      - paragraph: Owned
+    - paragraph: Light
+  `);
+});

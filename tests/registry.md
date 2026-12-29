@@ -319,6 +319,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-180` | `page/page-aria-snapshot-json.spec.ts` | should snapshot boxes when the frame has no bounding box |
 | `AR-181` | `page/page-aria-snapshot-ai.spec.ts` | should snapshot a lazy iframe before and after it loads |
 | `AR-182` | `page/page-aria-snapshot-ai.spec.ts` | should wait for an iframe that is still loading |
+| `AR-183` | `page/page-aria-snapshot-ai.spec.ts` | should respect depth limit across iframe boundaries |
+| `AR-187` | `page/page-aria-snapshot.spec.ts` | should respect aria-owns inside shadow dom |
 
 ### AT — Add script and style tags
 
@@ -637,6 +639,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
 | `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 | `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
+| `BT-112` | `library/browsertype-connect.spec.ts` | should strip access-key headers case-insensitively on redirect |
+| `BT-113` | `library/browsertype-connect.spec.ts` | should resolve relative Location header on redirect |
+| `BT-114` | `library/browsertype-connect.spec.ts` | should report HTTP error on redirect without Location header |
 
 ### BU — Before unload
 
@@ -1025,6 +1030,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CG-194` | `library/inspector/cli-codegen-1.spec.ts` | cli codegen › should generate C# code that clears a multiple select |
 | `CG-195` | `library/inspector/cli-codegen-1.spec.ts` | cli codegen › should double click with options |
 | `CG-196` | `library/unit/codegen.spec.ts` | python › should merge device overrides before passing keyword arguments to new\_context |
+| `CG-197` | `library/inspector/cli-codegen-javascript.spec.ts` | should preserve --save-har-glob in standalone JavaScript |
 
 ### CH — Check
 
@@ -1902,6 +1908,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EE-058` | `library/events/listener-errors.spec.ts` | should capture rejections from promises and thenables |
 | `EE-059` | `library/events/listener-errors.spec.ts` | should read then only once and handle errors while inspecting thenables |
 | `EE-060` | `library/events/listener-errors.spec.ts` | should not swallow unhandled rejections or recurse on error listener failures |
+| `EE-061` | `page/page-listeners.spec.ts` | should stop console events on the channel after removeAllListeners |
 
 ### EF — Expose function
 
@@ -2894,6 +2901,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-190` | `library/browsercontext-fetch.spec.ts` | should read expires date without a time zone as UTC |
 | `FE-191` | `library/global-fetch-cookie.spec.ts` | should send cookies with longer paths first |
 | `FE-192` | `library/browsercontext-fetch.spec.ts` | should send browser context cookies with longer paths first |
+| `FE-193` | `library/global-fetch.spec.ts` | should not schedule negative timers for a short positive timeout |
 
 ### FF — Firefox
 
@@ -5180,6 +5188,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-032` | `page/page-cache-storage.spec.ts` | CacheStorage entry should survive page.reload() |
 | `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
 | `ST-034` | `library/browsercontext-storage-state.spec.ts` | should round-trip typed arrays in IndexedDB |
+| `ST-035` | `library/browsercontext-storage-state.spec.ts` | should round-trip cyclic and shared references in IndexedDB |
 
 ### TA — Tap
 
@@ -5657,6 +5666,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WM-025` | `library/webmcp.spec.ts` | WebMCP events › should subscribe only while tool event listeners are present |
 | `WM-026` | `library/webmcp.spec.ts` | WebMCP events › should keep events in one frame when another frame removes its listener |
 | `WM-027` | `library/webmcp.spec.ts` | WebMCP events › should emit toolsupdated in a cross-origin frame attached after subscribing |
+| `WM-028` | `library/webmcp.spec.ts` | should list consequential and untrusted content annotations |
 
 ### WO — Workers
 
