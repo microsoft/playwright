@@ -364,9 +364,7 @@ export async function loadTestList(config: FullConfigInternal, filePath: string)
       const delimiter = line.includes('›') ? '›' : '>';
       const tokens = line.split(delimiter).map(token => token.trim());
       let project: string | undefined;
-      if (tokens[0].startsWith('[')) {
-        if (!tokens[0].endsWith(']'))
-          throw new Error(`Malformed test description: ${line}`);
+      if (tokens[0].startsWith('[') && tokens[0].endsWith(']')) {
         project = tokens[0].substring(1, tokens[0].length - 1);
         tokens.shift();
       }

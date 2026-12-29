@@ -169,6 +169,30 @@ test('--list output should work for --test-list', async ({ runInlineTest }) => {
   ]);
 });
 
+for (const dir of ['[slug]', '[slug']) {
+  test(`--test-list should accept paths starting with ${dir}/`, {
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/microsoft/playwright/issues/45110',
+    },
+  }, async ({ runInlineTest }) => {
+    const result = await runInlineTest({
+      'include.list': `${dir}/post.spec.ts`,
+      'exclude.list': `${dir}${path.sep}post.spec.ts:4:7 › second`,
+      [`${dir}/post.spec.ts`]: `
+        import { test } from '@playwright/test';
+        test('first', () => { console.log('\\n%%first'); });
+        test('second', () => { console.log('\\n%%second'); });
+      `,
+    }, {
+      'test-list': 'include.list',
+      'test-list-invert': 'exclude.list',
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.outputLines).toEqual(['first']);
+  });
+}
+
 test('--test-list with file-only entries should run all tests in file', async ({ runInlineTest }) => {
   const result = await runInlineTest(varietyWorkspace, { 'workers': 1, 'test-list': 'dir/fileonly.list' });
   expect(result.exitCode).toBe(0);
