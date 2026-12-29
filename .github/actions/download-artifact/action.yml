@@ -41,6 +41,9 @@ runs:
       shell: bash
       run: |
         if ls '${{ inputs.path }}/artifacts'/*.zip 1>/dev/null 2>&1; then
-          unzip -n '${{ inputs.path }}/artifacts/*.zip' -d ${{ inputs.path }}
+          # Unlike unzip, zipfile extracts symlinks as regular files.
+          for zip in '${{ inputs.path }}/artifacts'/*.zip; do
+            python3 -I -m zipfile -e "$zip" '${{ inputs.path }}'
+          done
         fi
         rm -rf '${{ inputs.path }}/artifacts'
