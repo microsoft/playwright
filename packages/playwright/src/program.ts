@@ -22,6 +22,7 @@ import { libCli, tools } from 'playwright-core/lib/coreBundle';
 import { program } from 'commander';
 import { setBoxedStackPrefixes } from '@utils/stackTrace';
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
+import { parseAllowedHosts } from '@utils/requestCheck';
 import { builtInReporters, config, configLoader } from './common';
 import { runTests, clearCache, runTestServerAction } from './cli/testActions';
 import { showReport, mergeReports } from './cli/reportActions';
@@ -92,6 +93,7 @@ function addTestServerCommand(program: Command) {
   command.option('-c, --config <file>', `Configuration file, or a test directory with optional "playwright.config.{m,c}?{js,ts}"`);
   command.option('--host <host>', 'Host to start the server on', 'localhost');
   command.option('--port <port>', 'Port to start the server on', '0');
+  command.option('--allowed-hosts <hosts>', 'Comma-separated list of host names that clients use to reach the server', parseAllowedHosts);
   command.action(async opts => {
     await runTestServerAction(opts);
   });
@@ -101,10 +103,11 @@ function addShowReportCommand(program: Command) {
   const command = program.command('show-report [report]');
   command.description('show HTML report');
   command.action(async (report, options) => {
-    await showReport(report, options.host, +options.port);
+    await showReport(report, options.host, +options.port, options.allowedHosts);
   });
   command.option('--host <host>', 'Host to serve report on', 'localhost');
   command.option('--port <port>', 'Port to serve report on', '9323');
+  command.option('--allowed-hosts <hosts>', 'Comma-separated list of host names that browsers use to open the report. localhost, IP addresses and the host passed via --host are always accepted. Pass \'*\' to accept any name', parseAllowedHosts);
   command.addHelpText('afterAll', `
 Arguments [report]:
   When specified, opens given report, otherwise opens last generated report.
@@ -144,6 +147,7 @@ function addTestMCPServerCommand(program: Command) {
   command.option('-c, --config <file>', `Configuration file, or a test directory with optional "playwright.config.{m,c}?{js,ts}"`);
   command.option('--host <host>', 'host to bind server to. Default is localhost. Use 0.0.0.0 to bind to all interfaces.');
   command.option('--port <port>', 'port to listen on for SSE transport.');
+  command.option('--allowed-hosts <hosts>', 'comma-separated list of host names that clients use to reach this server.', parseAllowedHosts);
   command.action(async options => {
     tools.setupExitWatchdog();
     const factory: tools.ServerBackendFactory = {
@@ -154,7 +158,7 @@ function addTestMCPServerCommand(program: Command) {
       create: async () => new TestServerBackend(options.config, { muteConsole: options.port === undefined, headless: options.headless }),
     };
     // TODO: add all options from mcp.startHttpServer.
-    await tools.start(factory, { port: options.port === undefined ? undefined : +options.port, host: options.host });
+    await tools.start(factory, { port: options.port === undefined ? undefined : +options.port, host: options.host, allowedHosts: options.allowedHosts });
   });
 }
 
@@ -240,6 +244,7 @@ const testOptions: [string, { description: string, choices?: string[], preset?: 
   ['--trace <mode>', { description: `Force tracing mode`, choices: kTraceModes as string[] }],
   ['--tsconfig <path>', { description: `Path to a single tsconfig applicable to all imported files (default: look up tsconfig for each imported file separately)` }],
   ['--ui', { description: `Run tests in interactive UI mode` }],
+  ['--ui-allowed-hosts <hosts>', { description: `Comma-separated list of host names that browsers use to open UI. localhost, IP addresses and the host passed via --ui-host are always accepted. Pass '*' to accept any name` }],
   ['--ui-host <host>', { description: `Host to serve UI on; specifying this option opens UI in a browser tab` }],
   ['--ui-port <port>', { description: `Port to serve UI on, 0 for any free port; specifying this option opens UI in a browser tab` }],
   ['-u, --update-snapshots [mode]', { description: `Update snapshots with actual results. Running tests without the flag defaults to "default"`, choices: ['all', 'changed', 'missing', 'none', 'default'], preset: 'changed' }],

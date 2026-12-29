@@ -75,3 +75,15 @@ it('BR-010 should start ws server with host/port and produce well-formed endpoin
   await browser2.close();
   await browser.unbind();
 });
+
+for (const host of ['localhost', '0.0.0.0']) {
+  it(`BR-011 should refuse web pages when bound to ${host}`, async ({ browserType, browser }) => {
+    const serverInfo = await browser.bind('default', { host, port: 0 });
+    const endpoint = serverInfo.endpoint.replace('0.0.0.0', '127.0.0.1');
+    for (const origin of ['http://evil.com', 'http://localhost:1234', 'null', 'chrome-extension://abcdefgh']) {
+      const error = await browserType.connect(endpoint, { headers: { Origin: origin } }).catch(e => e);
+      expect(error.message).toContain('403 Forbidden');
+    }
+    await browser.unbind();
+  });
+}

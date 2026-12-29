@@ -66,7 +66,7 @@ export class PlaywrightWebSocketServer {
   }
 
   async listen(port: number = 0, hostname?: string): Promise<string> {
-    return await this._wsServer.listen(port, hostname, this._path);
+    return await this._wsServer.listen({ port, host: hostname, path: this._path });
   }
 
   async close() {

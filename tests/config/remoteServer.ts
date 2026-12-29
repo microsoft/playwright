@@ -27,7 +27,7 @@ export class RunServer implements PlaywrightServer {
   private _process!: TestChildProcess;
   _wsEndpoint!: string;
 
-  async start(childProcess: CommonFixtures['childProcess'], options?: { mode?: 'extension' | 'default', env?: NodeJS.ProcessEnv, artifactsDir?: string, unsafe?: boolean, allowedHosts?: string[] }) {
+  async start(childProcess: CommonFixtures['childProcess'], options?: { mode?: 'extension' | 'default', env?: NodeJS.ProcessEnv, artifactsDir?: string, unsafe?: boolean, host?: string, allowedHosts?: string[] }) {
     const command = ['node', path.join(__dirname, '..', '..', 'packages', 'playwright-core', 'cli.js'), 'run-server'];
     if (options?.mode === 'extension')
       command.push('--mode=extension');
@@ -35,6 +35,8 @@ export class RunServer implements PlaywrightServer {
       command.push(`--artifacts-dir=${options.artifactsDir}`);
     if (options?.unsafe)
       command.push('--unsafe');
+    if (options?.host)
+      command.push(`--host=${options.host}`);
     if (options?.allowedHosts)
       command.push(`--allowed-hosts=${options.allowedHosts.join(',')}`);
     this._process = childProcess({

@@ -858,8 +858,12 @@ test('should not run heartbeat when timeout is non-positive', async ({ serverEnd
 });
 
 async function requestWithHost(url: URL, host: string | undefined): Promise<{ status: number, text: string }> {
+  return await requestWithHeaders(url, host ? { host } : {});
+}
+
+async function requestWithHeaders(url: URL, headers: http.OutgoingHttpHeaders, method = 'GET'): Promise<{ status: number, text: string }> {
   return await new Promise((resolve, reject) => {
-    const req = http.request(url, { method: 'GET', setHost: false, headers: host ? { host } : {} }, res => {
+    const req = http.request(url, { method, setHost: false, headers }, res => {
       let text = '';
       res.on('data', chunk => text += chunk);
       res.on('end', () => resolve({ status: res.statusCode!, text }));
@@ -873,14 +877,45 @@ test('should not allow rebinding to localhost', async ({ serverEndpoint }) => {
   const { url } = await serverEndpoint();
   const response = await requestWithHost(url, `evil.com:${url.port}`);
   expect.soft(response.status).toBe(403);
-  expect.soft(response.text).toContain('Access is only allowed at localhost');
+  expect.soft(response.text).toBe(`Host "evil.com:${url.port}" is not allowed. To allow it, add "evil.com" to --allowed-hosts.`);
 });
 
 test('should respect allowed hosts (negative)', async ({ serverEndpoint }) => {
   const { url } = await serverEndpoint({ args: ['--allowed-hosts=example.com'] });
-  const response = await fetch(url.href);
+  const response = await requestWithHost(url, `evil.com:${url.port}`);
   expect(response.status).toBe(403);
-  expect(await response.text()).toContain('Access is only allowed at example.com');
+  expect(response.text).toContain('Host "evil.com:');
+});
+
+test('should add allowed hosts to the default ones', async ({ serverEndpoint }) => {
+  const { url } = await serverEndpoint({ args: ['--allowed-hosts=example.com'] });
+  // 400 is expected for the mcp fetch.
+  for (const host of [`example.com:${url.port}`, 'example.com', `localhost:${url.port}`, `192.168.1.10:${url.port}`])
+    expect((await requestWithHost(url, host)).status, host).toBe(400);
+});
+
+for (const args of [[], ['--allowed-hosts=*']]) {
+  test(`should refuse web pages${args.length ? ' when any host is allowed' : ''}`, async ({ serverEndpoint }) => {
+    const { url } = await serverEndpoint({ args });
+    const host = url.host;
+    for (const origin of ['http://evil.com', 'http://localhost:3000', url.origin, 'null']) {
+      const response = await requestWithHeaders(new URL('/mcp', url), { host, origin }, 'POST');
+      expect(response.status, origin).toBe(403);
+      expect(response.text).toBe(`Web pages from "${origin}" are not allowed.`);
+    }
+  });
+}
+
+test('should not start an SSE session for a web page', async ({ serverEndpoint, page, server }) => {
+  const { url, stderr } = await serverEndpoint();
+  await page.goto(server.EMPTY_PAGE);
+  // A GET in the "no-cors" mode has no Origin.
+  const [response] = await Promise.all([
+    page.waitForEvent('response', response => response.url().endsWith('/sse')),
+    page.evaluate(url => fetch(url, { mode: 'no-cors' }).then(() => {}, () => {}), new URL('/sse', url).href),
+  ]);
+  expect(response.status()).toBe(403);
+  expect(stderr()).not.toContain('create SSE session');
 });
 
 test('should respect allowed hosts (positive)', async ({ serverEndpoint, findFreePort }) => {
@@ -906,7 +941,7 @@ test('should allow only loopback hosts by default when bound to all interfaces',
   expect((await requestWithHost(url, undefined)).status).toBe(400);
   const response = await requestWithHost(url, `some-container:${url.port}`);
   expect(response.status).toBe(403);
-  expect(response.text).toContain('Access is only allowed at localhost');
+  expect(response.text).toContain('Host "some-container:');
 });
 
 test('should allow the bound host by default', async ({ serverEndpoint }) => {

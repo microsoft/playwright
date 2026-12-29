@@ -82,7 +82,7 @@ export class BrowserServerLauncherImpl implements BrowserServerLauncher {
 
     // 2. Start the server
     const server = new PlaywrightServer({ mode: options._sharedBrowser ? 'launchServerShared' : 'launchServer', path, maxConnections: Infinity, preLaunchedBrowser: browser });
-    const wsEndpoint = await server.listen(options.port, options.host, options.allowedHosts);
+    const wsEndpoint = await server.listen({ port: options.port, host: options.host, allowedHosts: options.allowedHosts, allowedHostsOption: 'allowedHosts' });
 
     // 3. Return the BrowserServer interface
     const browserServer = new EventEmitter() as (BrowserServer & EventEmitter);

@@ -115,7 +115,8 @@ export const test = base
             const uiAddress = line!.split(' ')[2];
             browser = await chromium.launch({ channel: 'chrome' });
             page = await browser.newPage();
-            await page.goto(uiAddress);
+            // Windows cannot connect to 0.0.0.0.
+            await page.goto(uiAddress.replace('0.0.0.0', '127.0.0.1'));
           } else {
             await testProcess.waitForOutput('DevTools listening on');
             const line = testProcess.output.split('\n').find(l => l.includes('DevTools listening on'));

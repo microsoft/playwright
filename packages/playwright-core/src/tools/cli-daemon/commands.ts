@@ -1176,6 +1176,7 @@ const dashboardShow = declareCommand({
   options: z.object({
     port: numberArg.optional().describe('Start as a blocking HTTP server on this port (use 0 for a random port)'),
     host: z.string().optional().describe('Host to bind to when using --port (defaults to localhost)'),
+    ['allowed-hosts']: z.string().optional().describe('Comma-separated list of host names that browsers use to open the dashboard when using --port. localhost, IP addresses and --host are always accepted'),
     annotate: z.boolean().optional().describe('Switch the dashboard into annotation mode.'),
     kill: z.boolean().optional().describe('Kill the dashboard daemon.'),
   }),

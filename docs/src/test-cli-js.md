@@ -113,6 +113,7 @@ npx playwright test --ui
 | `--trace <mode>` | Force tracing mode, can be `on`, `off`, `on-first-retry`, `on-all-retries`, `retain-on-failure`, `retain-on-first-failure`, `retain-on-failure-and-retries`. |
 | `--tsconfig <path>` | Path to a single tsconfig applicable to all imported files (default: look up tsconfig for each imported file separately). |
 | `--ui` | Run tests in interactive UI mode. |
+| `--ui-allowed-hosts <hosts>` | Comma-separated list of host names that browsers use to open UI. `localhost`, IP addresses and the host passed via `--ui-host` are always accepted. Pass `*` to accept any name. |
 | `--ui-host <host>` | Host to serve UI on; specifying this option opens UI in a browser tab. |
 | `--ui-port <port>` | Port to serve UI on, 0 for any free port; specifying this option opens UI in a browser tab. |
 | `-u` or `--update-snapshots [mode]` | Update snapshots with actual results. Possible values are "all", "changed", "missing", "none" and "default". Running tests without the flag defaults to "default"; running tests with the flag but without a value defaults to "changed". |
@@ -184,6 +185,7 @@ npx playwright show-report --port 8080
 | :--- | :--- |
 | `--host <host>` | Host to serve report on (default: localhost) |
 | `--port <port>` | Port to serve report on (default: 9323) |
+| `--allowed-hosts <hosts>` | Comma-separated list of host names that browsers use to open the report. `localhost`, IP addresses and the host passed via `--host` are always accepted. Pass `*` to accept any name. |
 
 ### Install Browsers
 
@@ -296,6 +298,7 @@ npx playwright show-trace trace/
 | `-b, --browser <name>` | Browser to use: chromium, firefox, or webkit (default: chromium) |
 | `-h, --host <host>` | Host to serve trace on |
 | `-p, --port <port>` | Port to serve trace on |
+| `--allowed-hosts <hosts>` | Comma-separated list of host names that browsers use to open the trace viewer. `localhost`, IP addresses and the host passed via `--host` are always accepted. Pass `*` to accept any name. |
 
 When you pass `--port`, other users on your machine can open the trace on that port. When you pass `--host`, anyone who can reach this address and port can open the trace, for example other machines in your network with `--host=0.0.0.0`.
 

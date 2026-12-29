@@ -28,6 +28,7 @@ import { createPlaywright } from '../server/playwright';
 import { Browser } from '../server/browser';
 import { nullProgress, ProgressController } from '../server/progress';
 
+import type { WSServerListenOptions } from '@utils/wsServer';
 import type { AndroidDevice } from '../server/android/android';
 import type { Playwright } from '../server/playwright';
 import type { LaunchOptions as LaunchOptionsWithoutTimeout } from '../server/types';
@@ -308,8 +309,8 @@ export class PlaywrightServer {
     });
   }
 
-  async listen(port: number = 0, hostname?: string, allowedHosts?: string[]): Promise<string> {
-    return this._wsServer.listen(port, hostname, this._options.path, allowedHosts);
+  async listen(options: Omit<WSServerListenOptions, 'path'> = {}): Promise<string> {
+    return this._wsServer.listen({ ...options, path: this._options.path });
   }
 
   async close() {

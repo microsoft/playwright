@@ -15,6 +15,7 @@
  */
 
 import fs from 'fs';
+import http from 'http';
 import os from 'os';
 import path from 'path';
 
@@ -308,4 +309,23 @@ test('port dashboard owns the singleton and receives kill', async ({ cli, childP
   await cli('show', '--kill');
   const { exitCode } = await serverProcess.exited;
   expect(exitCode).toBe(0);
+});
+
+async function statusForHost(port: string, host: string): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, headers: { host } }, response => {
+      response.resume();
+      resolve(response.statusCode!);
+    }).on('error', reject);
+  });
+}
+
+test('port dashboard should refuse unknown host names on all interfaces', async ({ childProcess }) => {
+  const serverProcess = spawnDashboardServer(childProcess, { args: ['--host=0.0.0.0', '--allowed-hosts=devbox,proxy.example.com:3000'] });
+  await serverProcess.waitForOutput('Listening on ');
+  const port = serverProcess.output.match(/Listening on http:\/\/[^:]+:(\d+)/)![1];
+  for (const host of [`localhost:${port}`, `192.168.1.10:${port}`, `devbox:${port}`, 'proxy.example.com:3000'])
+    expect(await statusForHost(port, host), host).toBe(200);
+  for (const host of [`evil.com:${port}`, `proxy.example.com:${port}`])
+    expect(await statusForHost(port, host), host).toBe(403);
 });

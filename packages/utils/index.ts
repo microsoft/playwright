@@ -28,6 +28,7 @@ export * from './hostPlatform';
 export * from './httpServer';
 export * from './network';
 export * from './processLauncher';
+export * from './requestCheck';
 export * from './serializedFS';
 export * from './socksProxy';
 export * from './stackTrace';
