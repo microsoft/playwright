@@ -129,6 +129,12 @@ class Documentation {
     }
     this.classesArray = classesArray;
     this.index();
+    for (const clazz of this.classesArray) {
+      clazz.visit(item => {
+        if (item.spec)
+          item.spec = md.filterNodesForLanguage(item.spec.map(node => md.clone(node)), lang);
+      });
+    }
   }
 
   index() {
