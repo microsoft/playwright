@@ -851,6 +851,12 @@ test.describe('asymmetric matchers', () => {
     expect(['bar']).not.toEqual(expect.arrayContaining(['foo']));
   });
 
+  test('EX-331 ArrayContaining compares Map values', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45122' },
+  }, () => {
+    expect([new Map([['item', 5]])]).not.toEqual(expect.arrayContaining([new Map([['item', 6]])]));
+  });
+
   test('EX-164 ObjectContaining matches', () => {
     expect({ foo: 'foo', jest: 'jest' }).toEqual(expect.objectContaining({ foo: 'foo' }));
     expect({ foo: undefined }).toEqual(expect.objectContaining({ foo: undefined }));
@@ -860,6 +866,12 @@ test.describe('asymmetric matchers', () => {
     expect({ bar: 'bar' }).not.toEqual(expect.objectContaining({ foo: 'foo' }));
     expect({ foo: 'foox' }).not.toEqual(expect.objectContaining({ foo: 'foo' }));
     expect({}).not.toEqual(expect.objectContaining({ foo: undefined }));
+  });
+
+  test('EX-332 ObjectContaining compares Set elements', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45122' },
+  }, () => {
+    expect({ roles: new Set(['guest']) }).not.toEqual(expect.objectContaining({ roles: new Set(['admin']) }));
   });
 
   test('EX-166 ObjectContaining throws for non-objects', () => {
@@ -918,5 +930,11 @@ test.describe('asymmetric matchers', () => {
     expect('not an array').not.toEqual(expect.arrayOf(1));
     expect({}).not.toEqual(expect.arrayOf(1));
     expect([1, 2]).not.toEqual(expect.arrayOf(expect.any(String)));
+  });
+
+  test('EX-333 arrayOf compares Set elements', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45122' },
+  }, () => {
+    expect([new Set([1]), new Set([2])]).not.toEqual(expect.arrayOf(new Set([1])));
   });
 });

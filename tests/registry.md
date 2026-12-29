@@ -2662,6 +2662,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-328` | `page/matchers.misc.spec.ts` | should print no-locator-resolved error when locator matcher did not resolve to any element |
 | `EX-329` | `page/expect-to-have-text.spec.ts` | not.toHaveText › should preserve received text when negated normalized matches fail |
 | `EX-330` | `page/expect-misc.spec.ts` | toHaveURL › resolve predicate while the load event is pending |
+| `EX-331` | `page/expect-builtins.spec.ts` | asymmetric matchers › ArrayContaining compares Map values |
+| `EX-332` | `page/expect-builtins.spec.ts` | asymmetric matchers › ObjectContaining compares Set elements |
+| `EX-333` | `page/expect-builtins.spec.ts` | asymmetric matchers › arrayOf compares Set elements |
 
 ### FA — Favicon
 
