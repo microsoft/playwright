@@ -227,6 +227,10 @@ class JUnitReporter implements ReporterV2 {
 
     if (test.outcome() === 'skipped') {
       entry.children!.push({ name: 'skipped' });
+      if (test.results.some(result => result.status === 'interrupted')) {
+        entry.attributes!.time = test.results.reduce((acc, value) => acc + value.duration, 0) / 1000;
+        await this._appendStdIO(entry, test.results);
+      }
       return null;
     }
 
