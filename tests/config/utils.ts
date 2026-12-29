@@ -70,6 +70,24 @@ export function expectedSSLError(browserName: string, platform: string, channel:
   return /SSL_ERROR_UNKNOWN/;
 }
 
+// Page script that defines registerAnnotatedTool(tool, { readOnly, consequential, untrustedContent }).
+// Chromium 162+ takes annotations only through toolManager, as enum hints.
+export const kRegisterAnnotatedWebMCPTool = `
+  function registerAnnotatedTool(tool, hints) {
+    const chromiumVersion = +(navigator.userAgent.match(/Chrome\\/(\\d+)/)?.[1] ?? 0);
+    if (chromiumVersion < 162) {
+      const modelContext = document.modelContext || navigator.modelContext;
+      return modelContext.registerTool({ ...tool, annotations: { readOnlyHint: hints.readOnly, consequentialHint: hints.consequential, untrustedContentHint: hints.untrustedContent } });
+    }
+    const { name, execute, ...properties } = tool;
+    const annotations = {
+      effectHint: hints.consequential ? 'consequential' : hints.readOnly ? 'none' : 'unknown',
+      outputTrustHint: hints.untrustedContent ? 'untrusted' : 'unknown',
+    };
+    return toolManager.registerTool({ name, execute, naturalLanguageProperties: { inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, ...properties, annotations } });
+  }
+`;
+
 export function isBidiChannel(channel: string | undefined): boolean {
   return channel?.startsWith('bidi-chrom') || channel?.startsWith('moz-firefox') || false;
 }
