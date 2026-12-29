@@ -924,3 +924,35 @@ it('AR-173 should snapshot option and optgroup with label attribute', { annotati
         - option "Large"
   `);
 });
+
+it('AR-186 should snapshot display: contents shadow hosts and slots', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <my-button style="display: contents"></my-button>
+    <my-text style="display: contents"></my-text>
+    <my-slot style="display: contents"><button>Slotted</button></my-slot>
+    <my-fallback style="display: contents"></my-fallback>
+    <my-empty style="display: contents"><button>Unslotted</button></my-empty>
+    <my-hidden style="display: contents" aria-hidden="true"></my-hidden>
+    <my-hidden-slot style="display: contents"><button>HiddenSlotted</button></my-hidden-slot>
+    <my-vis-hidden style="display: contents; visibility: hidden">HiddenSlotted</my-vis-hidden>
+    <script>
+      document.querySelector('my-button').attachShadow({ mode: 'open' }).innerHTML = '<button>Shadow</button>';
+      document.querySelector('my-text').attachShadow({ mode: 'open' }).textContent = 'Shadow text';
+      document.querySelector('my-slot').attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+      document.querySelector('my-fallback').attachShadow({ mode: 'open' }).innerHTML = '<slot><button>Fallback</button></slot>';
+      document.querySelector('my-empty').attachShadow({ mode: 'open' }).innerHTML = '';
+      document.querySelector('my-hidden').attachShadow({ mode: 'open' }).textContent = 'AriaHidden';
+      document.querySelector('my-hidden-slot').attachShadow({ mode: 'open' }).innerHTML = '<slot aria-hidden="true"></slot>';
+      document.querySelector('my-vis-hidden').attachShadow({ mode: 'open' }).innerHTML = 'HiddenText<slot></slot>';
+    </script>
+  `);
+
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button "Shadow"
+    - text: Shadow text
+    - button "Slotted"
+    - button "Fallback"
+  `);
+});

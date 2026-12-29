@@ -319,12 +319,16 @@ export function isElementHiddenForAria(element: Element): boolean {
     return true;
   const style = getElementComputedStyle(element);
   const isSlot = element.nodeName === 'SLOT';
-  if (style?.display === 'contents' && !isSlot) {
+  if (style?.display === 'contents') {
+    if (belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element))
+      return true;
     // display:contents is not rendered itself, but its child nodes are.
-    for (let child = element.firstChild; child; child = child.nextSibling) {
+    const assignedNodes = isSlot ? (element as HTMLSlotElement).assignedNodes() : [];
+    const children = assignedNodes.length ? assignedNodes : (element.shadowRoot || element).childNodes;
+    for (const child of children) {
       if (child.nodeType === 1 /* Node.ELEMENT_NODE */ && !isElementHiddenForAria(child as Element))
         return false;
-      if (child.nodeType === 3 /* Node.TEXT_NODE */ && isVisibleTextNode(child as Text))
+      if (child.nodeType === 3 /* Node.TEXT_NODE */ && style.visibility === 'visible' && isVisibleTextNode(child as Text))
         return false;
     }
     return true;

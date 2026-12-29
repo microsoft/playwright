@@ -319,6 +319,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-180` | `page/page-aria-snapshot-json.spec.ts` | should snapshot boxes when the frame has no bounding box |
 | `AR-181` | `page/page-aria-snapshot-ai.spec.ts` | should snapshot a lazy iframe before and after it loads |
 | `AR-182` | `page/page-aria-snapshot-ai.spec.ts` | should wait for an iframe that is still loading |
+| `AR-186` | `page/page-aria-snapshot.spec.ts` | should snapshot display: contents shadow hosts and slots |
 
 ### AT — Add script and style tags
 
