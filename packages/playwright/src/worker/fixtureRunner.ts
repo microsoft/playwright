@@ -20,6 +20,7 @@ import { filterStackFile } from '@utils/stackTrace';
 
 import { fixtures } from '../common';
 import { formatLocation } from '../util';
+import { TestSkipError } from './testInfo';
 
 import type { TestInfoImpl } from './testInfo';
 import type { FixtureDescription, RunnableDescription } from './timeoutManager';
@@ -32,6 +33,7 @@ class Fixture {
   registration: fixtures.FixtureRegistration;
   value: any;
   failed = false;
+  skipAnnotation: TestInfoImpl['annotations'][number] | undefined;
 
   private _useFuncFinished: ManualPromise<void> | undefined;
   private _selfTeardownComplete: Promise<void> | undefined;
@@ -126,6 +128,8 @@ class Fixture {
           throw new Error(`use() was not called in fixture "${this.registration.name}"`);
       } catch (error) {
         this.failed = true;
+        if (error instanceof TestSkipError)
+          this.skipAnnotation = testInfo.annotations.findLast(annotation => annotation.type === 'skip' || annotation.type === 'fixme');
         if (!useFuncStarted.isDone())
           useFuncStarted.reject(error);
         else
@@ -284,6 +288,12 @@ export class FixtureRunner {
       this.testScopeClean = false;
 
     let fixture = this.instanceForId.get(registration.id);
+    if (fixture?.skipAnnotation && testInfo.status !== 'skipped') {
+      const annotation = fixture.skipAnnotation;
+      await testInfo._runWithTimeout(runnable, async () => {
+        testInfo._modifier(annotation.type === 'fixme' ? 'fixme' : 'skip', annotation.location ?? registration.location, [true, annotation.description]);
+      });
+    }
     if (fixture)
       return fixture;
 
