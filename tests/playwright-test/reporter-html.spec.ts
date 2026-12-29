@@ -3948,6 +3948,24 @@ test.describe('show-report .zip support', () => {
     expect(exitCode).toBe(1);
     expect(proc.output).toContain(`No "index.html" found at the top level of "${zipPath}"`);
   });
+
+  test('should error when zip contains a symbolic link', async ({ childProcess }, testInfo) => {
+    const zipPath = testInfo.outputPath('symlink.zip');
+    const zipFile = new yazl.ZipFile();
+    const finished = new Promise<void>(resolve => zipFile.outputStream.pipe(fs.createWriteStream(zipPath)).on('close', () => resolve()));
+    zipFile.addBuffer(Buffer.from('<html></html>'), 'index.html');
+    zipFile.addBuffer(Buffer.from('index.html'), 'data/link.html', { mode: 0o120777 });
+    zipFile.end();
+    await finished;
+
+    const proc = childProcess({
+      command: [...cliCommand, 'show-report', zipPath],
+      env: { PLAYWRIGHT_HTML_OPEN: 'never' },
+    });
+    const { exitCode } = await proc.exited;
+    expect(exitCode).toBe(1);
+    expect(proc.output).toContain(`Failed to extract report from "${zipPath}": Symbolic link "data/link.html" is not allowed`);
+  });
 });
 
 async function zipDirectory(sourceDir: string, zipPath: string): Promise<void> {
