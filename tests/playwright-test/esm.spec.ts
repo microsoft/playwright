@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import nodeModule from 'module';
 import { test, expect } from './playwright-test-fixtures';
 
 test('should load nested as esm when package.json has type module', async ({ runInlineTest }) => {
@@ -832,4 +833,50 @@ test('should have source maps when throwing during nested module import', {
   ].join('\n'));
 
   expect(result.output).toContain(`at import2.ts:3`);
+});
+
+test('should not schedule a timer after importing with the synchronous loader', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45059' },
+}, async ({ runInlineTest }) => {
+  test.skip(!('registerHooks' in nodeModule) || !!process.env.PW_BUN || !!process.env.PLAYWRIGHT_FORCE_ASYNC_LOADER, 'Requires the synchronous Node.js loader');
+
+  const result = await runInlineTest({
+    'package.json': JSON.stringify({ type: 'module' }),
+    'a.test.ts': `
+      import { test } from '@playwright/test';
+      const originalSetTimeout = globalThis.setTimeout;
+      globalThis.restoreSetTimeout = () => globalThis.setTimeout = originalSetTimeout;
+      globalThis.setTimeout = (callback, delay, ...args) => {
+        if (delay === 0)
+          console.log('%%post-import timer');
+        return originalSetTimeout(callback, delay, ...args);
+      };
+      test('first', () => {});
+    `,
+    'b.test.ts': `
+      import { test } from '@playwright/test';
+      globalThis.restoreSetTimeout();
+      console.log('%%second file loaded');
+      test('second', () => {});
+    `,
+  }, { list: true });
+
+  expect(result.exitCode).toBe(0);
+  expect(result.outputLines).toEqual(['second file loaded']);
+});
+
+test('should report an unhandled rejection while listing ES module tests', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45059' },
+}, async ({ runCLICommand }) => {
+  const result = await runCLICommand({
+    'package.json': JSON.stringify({ type: 'module' }),
+    'a.test.ts': `
+      import { test } from '@playwright/test';
+      void Promise.reject(new Error('Unhandled during import'));
+      test('pass', () => {});
+    `,
+  }, 'test', ['--list']);
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain('Error: Unhandled during import');
 });
