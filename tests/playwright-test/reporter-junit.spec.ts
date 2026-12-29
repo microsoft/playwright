@@ -805,5 +805,77 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(testcase['rerunFailure'][0]['stackTrace']).toBeTruthy();
       expect(result.exitCode).toBe(1);
     });
+
+    test('should report the first execution of a serial test skipped before retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45130' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'playwright.config.ts': `
+          export default {
+            retries: 1,
+            reporter: [['junit', { onlyFailures: true }]]
+          };
+        `,
+        'serial.spec.ts': `
+          import { test } from '@playwright/test';
+          test.describe.configure({ mode: 'serial' });
+          test('seed data', ({}, testInfo) => {
+            if (!testInfo.retry)
+              throw new Error('seed failed');
+          });
+          test('read data', () => {
+            console.log('reading data');
+            console.error('response diagnostic');
+            throw new TypeError('bad response');
+          });
+        `,
+      }, { reporter: '' });
+      expect(result.exitCode).toBe(1);
+      const xml = parseXML(result.output);
+      expect(xml['testsuites']['$']['failures']).toBe('0');
+      expect(xml['testsuites']['$']['errors']).toBe('1');
+      const testcase = xml['testsuites']['testsuite'][0]['testcase'][1];
+      expect(testcase['$']['name']).toBe('read data');
+      const attempts = result.report.suites[0].specs[1].tests[0].results;
+      expect(attempts.map(attempt => attempt.status)).toEqual(['skipped', 'failed']);
+      expect(Number(testcase['$']['time'])).toBe(attempts[1].duration / 1000);
+      expect(testcase['error'][0]['$']).toEqual({ message: 'bad response', type: 'TypeError' });
+      expect(testcase['system-out'][0]).toContain('reading data');
+      expect(testcase['system-err'][0]).toContain('response diagnostic');
+      expect(testcase['rerunError']).toBeUndefined();
+      expect(testcase['rerunFailure']).toBeUndefined();
+    });
+
+    test('should report later serial executions as reruns after an initial skip', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45130' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'playwright.config.ts': `
+          export default {
+            retries: 2,
+            reporter: [['junit', { includeRetries: true }]]
+          };
+        `,
+        'serial.spec.ts': `
+          import { test } from '@playwright/test';
+          test.describe.configure({ mode: 'serial' });
+          test('seed data', ({}, testInfo) => {
+            if (!testInfo.retry)
+              throw new Error('seed failed');
+          });
+          test('read data', ({}, testInfo) => {
+            console.log('reading data on retry ' + testInfo.retry);
+            throw new TypeError('bad response on retry ' + testInfo.retry);
+          });
+        `,
+      }, { reporter: '' });
+      expect(result.exitCode).toBe(1);
+      const xml = parseXML(result.output);
+      const testcase = xml['testsuites']['testsuite'][0]['testcase'][1];
+      expect(testcase['$']['name']).toBe('read data');
+      expect(testcase['error'][0]['$']).toEqual({ message: 'bad response on retry 1', type: 'TypeError' });
+      expect(testcase['system-out'][0]).toContain('reading data on retry 1');
+      expect(testcase['rerunFailure']).toBeUndefined();
+      expect(testcase['rerunError']).toHaveLength(1);
+      const rerun = testcase['rerunError'][0];
+      expect(rerun['$']['message']).toBe('bad response on retry 2');
+      expect(rerun['system-out'][0]).toContain('reading data on retry 2');
+    });
   });
 }
