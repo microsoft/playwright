@@ -316,6 +316,30 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(1);
     });
 
+    test('should render output and time of a test skipped in its body', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45071' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'a.test.js': `
+          import { test, expect } from '@playwright/test';
+          test('one', async () => {
+            console.log('Hello stdout');
+            console.error('Hello stderr');
+            await new Promise(f => setTimeout(f, 100));
+            test.skip();
+          });
+        `,
+      }, { reporter: 'junit' });
+      const xml = parseXML(result.output);
+      const suite = xml['testsuites']['testsuite'][0];
+      expect(suite['$']['skipped']).toBe('1');
+      const testcase = suite['testcase'][0];
+      expect(+testcase['$']['time']).toBeGreaterThan(0);
+      expect(testcase['$']['time']).toBe(suite['$']['time']);
+      expect(testcase['skipped']).toHaveLength(1);
+      expect(testcase['system-out'][0]).toContain('Hello stdout');
+      expect(testcase['system-err'][0]).toContain('Hello stderr');
+      expect(result.exitCode).toBe(0);
+    });
+
     test('should report skipped due to sharding', async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'a.test.js': `

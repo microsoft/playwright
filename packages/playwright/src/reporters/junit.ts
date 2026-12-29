@@ -225,19 +225,19 @@ class JUnitReporter implements ReporterV2 {
     if (properties.children?.length)
       entry.children!.push(properties);
 
-    if (test.outcome() === 'skipped') {
+    const skipped = test.outcome() === 'skipped';
+    let results = test.results;
+    if (this.includeRetries && !skipped)
+      results = [test.ok() ? results[results.length - 1] : results[0]];
+    entry.attributes!.time = results.reduce((acc, value) => acc + value.duration, 0) / 1000;
+    await this._appendStdIO(entry, results);
+
+    if (skipped) {
       entry.children!.push({ name: 'skipped' });
-      if (test.results.some(result => result.status === 'interrupted')) {
-        entry.attributes!.time = test.results.reduce((acc, value) => acc + value.duration, 0) / 1000;
-        await this._appendStdIO(entry, test.results);
-      }
       return null;
     }
 
     if (this.includeRetries && test.ok()) {
-      const passResult = test.results[test.results.length - 1];
-      entry.attributes!.time = passResult.duration / 1000;
-      await this._appendStdIO(entry, [passResult]);
       // Add <flakyFailure>/<flakyError> for each failed retry.
       for (let i = 0; i < test.results.length - 1; i++) {
         const result = test.results[i];
@@ -250,8 +250,6 @@ class JUnitReporter implements ReporterV2 {
     }
 
     if (this.includeRetries) {
-      entry.attributes!.time = test.results[0].duration / 1000;
-      await this._appendStdIO(entry, [test.results[0]]);
       // Add <rerunFailure>/<rerunError> for each subsequent retry.
       for (let i = 1; i < test.results.length; i++) {
         const result = test.results[i];
@@ -262,8 +260,6 @@ class JUnitReporter implements ReporterV2 {
       return this._addFailureEntry(test, classifyError(test.results[0].error), entry);
     }
 
-    entry.attributes!.time = test.results.reduce((acc, value) => acc + value.duration, 0) / 1000;
-    await this._appendStdIO(entry, test.results);
     if (test.ok())
       return null;
     return this._addFailureEntry(test, classifyTestError(test), entry);
