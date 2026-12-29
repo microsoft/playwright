@@ -1228,10 +1228,10 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       const childSnapshot = childSnapshots[renderedIframeRefs.indexOf(node.ref)];
       if (childSnapshot?.baseURI && options.mode === 'ai')
         node.baseURI = childSnapshot.baseURI;
-      if (childSnapshot?.json.length) {
+      if (childSnapshot?.json.length || !renderedIframeRefs.includes(node.ref))
         delete node.text;
+      if (childSnapshot?.json.length)
         node.children = childSnapshot.json;
-      }
       return;
     }
     (node.children || []).forEach(mergeIframeChildren);
