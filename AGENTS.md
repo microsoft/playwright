@@ -35,6 +35,7 @@
 | `tests/` | All test suites (page, library, playwright-test, mcp, etc.) |
 | `docs/src/` | API documentation — **source of truth** for public TypeScript types |
 | `docs/src/api/` | Per-class API reference (`class-page.md`, `class-locator.md`, etc.) |
+| `docs/design/` | Design documents: how Playwright works internally. Not published on playwright.dev |
 | `utils/` | Build scripts, code generation, linting, doc tools |
 | `browser_patches/` | Browser engine patches |
 
@@ -194,7 +195,9 @@ When the root cause is in a browser and the fix does not belong in this repo:
 
 Detailed guides for common development tasks:
 
-- **[Architecture: Client, Server, and Dispatchers](.claude/skills/playwright-dev/library.md)** — package layout, protocol layer, ChannelOwner/SdkObject/Dispatcher base classes, DEPS rules, end-to-end RPC flow, object lifecycle
+- **[Architecture: Client, Server, and Dispatchers](docs/design/library.md)** — package layout, protocol layer, ChannelOwner/SdkObject/Dispatcher base classes, DEPS rules, end-to-end RPC flow, object lifecycle
 - **[Adding and Modifying APIs](.claude/skills/playwright-dev/api.md)** — 6-step process: define docs → implement client → define protocol → implement dispatcher → implement server → write tests
 - **[MCP Tools and CLI Commands](.claude/skills/playwright-dev/tools.md)** — `defineTool()`/`defineTabTool()`, tool capabilities, CLI `declareCommand()`, config options, testing with MCP fixtures
 - **[Vendoring Dependencies](.claude/skills/playwright-dev/vendor.md)** — bundle architecture, esbuild setup, typed wrappers, adding deps to existing bundles
+- **[Trace System](docs/design/trace-system-guide.md)** — trace format, recording, loading, trace viewer
+- **[Security of Servers](docs/design/server-security.md)** — `Host` and `Origin` checks, `--allowed-hosts`; read it before you add or change a server
