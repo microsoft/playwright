@@ -1207,10 +1207,10 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
   if (!snapshot)
     return { json: [], baseURI: '' };
 
-  // Only fetch child snapshots for iframes that were actually rendered (not filtered by depth).
-  const renderedIframeRefs = snapshot.iframeRefs.filter(ref => ref in snapshot.iframeDepths);
+  // Only fetch child snapshots for iframes rendered above the depth limit.
+  const renderedIframeRefs = snapshot.iframeRefs.filter(ref => ref in snapshot.iframeDepths && (options.depth === undefined || snapshot.iframeDepths[ref] < options.depth));
   const childSnapshotPromises = renderedIframeRefs.map(async ref => {
-    const childDepth = options.depth ? options.depth - snapshot.iframeDepths[ref] - 1 : undefined;
+    const childDepth = options.depth !== undefined ? options.depth - snapshot.iframeDepths[ref] - 1 : undefined;
     // Non-strict, because child frameset documents have multiple "frameset" elements.
     const frameRootSelector = `aria-ref=${ref} >> internal:control=enter-frame >> ${documentRootSelector}`;
     try {
@@ -1228,10 +1228,10 @@ async function ariaSnapshotWithBaseURIForFrame(progress: Progress, frame: frames
       const childSnapshot = childSnapshots[renderedIframeRefs.indexOf(node.ref)];
       if (childSnapshot?.baseURI && options.mode === 'ai')
         node.baseURI = childSnapshot.baseURI;
-      if (childSnapshot?.json.length) {
+      if (childSnapshot?.json.length || !renderedIframeRefs.includes(node.ref))
         delete node.text;
+      if (childSnapshot?.json.length)
         node.children = childSnapshot.json;
-      }
       return;
     }
     (node.children || []).forEach(mergeIframeChildren);
