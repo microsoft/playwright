@@ -17,6 +17,7 @@
 import fs from 'fs';
 
 import { test, expect } from './cli-fixtures';
+import { kRegisterAnnotatedWebMCPTool } from '../config/utils';
 
 test.skip(({ mcpBrowser }) => mcpBrowser === 'webkit', 'WebKit does not implement WebMCP');
 
@@ -27,19 +28,18 @@ async function writeWebMCPConfig(mcpBrowser: string | undefined, testInfo: { out
       // Gates getTools()/invokeTool(), which is what the tools are built on.
       'dom.modelcontext.testing.enabled': true,
     },
-  } : { args: ['--enable-features=WebMCP'] };
+  } : { args: ['--enable-features=WebMCP,WebMCPv2'] };
   await fs.promises.writeFile(testInfo.outputPath('.playwright', 'cli.config.json'), JSON.stringify({ browser: { launchOptions } }, null, 2));
 }
 
 const kRegisterAdd = `
-  const modelContext = document.modelContext || navigator.modelContext;
-  modelContext.registerTool({
+  ${kRegisterAnnotatedWebMCPTool}
+  registerAnnotatedTool({
     name: 'add',
     description: 'Adds two numbers',
     inputSchema: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] },
-    annotations: { readOnlyHint: true },
     async execute(input) { return { content: [{ type: 'text', text: String(input.a + input.b) }] }; },
-  });
+  }, { readOnly: true });
 `;
 
 function serveMain(server: any, body: string) {
@@ -58,14 +58,13 @@ function iframe(src: string) {
 test('webmcp-list and webmcp-call', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/544' } }, async ({ cli, server, mcpBrowser }, testInfo) => {
   await writeWebMCPConfig(mcpBrowser, testInfo);
   serveMain(server, `<script>
-    const modelContext = document.modelContext || navigator.modelContext;
-    modelContext.registerTool({
+    ${kRegisterAnnotatedWebMCPTool}
+    registerAnnotatedTool({
       name: 'search',
       description: 'Searches the catalog',
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-      annotations: { readOnlyHint: true },
       async execute(input) { return { content: [{ type: 'text', text: 'results for ' + input.query }] }; },
-    });
+    }, { readOnly: true });
   </script>`);
 
   const { output: openOutput } = await cli('open', server.PREFIX);

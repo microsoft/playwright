@@ -5661,6 +5661,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WM-025` | `library/webmcp.spec.ts` | WebMCP events › should subscribe only while tool event listeners are present |
 | `WM-026` | `library/webmcp.spec.ts` | WebMCP events › should keep events in one frame when another frame removes its listener |
 | `WM-027` | `library/webmcp.spec.ts` | WebMCP events › should emit toolsupdated in a cross-origin frame attached after subscribing |
+| `WM-028` | `library/webmcp.spec.ts` | should list consequential and untrusted content annotations |
 
 ### WO — Workers
 

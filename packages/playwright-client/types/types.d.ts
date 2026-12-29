@@ -24496,9 +24496,9 @@ export interface WebError {
  * Instances are accessed through [frame.webmcp](https://playwright.dev/docs/api/class-frame#frame-webmcp).
  * [page.webmcp](https://playwright.dev/docs/api/class-page#page-webmcp) is the instance of the main frame.
  *
- * **NOTE** WebMCP is an experimental browser feature. Chromium enables it with the `--enable-features=WebMCP` launch
- * argument, Firefox with the `dom.modelcontext.enabled` and `dom.modelcontext.testing.enabled` preferences. WebKit
- * does not implement it.
+ * **NOTE** WebMCP is an experimental browser feature. Chromium enables it with the
+ * `--enable-features=WebMCP,WebMCPv2` launch argument, Firefox with the `dom.modelcontext.enabled` and
+ * `dom.modelcontext.testing.enabled` preferences. WebKit does not implement it.
  *
  * Tool names, descriptions, input schemas and results are provided by the page, so treat them as untrusted input.
  *

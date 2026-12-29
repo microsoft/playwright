@@ -16,6 +16,7 @@
 
 import { test, expect } from './fixtures';
 import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
+import { kRegisterAnnotatedWebMCPTool } from '../config/utils';
 
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
 
@@ -34,24 +35,24 @@ function webmcpConfig(mcpBrowser: string | undefined): Config {
       },
     };
   }
-  return { browser: { launchOptions: { args: ['--enable-features=WebMCP'] } } };
+  return { browser: { launchOptions: { args: ['--enable-features=WebMCP,WebMCPv2'] } } };
 }
 
 function registerScript(tools: string) {
   return `<script>
     const modelContext = document.modelContext || navigator.modelContext;
+    ${kRegisterAnnotatedWebMCPTool}
     ${tools}
   </script>`;
 }
 
 const kAdd = `
-  modelContext.registerTool({
+  registerAnnotatedTool({
     name: 'add',
     description: 'Adds two numbers',
     inputSchema: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] },
-    annotations: { readOnlyHint: true },
     async execute(input) { return { content: [{ type: 'text', text: String(input.a + input.b) }] }; },
-  });
+  }, { readOnly: true });
 `;
 
 test('page tools are listed as MCP tools with disclaimers', async ({ startClient, server, mcpBrowser }) => {
@@ -85,12 +86,11 @@ test('a consequential tool is called out in the description', async ({ startClie
   server.setRoute('/', (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<title>WebMCP</title>${registerScript(`
-      modelContext.registerTool({
+      registerAnnotatedTool({
         name: 'checkout',
         description: 'Places the order',
-        annotations: { consequentialHint: true },
         async execute() { return { content: [{ type: 'text', text: 'ordered' }] }; },
-      });
+      }, { consequential: true });
     `)}`);
   });
 
