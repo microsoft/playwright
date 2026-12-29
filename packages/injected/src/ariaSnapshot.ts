@@ -128,15 +128,7 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
     if (options.visibility === 'aria' && !visible)
       return;
 
-    const ariaChildren: Element[] = [];
-    if (element.hasAttribute('aria-owns')) {
-      const ids = element.getAttribute('aria-owns')!.split(/\s+/);
-      for (const id of ids) {
-        const ownedElement = rootElement.ownerDocument.getElementById(id);
-        if (ownedElement)
-          ariaChildren.push(ownedElement);
-      }
-    }
+    const ariaChildren = element.hasAttribute('aria-owns') ? roleUtils.getIdRefs(element, element.getAttribute('aria-owns')) : [];
 
     const childAriaNode = visible ? toAriaNode(element, options, nameSourceElements) : null;
     if (childAriaNode && element.getAttribute('aria-hidden')?.toLowerCase() === 'true')
