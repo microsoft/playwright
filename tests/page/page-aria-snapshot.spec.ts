@@ -924,3 +924,43 @@ it('AR-173 should snapshot option and optgroup with label attribute', { annotati
         - option "Large"
   `);
 });
+
+it('AR-186 should snapshot display:contents shadow host', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <my-button></my-button>
+    <my-slot><button>Slotted</button></my-slot>
+    <my-fallback></my-fallback>
+    <my-nested><button>Nested</button></my-nested>
+    <my-empty><button>Unslotted</button></my-empty>
+    <my-empty-slot role="button" aria-label="Empty"></my-empty-slot>
+    <my-hidden-slot role="button" aria-label="Hidden"><span style="display: none">Hidden</span></my-hidden-slot>
+    <my-aria-hidden aria-hidden="true" role="button"></my-aria-hidden>
+    <my-vis-hidden style="visibility: hidden" role="button"></my-vis-hidden>
+    <script>
+      const attach = (sel, html) => {
+        const s = document.querySelector(sel).attachShadow({ mode: 'open' });
+        s.innerHTML = '<style>:host { display: contents; }</style>' + html;
+        return s;
+      };
+      attach('my-button', '<button>Save</button>');
+      attach('my-slot', '<slot></slot>');
+      attach('my-fallback', '<slot><button>Fallback</button></slot>');
+      const outer = attach('my-nested', '<my-inner><slot></slot></my-inner>');
+      outer.querySelector('my-inner').attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: contents; }</style><slot></slot>';
+      attach('my-empty', '');
+      attach('my-empty-slot', '<slot></slot>');
+      attach('my-hidden-slot', '<slot></slot>');
+      attach('my-aria-hidden', 'Secret');
+      attach('my-vis-hidden', 'Invisible');
+    </script>
+  `);
+
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button "Save"
+    - button "Slotted"
+    - button "Fallback"
+    - button "Nested"
+  `);
+});

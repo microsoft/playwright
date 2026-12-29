@@ -180,10 +180,12 @@ export function computeBox(element: Element) {
   const cursor = style.cursor;
   if (style.display === 'contents') {
     // display:contents is not rendered itself, but its child nodes are.
-    for (let child = element.firstChild; child; child = child.nextSibling) {
+    const assignedNodes = element.nodeName === 'SLOT' ? (element as HTMLSlotElement).assignedNodes() : undefined;
+    const children = assignedNodes?.length ? assignedNodes : (element.shadowRoot || element).childNodes;
+    for (const child of children) {
       if (child.nodeType === 1 /* Node.ELEMENT_NODE */ && isElementVisible(child as Element))
         return { visible: true, inline: false, cursor };
-      if (child.nodeType === 3 /* Node.TEXT_NODE */ && isVisibleTextNode(child as Text))
+      if (child.nodeType === 3 /* Node.TEXT_NODE */ && style.visibility === 'visible' && isVisibleTextNode(child as Text))
         return { visible: true, inline: true, cursor };
     }
     return { visible: false, inline: false, cursor };

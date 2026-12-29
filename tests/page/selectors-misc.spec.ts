@@ -495,3 +495,49 @@ it('SE-153 chaining should work with large DOM @smoke', async ({ page, server })
   // Uncomment to see performance results.
   // console.log(times);
 });
+
+it('SE-168 should determine visibility of display:contents shadow host', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <my-button></my-button>
+    <my-slot><span>Slotted</span></my-slot>
+    <my-slot-text>Slotted text</my-slot-text>
+    <my-fallback></my-fallback>
+    <my-nested><span>Nested</span></my-nested>
+    <my-vis-override style="visibility: hidden"></my-vis-override>
+    <my-vis-text style="visibility: hidden"></my-vis-text>
+    <my-vis-slotted-text style="visibility: hidden">Hidden text</my-vis-slotted-text>
+    <my-empty><span>Unslotted</span></my-empty>
+    <my-empty-slot></my-empty-slot>
+    <script>
+      const attach = (sel, html) => {
+        const s = document.querySelector(sel).attachShadow({ mode: 'open' });
+        s.innerHTML = '<style>:host { display: contents; }</style>' + html;
+        return s;
+      };
+      attach('my-button', '<button>Save</button>');
+      attach('my-slot', '<slot></slot>');
+      attach('my-slot-text', '<slot></slot>');
+      attach('my-fallback', '<slot><span>Fallback</span></slot>');
+      const outer = attach('my-nested', '<my-inner><slot></slot></my-inner>');
+      outer.querySelector('my-inner').attachShadow({ mode: 'open' }).innerHTML = '<style>:host { display: contents; }</style><slot></slot>';
+      attach('my-vis-override', '<button style="visibility: visible">Visible</button>');
+      attach('my-vis-text', 'Hidden shadow text');
+      attach('my-vis-slotted-text', '<slot></slot>');
+      attach('my-empty', '');
+      attach('my-empty-slot', '<slot></slot>');
+    </script>
+  `);
+
+  await expect(page.locator('my-button')).toBeVisible();
+  await expect(page.locator('my-slot')).toBeVisible();
+  await expect(page.locator('my-slot-text')).toBeVisible();
+  await expect(page.locator('my-fallback')).toBeVisible();
+  await expect(page.locator('my-nested')).toBeVisible();
+  await expect(page.locator('my-vis-override')).toBeVisible();
+  await expect(page.locator('my-vis-text')).toBeHidden();
+  await expect(page.locator('my-vis-slotted-text')).toBeHidden();
+  await expect(page.locator('my-empty')).toBeHidden();
+  await expect(page.locator('my-empty-slot')).toBeHidden();
+});

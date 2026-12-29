@@ -317,14 +317,18 @@ export function isElementIgnoredForAria(element: Element) {
 export function isElementHiddenForAria(element: Element): boolean {
   if (isElementIgnoredForAria(element))
     return true;
+  if (belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element))
+    return true;
   const style = getElementComputedStyle(element);
   const isSlot = element.nodeName === 'SLOT';
-  if (style?.display === 'contents' && !isSlot) {
+  if (style?.display === 'contents') {
     // display:contents is not rendered itself, but its child nodes are.
-    for (let child = element.firstChild; child; child = child.nextSibling) {
+    const assignedNodes = isSlot ? (element as HTMLSlotElement).assignedNodes() : undefined;
+    const children = assignedNodes?.length ? assignedNodes : (element.shadowRoot || element).childNodes;
+    for (const child of children) {
       if (child.nodeType === 1 /* Node.ELEMENT_NODE */ && !isElementHiddenForAria(child as Element))
         return false;
-      if (child.nodeType === 3 /* Node.TEXT_NODE */ && isVisibleTextNode(child as Text))
+      if (child.nodeType === 3 /* Node.TEXT_NODE */ && style.visibility === 'visible' && isVisibleTextNode(child as Text))
         return false;
     }
     return true;
@@ -334,7 +338,7 @@ export function isElementHiddenForAria(element: Element): boolean {
   const isOptionInsideSelect = element.nodeName === 'OPTION' && !!element.closest('select');
   if (!isOptionInsideSelect && !isSlot && !isElementStyleVisibilityVisible(element, style))
     return true;
-  return belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element);
+  return false;
 }
 
 function belongsToDisplayNoneOrAriaHiddenOrNonSlotted(element: Element): boolean {
