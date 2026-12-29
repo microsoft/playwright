@@ -20,6 +20,7 @@ import net from 'net';
 import http from 'http';
 
 import { HttpServer } from '@utils/httpServer';
+import { parseAllowedHosts } from '@utils/requestCheck';
 import { makeSocketPath } from '@utils/fileUtils';
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
 import { ManualPromise } from '@isomorphic/manualPromise';
@@ -49,7 +50,7 @@ type DashboardServer = {
 
 async function startDashboardServer(provider: SessionProvider, options: DashboardOptions): Promise<DashboardServer> {
   const dashboardDir = libPath('vite', 'dashboard');
-  const httpServer = new HttpServer({ staticRoot: dashboardDir, useRandomPathPrefix: true });
+  const httpServer = new HttpServer(dashboardDir);
 
   const connections = new Set<DashboardConnection>();
   let connectionLanded = new ManualPromise<void>();
@@ -68,10 +69,6 @@ async function startDashboardServer(provider: SessionProvider, options: Dashboar
     return connection;
   });
 
-  const redirectFromRoot = options.port !== undefined || options.host !== undefined;
-  if (redirectFromRoot)
-    httpServer.installRootRedirect('/');
-
   // HMR: watch builds serve the dashboard through an embedded Vite dev server
   // so edits to packages/dashboard/src/* reload live. Release builds always
   // take the static branch (the dev-server arm is DCE'd). Set
@@ -80,7 +77,7 @@ async function startDashboardServer(provider: SessionProvider, options: Dashboar
     await attachDashboardDevServer(httpServer);
   else
     attachDashboardStaticServer(httpServer, dashboardDir);
-  await httpServer.start({ port: options.port, host: options.host });
+  await httpServer.start({ port: options.port, host: options.host, allowedHosts: options.allowedHosts, allowedHostsOption: '--allowed-hosts' });
 
   const reveal = (next: DashboardOptions): void => {
     void connectionLanded.then(() => {
@@ -109,8 +106,7 @@ async function startDashboardServer(provider: SessionProvider, options: Dashboar
       c.close?.();
     await httpServer.stop();
   };
-  const url = redirectFromRoot ? httpServer.rootUrl('human-readable') : httpServer.urlPrefix('human-readable') + '/';
-  return { url, reveal, triggerAnnotate, close };
+  return { url: httpServer.urlPrefix('human-readable'), reveal, triggerAnnotate, close };
 }
 
 function attachDashboardStaticServer(httpServer: HttpServer, dashboardDir: string) {
@@ -227,10 +223,11 @@ type DashboardOptions = {
   annotate?: boolean;
   port?: number;
   host?: string;
+  allowedHosts?: string[];
 };
 
 function parseOpenArgs(): DashboardOptions {
-  const args = minimist(process.argv.slice(2), { string: ['sessionName', 'workspaceDir', 'host', 'pageId'], boolean: ['annotate', 'kill'] });
+  const args = minimist(process.argv.slice(2), { string: ['sessionName', 'workspaceDir', 'host', 'allowedHosts', 'pageId'], boolean: ['annotate', 'kill'] });
   const portStr = args.port as string | undefined;
   return {
     sessionName: args.sessionName as string | undefined,
@@ -238,6 +235,7 @@ function parseOpenArgs(): DashboardOptions {
     pageId: args.pageId as string | undefined,
     port: portStr !== undefined ? Number(portStr) : undefined,
     host: args.host as string | undefined,
+    allowedHosts: args.allowedHosts ? parseAllowedHosts(args.allowedHosts as string) : undefined,
     annotate: !!args.annotate,
     kill: !!args.kill,
   };

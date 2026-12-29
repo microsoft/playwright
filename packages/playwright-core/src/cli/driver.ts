@@ -86,7 +86,7 @@ export async function runServer(options: RunServerOptions) {
   // The server owns these signals for its whole lifetime, see filterLaunchOptions().
   process.on('SIGINT', sigintHandler);
   process.on('SIGTERM', () => gracefullyProcessExitDoNotHang(143));
-  const wsEndpoint = await server.listen(port, host, allowedHosts);
+  const wsEndpoint = await server.listen({ port, host, allowedHosts, allowedHostsOption: '--allowed-hosts' });
   process.on('exit', () => server.close().catch(console.error));
   console.log('Listening on ' + wsEndpoint);
   process.stdin.on('close', () => gracefullyProcessExitDoNotHang(0));

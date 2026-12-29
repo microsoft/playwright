@@ -503,6 +503,8 @@ test('relay refuses a WebSocket connection with a wrong host or origin', {
   expect(await wsUpgradeResult(relayUrl, { host: 'evil.com:80' })).toBe(403);
   expect(await wsUpgradeResult(relayUrl, { origin: 'http://evil.com' })).toBe(403);
   expect(await wsUpgradeResult(relayUrl, { origin: 'https://evil.com' })).toBe(403);
+  expect(await wsUpgradeResult(relayUrl, { origin: 'http://localhost:3000' })).toBe(403);
+  expect(await wsUpgradeResult(relayUrl, { origin: 'null' })).toBe(403);
   expect(await wsUpgradeResult(relayUrl)).toBe('connected');
 });
 

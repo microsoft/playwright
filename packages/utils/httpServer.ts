@@ -20,11 +20,12 @@ import path from 'path';
 import mime from 'mime';
 import { WebSocketServer as wsServer } from 'ws';
 import { assert } from '@isomorphic/assert';
-import { createGuid } from './crypto';
 import { isRealPathInside } from './fileUtils';
 import { createHttpServer, startHttpServer } from './network';
+import { createRequestCheck, isOwnPage, refuseRequest, refuseUpgrade } from './requestCheck';
 
 import type http from 'http';
+import type { RequestCheck } from './requestCheck';
 
 // Minimal shape of the Vite dev server we rely on. Kept inline so this file
 // doesn't need a type dep on `vite`, which is only available in watch builds.
@@ -44,24 +45,30 @@ export type Transport = {
   onclose: () => void;
 };
 
+export type HttpServerStartOptions = {
+  port?: number;
+  preferredPort?: number;
+  host?: string;
+  // Host names to accept in addition to localhost, IP addresses and the host.
+  allowedHosts?: string[];
+  // Where the user sets allowedHosts, for the error message.
+  allowedHostsOption?: string;
+};
+
 export class HttpServer {
   private _server: http.Server;
-  private _rootUrlPrecise: string = '';
-  private _rootUrlHumanReadable: string = '';
+  private _urlPrefixPrecise: string = '';
+  private _urlPrefixHumanReadable: string = '';
   private _port: number = 0;
   private _started = false;
   private _routes: { prefix?: string, exact?: string, handler: ServerRouteHandler }[] = [];
   private _hasWebSocket = false;
-  // Allowed Host headers; null disables the check (host bound to a public address).
-  private _allowedHosts: Set<string> | null = null;
+  private _checkRequest!: RequestCheck;
   private _staticRoot: string | undefined;
-  private _pathPrefix: string;
-  private _rootRedirect: string | undefined;
 
-  constructor(options?: { staticRoot: string, useRandomPathPrefix: boolean }) {
+  constructor(staticRoot?: string) {
     this._server = createHttpServer(this._onRequest.bind(this));
-    this._staticRoot = options ? path.resolve(options.staticRoot) : undefined;
-    this._pathPrefix = options?.useRandomPathPrefix ? '/' + createGuid() : '';
+    this._staticRoot = staticRoot ? path.resolve(staticRoot) : undefined;
   }
 
   server() {
@@ -80,33 +87,33 @@ export class HttpServer {
     return this._port;
   }
 
-  // Anyone who can reach the server can read the path prefix from this redirect.
-  installRootRedirect(location: string) {
-    assert(this._pathPrefix, 'root redirect requires a random path prefix');
-    this._rootRedirect = location;
+  redirectRoot(location: string) {
+    this.routePath('/', (_, response) => {
+      response.statusCode = 302;
+      response.setHeader('Location', location);
+      response.end();
+      return true;
+    });
   }
 
   createWebSocket(transportFactory: (url: URL) => Transport) {
-    // Any web page can connect to a WebSocket that it can guess.
-    assert(this._pathPrefix, 'websocket requires a random path prefix');
     assert(!this._hasWebSocket, 'can only create one main websocket transport per server');
     this._hasWebSocket = true;
     // HMR begin: route upgrades manually with `noServer` so Vite HMR's upgrade
     // listener on the same http.Server is not pre-empted. With `{ server, path }`
     // the ws library aborts non-matching upgrades with 400.
-    const wsPath = this._pathPrefix + '/ws';
     const wss = new wsServer({ noServer: true });
     this._server.on('upgrade', (request, socket, head) => {
       const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
-      if (pathname !== wsPath) {
+      if (pathname !== '/ws') {
         // Nobody else owns this socket, and it has no 'error' listener.
         if (this._server.listenerCount('upgrade') === 1)
           socket.destroy();
         return;
       }
-      if (!isAllowedHost(request, this._allowedHosts) || !isSameOriginUpgrade(request)) {
-        socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
-        socket.destroy();
+      const refusal = this._checkRequest(request);
+      if (refusal) {
+        refuseUpgrade(request, socket, refusal);
         return;
       }
       wss.handleUpgrade(request, socket, head, ws => wss.emit('connection', ws, request));
@@ -139,17 +146,7 @@ export class HttpServer {
     const vite = await loadVite();
     return await vite.createServer({
       root: options.root,
-      base: this._pathPrefix + (options.base ?? '/'),
-      plugins: [{
-        name: 'playwright-path-prefix',
-        // Route handlers get URLs without the path prefix, but Vite needs the URL that the browser requested.
-        configureServer: (server: any) => {
-          server.middlewares.use((request: http.IncomingMessage, _: http.ServerResponse, next: () => void) => {
-            request.url = this._pathPrefix + request.url;
-            next();
-          });
-        },
-      }],
+      base: options.base ?? '/',
       server: {
         middlewareMode: true,
         // Dedicated path so Vite's HMR websocket does not collide with any
@@ -173,11 +170,17 @@ export class HttpServer {
     };
   }
 
-  async start(options: { port?: number, preferredPort?: number, host?: string } = {}): Promise<void> {
+  async start(options: HttpServerStartOptions = {}): Promise<void> {
     assert(!this._started, 'server already started');
     this._started = true;
 
     const host = options.host ?? 'localhost';
+    this._checkRequest = createRequestCheck({
+      host,
+      allowedHosts: options.allowedHosts,
+      allowedHostsOption: options.allowedHostsOption,
+      isAllowedOrigin: isOwnPage,
+    });
     if (options.preferredPort) {
       try {
         await startHttpServer(this._server, { port: options.preferredPort, host });
@@ -193,13 +196,12 @@ export class HttpServer {
     const address = this._server.address();
     assert(address, 'Could not bind server socket');
     if (typeof address === 'string') {
-      this._rootUrlPrecise = address;
-      this._rootUrlHumanReadable = address;
+      this._urlPrefixPrecise = address;
+      this._urlPrefixHumanReadable = address;
     } else {
       this._port = address.port;
-      this._rootUrlPrecise = `http://${urlHostFromAddress(address)}:${address.port}`;
-      this._rootUrlHumanReadable = `http://${host}:${address.port}`;
-      this._allowedHosts = defaultAllowedHosts(host);
+      this._urlPrefixPrecise = `http://${urlHostFromAddress(address)}:${address.port}`;
+      this._urlPrefixHumanReadable = `http://${host}:${address.port}`;
     }
   }
 
@@ -208,11 +210,7 @@ export class HttpServer {
   }
 
   urlPrefix(purpose: 'human-readable' | 'precise'): string {
-    return this.rootUrl(purpose) + this._pathPrefix;
-  }
-
-  rootUrl(purpose: 'human-readable' | 'precise'): string {
-    return purpose === 'human-readable' ? this._rootUrlHumanReadable : this._rootUrlPrecise;
+    return purpose === 'human-readable' ? this._urlPrefixHumanReadable : this._urlPrefixPrecise;
   }
 
   serveFile(request: http.IncomingMessage, response: http.ServerResponse, absoluteFilePath: string, headers?: { [name: string]: string }, options?: { skipRootCheck?: boolean }): boolean {
@@ -292,17 +290,20 @@ export class HttpServer {
   }
 
   private _onRequest(request: http.IncomingMessage, response: http.ServerResponse) {
+    const refusal = this._checkRequest(request);
+    if (refusal) {
+      refuseRequest(response, refusal);
+      return;
+    }
+
     if (request.method === 'OPTIONS') {
       response.writeHead(200);
       response.end();
       return;
     }
 
-    if (!isAllowedHost(request, this._allowedHosts)) {
-      response.statusCode = 403;
-      response.end();
-      return;
-    }
+    // Pages of other origins cannot load our files as images or scripts.
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
     request.on('error', () => response.end());
     try {
@@ -310,17 +311,6 @@ export class HttpServer {
         response.end();
         return;
       }
-      if (!request.url.startsWith(this._pathPrefix + '/')) {
-        if (this._rootRedirect !== undefined && new URL('http://localhost' + request.url).pathname === '/') {
-          response.statusCode = 302;
-          response.setHeader('Location', '.' + this._pathPrefix + this._rootRedirect);
-        } else {
-          response.statusCode = 404;
-        }
-        response.end();
-        return;
-      }
-      request.url = request.url.substring(this._pathPrefix.length);
       const url = new URL('http://localhost' + request.url);
       for (const route of this._routes) {
         if (route.exact && url.pathname === route.exact && route.handler(request, response))
@@ -336,41 +326,6 @@ export class HttpServer {
   }
 }
 
-export function defaultAllowedHosts(host: string): Set<string> | null {
-  if (!['127.0.0.1', '::1', 'localhost'].includes(host.toLowerCase()))
-    return null;
-  return new Set(['localhost', '127.0.0.1', '[::1]']);
-}
-
-// A null allowlist disables the check (server deliberately bound to a public address).
-export function isAllowedHost(request: http.IncomingMessage, allowedHosts: Set<string> | null): boolean {
-  if (!allowedHosts)
-    return true;
-  const host = request.headers.host?.toLowerCase();
-  const hostname = host ? hostnameFromHostHeader(host) : undefined;
-  return !!hostname && allowedHosts.has(hostname);
-}
-
-// isAllowedHost stops DNS rebinding, but not a page of another site that opens ws://localhost:PORT directly:
-// browsers apply no same-origin policy or CORS to WebSockets. They always send Origin, and a page cannot change it.
-// Require the same host and port, not only an allowed hostname. This rejects other servers on localhost, and the
-// sandboxed pages of this server that show content from pages under test, which have the "null" origin.
-// Clients that are not browsers send no Origin. A proxy can pass the public host in X-Forwarded-Host.
-function isSameOriginUpgrade(request: http.IncomingMessage): boolean {
-  const origin = request.headers.origin;
-  if (origin === undefined)
-    return true;
-  let originHost: string;
-  try {
-    originHost = new URL(origin).host.toLowerCase();
-  } catch {
-    return false;
-  }
-  const forwardedHost = request.headers['x-forwarded-host'];
-  const hosts = [request.headers.host, ...(Array.isArray(forwardedHost) ? forwardedHost : (forwardedHost ?? '').split(','))];
-  return !!originHost && hosts.some(host => host?.trim().toLowerCase() === originHost);
-}
-
 // A page must never show a file with content from the pages under test inside a frame.
 export function isFrameNavigation(request: http.IncomingMessage): boolean {
   return ['iframe', 'frame', 'embed', 'object'].includes(String(request.headers['sec-fetch-dest']));
@@ -381,17 +336,8 @@ export function urlHostFromAddress(address: { address: string, family: string })
   return address.family === 'IPv6' ? `[${address.address}]` : address.address;
 }
 
-function hostnameFromHostHeader(host: string): string {
-  if (host.startsWith('[')) {
-    const end = host.indexOf(']');
-    return end < 0 ? host : host.substring(0, end + 1);
-  }
-  const colon = host.indexOf(':');
-  return colon < 0 ? host : host.substring(0, colon);
-}
-
 export function serveFolder(folder: string): HttpServer {
-  const server = new HttpServer({ staticRoot: folder, useRandomPathPrefix: false });
+  const server = new HttpServer(folder);
   server.routePrefix('/', (request, response) => {
     let relativePath = new URL('http://localhost' + request.url).pathname;
     if (relativePath.startsWith('/trace/file')) {

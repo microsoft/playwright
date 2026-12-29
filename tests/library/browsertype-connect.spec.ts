@@ -1163,7 +1163,7 @@ test('BT-105 run-server should exit when stdin closes', { annotation: { type: 'i
   expect(await server.exited).toEqual({ exitCode: 0, signal: null });
 });
 
-test('BT-108 run-server should accept only the Host headers from --allowed-hosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ connect, childProcess }) => {
+test('BT-108 run-server should accept the Host headers from --allowed-hosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ connect, childProcess }) => {
   const server = new RunServer();
   await server.start(childProcess, { allowedHosts: ['playwright:3000', 'pw.example.com'] });
   for (const host of ['playwright:3000', 'pw.example.com']) {
@@ -1174,9 +1174,46 @@ test('BT-108 run-server should accept only the Host headers from --allowed-hosts
   }
   const hostError = await connect(server.wsEndpoint(), { headers: { Host: 'other:3000' } }).catch(e => e);
   expect(hostError.message).toContain('403 Forbidden');
-  // The list replaces the default one.
-  const defaultHostError = await connect(server.wsEndpoint()).catch(e => e);
-  expect(defaultHostError.message).toContain('403 Forbidden');
+  expect(hostError.message).toContain('Host "other:3000" is not allowed. To allow it, add "other" to --allowed-hosts.');
+  // The list adds to the default one.
+  const browser = await connect(server.wsEndpoint());
+  await browser.close();
+  await server.close();
+});
+
+// A page of a different origin, also when that origin is on localhost.
+for (const host of ['localhost', '0.0.0.0']) {
+  test(`BT-115 run-server should refuse web pages on ${host}`, async ({ page, server, childProcess }) => {
+    const runServer = new RunServer();
+    await runServer.start(childProcess, { host, allowedHosts: ['*'] });
+    await page.goto(server.EMPTY_PAGE);
+    const result = await page.evaluate(url => new Promise(f => {
+      const ws = new window.WebSocket(url);
+      ws.onopen = () => f('open');
+      ws.onerror = () => f('error');
+    }), runServer.wsEndpoint().replace('0.0.0.0', '127.0.0.1'));
+    expect(result).toBe('error');
+    await runServer.close();
+  });
+}
+
+test('BT-116 run-server should accept any Host header on all interfaces', async ({ connect, childProcess }) => {
+  const server = new RunServer();
+  await server.start(childProcess, { host: '0.0.0.0' });
+  const wsEndpoint = server.wsEndpoint().replace('0.0.0.0', '127.0.0.1');
+  const browser = await connect(wsEndpoint, { headers: { Host: 'playwright:3000' } });
+  await browser.close();
+  await server.close();
+});
+
+test('BT-117 run-server should refuse all kinds of web page origins', async ({ connect, childProcess }) => {
+  const server = new RunServer();
+  await server.start(childProcess);
+  for (const origin of ['http://evil.com', 'http://localhost:3000', 'null', 'file://', 'chrome-extension://abcdefgh', 'vscode-webview://abcdefgh']) {
+    const error = await connect(server.wsEndpoint(), { headers: { Origin: origin } }).catch(e => e);
+    expect(error.message).toContain('403 Forbidden');
+    expect(error.message).toContain(`Web pages from "${origin}" are not allowed.`);
+  }
   await server.close();
 });
 

@@ -168,7 +168,7 @@ export type Config = {
     host?: string;
 
     /**
-     * The hosts this server is allowed to serve from. Defaults to localhost, loopback IPs and the host passed via --host; other hosts must be listed explicitly.
+     * The host names that clients use to reach this server. localhost, IP addresses and the host passed via --host are always allowed; other hosts must be listed explicitly.
      * This is not for CORS, but rather for the DNS rebinding protection.
      */
     allowedHosts?: string[];

@@ -15,13 +15,15 @@
  */
 
 import { WebSocketServer as wsServer } from 'ws';
-import { defaultAllowedHosts, isAllowedHost, urlHostFromAddress } from './httpServer';
+import { urlHostFromAddress } from './httpServer';
 import { createHttpServer } from './network';
+import { createRequestCheck, isLoopbackHost, refuseRequest, refuseUpgrade } from './requestCheck';
 import { debugLogger } from './debugLogger';
 
 import type { WebSocket, WebSocketServer } from 'ws';
 import type http from 'http';
 import type stream from 'stream';
+import type { RequestCheck } from './requestCheck';
 
 
 let lastConnectionId = 0;
@@ -48,49 +50,64 @@ export type WSServerDelegate = {
   onUpgrade: (request: http.IncomingMessage, socket: stream.Duplex) => { error: string } | undefined;
   onConnection: (request: http.IncomingMessage, url: URL, ws: WebSocket, id: string) => WSConnection | undefined;
   isAllowedPathname: (pathname: string) => boolean;
+  // By default, the server refuses all browsers.
+  isAllowedOrigin?: (origin: string) => boolean;
+};
+
+export type WSServerListenOptions = {
+  port?: number;
+  host?: string;
+  path: string;
+  // Host names to accept in addition to localhost, IP addresses and the host.
+  allowedHosts?: string[];
+  // Where the user sets allowedHosts, for the error message.
+  allowedHostsOption?: string;
 };
 
 export class WSServer {
   private _wsServer: WebSocketServer | undefined;
   server: http.Server | undefined;
   private _delegate: WSServerDelegate;
-  // Allowed Host headers for HTTP requests. null disables the check (server bound to a public address).
-  private _allowedHosts: Set<string> | null = null;
-  // Host header values from the user. They replace the default list for the Host check, not for the Origin check.
-  private _userAllowedHosts: string[] | undefined;
+  private _checkRequest!: RequestCheck;
 
   constructor(delegate: WSServerDelegate) {
     this._delegate = delegate;
   }
 
-  async listen(port: number = 0, hostname: string | undefined, defaultPath: string, allowedHosts?: string[]): Promise<string> {
+  async listen(options: WSServerListenOptions): Promise<string> {
     debugLogger.log('server', `Server started at ${new Date()}`);
-    this._userAllowedHosts = allowedHosts?.map(host => host.toLowerCase());
 
     // Default to loopback so the WebSocket RPC is not exposed to the network unless
     // the caller explicitly opts in by passing a host (e.g. '0.0.0.0').
-    hostname ??= 'localhost';
+    const hostname = options.host ?? 'localhost';
+    this._checkRequest = createRequestCheck({
+      host: hostname,
+      // Clients in a network use names that we do not know, for example ws://playwright:3000 in Docker Compose.
+      // This is safe, because the server refuses web pages by their Origin.
+      allowedHosts: options.allowedHosts ?? (isLoopbackHost(hostname) ? [] : ['*']),
+      allowedHostsOption: options.allowedHostsOption,
+      isAllowedOrigin: this._delegate.isAllowedOrigin,
+    });
 
     const server = createHttpServer((request, response) => this._onRequest(request, response));
     server.on('error', error => debugLogger.log('server', String(error)));
     this.server = server;
 
     const wsEndpoint = await new Promise<string>((resolve, reject) => {
-      server.listen(port, hostname, () => {
+      server.listen(options.port ?? 0, hostname, () => {
         const address = server.address();
         if (!address) {
           reject(new Error('Could not bind server socket'));
           return;
         }
         if (typeof address === 'string') {
-          resolve(`${address}${defaultPath}`);
+          resolve(`${address}${options.path}`);
           return;
         }
         // Advertise the bound IP literal in the wsEndpoint so the client connects to
         // the same address family the server bound to. Otherwise the client and
         // server resolvers can disagree on what 'localhost' means (see #40605).
-        this._allowedHosts = defaultAllowedHosts(hostname);
-        resolve(`ws://${urlHostFromAddress(address)}:${address.port}${defaultPath}`);
+        resolve(`ws://${urlHostFromAddress(address)}:${address.port}${options.path}`);
       }).on('error', reject);
     });
 
@@ -104,14 +121,14 @@ export class WSServer {
     this._wsServer.on('headers', headers => this._delegate.onHeaders(headers));
 
     server.on('upgrade', (request, socket, head) => {
+      const refusal = this._checkRequest(request);
+      if (refusal) {
+        refuseUpgrade(request, socket, refusal);
+        return;
+      }
       const pathname = new URL('http://localhost' + request.url!).pathname;
       if (!this._delegate.isAllowedPathname(pathname)) {
         socket.write(`HTTP/${request.httpVersion} 400 Bad Request\r\n\r\n`);
-        socket.destroy();
-        return;
-      }
-      if (!this._isAllowedHost(request) || !this._isAllowedOrigin(request.headers.origin)) {
-        socket.write(`HTTP/${request.httpVersion} 403 Forbidden\r\n\r\n`);
         socket.destroy();
         return;
       }
@@ -137,38 +154,12 @@ export class WSServer {
   }
 
   private _onRequest(request: http.IncomingMessage, response: http.ServerResponse) {
-    if (!this._isAllowedHost(request)) {
-      response.statusCode = 403;
-      response.end();
+    const refusal = this._checkRequest(request);
+    if (refusal) {
+      refuseRequest(response, refusal);
       return;
     }
     this._delegate.onRequest(request, response);
-  }
-
-  private _isAllowedHost(request: http.IncomingMessage): boolean {
-    if (!this._userAllowedHosts)
-      return isAllowedHost(request, this._allowedHosts);
-    if (this._userAllowedHosts.includes('*'))
-      return true;
-    const host = request.headers.host?.toLowerCase();
-    return !!host && this._userAllowedHosts.includes(host);
-  }
-
-  private _isAllowedOrigin(origin: string | undefined): boolean {
-    if (!this._allowedHosts || !origin)
-      return true;
-    try {
-      const url = new URL(origin);
-      // Only web page origins are subject to the check; e.g. browser
-      // extensions are allowed.
-      if (url.protocol !== 'http:' && url.protocol !== 'https:')
-        return true;
-      const hostname = url.hostname.toLowerCase();
-      const bracketed = hostname.includes(':') ? `[${hostname}]` : hostname;
-      return this._allowedHosts.has(hostname) || this._allowedHosts.has(bracketed);
-    } catch {
-      return false;
-    }
   }
 
   async close() {

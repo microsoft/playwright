@@ -14,7 +14,7 @@ The page is in any browser that can reach the server. It cannot set `Host` or `O
 
 For all servers:
 
-- One function checks `Host` and `Origin` before all other work, for HTTP and WebSocket.
+- One function, `createRequestCheck()` in `packages/utils/requestCheck.ts`, checks `Host` and `Origin` before all other work, for HTTP and WebSocket.
 - The bind address never turns off the protection from pages.
 - A 403 names the refused value and the option to set.
 
@@ -37,11 +37,13 @@ For all servers:
 | Dashboard (`playwright-cli show`) | `Host` | `--allowed-hosts` |
 | `show-trace` | `Host` | `--allowed-hosts` |
 | `show-report` | `Host` | `--allowed-hosts` |
-| `test-server` | `Host`, random path without a redirect | `--allowed-hosts` |
+| HTML reporter, when it opens the report after a run | `Host` | `allowedHosts`, `PLAYWRIGHT_HTML_ALLOWED_HOSTS` |
+| `test-server` | `Host` | `--allowed-hosts` |
 | `trace snapshot --serve` | `Host`, loopback only | None |
 | MCP with `--port` | `Host` and `Origin` | `--allowed-hosts` |
 | `run-server` | `Origin`. `Host` on loopback, or when `allowedHosts` is set | `--allowed-hosts` |
-| `browserType.launchServer()`, `android.launchServer()`, `browser.bind()` | Same as `run-server`, random path | `allowedHosts` |
+| `browserType.launchServer()` | Same as `run-server` | `allowedHosts` |
+| `android.launchServer()`, `browser.bind()` | Same as `run-server` | None |
 | Playwright Extension relay | `Host`, random path, loopback only | None |
 | WebView sync server | Random path for each handler, loopback only | None |
 
@@ -60,7 +62,7 @@ For all servers:
 | Playwright Extension relay | `chrome-extension://` |
 | MCP, `show-report`, `trace snapshot`, WebView sync server | No WebSocket |
 
-There is no option for origins. An exception is in our code and needs a random path that we generate.
+There is no option for origins. To connect from a page, for example with `@playwright/client`, the user needs a proxy that does not forward `Origin`.
 
 ### 3. Cross-origin HTTP request (CORS)
 
@@ -71,10 +73,12 @@ There is no option for origins. An exception is in our code and needs a random p
 - Read: never send `Access-Control-Allow-Origin`. The browser then hides the response.
 - POST: check `Origin`, same as for a WebSocket.
 - GET: it can come without `Origin`, so it must not change state.
+- `<img>` and `<script>`: servers with pages send `Cross-Origin-Resource-Policy: same-origin`, so other origins cannot load our files or learn if a file exists.
+- Servers with pages do not check the `Origin` of a GET. Chromium and WebKit send it for the module scripts of our own page, and it is different from `Host` when a proxy changes `Host`.
 
 | Server | Mitigation |
 |---|---|
-| MCP | Refuse every page |
+| MCP | Refuse every page: `Origin`, and `Sec-Fetch-Site` for a GET |
 | WebView sync server | Sends `*`, because its client is the page under test. The random path protects it |
 | All others | GET only, no CORS header |
 
@@ -90,21 +94,11 @@ There is no option for origins. An exception is in our code and needs a random p
 | POST with `no-referrer` | Page origin | `null` | `null` |
 | WebSocket, POST from `file://` | `null` | `null` | `null` |
 | GET (same origin, or `no-cors`) | Missing | Missing | Missing |
+| GET of a same-origin `<script type="module" crossorigin>` | Page origin | Missing | Page origin |
 
-### 5. Tested page runs in our origin
+### Not covered here
 
-**Attack.** Traces and reports contain HTML from tested pages. If this HTML runs in the origin of our server, checks 1 to 4 accept it.
-
-**Mitigation.**
-
-- Send these files with `Content-Security-Policy: sandbox` and `nosniff`. Report attachments get `sandbox allow-scripts`: their scripts run, but in a different origin.
-- UI mode has the trace viewer on a different port, thus in a different origin from the WebSocket.
-
-### 6. Clickjacking
-
-**Attack.** The page of `http://evil.com` shows our page in an invisible frame, and the user clicks our buttons.
-
-**Mitigation.** All pages send `Content-Security-Policy: frame-ancestors 'self'`. The trace viewer of UI mode also allows the UI mode origin.
+The content of traces and reports. We trust it today, the same as the pages under test: see "Untrusted web content in the browser" in [SECURITY_MODEL.md](../../SECURITY_MODEL.md).
 
 ## Attacker: another user on the same machine
 
@@ -114,7 +108,7 @@ Another user can connect to every loopback port and can act as the user who runs
 
 - Our servers have no authentication and no tokens for local clients.
 - `--allowed-hosts` and the `Origin` check do not stop local processes. They can send any header.
-- The random path is not a secret from local users. They can read it, for example in `/proc/<pid>/cmdline`. It is only a second layer against web pages: `run-server` needs a fixed address, users can set a weak `wsPath`, and a redirect reveals the path.
+- A random path is not a secret from local users. They can read it, for example in `/proc/<pid>/cmdline`. Against web pages, only the Playwright Extension relay and the WebView sync server need it, because they accept browser clients. `launchServer()` and `browser.bind()` also have a random path, but their protection does not depend on it.
 - `/json` (removed in #44190) gave the path to local users, and this was not an issue. For web pages, checks 1 and 2 make it harmless. There is no reason to restore it.
 
 If you do not trust the other users of the machine, run Playwright, the server and its client, in your own virtual machine or container, and do not publish the port.

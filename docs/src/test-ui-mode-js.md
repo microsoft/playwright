@@ -127,6 +127,12 @@ To have a static port, you can pass the `--ui-port` flag:
 npx playwright test --ui-port=8080 --ui-host=0.0.0.0
 ```
 
+You can open UI mode through `localhost` or an IP address. To open it through a host name, for example `http://devbox:8080`, pass this name in the `--ui-allowed-hosts` flag. This protects UI mode from web pages that use DNS rebinding:
+
+```bash
+npx playwright test --ui-port=8080 --ui-host=0.0.0.0 --ui-allowed-hosts=devbox
+```
+
 :::note
 Be aware that when specifying the `--ui-host` flag, UI Mode, with your traces, passwords and secrets, is accessible to anyone who can reach this address and port. With `--ui-host=0.0.0.0`, this includes other machines inside your network. In the case of GitHub Codespaces, the ports are only accessible from your account by default.
 

@@ -24,10 +24,12 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isUnderTest } from '@utils/debug';
 import { createHttpServer, startHttpServer } from '@utils/network';
+import { createRequestCheck, refuseRequest } from '@utils/requestCheck';
 import { ManualPromise } from '@isomorphic/manualPromise';
 
 import * as mcpServer from './server';
 
+import type { RequestCheck } from '@utils/requestCheck';
 import type { ServerBackendFactory } from './server';
 import type { SSEServerTransport as SSEServerTransportType } from '@modelcontextprotocol/sdk/server/sse.js';
 import type { StreamableHTTPServerTransport as StreamableHTTPServerTransportType } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -48,27 +50,18 @@ export async function startMcpHttpServer(
   const bindHost = config.host;
   const host = !bindHost || bindHost === '0.0.0.0' || bindHost === '::' ? 'localhost' : net.isIPv6(bindHost) ? `[${bindHost}]` : bindHost;
   const url = `http://${host}:${address.port}`;
-  // Loopback names cannot be rebound, so they are safe to allow for any bind address. The host passed via --host is chosen by the user.
-  allowedHosts = allowedHosts?.map(h => h.toLowerCase()) ?? [...new Set([`localhost:${address.port}`, `127.0.0.1:${address.port}`, `[::1]:${address.port}`, new URL(url).host])];
-  installHttpTransport(httpServer, serverBackendFactory, allowedHosts);
+  const checkRequest = createRequestCheck({ host: bindHost ?? 'localhost', allowedHosts, allowedHostsOption: '--allowed-hosts' });
+  installHttpTransport(httpServer, serverBackendFactory, checkRequest);
   return url;
 }
 
-function installHttpTransport(httpServer: http.Server, serverBackendFactory: ServerBackendFactory, allowedHosts: string[]) {
-  const allowAnyHost = allowedHosts.includes('*');
-
+function installHttpTransport(httpServer: http.Server, serverBackendFactory: ServerBackendFactory, checkRequest: RequestCheck) {
   const sseSessions = new Map();
   const streamableSessions = new Map();
   httpServer.on('request', async (req, res) => {
-    if (!allowAnyHost) {
-      // Prevent DNS evil.com -> localhost rebind. Browsers always send Host, requests without it are not affected.
-      const host = req.headers.host?.toLowerCase();
-      if (host && !allowedHosts.includes(host)) {
-        // Access from the browser is forbidden.
-        res.statusCode = 403;
-        return res.end('Access is only allowed at ' + allowedHosts.join(', '));
-      }
-    }
+    const refusal = checkRequest(req);
+    if (refusal)
+      return refuseRequest(res, refusal);
 
     const url = new URL(`http://localhost${req.url}`);
     if (url.pathname === '/killkillkill' && isUnderTest()) {

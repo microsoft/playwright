@@ -93,7 +93,7 @@ it.describe('launch server', () => {
     expect(error.message).toContain('400 Bad Request');
   });
 
-  it('BT-107 should accept only the Host headers from allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ browserType }) => {
+  it('BT-107 should accept the Host headers from allowedHosts', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44586' } }, async ({ browserType }) => {
     const browserServer = await browserType.launchServer({ allowedHosts: ['playwright:3000'] });
     const browser = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000' } });
     const page = await browser.newPage();
@@ -101,9 +101,9 @@ it.describe('launch server', () => {
     await browser.close();
     const hostError = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'other:3000' } }).catch(e => e);
     expect(hostError.message).toContain('403 Forbidden');
-    // The list replaces the default one.
-    const defaultHostError = await browserType.connect(browserServer.wsEndpoint()).catch(e => e);
-    expect(defaultHostError.message).toContain('403 Forbidden');
+    // The list adds to the default one.
+    const browser2 = await browserType.connect(browserServer.wsEndpoint());
+    await browser2.close();
     // The option does not allow web pages of that host.
     const originError = await browserType.connect(browserServer.wsEndpoint(), { headers: { Host: 'playwright:3000', Origin: 'http://playwright:3000' } }).catch(e => e);
     expect(originError.message).toContain('403 Forbidden');

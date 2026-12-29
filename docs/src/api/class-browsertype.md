@@ -484,9 +484,9 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
 * since: v1.66
 - `allowedHosts` <[Array]<[string]>>
 
-List of `Host` header values that the server accepts, for example `['playwright:3000']` when clients connect through a reverse proxy at `ws://playwright:3000/`. Each value must match the `Host` header exactly, with the port when the header has one. Pass `['*']` to accept any value.
+List of host names that clients use to reach the server, for example `['playwright']` when clients connect through a reverse proxy at `ws://playwright:3000/`. The server compares them with the `Host` header. A name without a port accepts any port, and `playwright:3000` accepts only this port. Pass `['*']` to accept any name.
 
-This list replaces the default one. By default, a server on a loopback address accepts only `localhost`, `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts any value.
+This list adds to the default one: `localhost`, IP addresses and the [`option: BrowserType.launchServer.host`]. Without this option, a server on a loopback address accepts only the default list, and a server on another address accepts any name. The server never accepts connections from web pages.
 
 ### option: BrowserType.launchServer.host
 * since: v1.45
@@ -512,13 +512,11 @@ Path at which to serve the Browser Server. For security, this defaults to an
 unguessable string.
 
 :::warning
-Any process or web page (including those running in Playwright) with knowledge
-of the `wsPath` can take control of the OS user. For this reason, you should
-use an unguessable token when using this option.
+Any process with knowledge of the `wsPath` can take control of the OS user. For this
+reason, you should use an unguessable token when using this option.
 
-The unguessable path protects a server on the loopback interface from web pages and
-from other local processes. It is not a replacement for network access control: the path
-is a part of the URL and is sent in plain text over `ws://`. See [`option: BrowserType.launchServer.host`].
+The path is not access control. Other users of the same machine can read it, and it is
+sent in plain text over `ws://`. See [`option: BrowserType.launchServer.host`].
 :::
 
 ## method: BrowserType.name

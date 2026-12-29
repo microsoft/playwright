@@ -43,6 +43,8 @@ declare const __PW_HMR__: boolean;
 export type TraceViewerServerOptions = {
   host?: string;
   port?: number;
+  allowedHosts?: string[];
+  allowedHostsOption?: string;
   isServer?: boolean;
   transport?: Transport;
 };
@@ -88,7 +90,7 @@ function validateTraceUrlOrPath(traceFileOrUrl: string | undefined): string | un
 }
 
 export async function startTraceViewerServer(options: TraceViewerServerOptions & { allowedFileRoots: () => string[] }): Promise<HttpServer> {
-  const server = new HttpServer({ staticRoot: libPath('vite', 'traceViewer'), useRandomPathPrefix: true });
+  const server = new HttpServer(libPath('vite', 'traceViewer'));
   const isAllowed = (filePath: string) => options.allowedFileRoots().some(root => isRealPathInside(root, filePath));
 
   const serveTraceDataRoute = (request: http.IncomingMessage, response: http.ServerResponse, relativePath: string): boolean => {
@@ -165,8 +167,8 @@ export async function startTraceViewerServer(options: TraceViewerServerOptions &
   if (transport)
     server.createWebSocket(() => transport);
 
-  const { host, port } = options;
-  await server.start({ preferredPort: port, host });
+  const { host, port, allowedHosts, allowedHostsOption } = options;
+  await server.start({ preferredPort: port, host, allowedHosts, allowedHostsOption });
   return server;
 }
 
@@ -194,14 +196,15 @@ export function traceViewerPath(traceUrl: string | undefined, options: TraceView
   for (const reporter of options.reporter || [])
     params.append('reporter', reporter);
 
-  return `/trace/${options.webApp || 'index.html'}?${params.toString()}`;
+  return `./trace/${options.webApp || 'index.html'}?${params.toString()}`;
 }
 
 export async function runTraceViewerApp(traceUrl: string | undefined, browserName: string, options: TraceViewerServerOptions & { headless?: boolean }) {
   traceUrl = validateTraceUrlOrPath(traceUrl);
   const allowedFileRoots = traceFileRoots(traceUrl);
   const server = await startTraceViewerServer({ ...options, allowedFileRoots: () => allowedFileRoots });
-  const page = await openTraceViewerApp(server.urlPrefix('precise') + traceViewerPath(traceUrl, options), browserName, options);
+  server.redirectRoot(traceViewerPath(traceUrl, options));
+  const page = await openTraceViewerApp(server.urlPrefix('precise'), browserName, options);
   page.on('close', () => gracefullyProcessExitDoNotHang(0));
   return page;
 }
@@ -210,8 +213,8 @@ export async function runTraceInBrowser(traceUrl: string | undefined, options: T
   traceUrl = validateTraceUrlOrPath(traceUrl);
   const allowedFileRoots = traceFileRoots(traceUrl);
   const server = await startTraceViewerServer({ ...options, allowedFileRoots: () => allowedFileRoots });
-  server.installRootRedirect(traceViewerPath(traceUrl, options));
-  await openTraceInBrowser(server.rootUrl('human-readable'));
+  server.redirectRoot(traceViewerPath(traceUrl, options));
+  await openTraceInBrowser(server.urlPrefix('human-readable'));
 }
 
 function traceFileRoots(traceUrl: string | undefined): string[] {

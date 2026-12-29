@@ -525,6 +525,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BR-008` | `library/browser-server.spec.ts` | should start and stop pipe server |
 | `BR-009` | `library/browser-server.spec.ts` | should write descriptor on start and remove on stop |
 | `BR-010` | `library/browser-server.spec.ts` | should start ws server with host/port and produce well-formed endpoint |
+| `BR-011` | `library/browser-server.spec.ts` | should refuse web pages when bound to {localhost, 0.0.0.0} *(2 copies)* |
 
 ### BT — BrowserType
 
@@ -634,14 +635,17 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-104` | `library/browsertype-launch-server.spec.ts` | launch server › should handle timeout |
 | `BT-105` | `library/browsertype-connect.spec.ts` | run-server should exit when stdin closes |
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
-| `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept only the Host headers from allowedHosts |
-| `BT-108` | `library/browsertype-connect.spec.ts` | run-server should accept only the Host headers from --allowed-hosts |
+| `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept the Host headers from allowedHosts |
+| `BT-108` | `library/browsertype-connect.spec.ts` | run-server should accept the Host headers from --allowed-hosts |
 | `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
 | `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 | `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
 | `BT-112` | `library/browsertype-connect.spec.ts` | should strip access-key headers case-insensitively on redirect |
 | `BT-113` | `library/browsertype-connect.spec.ts` | should resolve relative Location header on redirect |
 | `BT-114` | `library/browsertype-connect.spec.ts` | should report HTTP error on redirect without Location header |
+| `BT-115` | `library/browsertype-connect.spec.ts` | run-server should refuse web pages on {localhost, 0.0.0.0} *(2 copies)* |
+| `BT-116` | `library/browsertype-connect.spec.ts` | run-server should accept any Host header on all interfaces |
+| `BT-117` | `library/browsertype-connect.spec.ts` | run-server should refuse all kinds of web page origins |
 
 ### BU — Before unload
 
@@ -3294,6 +3298,12 @@ subsystem, add a row to the Subsystems table. Then update this file:
 |---|---|---|
 | `HS-001` | `library/unit/http-server.spec.ts` | should not serve files through a symlink that leaves the folder |
 | `HS-002` | `library/unit/http-server.spec.ts` | should close upgrade requests to unknown paths |
+| `HS-003` | `library/unit/http-server.spec.ts` | should refuse unknown host names on {127.0.0.1, 0.0.0.0} *(2 copies)* |
+| `HS-004` | `library/unit/http-server.spec.ts` | should add allowed hosts to the default ones |
+| `HS-005` | `library/unit/http-server.spec.ts` | should refuse requests that can change state from pages of other origins |
+| `HS-006` | `library/unit/http-server.spec.ts` | should name the refused host and the option to allow it |
+| `HS-007` | `library/unit/http-server.spec.ts` | should serve own scripts behind a proxy that changes Host |
+| `HS-008` | `library/unit/http-server.spec.ts` | should refuse WebSockets from pages of other origins |
 
 ### HT — Hit target
 
@@ -4246,7 +4256,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 
 | ID | File | Title |
 |---|---|---|
-| `PC-001` | `library/playwright-client.spec.ts` | should connect from a page and drive the same browser |
+| `PC-001` | `library/playwright-client.spec.ts` | should connect from a page through a proxy and drive the same browser |
 
 ### PD — PDF
 
@@ -5410,6 +5420,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `TV-138` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes link resource hints |
 | `TV-139` | `library/trace-viewer.spec.ts` | should not render link resource hints |
 | `TV-140` | `library/trace-viewer.spec.ts` | should show CORS failure reasons |
+| `TV-141` | `library/trace-viewer.spec.ts` | show-trace should refuse unknown host names on all interfaces |
+| `TV-142` | `library/trace-viewer.spec.ts` | should not load viewer files in pages of a different origin |
 
 ### TZ — Timezone
 

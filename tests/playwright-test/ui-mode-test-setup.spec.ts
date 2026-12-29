@@ -16,6 +16,7 @@
 
 import { test, expect, retries, dumpTestTree, traceFrame } from './ui-mode-fixtures';
 import type { WebSocketRoute } from './stable-test-runner';
+import http from 'http';
 import path from 'path';
 
 test.describe.configure({ mode: 'parallel', retries });
@@ -344,7 +345,7 @@ for (const useWeb of [true, false]) {
       ]);
     });
 
-    test('should serve UI mode under a random path', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44358' } }, async ({ runUITest }) => {
+    test('should keep the trace viewer in a different origin than UI mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44358' } }, async ({ runUITest }) => {
       const { page } = await runUITest({
         'a.test.js': `
           import { test } from '@playwright/test';
@@ -353,29 +354,21 @@ for (const useWeb of [true, false]) {
       }, undefined, { useWeb });
       await expect(page.getByTitle('Run all')).toBeVisible();
       const url = new URL(page.url());
-      const prefix = url.pathname.split('/')[1];
-      expect(prefix).toMatch(/^[0-9a-f]{32}$/);
-      const root = await fetch(url.origin + '/', { redirect: 'manual' });
-      expect(root.status).toBe(useWeb ? 302 : 404);
-      if (useWeb)
-        expect(root.headers.get('location')).toBe(`./${prefix}/trace/uiMode.html${url.search}`);
-      expect((await fetch(url.origin + '/trace/file?path=' + encodeURIComponent(test.info().outputPath('a.test.js')))).status).toBe(404);
-      expect((await fetch(`${url.origin}/${prefix}/trace/uiMode.html`)).status).toBe(200);
+      expect(url.pathname).toBe('/trace/uiMode.html');
 
       // The trace viewer is in a frame from a different server, so it has a different origin.
       const traceViewer = traceFrame(page).locator('body');
       const traceViewerUrl = new URL(await traceViewer.evaluate(() => window.location.href));
       expect(traceViewerUrl.hostname).toBe(url.hostname);
       expect(traceViewerUrl.port).not.toBe(url.port);
-      const traceViewerPrefix = traceViewerUrl.pathname.split('/')[1];
 
       // Only the trace viewer server gives project files. They do not run as pages in its origin, and do not load in frames.
       const filePath = '/trace/file?path=' + encodeURIComponent(test.info().outputPath('a.test.js'));
-      expect((await fetch(`${url.origin}/${prefix}${filePath}`)).status).toBe(403);
-      const fileResponse = await fetch(`${traceViewerUrl.origin}/${traceViewerPrefix}${filePath}`);
+      expect((await fetch(url.origin + filePath)).status).toBe(403);
+      const fileResponse = await fetch(traceViewerUrl.origin + filePath);
       expect(fileResponse.status).toBe(200);
       expect(fileResponse.headers.get('content-security-policy')).toBe('sandbox');
-      expect((await fetch(`${traceViewerUrl.origin}/${traceViewerPrefix}${filePath}`, { headers: { 'sec-fetch-dest': 'iframe' } })).status).toBe(403);
+      expect((await fetch(traceViewerUrl.origin + filePath, { headers: { 'sec-fetch-dest': 'iframe' } })).status).toBe(403);
 
       // UI mode has no service worker, and the trace viewer origin cannot connect to the WebSocket.
       expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))).toBe(0);
@@ -385,7 +378,7 @@ for (const useWeb of [true, false]) {
           ws.onopen = () => f('open');
           ws.onerror = () => f('error');
         });
-      }, `${url.origin.replace('http', 'ws')}/${prefix}/ws`);
+      }, `${url.origin.replace('http', 'ws')}/ws`);
       expect(webSocket).toBe('error');
 
       // A sandboxed page has the "null" origin and cannot connect to the WebSocket.
@@ -420,6 +413,31 @@ for (const useWeb of [true, false]) {
       await page.getByTitle('Run all').click();
       await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
     });
+  });
+}
+
+for (const allowedHosts of [undefined, 'devbox']) {
+  test(`should refuse unknown host names on all interfaces ${allowedHosts ? 'with' : 'without'} --ui-allowed-hosts`, async ({ runUITest }) => {
+    const { page } = await runUITest({
+      'a.test.js': `
+        import { test } from '@playwright/test';
+        test('should work', async ({}) => {});
+      `
+    }, undefined, { useWeb: true, additionalArgs: ['--ui-host=0.0.0.0', ...(allowedHosts ? [`--ui-allowed-hosts=${allowedHosts}`] : [])] });
+    await expect(page.getByTitle('Run all')).toBeVisible();
+    const status = async (url: URL, host: string) => await new Promise((resolve, reject) => {
+      http.get(url, { headers: { host } }, response => {
+        response.resume();
+        resolve(response.statusCode);
+      }).on('error', reject);
+    });
+    // The UI mode server and the trace viewer server.
+    const traceViewerUrl = await traceFrame(page).locator('body').evaluate(() => window.location.href);
+    for (const url of [new URL(page.url()), new URL(traceViewerUrl)]) {
+      expect(await status(url, url.host)).toBe(200);
+      expect(await status(url, `evil.com:${url.port}`)).toBe(403);
+      expect(await status(url, `devbox:${url.port}`)).toBe(allowedHosts ? 200 : 403);
+    }
   });
 }
 

@@ -19,6 +19,7 @@
 import { program } from 'commander';
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
 import { getPackageManagerExecCommand } from '@utils/env';
+import { parseAllowedHosts } from '@utils/requestCheck';
 import { packageJSON } from '../package';
 import { addTraceCommands } from '../tools/trace/traceCli';
 import { runDriver, runServer, launchBrowserServer } from './driver';
@@ -178,7 +179,7 @@ export function decorateProgram(program: Command) {
       .command('run-server', { hidden: true })
       .option('--port <port>', 'Server port')
       .option('--host <host>', 'Server host')
-      .option('--allowed-hosts <hosts>', 'Comma-separated list of Host header values that the server accepts. Replaces the default list. Pass \'*\' to accept any value.')
+      .option('--allowed-hosts <hosts>', 'Comma-separated list of host names that clients use to reach the server, for example a reverse proxy. localhost, IP addresses and the host passed via --host are always accepted. Pass \'*\' to accept any name.', parseAllowedHosts)
       .option('--path <path>', 'Endpoint Path', '/')
       .option('--max-clients <maxClients>', 'Maximum clients')
       .option('--mode <mode>', 'Server mode, either "default" or "extension"')
@@ -188,7 +189,7 @@ export function decorateProgram(program: Command) {
         runServer({
           port: options.port ? +options.port : undefined,
           host: options.host,
-          allowedHosts: options.allowedHosts?.split(',').map((host: string) => host.trim()).filter(Boolean),
+          allowedHosts: options.allowedHosts,
           path: options.path,
           maxConnections: options.maxClients ? +options.maxClients : Infinity,
           extension: options.mode === 'extension' || !!process.env.PW_EXTENSION_MODE,
@@ -210,6 +211,7 @@ export function decorateProgram(program: Command) {
       .option('-b, --browser <browserType>', 'browser to use, one of cr, chromium, ff, firefox, wk, webkit', 'chromium')
       .option('-h, --host <host>', 'Host to serve trace on; specifying this option opens trace in a browser tab')
       .option('-p, --port <port>', 'Port to serve trace on, 0 for any free port; specifying this option opens trace in a browser tab')
+      .option('--allowed-hosts <hosts>', 'Comma-separated list of host names that browsers use to open the trace viewer. localhost, IP addresses and the host passed via --host are always accepted. Pass \'*\' to accept any name', parseAllowedHosts)
       .option('--stdin', 'Accept trace URLs over stdin to update the viewer')
       .description('show trace viewer')
       .action(async function(trace, options) {
@@ -223,6 +225,8 @@ export function decorateProgram(program: Command) {
         const openOptions: TraceViewerServerOptions = {
           host: options.host,
           port: +options.port,
+          allowedHosts: options.allowedHosts,
+          allowedHostsOption: '--allowed-hosts',
           isServer: !!options.stdin,
         };
 

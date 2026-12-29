@@ -15,6 +15,7 @@
  */
 
 import fs from 'fs';
+import http from 'http';
 import net from 'net';
 import path from 'path';
 import { test as it, expect } from '@playwright/test';
@@ -43,7 +44,7 @@ it('HS-001 should not serve files through a symlink that leaves the folder', asy
 });
 
 it('HS-002 should close upgrade requests to unknown paths', async ({}, testInfo) => {
-  const server = new utils.HttpServer({ staticRoot: testInfo.outputDir, useRandomPathPrefix: true });
+  const server = new utils.HttpServer(testInfo.outputDir);
   server.createWebSocket(() => {
     throw new Error('Unexpected connection');
   });
@@ -55,6 +56,122 @@ it('HS-002 should close upgrade requests to unknown paths', async ({}, testInfo)
     const closed = new Promise(f => socket.on('close', f));
     socket.write(`GET /unknown HTTP/1.1\r\nHost: localhost:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
     await closed;
+  } finally {
+    await server.stop();
+  }
+});
+
+async function statusFor(port: number, headers: http.OutgoingHttpHeaders, options: { path?: string, method?: string } = {}): Promise<number> {
+  return await new Promise((resolve, reject) => {
+    const request = http.request({ host: '127.0.0.1', port, path: options.path ?? '/index.html', method: options.method, headers, setHost: false }, response => {
+      response.resume();
+      resolve(response.statusCode!);
+    });
+    request.on('upgrade', (response, socket) => {
+      socket.destroy();
+      resolve(response.statusCode!);
+    });
+    request.on('error', reject);
+    request.end();
+  });
+}
+
+async function startFolderServer(folder: string, options: { host: string, allowedHosts?: string[] }) {
+  await fs.promises.mkdir(folder, { recursive: true });
+  await fs.promises.writeFile(path.join(folder, 'index.html'), 'inside');
+  const server = utils.serveFolder(folder);
+  await server.start(options);
+  return server;
+}
+
+for (const host of ['127.0.0.1', '0.0.0.0']) {
+  it(`HS-003 should refuse unknown host names on ${host}`, async ({}, testInfo) => {
+    const server = await startFolderServer(testInfo.outputPath('folder'), { host });
+    try {
+      const port = server.port();
+      for (const allowed of [`localhost:${port}`, `LOCALHOST:${port}`, 'localhost', `127.0.0.1:${port}`, `192.168.1.10:${port}`, `[::1]:${port}`, '[fe80::1]'])
+        expect(await statusFor(port, { host: allowed }), allowed).toBe(200);
+      for (const refused of [`evil.com:${port}`, 'evil.com', `localhost.evil.com:${port}`, `127.0.0.1.evil.com:${port}`, `devbox:${port}`])
+        expect(await statusFor(port, { host: refused }), refused).toBe(403);
+    } finally {
+      await server.stop();
+    }
+  });
+}
+
+it('HS-004 should add allowed hosts to the default ones', async ({}, testInfo) => {
+  const server = await startFolderServer(testInfo.outputPath('folder'), { host: '127.0.0.1', allowedHosts: ['DevBox', 'proxy.example.com:3000'] });
+  try {
+    const port = server.port();
+    for (const allowed of [`localhost:${port}`, 'devbox', `devbox:${port}`, 'devbox:8080', 'proxy.example.com:3000'])
+      expect(await statusFor(port, { host: allowed }), allowed).toBe(200);
+    for (const refused of ['evil.com', 'proxy.example.com', 'proxy.example.com:3001', 'evil.devbox'])
+      expect(await statusFor(port, { host: refused }), refused).toBe(403);
+  } finally {
+    await server.stop();
+  }
+});
+
+it('HS-005 should refuse requests that can change state from pages of other origins', async ({}, testInfo) => {
+  const server = await startFolderServer(testInfo.outputPath('folder'), { host: '127.0.0.1', allowedHosts: ['*'] });
+  try {
+    const port = server.port();
+    const host = `localhost:${port}`;
+    expect(await statusFor(port, { host, origin: `http://localhost:${port}` }, { method: 'POST' })).toBe(200);
+    expect(await statusFor(port, { host, 'origin': 'https://proxy.example.com', 'x-forwarded-host': 'proxy.example.com' }, { method: 'POST' })).toBe(200);
+    for (const origin of ['http://evil.com', `http://localhost:${port + 1}`, `http://127.0.0.1:${port}`, 'null', '', 'chrome-extension://abcdefgh']) {
+      expect(await statusFor(port, { host, origin }, { method: 'POST' }), origin).toBe(403);
+      expect(await statusFor(port, { host, origin }, { method: 'OPTIONS' }), origin).toBe(403);
+    }
+  } finally {
+    await server.stop();
+  }
+});
+
+it('HS-006 should name the refused host and the option to allow it', async ({}, testInfo) => {
+  const server = new utils.HttpServer(testInfo.outputDir);
+  await server.start({ host: '127.0.0.1', allowedHostsOption: '--allowed-hosts' });
+  try {
+    const text = await new Promise<string>((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port: server.port(), headers: { host: 'devbox:8080' } }, response => {
+        expect(response.headers['content-type']).toContain('text/plain');
+        let text = '';
+        response.on('data', chunk => text += chunk);
+        response.on('end', () => resolve(text));
+      }).on('error', reject);
+    });
+    expect(text).toBe('Host "devbox:8080" is not allowed. To allow it, add "devbox" to --allowed-hosts.');
+  } finally {
+    await server.stop();
+  }
+});
+
+it('HS-007 should serve own scripts behind a proxy that changes Host', async ({}, testInfo) => {
+  const server = await startFolderServer(testInfo.outputPath('folder'), { host: '127.0.0.1' });
+  try {
+    // Chromium and WebKit send Origin for <script type="module" crossorigin> of the same origin.
+    const response = await fetch(server.urlPrefix('precise') + '/index.html', { headers: { origin: 'https://proxy.example.com' } });
+    expect(response.status).toBe(200);
+    // Pages of other origins cannot read the response.
+    expect(response.headers.get('access-control-allow-origin')).toBe(null);
+  } finally {
+    await server.stop();
+  }
+});
+
+it('HS-008 should refuse WebSockets from pages of other origins', async ({}, testInfo) => {
+  const server = new utils.HttpServer(testInfo.outputDir);
+  server.createWebSocket(() => ({ onconnect: () => {}, dispatch: async () => {}, onclose: () => {} }));
+  await server.start({ host: '127.0.0.1' });
+  try {
+    const port = server.port();
+    const path = '/ws';
+    const host = `localhost:${port}`;
+    const headers = { host, 'connection': 'Upgrade', 'upgrade': 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' };
+    expect(await statusFor(port, headers, { path })).toBe(101);
+    expect(await statusFor(port, { ...headers, origin: `http://${host}` }, { path })).toBe(101);
+    for (const origin of ['http://evil.com', `http://localhost:${port + 1}`, `http://127.0.0.1:${port}`, 'null', ''])
+      expect(await statusFor(port, { ...headers, origin }, { path }), origin).toBe(403);
   } finally {
     await server.stop();
   }

@@ -30,6 +30,7 @@ import { copyFileAndMakeWritable, removeFolders, sanitizeForFilePath, toPosixPat
 import { getPackageManagerExecCommand, isCodingAgent } from '@utils/env';
 import { HttpServer, serveFolder } from '@utils/httpServer';
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
+import { parseAllowedHosts } from '@utils/requestCheck';
 import { extractZip } from '@utils/third_party/extractZip';
 
 // HMR: build-time flag — `true` in watch builds, `false` in release. esbuild's
@@ -75,6 +76,7 @@ class HtmlReporter implements ReporterV2 {
   private _open: string | undefined;
   private _port: number | undefined;
   private _host: string | undefined;
+  private _allowedHosts: string[] | undefined;
   private _buildResult: { ok: boolean, singleTestId: string | undefined } | undefined;
   private _topLevelErrors: api.TestError[] = [];
   private _reportConfigs = new Map<string, api.FullConfig>();
@@ -97,11 +99,12 @@ class HtmlReporter implements ReporterV2 {
   }
 
   onBegin(suite: api.Suite) {
-    const { outputFolder, open, attachmentsBaseURL, host, port } = this._resolveOptions();
+    const { outputFolder, open, attachmentsBaseURL, host, port, allowedHosts } = this._resolveOptions();
     this._outputFolder = outputFolder;
     this._open = open;
     this._host = host;
     this._port = port;
+    this._allowedHosts = allowedHosts;
     this._attachmentsBaseURL = attachmentsBaseURL;
     const reportedWarnings = new Set<string>();
     for (const project of this.config.projects) {
@@ -122,7 +125,7 @@ class HtmlReporter implements ReporterV2 {
     this.suite = suite;
   }
 
-  _resolveOptions(): { outputFolder: string, open: HtmlReportOpenOption, attachmentsBaseURL: string, host: string | undefined, port: number | undefined } {
+  _resolveOptions(): { outputFolder: string, open: HtmlReportOpenOption, attachmentsBaseURL: string, host: string | undefined, port: number | undefined, allowedHosts: string[] | undefined } {
     const outputFolder = reportFolderFromEnv() ?? resolveReporterOutputPath('playwright-report', this._options.configDir, this._options.outputFolder);
     return {
       outputFolder,
@@ -130,6 +133,7 @@ class HtmlReporter implements ReporterV2 {
       attachmentsBaseURL: process.env.PLAYWRIGHT_HTML_ATTACHMENTS_BASE_URL || this._options.attachmentsBaseURL || 'data/',
       host: process.env.PLAYWRIGHT_HTML_HOST || this._options.host,
       port: process.env.PLAYWRIGHT_HTML_PORT ? +process.env.PLAYWRIGHT_HTML_PORT : this._options.port,
+      allowedHosts: process.env.PLAYWRIGHT_HTML_ALLOWED_HOSTS ? parseAllowedHosts(process.env.PLAYWRIGHT_HTML_ALLOWED_HOSTS) : this._options.allowedHosts,
     };
   }
 
@@ -175,7 +179,13 @@ class HtmlReporter implements ReporterV2 {
     const { ok, singleTestId } = this._buildResult;
     const shouldOpen = !isCodingAgent() && !!process.stdin.isTTY && (this._open === 'always' || (!ok && this._open === 'on-failure'));
     if (shouldOpen) {
-      await showHTMLReport(this._outputFolder, this._host, this._port, singleTestId);
+      await showHTMLReport(this._outputFolder, {
+        host: this._host,
+        port: this._port,
+        allowedHosts: this._allowedHosts,
+        allowedHostsOption: 'the "allowedHosts" option of the HTML reporter',
+        testId: singleTestId,
+      });
     } else if (this._options._mode === 'test' && !!process.stdin.isTTY) {
       const packageManagerCommand = getPackageManagerExecCommand();
       // npm sets INIT_CWD to "the full path you were in when you ran npm run".
@@ -259,7 +269,8 @@ async function extractReportZip(zipPath: string): Promise<string> {
   return tempDir;
 }
 
-export async function showHTMLReport(reportFolder: string | undefined, host: string = 'localhost', port?: number, testId?: string) {
+export async function showHTMLReport(reportFolder: string | undefined, options: { host?: string, port?: number, allowedHosts?: string[], allowedHostsOption?: string, testId?: string } = {}) {
+  const { host = 'localhost', port, allowedHosts, allowedHostsOption, testId } = options;
   const requestedPath = reportFolder ?? standaloneDefaultFolder();
   let folder: string;
   try {
@@ -276,7 +287,7 @@ export async function showHTMLReport(reportFolder: string | undefined, host: str
   const server = (__PW_HMR__ && process.env.PW_HMR_STATIC !== '1')
     ? await serveHtmlReportWithHMR(folder)
     : serveFolder(folder);
-  await server.start({ port, host, preferredPort: port ? undefined : 9323 });
+  await server.start({ port, host, preferredPort: port ? undefined : 9323, allowedHosts, allowedHostsOption });
   let url = server.urlPrefix('human-readable');
   writeLine('');
   writeLine(colors.cyan(`  Serving HTML report at ${url}. Press Ctrl+C to quit.`));
@@ -295,7 +306,7 @@ export async function showHTMLReport(reportFolder: string | undefined, host: str
 // the generated index.html; we extract it and splice it into Vite's
 // transformed HTML so the client still finds it at runtime.
 async function serveHtmlReportWithHMR(folder: string): Promise<HttpServer> {
-  const server = new HttpServer({ staticRoot: folder, useRandomPathPrefix: false });
+  const server = new HttpServer(folder);
   const reporterRoot = path.resolve(__dirname, '..', '..', '..', 'html-reporter');
   const devServer = await server.createViteDevServer({ root: reporterRoot });
   const generatedIndex = await fs.promises.readFile(path.join(folder, 'index.html'), 'utf-8');
