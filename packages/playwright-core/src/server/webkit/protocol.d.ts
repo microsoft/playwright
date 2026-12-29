@@ -7800,6 +7800,10 @@ the top of the viewport and Y increases as it proceeds towards the bottom of the
     export type setLanguagesParameters = {
       languages: string[];
       /**
+       * Value of the Accept-Language header. Defaults to the comma-separated list of languages.
+       */
+      acceptLanguage?: string;
+      /**
        * Browser context id.
        */
       browserContextId?: ContextID;
