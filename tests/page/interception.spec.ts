@@ -128,7 +128,7 @@ it('RO-153 should work with glob', async () => {
   expect(globToRegex('\\\\')).toEqual(/^\\$/);
   expect(globToRegex('\\[')).toEqual(/^\[$/);
   expect(globToRegex('[a-z]')).toEqual(/^\[a-z\]$/);
-  expect(globToRegex('$^+.\\*()|\\?\\{\\}\\[\\]')).toEqual(/^\$\^\+\.\*\(\)\|\?\{\}\[\]$/);
+  expect(globToRegex('$^+.\\*()|\\?\\{\\}\\[\\]')).toEqual(/^\$(?:\^|%5E)\+\.\*\(\)\|\?(?:\{|%7B)(?:\}|%7D)\[\]$/);
 
   expect(urlMatches(undefined, 'http://playwright.dev/', 'http://playwright.dev')).toBeTruthy();
   expect(urlMatches(undefined, 'http://playwright.dev/?a=b', 'http://playwright.dev?a=b')).toBeTruthy();
@@ -167,6 +167,13 @@ it('RO-153 should work with glob', async () => {
   expect(urlMatches(undefined, 'http://example.com/caf%C3%A9', '**/{caf\u00e9,tea}')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/search?q=cafe', '**/search?q=caf\u00e9')).toBeFalsy();
   expect(urlMatches(undefined, 'data:text/html,hello world', '**hello world')).toBeTruthy();
+  // ^, `, { and } are percent-encoded in the path, but not in the query.
+  // A wildcard in the same segment must not change how they match.
+  expect(urlMatches(undefined, 'http://example.com/a%5Ebfoo', 'http://example.com/a^b*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a%60bfoo', 'http://example.com/a`b*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/%7Bfoo%7Dbar', 'http://example.com/\\{foo\\}*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/search?q=a^bfoo', 'http://example.com/search?q=a^b*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a%5Ebfoo', 'http://example.com/a^c*')).toBeFalsy();
 
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**/?a=b')).toBeTruthy();
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**?a=b')).toBeTruthy();
