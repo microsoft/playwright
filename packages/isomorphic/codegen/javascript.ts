@@ -168,10 +168,8 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
       import { test, expect${options.deviceName ? ', devices' : ''} } from '@playwright/test';
 ${useText ? '\ntest.use(' + useText + ');\n' : ''}
       test('test', async ({ page }) => {`);
-    if (options.contextOptions.recordHar) {
-      const url = options.contextOptions.recordHar.urlFilter;
-      formatter.add(`  await page.routeFromHAR(${quote(options.contextOptions.recordHar.path)}${url ? `, ${formatOptions({ url }, false)}` : ''});`);
-    }
+    if (options.contextOptions.recordHar)
+      formatter.add(`  await page.${formatRouteFromHAR(options.contextOptions.recordHar)};`);
     return formatter.format();
   }
 
@@ -188,7 +186,7 @@ ${useText ? '\ntest.use(' + useText + ');\n' : ''}
         const browser = await ${options.browserName}.launch(${formatObjectOrVoid(options.launchOptions)});
         const context = await browser.newContext(${formatContextOptions(options.contextOptions, options.deviceName, false)});`);
     if (options.contextOptions.recordHar)
-      formatter.add(`        await context.routeFromHAR(${quote(options.contextOptions.recordHar.path)});`);
+      formatter.add(`        await context.${formatRouteFromHAR(options.contextOptions.recordHar)};`);
     return formatter.format();
   }
 
@@ -199,6 +197,11 @@ ${useText ? '\ntest.use(' + useText + ');\n' : ''}
   await browser.close();
 })();`;
   }
+}
+
+function formatRouteFromHAR(recordHar: NonNullable<BrowserContextOptions['recordHar']>): string {
+  const url = recordHar.urlFilter;
+  return `routeFromHAR(${quote(recordHar.path)}${url ? `, ${formatOptions({ url }, false)}` : ''})`;
 }
 
 function formatOptions(value: any, hasArguments: boolean): string {

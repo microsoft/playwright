@@ -176,8 +176,12 @@ export type Config = {
 
   /**
    * List of enabled tool capabilities. Possible values:
+   *   - 'config': Configuration management.
    *   - 'core': Core browser automation features.
+   *   - 'network': Network inspection and routing.
    *   - 'pdf': PDF generation and manipulation.
+   *   - 'storage': Cookies, web storage and storage state management.
+   *   - 'testing': Test assertions.
    *   - 'vision': Coordinate-based interactions.
    *   - 'devtools': Developer tools features.
    */

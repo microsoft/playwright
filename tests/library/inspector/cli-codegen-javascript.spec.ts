@@ -143,3 +143,11 @@ test('CG-111 should print load/save storageState', async ({ browserName, channel
 })();`;
   await cli.waitFor(expectedResult2);
 });
+
+test('CG-197 should preserve --save-har-glob in standalone JavaScript', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45115' } }, async ({ runCLI }, testInfo) => {
+  const harFileName = testInfo.outputPath('api.har');
+  const cli = runCLI(['--target=javascript', `--save-har=${harFileName}`, '--save-har-glob=**/*.js']);
+  await cli.waitFor(`await context.routeFromHAR('${harFileName.replace(/\\/g, '\\\\')}', {
+    url: '**/*.js'
+  });`);
+});
