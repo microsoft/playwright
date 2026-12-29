@@ -607,9 +607,10 @@ export class Context {
 
 function originOrHostGlob(originOrHost: string) {
   // Support wildcard port patterns like "http://localhost:*" or "https://example.com:*"
+  // The port part is optional, because a URL does not include the default port.
   const wildcardPortMatch = originOrHost.match(/^(https?:\/\/[^/:]+):\*$/);
   if (wildcardPortMatch)
-    return `${wildcardPortMatch[1]}:*/**`;
+    return `${wildcardPortMatch[1]}{,:*}/**`;
 
   try {
     const url = new URL(originOrHost);
