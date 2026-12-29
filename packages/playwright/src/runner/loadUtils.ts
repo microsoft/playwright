@@ -365,10 +365,13 @@ export async function loadTestList(config: FullConfigInternal, filePath: string)
       const tokens = line.split(delimiter).map(token => token.trim());
       let project: string | undefined;
       if (tokens[0].startsWith('[')) {
-        if (!tokens[0].endsWith(']'))
+        const closingBracket = tokens[0].lastIndexOf(']');
+        if (closingBracket === -1)
           throw new Error(`Malformed test description: ${line}`);
-        project = tokens[0].substring(1, tokens[0].length - 1);
-        tokens.shift();
+        if (closingBracket === tokens[0].length - 1) {
+          project = tokens[0].slice(1, -1);
+          tokens.shift();
+        }
       }
       const file = toPosixPath(parseLocationArg(tokens[0]).file);
       descriptionsByFile.set(file, { project, titlePath: tokens.slice(1) });
