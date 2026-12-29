@@ -5184,6 +5184,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-032` | `page/page-cache-storage.spec.ts` | CacheStorage entry should survive page.reload() |
 | `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
 | `ST-034` | `library/browsercontext-storage-state.spec.ts` | should round-trip typed arrays in IndexedDB |
+| `ST-035` | `library/browsercontext-storage-state.spec.ts` | should round-trip cyclic and shared references in IndexedDB |
 
 ### TA — Tap
 
