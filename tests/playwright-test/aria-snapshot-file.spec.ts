@@ -479,3 +479,74 @@ test('expect(page).toMatchAriaSnapshot should respect config.expect.toMatchAriaS
   expect(result.exitCode).toBe(1);
   expect(result.output).toContain('+ - paragraph: Paragraph');
 });
+
+test('should fail file-based toMatchAriaSnapshot when signal is already aborted', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45078' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.spec.ts-snapshots/test.aria.yml': `
+      - heading "expected"
+    `,
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({ page }) => {
+        await page.setContent(\`<h1>expected</h1>\`);
+        const controller = new AbortController();
+        controller.abort(new Error('already aborted'));
+        await expect(page.locator('body')).toMatchAriaSnapshot({ name: 'test.aria.yml', timeout: 5000, signal: controller.signal });
+      });
+    `
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain('The assertion was aborted: already aborted');
+  expect(result.output).not.toContain('Timeout:');
+});
+
+test('should abort file-based toMatchAriaSnapshot while retrying', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45078' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.spec.ts-snapshots/test.aria.yml': `
+      - heading "expected"
+    `,
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({ page }) => {
+        await page.setContent(\`<h1>actual</h1>\`);
+        const controller = new AbortController();
+        const promise = expect(page).toMatchAriaSnapshot({ name: 'test.aria.yml', timeout: 5000, signal: controller.signal });
+        await page.waitForTimeout(500);
+        controller.abort(new Error('stop it'));
+        await promise;
+      });
+    `
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain('operation was aborted: stop it');
+  expect(result.output).not.toContain('Timeout:');
+});
+
+test('should not generate baseline when file-based toMatchAriaSnapshot is aborted while retrying', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45078' },
+}, async ({ runInlineTest }, testInfo) => {
+  const result = await runInlineTest({
+    'a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('test', async ({ page }) => {
+        await page.setContent(\`<h1>actual</h1>\`);
+        const controller = new AbortController();
+        const promise = expect(page).toMatchAriaSnapshot({ timeout: 5000, signal: controller.signal });
+        await page.waitForTimeout(500);
+        controller.abort(new Error('stop it'));
+        await promise;
+      });
+    `
+  }, { 'update-snapshots': 'missing' });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.output).toContain('operation was aborted: stop it');
+  expect(result.output).not.toContain('writing actual');
+  expect(fs.existsSync(testInfo.outputPath('a.spec.ts-snapshots/test-1.aria.yml'))).toBe(false);
+});

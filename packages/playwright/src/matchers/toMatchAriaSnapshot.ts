@@ -34,6 +34,7 @@ type ToMatchAriaSnapshotExpected = {
   name?: string;
   path?: string;
   timeout?: number;
+  signal?: AbortSignal;
 } | string;
 
 const kImpossibleAriaMatch = `- none "Generating new baseline"`;
@@ -59,10 +60,12 @@ export async function toMatchAriaSnapshot(
 
   let expected: string;
   let timeout: number;
+  let signal: AbortSignal | undefined;
   let expectedPath: string | undefined;
   if (isString(expectedParam)) {
     expected = expectedParam;
     timeout = options.timeout ?? this.timeout;
+    signal = options.signal;
   } else {
     const legacyPath = testInfo._resolveSnapshotPaths('aria', expectedParam?.name, 'dontUpdateSnapshotIndex', '.yml').absoluteSnapshotPath;
     expectedPath = testInfo._resolveSnapshotPaths('aria', expectedParam?.name, 'updateSnapshotIndex').absoluteSnapshotPath;
@@ -72,6 +75,7 @@ export async function toMatchAriaSnapshot(
       expectedPath = legacyPath;
     expected = await fs.promises.readFile(expectedPath, 'utf8').catch(() => '');
     timeout = expectedParam?.timeout ?? this.timeout;
+    signal = expectedParam?.signal;
   }
 
   const isMissingBaseline = (updateSnapshots === 'missing' || updateSnapshots === 'default') && !expected;
@@ -91,7 +95,7 @@ export async function toMatchAriaSnapshot(
   if (globalChildren && !expected.match(/^- \/children:/m))
     expected = `- /children: ${globalChildren}\n` + expected;
 
-  const expectParams = { expectedValue: expected, isNot: this.isNot, timeout, signal: options.signal, title: this.title };
+  const expectParams = { expectedValue: expected, isNot: this.isNot, timeout, signal, title: this.title };
   const { matches: pass, received, log, timedOut, errorMessage } = locator ?
     await (locator as LocatorEx)._expect('to.match.aria', expectParams) :
     await ((receiver as Page).mainFrame() as FrameEx)._expect('to.match.aria', expectParams);
@@ -129,7 +133,7 @@ export async function toMatchAriaSnapshot(
   if (errorMessage)
     return { pass: this.isNot, message, name: 'toMatchAriaSnapshot', expected };
 
-  if (!this.isNot) {
+  if (!this.isNot && !signal?.aborted) {
     if (generateBaseline || (updateSnapshots === 'changed' && pass === this.isNot)) {
       if (expectedPath) {
         await fs.promises.mkdir(path.dirname(expectedPath), { recursive: true });
