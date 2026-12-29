@@ -664,6 +664,31 @@ test('browser_drop data', async ({ client, server }) => {
   });
 });
 
+test('browser_drop quotes MIME types in the generated code', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45160' } }, async ({ client, server }) => {
+  server.setContent('/', dropzoneHtml, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_drop',
+    arguments: {
+      element: 'dropzone',
+      target: 'e2',
+      data: { 'text/plain': 'hello', 'text/uri-list': 'https://example.com' },
+    },
+  })).toHaveResponse({
+    code: expect.stringContaining(`.drop({
+  data: {
+  'text/plain': 'hello',
+  'text/uri-list': 'https://example.com'
+}
+});`),
+  });
+});
+
 test('browser_drop requires paths or data', async ({ client, server }) => {
   server.setContent('/', dropzoneHtml, 'text/html');
 
