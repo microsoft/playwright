@@ -684,6 +684,34 @@ test('AR-177 should fall back to aria-label when aria-labelledby gives only whit
   expect.soft(await getNameAndRole(page, '#whitespace')).toEqual({ role: 'textbox', name: 'Email' });
 });
 
+test('AR-197 should compute name from shadow content of a display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <button><my-label style="display: contents"><template shadowrootmode=open>Save</template></my-label></button>
+  `);
+  expect(await getNameAndRole(page, 'button')).toEqual({ role: 'button', name: 'Save' });
+});
+
+test('AR-198 display:contents host should be visible when shadow contents are visible', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button role="button" style="display: contents"><template shadowrootmode=open>Save</template></my-button>
+  `);
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(1);
+});
+
+test('AR-199 display:contents host should be visible when slotted text is aria-hidden', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button role="button" aria-label="Close" style="display: contents"><template shadowrootmode=open><span aria-hidden="true"><slot></slot></span></template>x</my-button>
+  `);
+  await expect(page.getByRole('button', { name: 'Close' })).toHaveCount(1);
+});
+
+test('AR-201 should compute name from slotted text with an empty box', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button style="font-size: 0"><template shadowrootmode=open><style>button { font: inherit }</style><button><slot></slot></button></template>Save</my-button>
+  `);
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(1);
+});
+
 function toArray(x: any): any[] {
   return Array.isArray(x) ? x : [x];
 }

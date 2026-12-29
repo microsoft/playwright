@@ -945,3 +945,82 @@ it('AR-187 should respect aria-owns inside shadow dom', {
     - paragraph: Light
   `);
 });
+
+it('AR-188 should snapshot shadow content of a display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button>
+      <template shadowrootmode=open><style>:host { display: contents }</style><button>Save</button></template>
+    </my-button>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button "Save"
+  `);
+});
+
+it('AR-189 should snapshot shadow text of a display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-text style="display: contents"><template shadowrootmode=open>Shadow text</template></my-text>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - text: Shadow text
+  `);
+});
+
+it('AR-190 should snapshot slot fallback content of a display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button style="display: contents"><template shadowrootmode=open><slot><button>Fallback</button></slot></template></my-button>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button "Fallback"
+  `);
+});
+
+it('AR-191 should not snapshot shadow content of an aria-hidden display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button style="display: contents" aria-hidden="true"><template shadowrootmode=open>Text<button>Save</button></template></my-button>
+  `);
+  expect(await page.locator('body').ariaSnapshot()).toBe('');
+});
+
+it('AR-192 should not snapshot shadow content of a visibility: hidden display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button style="display: contents; visibility: hidden"><template shadowrootmode=open>Text<button>Save</button></template></my-button>
+  `);
+  expect(await page.locator('body').ariaSnapshot()).toBe('');
+});
+
+it('AR-193 should not snapshot unslotted children of a display: contents host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-text style="display: contents"><template shadowrootmode=open><h1>Shadow</h1></template><button>Unslotted</button></my-text>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - heading "Shadow" [level=1]
+  `);
+});
+
+it('AR-194 should snapshot a display: contents host with an empty slot', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-button role="button" style="display: contents"><template shadowrootmode=open><slot></slot></template></my-button>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button
+  `);
+});
+
+it('AR-202 should not snapshot aria-hidden text of a display: contents element', async ({ page }) => {
+  await page.setContent(`
+    <button>Save<span style="display: contents" aria-hidden="true">x</span></button>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button "Save"
+  `);
+});
+
+it('AR-203 should not snapshot visibility: hidden text of a display: contents element', async ({ page }) => {
+  await page.setContent(`
+    <button>Save<span style="display: contents; visibility: hidden">x</span></button>
+  `);
+  await checkAndMatchSnapshot(page.locator('body'), `
+    - button "Save"
+  `);
+});
