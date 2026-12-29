@@ -125,7 +125,7 @@ export class ProgressController {
           this._forceAbortPromise.reject(timeoutError);
           this._controller.abort(timeoutError);
         }
-      }, Math.min(deadline - monotonicTime(), kMaxTimeout));
+      }, Math.max(0, Math.min(deadline - monotonicTime(), kMaxTimeout)));
     }
 
     try {

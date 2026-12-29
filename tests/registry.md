@@ -2899,6 +2899,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-190` | `library/browsercontext-fetch.spec.ts` | should read expires date without a time zone as UTC |
 | `FE-191` | `library/global-fetch-cookie.spec.ts` | should send cookies with longer paths first |
 | `FE-192` | `library/browsercontext-fetch.spec.ts` | should send browser context cookies with longer paths first |
+| `FE-193` | `library/global-fetch.spec.ts` | should not schedule negative timers for a short positive timeout |
 
 ### FF — Firefox
 
