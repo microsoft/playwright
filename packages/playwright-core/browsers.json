@@ -24,7 +24,7 @@
     },
     {
       "name": "webkit",
-      "revision": "2418",
+      "revision": "2419",
       "installByDefault": true,
       "revisionOverrides": {
         "mac14": "2251",
@@ -32,7 +32,7 @@
       },
       "browserVersion": "27.2",
       "repository": "https://github.com/WebKit/WebKit",
-      "baseHash": "d0e8a3a41a4bcd70b457466fa332d8ec11a5502e",
+      "baseHash": "64a69a1abcbd6b3640ceb9e1444bbcf12e462cec",
       "canonicalRevision": "331545",
       "title": "WebKit"
     },
