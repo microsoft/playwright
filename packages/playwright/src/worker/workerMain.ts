@@ -61,6 +61,7 @@ export class WorkerMain extends ProcessRunner {
   // These suites still need afterAll hooks to be executed for the proper cleanup.
   // Contains dynamic annotations originated by modifiers with a callback, e.g. `test.skip(() => true)`.
   private _activeSuites = new Map<testNs.Suite, TestAnnotation[]>();
+  private _workerFixtureAnnotations = new Map<string, TestAnnotation[]>();
 
   constructor(params: ipc.WorkerInitParams) {
     super();
@@ -69,7 +70,16 @@ export class WorkerMain extends ProcessRunner {
     globals.setIsWorkerProcess();
 
     this._params = params;
-    this._fixtureRunner = new FixtureRunner();
+    this._fixtureRunner = new FixtureRunner(async (id, testInfo, setup) => {
+      const existingAnnotations = new Set(testInfo.annotations);
+      try {
+        await setup();
+      } finally {
+        const newAnnotations = testInfo.annotations.filter(a => !existingAnnotations.has(a));
+        if (newAnnotations.length)
+          this._workerFixtureAnnotations.set(id, newAnnotations);
+      }
+    });
 
     // Resolve this promise, so worker does not stall waiting for the non-existent run to finish,
     // when it was sopped before running any test group.
@@ -324,6 +334,30 @@ export class WorkerMain extends ProcessRunner {
       const extraAnnotations = this._activeSuites.get(suite) || [];
       for (const annotation of extraAnnotations)
         processAnnotation(annotation);
+    }
+
+    // Inherit worker fixture annotations only when the test or its hooks use the fixture.
+    if (!this._isStopped && this._workerFixtureAnnotations.size) {
+      const registrations = this._fixtureRunner.collectFixturesForFunction(test.fn, 'test');
+      for (const suite of suites) {
+        const functions = [
+          ...suite._hooks.filter(hook => hook.type === 'beforeAll' || hook.type === 'beforeEach'),
+          ...suite._modifiers,
+        ];
+        for (const { fn } of functions) {
+          for (const registration of this._fixtureRunner.collectFixturesForFunction(fn, 'all-hooks-only'))
+            registrations.add(registration);
+        }
+      }
+      const existingAnnotations = new Set(testInfo.annotations);
+      for (const registration of registrations) {
+        for (const annotation of this._workerFixtureAnnotations.get(registration.id) || []) {
+          if (!existingAnnotations.has(annotation)) {
+            processAnnotation(annotation);
+            existingAnnotations.add(annotation);
+          }
+        }
+      }
     }
 
     this._currentTest = testInfo;

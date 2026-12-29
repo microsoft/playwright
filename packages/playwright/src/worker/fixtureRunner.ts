@@ -20,7 +20,6 @@ import { filterStackFile } from '@utils/stackTrace';
 
 import { fixtures } from '../common';
 import { formatLocation } from '../util';
-import { TestSkipError } from './testInfo';
 
 import type { TestInfoImpl } from './testInfo';
 import type { FixtureDescription, RunnableDescription } from './timeoutManager';
@@ -33,7 +32,6 @@ class Fixture {
   registration: fixtures.FixtureRegistration;
   value: any;
   failed = false;
-  skipAnnotation: TestInfoImpl['annotations'][number] | undefined;
 
   private _useFuncFinished: ManualPromise<void> | undefined;
   private _selfTeardownComplete: Promise<void> | undefined;
@@ -128,8 +126,6 @@ class Fixture {
           throw new Error(`use() was not called in fixture "${this.registration.name}"`);
       } catch (error) {
         this.failed = true;
-        if (error instanceof TestSkipError)
-          this.skipAnnotation = testInfo.annotations.findLast(annotation => annotation.type === 'skip' || annotation.type === 'fixme');
         if (!useFuncStarted.isDone())
           useFuncStarted.reject(error);
         else
@@ -190,6 +186,9 @@ export class FixtureRunner {
   instanceForId = new Map<string, Fixture>();
   workerFixtureTimeout = 0;
 
+  constructor(private _onWorkerFixtureSetup: (id: string, testInfo: TestInfoImpl, setup: () => Promise<void>) => Promise<void>) {
+  }
+
   setPool(pool: fixtures.FixturePool) {
     if (!this.testScopeClean)
       throw new Error('Did not teardown test scope');
@@ -234,7 +233,7 @@ export class FixtureRunner {
       throw firstError;
   }
 
-  async resolveParametersForFunction(fn: Function, testInfo: TestInfoImpl, autoFixtures: 'worker' | 'test' | 'all-hooks-only', runnable: RunnableDescription): Promise<{ result: object } | null> {
+  collectFixturesForFunction(fn: Function, autoFixtures: 'worker' | 'test' | 'all-hooks-only'): Set<fixtures.FixtureRegistration> {
     const collector = new Set<fixtures.FixtureRegistration>();
 
     // Collect automatic fixtures.
@@ -257,13 +256,19 @@ export class FixtureRunner {
     for (const name of names)
       this._collectFixturesInSetupOrder(this.pool!.resolve(name)!, collector);
 
+    return collector;
+  }
+
+  async resolveParametersForFunction(fn: Function, testInfo: TestInfoImpl, autoFixtures: 'worker' | 'test' | 'all-hooks-only', runnable: RunnableDescription): Promise<{ result: object } | null> {
+    const collector = this.collectFixturesForFunction(fn, autoFixtures);
+
     // Setup fixtures.
     for (const registration of collector)
       await this._setupFixtureForRegistration(registration, testInfo, runnable);
 
     // Create params object.
     const params: { [key: string]: any } = {};
-    for (const name of names) {
+    for (const name of getRequiredFixtureNames(fn)) {
       const registration = this.pool!.resolve(name)!;
       const fixture = this.instanceForId.get(registration.id);
       if (!fixture || fixture.failed)
@@ -287,18 +292,15 @@ export class FixtureRunner {
     if (registration.scope === 'test')
       this.testScopeClean = false;
 
-    let fixture = this.instanceForId.get(registration.id);
-    if (fixture?.skipAnnotation && testInfo.status !== 'skipped') {
-      const annotation = fixture.skipAnnotation;
-      await testInfo._runWithTimeout(runnable, async () => {
-        testInfo._modifier(annotation.type === 'fixme' ? 'fixme' : 'skip', annotation.location ?? registration.location, [true, annotation.description]);
-      });
-    }
-    if (fixture)
-      return fixture;
+    const existingFixture = this.instanceForId.get(registration.id);
+    if (existingFixture)
+      return existingFixture;
 
-    fixture = new Fixture(this, registration);
-    await fixture.setup(testInfo, runnable);
+    const fixture = new Fixture(this, registration);
+    if (registration.scope === 'worker')
+      await this._onWorkerFixtureSetup(registration.id, testInfo, () => fixture.setup(testInfo, runnable));
+    else
+      await fixture.setup(testInfo, runnable);
     return fixture;
   }
 
