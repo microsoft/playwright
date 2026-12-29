@@ -1902,6 +1902,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EE-058` | `library/events/listener-errors.spec.ts` | should capture rejections from promises and thenables |
 | `EE-059` | `library/events/listener-errors.spec.ts` | should read then only once and handle errors while inspecting thenables |
 | `EE-060` | `library/events/listener-errors.spec.ts` | should not swallow unhandled rejections or recurse on error listener failures |
+| `EE-061` | `page/page-listeners.spec.ts` | should stop console events on the channel after removeAllListeners |
 
 ### EF — Expose function
 

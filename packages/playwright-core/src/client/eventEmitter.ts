@@ -278,8 +278,8 @@ export class EventEmitter implements EventEmitterType {
     if (!events)
       return;
 
-    // not listening for removeListener, no need to emit
-    if (!events.removeListener) {
+    // Subclasses may override removeListener to update protocol subscriptions.
+    if (!events.removeListener && this.removeListener === EventEmitter.prototype.removeListener) {
       if (type === undefined) {
         this._events = Object.create(null);
         this._eventsCount = 0;
