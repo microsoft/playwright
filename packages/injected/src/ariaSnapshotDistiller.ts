@@ -193,7 +193,7 @@ const removeRedundantNames: DistillerPlugin = {
       return;
     for (const ref of ctx.snapshot.info.get(node.ref)?.nameFromContentRefs || [])
       ctx.pendingContentRefs.add(ref);
-    const beyondDepth = !!ctx.maxDepth && ctx.depth > ctx.maxDepth;
+    const beyondDepth = ctx.maxDepth !== undefined && ctx.depth > ctx.maxDepth;
     if (!beyondDepth && !isLeafGeneric(node))
       ctx.pendingContentRefs.delete(node.ref);
   },

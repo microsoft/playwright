@@ -539,7 +539,7 @@ export function renderAriaTreeAsJSON(ariaSnapshot: AriaSnapshot, publicOptions: 
       node.ariaHidden = true;
 
     const singleTextChild = ariaNode.children.length === 1 && typeof ariaNode.children[0] === 'string' ? ariaNode.children[0] : undefined;
-    const isAtDepthLimit = !!publicOptions.depth && depth === publicOptions.depth;
+    const isAtDepthLimit = publicOptions.depth !== undefined && depth >= publicOptions.depth;
     if (singleTextChild !== undefined) {
       node.text = singleTextChild;
     } else if (!isAtDepthLimit && ariaNode.children.length) {

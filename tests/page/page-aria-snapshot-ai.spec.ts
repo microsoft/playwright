@@ -1143,3 +1143,61 @@ it('AR-093 should not include hidden iframes', async ({ page }) => {
   expect(snapshot).not.toContain('Hidden');
   expect(snapshot).not.toContain('None');
 });
+
+it('AR-183 should stop at iframe when depth equals iframe depth', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45085' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <nav>
+      <iframe srcdoc="<ul><li><button>Deep</button></li></ul>"></iframe>
+    </nav>
+  `);
+
+  const snapshot = await snapshotForAI(page, { depth: 1 });
+  expect(snapshot).toContainYaml(`
+    - navigation [ref=e2]:
+      - iframe [ref=e3]
+  `);
+  expect(snapshot).not.toContain('baseURI');
+  expect(snapshot).not.toContain('list');
+  expect(snapshot).not.toContain('button');
+});
+
+it('AR-184 should limit iframe children when remaining depth is 0', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45085' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <nav>
+      <iframe srcdoc="<ul><li><button>Deep</button></li></ul>"></iframe>
+    </nav>
+  `);
+
+  const snapshot = await snapshotForAI(page, { depth: 2 });
+  expect(snapshot).toContainYaml(`
+    - navigation [ref=e2]:
+      - iframe [ref=e3]:
+        - /baseURI: about:blank
+        - list [ref=f1e2]
+  `);
+  expect(snapshot).not.toContain('listitem');
+  expect(snapshot).not.toContain('button');
+});
+
+it('AR-185 should keep accessible name when iframe children are truncated at remaining depth 0', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45085' },
+}, async ({ page }) => {
+  await page.setContent(`
+    <nav>
+      <iframe srcdoc="<h3><a href='https://example.com'>Title</a></h3>"></iframe>
+    </nav>
+  `);
+
+  const snapshot = await snapshotForAI(page, { depth: 2 });
+  expect(snapshot).toContainYaml(`
+    - navigation [ref=e2]:
+      - iframe [ref=e3]:
+        - /baseURI: about:blank
+        - heading "Title" [level=3] [ref=f1e2]
+  `);
+  expect(snapshot).not.toContain('link');
+});

@@ -319,6 +319,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-180` | `page/page-aria-snapshot-json.spec.ts` | should snapshot boxes when the frame has no bounding box |
 | `AR-181` | `page/page-aria-snapshot-ai.spec.ts` | should snapshot a lazy iframe before and after it loads |
 | `AR-182` | `page/page-aria-snapshot-ai.spec.ts` | should wait for an iframe that is still loading |
+| `AR-183` | `page/page-aria-snapshot-ai.spec.ts` | should stop at iframe when depth equals iframe depth |
+| `AR-184` | `page/page-aria-snapshot-ai.spec.ts` | should limit iframe children when remaining depth is 0 |
+| `AR-185` | `page/page-aria-snapshot-ai.spec.ts` | should keep accessible name when iframe children are truncated at remaining depth 0 |
 
 ### AT — Add script and style tags
 
