@@ -361,6 +361,7 @@ class JobDispatcher {
   private _onMaxFailuresReached: () => void;
   private _listeners: RegisteredListener[] = [];
   private _failedTests = new Set<testNs.TestCase>();
+  private _lastTestErrors: TestError[] = [];
   private _failedWithNonRetriableError = new Set<testNs.TestCase|testNs.Suite>();
   private _remainingByTestId = new Map<string, testNs.TestCase>();
   private _dataByTestId = new Map<string, { test: testNs.TestCase, result: TestResult, steps: Map<string, TestStep> }>();
@@ -508,7 +509,7 @@ class JobDispatcher {
     }
   }
 
-  private _failTestWithErrors(test: testNs.TestCase, errors: TestError[]) {
+  private _failTestWithErrors(test: testNs.TestCase, errors: TestError[], retryErrors = errors) {
     const runData = this._dataByTestId.get(test.id);
     // There might be a single test that has started but has not finished yet.
     let result: TestResult;
@@ -521,16 +522,19 @@ class JobDispatcher {
     result.errors = [...errors];
     result.error = result.errors[0];
     result.status = errors.length ? 'failed' : 'skipped';
-    this._reportTestEnd(test, result);
+    this._reportTestEnd(test, result, retryErrors);
     this._failedTests.add(test);
   }
 
   private _massSkipTestsFromRemaining(testIds: Set<string>, errors: TestError[]) {
+    // Match each test's retry conditions against the shared failure, even when
+    // the worker already reported it on the test that ran beforeAll.
+    const retryErrors = errors.length ? errors : this._lastTestErrors;
     for (const test of this._remainingByTestId.values()) {
       if (!testIds.has(test.id))
         continue;
       if (!this._isStoppedByMaxFailures()) {
-        this._failTestWithErrors(test, errors);
+        this._failTestWithErrors(test, errors, retryErrors);
         errors = []; // Only report errors for the first test.
       }
       this._remainingByTestId.delete(test.id);
@@ -733,9 +737,10 @@ class JobDispatcher {
     return this._currentlyRunning;
   }
 
-  private _reportTestEnd(test: testNs.TestCase, result: TestResult) {
+  private _reportTestEnd(test: testNs.TestCase, result: TestResult, retryErrors = result.errors) {
+    this._lastTestErrors = retryErrors;
     if (result.status !== test.expectedStatus)
-      test.retries = computeRetries(test._retries, result.errors);
+      test.retries = computeRetries(test._retries, retryErrors);
     this._testRun.reporter.onTestEnd?.(test, result);
     const hadMaxFailures = this._testRun.hasReachedMaxFailures();
     // Test is considered failing after the last retry.

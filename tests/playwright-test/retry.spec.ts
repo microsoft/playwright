@@ -495,6 +495,69 @@ test('should apply retry condition from test.describe.configure', async ({ runIn
   expect(result.results.length).toBe(3);
 });
 
+test('should retry tests skipped by a beforeAll failure matching the retry condition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45134' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test.describe.configure({ retries: [{ count: 2, condition: /transient setup error/ }] });
+      test.beforeAll(({}, testInfo) => {
+        if (testInfo.retry === 0)
+          throw new Error('transient setup error');
+      });
+      test('first', () => {});
+      test('second', () => expect(1).toBe(2));
+    `,
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.flaky).toBe(1);
+  expect(result.failed).toBe(1);
+  const results = result.report.suites[0].specs[1].tests[0].results;
+  expect(results.map(r => r.status)).toEqual(['skipped', 'failed']);
+  expect(results[0].errors).toEqual([]);
+});
+
+test('should retry after an unhandled beforeAll error in a test marked as failing', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45134' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test.describe.configure({ retries: [{ count: 1, condition: /transient setup error/ }] });
+      test.beforeAll(async ({}, testInfo) => {
+        if (testInfo.retry === 0) {
+          setImmediate(() => { throw new Error('transient setup error'); });
+          await new Promise(() => {});
+        }
+      });
+      test.fail('first', () => {});
+      test('second', () => expect(1).toBe(2));
+    `,
+  });
+  expect(result.exitCode).toBe(1);
+  const specs = result.report.suites[0].specs;
+  expect(specs[0].tests[0].results.map(r => r.status)).toEqual(['failed']);
+  expect(specs[1].tests[0].results.map(r => r.status)).toEqual(['skipped', 'failed']);
+});
+
+test('should respect per-test retry conditions when a worker fails to load the file', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45134' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.js': `
+      import { test } from '@playwright/test';
+      if (process.env.TEST_WORKER_INDEX === '0')
+        throw new Error('transient load error');
+      test.describe.configure({ retries: [{ count: 1, condition: /transient load error/ }] });
+      test('first', () => {});
+      test('matching', () => {});
+      test.describe('nested', () => {
+        test.describe.configure({ retries: [{ count: 1, condition: /different error/ }] });
+        test('non-matching', () => { throw new Error('should not run'); });
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.flaky).toBe(1);
+  expect(result.passed).toBe(1);
+  expect(result.didNotRun).toBe(1);
+});
+
 test('should retry worker crash based on condition', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.js': `
