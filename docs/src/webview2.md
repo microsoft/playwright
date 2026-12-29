@@ -105,7 +105,7 @@ export const test = base.extend({
     await use(browser);
     await browser.close();
     childProcess.execSync(`taskkill /pid ${webView2Process.pid} /T /F`);
-    fs.rmdirSync(userDataDir, { recursive: true });
+    fs.rmSync(userDataDir, { recursive: true, force: true });
   },
   context: async ({ browser }, use) => {
     const context = browser.contexts()[0];
