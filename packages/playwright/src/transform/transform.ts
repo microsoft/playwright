@@ -299,11 +299,9 @@ export async function requireOrImport(file: string) {
           .finally(nextTask);
     }
 
-    // Compilation cache, which includes source maps, is populated in a post task.
-    // When importing a module results in an error, the very next access to `error.stack`
-    // will need source maps. To make sure source maps have arrived, we insert a task
-    // that will be processed after compilation cache and guarantee that
-    // source maps are available, before `error.stack` is accessed.
+    // The asynchronous loader posts source maps; wait for them before accessing error.stack.
+    // The synchronous loader populates them in-process, but still yield so that unhandled
+    // rejections from the imported module are reported.
     return await esmImport().finally(nextTask);
   }
   const result = require(file);
@@ -436,7 +434,7 @@ function isRelativeSpecifier(specifier: string) {
 }
 
 async function nextTask() {
-  return new Promise(resolve => setTimeout(resolve, 0));
+  return new Promise<void>(resolve => loaderChannel ? setTimeout(resolve, 0) : setImmediate(resolve));
 }
 
 let loaderChannel: PortTransport | undefined;
