@@ -1251,3 +1251,60 @@ test('BT-111 should only listen for exposed network connections on loopback', { 
   });
   expect(error).toMatchObject({ code: 'ECONNREFUSED' });
 });
+
+test('BT-112 should strip access-key headers case-insensitively on redirect', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45082' },
+}, async ({ connect, server }) => {
+  const upgradePromise = server.waitForUpgrade();
+  const requestPromise = new Promise<http.IncomingMessage>(fulfill => {
+    server.onceWebSocketConnection((ws, req) => {
+      fulfill(req);
+      ws.close();
+    });
+  });
+  const connectPromise = connect(`ws://localhost:${server.PORT}/ws-redirect`, {
+    headers: { 'X-Access-Key': 'secret', 'Authorization': 'Bearer token', 'X-Custom': 'keep' },
+  }).catch(e => e);
+  const { socket } = await upgradePromise;
+  socket.end(`HTTP/1.1 302 Found\r\nLocation: ws://localhost:${server.PORT}/ws\r\nContent-Length: 0\r\n\r\n`);
+  const request = await Promise.race([
+    requestPromise,
+    connectPromise.then(error => { throw error; }),
+  ]);
+  expect(request.headers['x-access-key']).toBeUndefined();
+  expect(request.headers['authorization']).toBeUndefined();
+  expect(request.headers['x-custom']).toBe('keep');
+  await connectPromise;
+});
+
+test('BT-113 should resolve relative Location header on redirect', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45082' },
+}, async ({ connect, server }) => {
+  const upgradePromise = server.waitForUpgrade();
+  const requestPromise = new Promise<http.IncomingMessage>(fulfill => {
+    server.onceWebSocketConnection((ws, req) => {
+      fulfill(req);
+      ws.close();
+    });
+  });
+  const connectPromise = connect(`ws://localhost:${server.PORT}/ws-redirect`).catch(e => e);
+  const { socket } = await upgradePromise;
+  socket.end('HTTP/1.1 302 Found\r\nLocation: /ws\r\nContent-Length: 0\r\n\r\n');
+  const request = await Promise.race([
+    requestPromise,
+    connectPromise.then(error => { throw error; }),
+  ]);
+  expect(request.url).toBe('/ws');
+  await connectPromise;
+});
+
+test('BT-114 should report HTTP error on redirect without Location header', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45082' },
+}, async ({ connect, server }) => {
+  const upgradePromise = server.waitForUpgrade();
+  const connectPromise = connect(`ws://localhost:${server.PORT}/ws-redirect`).catch(e => e);
+  const { socket } = await upgradePromise;
+  socket.end('HTTP/1.1 302 Found\r\nContent-Length: 0\r\n\r\n');
+  const error = await connectPromise;
+  expect(error.message).toContain('302 Found');
+});

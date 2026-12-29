@@ -637,6 +637,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
 | `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
 | `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
+| `BT-112` | `library/browsertype-connect.spec.ts` | should strip access-key headers case-insensitively on redirect |
+| `BT-113` | `library/browsertype-connect.spec.ts` | should resolve relative Location header on redirect |
+| `BT-114` | `library/browsertype-connect.spec.ts` | should report HTTP error on redirect without Location header |
 
 ### BU — Before unload
 

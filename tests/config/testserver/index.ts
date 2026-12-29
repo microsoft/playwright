@@ -97,7 +97,9 @@ export class TestServer {
         });
       };
       if (this._upgradeCallback) {
-        this._upgradeCallback({ doUpgrade, socket });
+        const callback = this._upgradeCallback;
+        this._upgradeCallback = undefined;
+        callback({ doUpgrade, socket });
         return;
       }
       const pathname = new URL(request.url, 'http://localhost').pathname;
