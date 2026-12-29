@@ -4274,6 +4274,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `PE-021` | `library/permissions.spec.ts` | camera and microphone › should reject when no permission is granted |
 | `PE-022` | `library/permissions.spec.ts` | camera and microphone › should gate audio and video independently |
 | `PE-023` | `library/permissions.spec.ts` | camera and microphone › should stop capturing after permissions are cleared |
+| `PE-024` | `library/permissions.spec.ts` | should leave replayd idle after stopping cameras in two browsers |
 
 ### PO — Popup
 

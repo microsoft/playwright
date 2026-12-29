@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { execFileSync } from 'child_process';
 import { contextTest as it, expect } from '../config/browserTest';
 
 function getPermission(page, name) {
@@ -423,4 +424,38 @@ it.describe('camera and microphone', () => {
     await context.clearPermissions();
     expect(await getUserMedia(page, { video: true })).toEqual({ error: 'NotAllowedError' });
   });
+});
+
+it('PE-024 should leave replayd idle after stopping cameras in two browsers', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45077' },
+}, async ({ browserType, server, browserName, isMac, macVersion, isHeadlessShell }) => {
+  it.skip(browserName !== 'chromium' || !isMac || macVersion < 26 || !isHeadlessShell);
+
+  const browsers = await Promise.all([0, 1].map(() => browserType.launch({
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  })));
+  try {
+    const pages = await Promise.all(browsers.map(browser => browser.newPage()));
+    await Promise.all(pages.map(async page => {
+      await page.goto(server.EMPTY_PAGE);
+      await page.evaluate(async () => {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach(track => track.stop());
+      });
+    }));
+    const cpuTime = () => {
+      const output = execFileSync('ps', ['-ww', '-A', '-o', 'time=,command='], { encoding: 'utf8' });
+      return output.split('\n').reduce((total, line) => {
+        const match = line.match(/^\s*([\d:.]+)\s+\/usr\/libexec\/replayd\s*$/);
+        return total + (match ? match[1].split(':').reduce((time, part) => time * 60 + Number(part), 0) : 0);
+      }, 0);
+    };
+    const before = cpuTime();
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    const after = cpuTime();
+    expect(after).toBeGreaterThanOrEqual(before);
+    expect(after - before).toBeLessThan(1);
+  } finally {
+    await Promise.all(browsers.map(browser => browser.close()));
+  }
 });

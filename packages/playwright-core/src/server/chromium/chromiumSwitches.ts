@@ -37,6 +37,9 @@ const disabledFeatures = [
   'SuppressFullscreenFromUnfocusedView',
   // See https://github.com/microsoft/playwright/issues/32230
   'ThirdPartyStoragePartitioning',
+  // Avoids replayd reconnect loops when multiple headless browsers stop cameras on macOS.
+  // See https://github.com/microsoft/playwright/issues/45077
+  'UseSCContentSharingPicker',
   // Chromium 155 aborts preflighted cross-origin redirects with net::ERR_ABORTED while
   // Fetch interception is enabled. See https://github.com/microsoft/playwright/issues/43242
   'AvoidCorsURLLoaderRestartOnRedirect',
