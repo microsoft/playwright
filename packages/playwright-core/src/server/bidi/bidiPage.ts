@@ -169,6 +169,9 @@ export class BidiPage implements PageDelegate {
     const frame = this._page.frameManager.frame(realmInfo.context);
     if (!frame)
       return;
+    // Invalidate stale contexts from the previous document before registering the new realm,
+    // since BiDi may deliver realmDestroyed after the new document commits.
+    this._removeContextsForFrame(frame, true);
     const delegate = new BidiExecutionContext(this._session, realmInfo);
     const context = new dom.FrameExecutionContext(delegate, frame, 'main');
     frame.contextCreated('main', context);
@@ -191,7 +194,7 @@ export class BidiPage implements PageDelegate {
         awaitPromise: true,
         userActivation: true,
       });
-      if (await frame.mainContext() !== mainContext)
+      if (this._contextIdToContext.get(realmInfo.realm) !== mainContext || frame.existingContext('main') !== mainContext)
         return;
       const delegate = new BidiExecutionContext(this._session, {
         ...realmInfo,
@@ -209,8 +212,12 @@ export class BidiPage implements PageDelegate {
   _onRealmDestroyed(params: bidi.Script.RealmDestroyedParameters): boolean {
     const context = this._contextIdToContext.get(params.realm);
     if (context) {
-      this._contextIdToContext.delete(params.realm);
-      context.frame.contextDestroyed(context);
+      if (context.world === 'main' && context.frame.existingContext('main') === context) {
+        this._removeContextsForFrame(context.frame, true);
+      } else {
+        this._contextIdToContext.delete(params.realm);
+        context.frame.contextDestroyed(context);
+      }
       return true;
     }
     const existed = this._realmToWorkerContext.delete(params.realm);

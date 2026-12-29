@@ -96,7 +96,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NA` | Navigation | `page/{page-goto, page-navigation, page-history, page-event-load}`<br>`library/browsercontext-base-url` |
 | `NE` | Network | `page/{page-network-request, page-network-response, page-network-sizes, page-network-idle, page-event-network, page-event-request, network-post-data, page-set-extra-http-headers}`<br>`library/{browsercontext-set-extra-http-headers, browsercontext-network-event, network-timeout, resource-timing, ignorehttpserrors}`<br>`library/unit/helper` |
 | `OO` | OOPIF | `library/chromium/oopif` |
-| `PA` | Page | `page/{page-basic, page-set-content, page-transition}`<br>`library/page-close` |
+| `PA` | Page | `page/{page-basic, page-set-content, page-transition}`<br>`library/page-close`<br>`library/unit/bidi-page` |
 | `PC` | Playwright client | `library/playwright-client` |
 | `PD` | PDF | `library/pdf` |
 | `PE` | Permissions | `library/permissions` |
@@ -4239,6 +4239,11 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `PA-055` | `library/page-close.spec.ts` | should not throw when continuing while page is closing |
 | `PA-056` | `library/page-close.spec.ts` | should not throw when continuing after page is closed |
 | `PA-057` | `page/page-basic.spec.ts` | should prefix the error message with the api name |
+| `PA-058` | `library/unit/bidi-page.spec.ts` | should wait for new utility world after navigation when old realmDestroyed is delayed |
+| `PA-059` | `library/unit/bidi-page.spec.ts` | should ignore late utility world responses and delayed realmDestroyed for superseded realms |
+| `PA-060` | `library/unit/bidi-page.spec.ts` | should clear utility context when active main realm is destroyed first |
+| `PA-061` | `library/unit/bidi-page.spec.ts` | should not leak utility context when frame detaches while utility world creation is in flight |
+| `PA-062` | `library/unit/bidi-page.spec.ts` | should keep main frame utility context intact when a child iframe navigates |
 
 ### PC — Playwright client
 
