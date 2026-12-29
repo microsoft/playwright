@@ -68,7 +68,13 @@ export class StorageScript {
 
   private _trySerialize(value: any): { trivial?: any, encoded?: any } {
     let trivial = true;
+    const visited = new Set<object>();
     const encoded = serializeAsCallArgument(value, v => {
+      if (v && typeof v === 'object') {
+        if (visited.has(v))
+          trivial = false;
+        visited.add(v);
+      }
       const isTrivial = (
         this._isPlainObject(v)
         || Array.isArray(v)

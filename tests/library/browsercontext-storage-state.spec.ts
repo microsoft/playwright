@@ -781,6 +781,57 @@ it('ST-034 should round-trip typed arrays in IndexedDB', async ({ page, server, 
   expect(entries).toEqual(names.sort().map(name => [name, name, '2,3']));
 });
 
+it('ST-035 should preserve references when saving IndexedDB state', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45103' },
+}, async ({ page, server, contextFactory }, testInfo) => {
+  await page.goto(server.EMPTY_PAGE);
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('references', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('store');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction('store', 'readwrite');
+      const value: { name: string, self?: unknown, list: unknown[] } = { name: 'node', list: [] };
+      value.self = value;
+      value.list.push(value, value.list);
+      transaction.objectStore('store').put(value, 'key');
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }));
+
+  const path = testInfo.outputPath('storage-state.json');
+  const storageState = await page.context().storageState({ indexedDB: true, path });
+  expect(JSON.parse(await fs.promises.readFile(path, 'utf8'))).toEqual(storageState);
+  const context = await contextFactory({ storageState: path });
+  const restoredPage = await context.newPage();
+  await restoredPage.goto(server.EMPTY_PAGE);
+  const result = await restoredPage.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('references', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction('store', 'readonly').objectStore('store').get('key');
+      read.onerror = () => reject(read.error);
+      read.onsuccess = () => {
+        const value = read.result;
+        db.close();
+        resolve({
+          name: value.name,
+          self: value.self === value,
+          shared: value.list[0] === value,
+          array: value.list[1] === value.list,
+        });
+      };
+    };
+  }));
+  expect(result).toEqual({ name: 'node', self: true, shared: true, array: true });
+});
+
 it('ST-033 should read IndexedDB values in the encoding of older versions', async ({ contextFactory, server }) => {
   const storageState = {
     cookies: [],
