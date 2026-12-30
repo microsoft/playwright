@@ -201,14 +201,14 @@ function resolveShardOption(shard?: string): ipc.ConfigCLIOverrides['shard'] {
     );
   }
 
-  const current = parseInt(shardPair[0], 10);
-  const total = parseInt(shardPair[1], 10);
+  const current = Number(shardPair[0]);
+  const total = Number(shardPair[1]);
 
-  if (isNaN(total) || total < 1)
+  if (!Number.isInteger(total) || total < 1)
     throw new Error(`--shard "${shard}" total must be a positive number`);
 
 
-  if (isNaN(current) || current < 1 || current > total) {
+  if (!Number.isInteger(current) || current < 1 || current > total) {
     throw new Error(
         `--shard "${shard}" current must be a positive number, not greater than shard total`,
     );
