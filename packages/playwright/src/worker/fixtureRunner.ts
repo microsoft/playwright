@@ -230,7 +230,7 @@ export class FixtureRunner {
       throw firstError;
   }
 
-  async resolveParametersForFunction(fn: Function, testInfo: TestInfoImpl, autoFixtures: 'worker' | 'test' | 'all-hooks-only', runnable: RunnableDescription): Promise<{ result: object } | null> {
+  collectFixturesForFunction(fn: Function, autoFixtures: 'worker' | 'test' | 'all-hooks-only'): Set<fixtures.FixtureRegistration> {
     const collector = new Set<fixtures.FixtureRegistration>();
 
     // Collect automatic fixtures.
@@ -253,13 +253,17 @@ export class FixtureRunner {
     for (const name of names)
       this._collectFixturesInSetupOrder(this.pool!.resolve(name)!, collector);
 
+    return collector;
+  }
+
+  async resolveParametersForFunction(fn: Function, testInfo: TestInfoImpl, autoFixtures: 'worker' | 'test' | 'all-hooks-only', runnable: RunnableDescription): Promise<{ result: object } | null> {
     // Setup fixtures.
-    for (const registration of collector)
-      await this._setupFixtureForRegistration(registration, testInfo, runnable);
+    for (const registration of this.collectFixturesForFunction(fn, autoFixtures))
+      await this.setupFixture(registration, testInfo, runnable);
 
     // Create params object.
     const params: { [key: string]: any } = {};
-    for (const name of names) {
+    for (const name of getRequiredFixtureNames(fn)) {
       const registration = this.pool!.resolve(name)!;
       const fixture = this.instanceForId.get(registration.id);
       if (!fixture || fixture.failed)
@@ -279,17 +283,15 @@ export class FixtureRunner {
     await testInfo._runWithTimeout(runnable, () => fn(params.result, testInfo));
   }
 
-  private async _setupFixtureForRegistration(registration: fixtures.FixtureRegistration, testInfo: TestInfoImpl, runnable: RunnableDescription): Promise<Fixture> {
+  async setupFixture(registration: fixtures.FixtureRegistration, testInfo: TestInfoImpl, runnable: RunnableDescription) {
     if (registration.scope === 'test')
       this.testScopeClean = false;
 
-    let fixture = this.instanceForId.get(registration.id);
-    if (fixture)
-      return fixture;
+    if (this.instanceForId.has(registration.id))
+      return;
 
-    fixture = new Fixture(this, registration);
+    const fixture = new Fixture(this, registration);
     await fixture.setup(testInfo, runnable);
-    return fixture;
   }
 
   dependsOnWorkerFixturesOnly(fn: Function, location: Location): boolean {

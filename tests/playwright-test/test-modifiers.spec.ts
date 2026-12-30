@@ -450,6 +450,140 @@ test('should skip inside fixture', async ({ runInlineTest }) => {
   expect(result.report.suites[0].specs[0].tests[0].annotations).toEqual([{ type: 'skip', description: 'reason', location: { file: expect.any(String), line: 5, column: 20 } }]);
 });
 
+test('should skip every test using a skipped worker fixture', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45107' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'helper.ts': `
+      import { test as base } from '@playwright/test';
+      export const test = base.extend({
+        token: [async ({}, use) => {
+          console.log('\\n%%setup');
+          base.skip(true, 'Token is not available');
+          await use('token');
+        }, { scope: 'worker' }],
+        dependent: async ({ token }, use) => {
+          await use(token);
+        },
+      });
+    `,
+    'a.test.ts': `
+      import { test } from './helper';
+      test('first', async ({ token }) => { throw new Error('body ran'); });
+      test('independent', async () => { console.log('\\n%%independent'); });
+      test('second', async ({ token }) => { throw new Error('body ran'); });
+    `,
+    'b.test.ts': `
+      import { test } from './helper';
+      test('third', async ({ dependent }) => { throw new Error('body ran'); });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.skipped).toBe(3);
+  expect(result.passed).toBe(1);
+  expect(result.outputLines).toEqual(['setup', 'independent']);
+  const tests = result.report.suites.flatMap(suite => suite.specs).filter(spec => spec.title !== 'independent').flatMap(spec => spec.tests);
+  expect(tests).toHaveLength(3);
+  for (const test of tests) {
+    expect(test.expectedStatus).toBe('skipped');
+    expect(test.results[0].status).toBe('skipped');
+    expect(test.annotations).toEqual([{ type: 'skip', description: 'Token is not available', location: { file: expect.any(String), line: 6, column: 16 } }]);
+  }
+});
+
+test('should skip every test after an automatic worker fixture skips', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45107' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'helper.ts': `
+      import { test as base } from '@playwright/test';
+      export const test = base.extend({
+        token: [async ({}, use) => {
+          console.log('\\n%%setup');
+          base.skip(true, 'Token is not available');
+          await use('token');
+        }, { scope: 'worker', auto: true }],
+      });
+    `,
+    'a.test.ts': `
+      import { test } from './helper';
+      test('first', async () => { throw new Error('body ran'); });
+      test('second', async () => { throw new Error('body ran'); });
+    `,
+    'b.test.ts': `
+      import { test } from './helper';
+      test.beforeEach(async () => { throw new Error('hook ran'); });
+      test('third', async () => { throw new Error('body ran'); });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.skipped).toBe(3);
+  expect(result.outputLines).toEqual(['setup']);
+  const tests = result.report.suites.flatMap(suite => suite.specs).flatMap(spec => spec.tests);
+  expect(tests).toHaveLength(3);
+  for (const test of tests) {
+    expect(test.expectedStatus).toBe('skipped');
+    expect(test.results[0].status).toBe('skipped');
+    expect(test.annotations).toEqual([{ type: 'skip', description: 'Token is not available', location: { file: expect.any(String), line: 6, column: 16 } }]);
+  }
+});
+
+test('should inherit worker fixture fixme annotations in hooks', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45107' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend({
+        token: [async ({}, use) => {
+          base.fixme(true, 'Token is not available');
+          await use('token');
+        }, { scope: 'worker' }],
+      });
+      test.describe('suite', () => {
+        test.beforeEach(async ({ token }) => { throw new Error('hook ran'); });
+        test('first', async () => { throw new Error('body ran'); });
+        test('second', async () => { throw new Error('body ran'); });
+      });
+      test('independent', async () => {});
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.skipped).toBe(2);
+  expect(result.passed).toBe(1);
+  const tests = result.report.suites[0].suites![0].specs.flatMap(spec => spec.tests);
+  for (const test of tests) {
+    expect(test.expectedStatus).toBe('skipped');
+    expect(test.results[0].status).toBe('skipped');
+    expect(test.annotations).toEqual([{ type: 'fixme', description: 'Token is not available', location: { file: expect.any(String), line: 5, column: 16 } }]);
+  }
+});
+
+test('should inherit successful worker fixture annotations without duplicating suite annotations', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45107' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend({
+        token: [async ({}, use) => {
+          base.fail(true, 'Known issue');
+          await use('token');
+        }, { scope: 'worker' }],
+      });
+      test.describe('suite', () => {
+        test.beforeAll(async ({ token }) => {});
+        test('first', async ({ token }) => { throw new Error('expected failure'); });
+        test('second', async ({ token }) => { throw new Error('expected failure'); });
+      });
+      test('third', async ({ token }) => { throw new Error('expected failure'); });
+      test('independent', async () => {});
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.passed).toBe(4);
+  const suite = result.report.suites[0];
+  const tests = [...suite.suites![0].specs, ...suite.specs.filter(spec => spec.title !== 'independent')].flatMap(spec => spec.tests);
+  expect(tests).toHaveLength(3);
+  for (const test of tests) {
+    expect(test.expectedStatus).toBe('failed');
+    expect(test.results[0].status).toBe('failed');
+    expect(test.annotations).toEqual([{ type: 'fail', description: 'Known issue', location: { file: expect.any(String), line: 5, column: 16 } }]);
+  }
+});
+
 test('modifier with a function should throw in the test', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.test.ts': `
