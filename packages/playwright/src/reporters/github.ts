@@ -132,9 +132,9 @@ export class GitHubReporter extends TerminalReporter {
   }
 
   private _printSlowTestAnnotations() {
-    this.getSlowTests().forEach(([file, duration]) => {
-      const filePath = workspaceRelativePath(path.join(process.cwd(), file));
-      this.githubLogger.warning(`${filePath} took ${msToString(duration)}`, {
+    this.getSlowTests().forEach(({ file, projectPrefix, duration }) => {
+      const filePath = workspaceRelativePath(file);
+      this.githubLogger.warning(`${projectPrefix}${filePath} took ${msToString(duration)}`, {
         title: 'Slow Test',
         file: filePath,
       });

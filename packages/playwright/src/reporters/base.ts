@@ -174,7 +174,7 @@ export class TerminalReporter implements ReporterV2 {
   suite!: Suite;
   totalTestCount = 0;
   result!: FullResult;
-  private fileDurations = new Map<string, { duration: number, workers: Set<number> }>();
+  private fileDurations = new Map<string, { file: string, projectPrefix: string, duration: number, workers: Set<number> }>();
   private _options: TerminalReporterOptions;
   private _fatalErrors: TestError[] = [];
   private _failureCount: number = 0;
@@ -217,8 +217,9 @@ export class TerminalReporter implements ReporterV2 {
       ++this._failureCount;
     const projectName = test.titlePath()[1];
     const relativePath = relativeTestPath(this.screen, this.config, test);
-    const fileAndProject = (projectName ? `[${projectName}] › ` : '') + relativePath;
-    const entry = this.fileDurations.get(fileAndProject) || { duration: 0, workers: new Set() };
+    const projectPrefix = projectName ? `[${projectName}] › ` : '';
+    const fileAndProject = projectPrefix + relativePath;
+    const entry = this.fileDurations.get(fileAndProject) || { file: test.location.file, projectPrefix, duration: 0, workers: new Set() };
     entry.duration += result.duration;
     entry.workers.add(result.workerIndex);
     this.fileDurations.set(fileAndProject, entry);
@@ -249,15 +250,17 @@ export class TerminalReporter implements ReporterV2 {
     return '\n' + this.screen.colors.dim('Running ') + this.totalTestCount + this.screen.colors.dim(` test${this.totalTestCount !== 1 ? 's' : ''} using `) + jobs + this.screen.colors.dim(` worker${jobs !== 1 ? 's' : ''}${shardDetails}${shuffleDetails}`);
   }
 
-  protected getSlowTests(): [string, number][] {
+  protected getSlowTests() {
     if (!this.config.reportSlowTests)
       return [];
     // Only pick durations that were served by single worker.
-    const fileDurations = [...this.fileDurations.entries()].filter(([key, value]) => value.workers.size === 1).map(([key, value]) => [key, value.duration]) as [string, number][];
-    fileDurations.sort((a, b) => b[1] - a[1]);
+    const fileDurations = [...this.fileDurations.entries()]
+        .filter(([, entry]) => entry.workers.size === 1)
+        .map(([label, { file, projectPrefix, duration }]) => ({ label, file, projectPrefix, duration }));
+    fileDurations.sort((a, b) => b.duration - a.duration);
     const count = Math.min(fileDurations.length, this.config.reportSlowTests.max || Number.POSITIVE_INFINITY);
     const threshold =  this.config.reportSlowTests.threshold;
-    return fileDurations.filter(([, duration]) => duration > threshold).slice(0, count);
+    return fileDurations.filter(({ duration }) => duration > threshold).slice(0, count);
   }
 
   protected generateSummaryMessage({ didNotRun, skipped, expected, interrupted, unexpected, flaky, fatalErrors }: TestSummary) {
@@ -349,8 +352,8 @@ export class TerminalReporter implements ReporterV2 {
 
   private _printSlowTests() {
     const slowTests = this.getSlowTests();
-    slowTests.forEach(([file, duration]) => {
-      this.writeLine(this.screen.colors.yellow('  Slow test file: ') + file + this.screen.colors.yellow(` (${msToString(duration)})`));
+    slowTests.forEach(({ label, duration }) => {
+      this.writeLine(this.screen.colors.yellow('  Slow test file: ') + label + this.screen.colors.yellow(` (${msToString(duration)})`));
     });
     if (slowTests.length)
       this.writeLine(this.screen.colors.yellow('  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel'));

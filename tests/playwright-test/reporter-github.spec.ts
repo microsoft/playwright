@@ -89,6 +89,27 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(0);
     });
 
+    test('use the test file path for slow tests in named projects', {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45185' },
+    }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'playwright.config.ts': `
+          export default {
+            projects: [{ name: 'chromium' }],
+            reportSlowTests: { max: 5, threshold: 50 }
+          };
+        `,
+        'a.test.js': `
+          import { test } from '@playwright/test';
+          test('slow test', async () => {
+            await new Promise(f => setTimeout(f, 200));
+          });
+        `
+      }, { reporter: 'github' }, { GITHUB_WORKSPACE: '' });
+      expect(result.exitCode).toBe(0);
+      expect(result.output).toContain('::warning title=Slow Test,file=a.test.js::[chromium] › a.test.js took');
+    });
+
     test('print GitHub annotations for global error', async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'a.test.ts': `
