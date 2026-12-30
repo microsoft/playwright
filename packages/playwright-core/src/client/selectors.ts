@@ -25,18 +25,25 @@ import type { BrowserContext } from './browserContext';
 
 export class Selectors implements api.Selectors {
   private _selectorEngines: channels.SelectorEngine[] = [];
+  private _registeredSelectorEngineNames = new Set<string>();
   private _testIdAttributeName: string | undefined;
   readonly _contextsForSelectors = new Set<BrowserContext>();
 
   async register(name: string, script: string | (() => SelectorEngine) | { path?: string, content?: string }, options: { contentScript?: boolean } = {}): Promise<void> {
-    if (this._selectorEngines.some(engine => engine.name === name))
+    if (this._registeredSelectorEngineNames.has(name))
       throw new Error(`selectors.register: "${name}" selector engine has been already registered`);
+    this._registeredSelectorEngineNames.add(name);
+    try {
 
-    const source = await evaluationScript(script, undefined, false);
-    const selectorEngine: channels.SelectorEngine = { ...options, name, source };
-    for (const context of this._contextsForSelectors)
-      await context._channel.registerSelectorEngine({ selectorEngine }, kNoTimeout);
-    this._selectorEngines.push(selectorEngine);
+      const source = await evaluationScript(script, undefined, false);
+      const selectorEngine: channels.SelectorEngine = { ...options, name, source };
+      for (const context of this._contextsForSelectors)
+        await context._channel.registerSelectorEngine({ selectorEngine }, kNoTimeout);
+      this._selectorEngines.push(selectorEngine);
+    } catch (e) {
+      this._registeredSelectorEngineNames.delete(name);
+      throw e;
+    }
   }
 
   setTestIdAttribute(attributeName: string) {
