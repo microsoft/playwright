@@ -255,8 +255,10 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
       // Components without glob metacharacters are literal, so let them round-trip
       // through new URL() to preserve normalization (default ports such as :80/:443,
       // percent-encoding, IDN hosts). Only opaque tokens defeat that normalization.
+      // In '{https://a.com,https://b.com}', the component is 'a.com,https:' and new URL() would drop
+      // its colon as an empty port, so the scheme is opaque. The placeholder is a valid IDN label of its own.
       if (!/[*?{}\\]/.test(token))
-        return token;
+        return token.replace(/,[\w+.-]+:$/, scheme => mapToken(scheme, `.x$_${index}_$x`));
       const questionIndex = token.indexOf('?');
       if (questionIndex === -1)
         return mapToken(token, `$_${index}_$`);
