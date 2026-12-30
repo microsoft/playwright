@@ -28,14 +28,13 @@ export function isHttpUrl(url: string, base?: string): boolean {
 const escapedChars = new Set(['$', '^', '+', '.', '*', '(', ')', '|', '\\', '?', '{', '}', '[', ']']);
 
 // URLs hold these characters percent-encoded, except in opaque paths such as data:.
-const encodedChars = /[ "<>\u0080-\u{10ffff}]/u;
+const encodedChars = /[ "<>^`{}\u0080-\u{10ffff}]/u;
 
 function literalToRegexPattern(char: string): string {
-  if (escapedChars.has(char))
-    return '\\' + char;
+  const escaped = escapedChars.has(char) ? '\\' + char : char;
   if (encodedChars.test(char) && char.isWellFormed())
-    return `(?:${char}|${encodeURIComponent(char)})`;
-  return char;
+    return `(?:${escaped}|${encodeURIComponent(char)})`;
+  return escaped;
 }
 
 export function globToRegexPattern(glob: string): string {

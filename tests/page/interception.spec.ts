@@ -88,7 +88,9 @@ it('RO-152 should intercept after a service worker', {
   }
 });
 
-it('RO-153 should work with glob', async () => {
+it('RO-153 should work with glob', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45149' },
+}, async () => {
   function globToRegex(glob: string): RegExp {
     return new RegExp(globToRegexPattern(glob));
   }
@@ -128,7 +130,7 @@ it('RO-153 should work with glob', async () => {
   expect(globToRegex('\\\\')).toEqual(/^\\$/);
   expect(globToRegex('\\[')).toEqual(/^\[$/);
   expect(globToRegex('[a-z]')).toEqual(/^\[a-z\]$/);
-  expect(globToRegex('$^+.\\*()|\\?\\{\\}\\[\\]')).toEqual(/^\$\^\+\.\*\(\)\|\?\{\}\[\]$/);
+  expect(globToRegex('$^+.\\*()|\\?\\{\\}\\[\\]')).toEqual(/^\$(?:\^|%5E)\+\.\*\(\)\|\?(?:\{|%7B)(?:\}|%7D)\[\]$/);
 
   expect(urlMatches(undefined, 'http://playwright.dev/', 'http://playwright.dev')).toBeTruthy();
   expect(urlMatches(undefined, 'http://playwright.dev/?a=b', 'http://playwright.dev?a=b')).toBeTruthy();
@@ -167,6 +169,12 @@ it('RO-153 should work with glob', async () => {
   expect(urlMatches(undefined, 'http://example.com/caf%C3%A9', '**/{caf\u00e9,tea}')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/search?q=cafe', '**/search?q=caf\u00e9')).toBeFalsy();
   expect(urlMatches(undefined, 'data:text/html,hello world', '**hello world')).toBeTruthy();
+
+  expect(urlMatches(undefined, 'http://example.com/a%5Ebfoo', '**/a^b*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a%5E%60%7Bb%7Dfoo', '**/a^`\\{b\\}*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a^`{b}foo', '**/a^`\\{b\\}*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a%5E%60%7Bb%7Dfoo', 'http://example.com/a^`\\{b\\}*')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://example.com/a%5E%60%7Bc%7Dfoo', '**/a^`\\{b\\}*')).toBeFalsy();
 
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**/?a=b')).toBeTruthy();
   expect(urlMatches(undefined, 'https://localhost:3000/?a=b', '**?a=b')).toBeTruthy();
