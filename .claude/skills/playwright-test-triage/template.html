@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="Playwright test triage report: a CI health page for the Playwright bots. It charts the share of failed and flaky jobs per workflow and day, and lists the tests that fail most often with the cause, the evidence and a recommendation for each: skip, fix the test, file an issue, or uncertain. Also called a flaky test report.">
+<!--
+  Template of the playwright-test-triage skill. triage.mjs render fills in the title and the content.
+  The page is one file: no links to scripts, styles or fonts, so that it opens from an artifact.
+  All content is in the HTML; the script at the end only adds the hover tooltip.
+-->
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text: #191919;
+  --muted: #666666;
+  --line: #e7e7e7;
+  --axis: #c2c2c2;
+  --code-bg: #f1f1f1;
+  --link: #1b64be;
+  --failed: #dc3c3d;
+  --flaky: #fbb315;
+  --good-text: #006c10;
+  --bad-text: #b3261e;
+  --skip: #1b5aa6; --skip-bg: #e2ecf8;
+  --fix: #17692a; --fix-bg: #e1f2e5;
+  --issue: #a8231c; --issue-bg: #fbe3e1;
+  --uncertain: #7d5200; --uncertain-bg: #fbf0d6;
+  --resolved: #555555; --resolved-bg: #ececec;
+  --add-bg: #e3f4e6; --del-bg: #fbe6e4;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text: #efefef;
+    --muted: #9c9c9c;
+    --line: #303030;
+    --axis: #474747;
+    --code-bg: #242424;
+    --link: #6aabf1;
+    --good-text: #53c556;
+    --bad-text: #f08a82;
+    --skip: #8dbcf2; --skip-bg: #1b2b40;
+    --fix: #6fd083; --fix-bg: #1a3021;
+    --issue: #f08a82; --issue-bg: #3d1f1c;
+    --uncertain: #e5b45a; --uncertain-bg: #3a2f14;
+    --resolved: #b5b5b5; --resolved-bg: #2b2b2b;
+    --add-bg: #17301c; --del-bg: #3a1d1b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5; padding: 32px 16px 64px; }
+main { max-width: 1040px; margin: 0 auto; }
+h1 { font-size: 1.9rem; font-weight: 650; line-height: 1.15; margin: 0 0 6px; }
+h2 { font-size: 1.3rem; font-weight: 650; margin: 44px 0 6px; }
+h3 { font-size: 1.02rem; font-weight: 650; margin: 0; line-height: 1.3; }
+p { margin: 0 0 10px; }
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--code-bg); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+pre { font-family: var(--mono); font-size: 0.8rem; line-height: 1.5; background: var(--code-bg); padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 0; white-space: pre; }
+.lede { color: var(--muted); margin-bottom: 16px; max-width: 78ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; }
+.note { border-left: 3px solid var(--axis); background: var(--surface); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 0 0 20px; max-width: 90ch; }
+.small { font-size: 0.85rem; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 8px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.tile .label { font-size: 0.85rem; color: var(--muted); }
+.tile .value { font-size: 1.7rem; font-weight: 650; line-height: 1.2; margin: 2px 0; }
+.tile .delta { font-size: 0.85rem; color: var(--muted); }
+.delta .good { color: var(--good-text); font-weight: 600; }
+.delta .bad { color: var(--bad-text); font-weight: 600; }
+
+/* charts */
+.legend { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: var(--muted); margin: 0 0 12px; }
+.legend span { display: flex; align-items: baseline; gap: 7px; }
+.legend .swatch { position: relative; top: 1px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+.swatch.failed { background: var(--failed); }
+.swatch.flaky { background: var(--flaky); }
+.panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px 32px; }
+.chartbox { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 10px; margin: 0; min-width: 0; }
+.panel figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.panel .sub { font-size: 0.85rem; color: var(--muted); }
+.panel .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; font-size: 0.88rem; color: var(--muted); margin-bottom: 0; }
+.panel .now b { color: var(--text); font-size: 1.15rem; font-weight: 650; margin-right: 4px; }
+.panel .now span { display: inline-flex; align-items: baseline; gap: 5px; }
+.panel .now .kind { color: var(--text); font-weight: 650; min-width: 3.2em; }
+.panel .counts { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+.panel .now .swatch { align-self: center; width: 10px; height: 10px; }
+svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font-family: var(--font); font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.base { stroke: var(--axis); stroke-width: 1; }
+.bar-failed { fill: var(--failed); }
+.bar-flaky { fill: var(--flaky); }
+.norun { fill: var(--axis); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--text); fill-opacity: 0.05; }
+svg.strip { display: inline-block; vertical-align: middle; }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 0.82rem; line-height: 1.45; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); max-width: 280px; display: none; }
+#tip b { display: block; margin-bottom: 2px; }
+
+/* tables */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.nowrap { white-space: nowrap; }
+details { margin-top: 10px; }
+details > summary { cursor: pointer; color: var(--muted); font-size: 0.88rem; }
+details[open] > summary { margin-bottom: 8px; }
+
+/* verdicts */
+.badge { display: inline-block; font-size: 0.76rem; font-weight: 650; padding: 2px 9px; border-radius: 999px; white-space: nowrap; line-height: 1.5; }
+.v-skip { color: var(--skip); background: var(--skip-bg); }
+.v-fix { color: var(--fix); background: var(--fix-bg); }
+.v-issue { color: var(--issue); background: var(--issue-bg); }
+.v-uncertain { color: var(--uncertain); background: var(--uncertain-bg); }
+.v-resolved { color: var(--resolved); background: var(--resolved-bg); }
+.conf { color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+.verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.verdicts .tile .value { font-size: 1.4rem; }
+
+/* the closed section of the resolved items */
+.group { margin-top: 36px; }
+.group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; cursor: pointer; list-style: none; color: var(--text); }
+.group > summary::-webkit-details-marker { display: none; }
+.group > summary::before { content: "\25B8"; color: var(--muted); width: 0.8em; flex: none; }
+.group[open] > summary::before { content: "\25BE"; }
+.group > summary h2 { margin: 0; font-size: 1.3rem; }
+
+/* item cards */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 20px; margin: 0 0 12px; }
+.card[open] { padding-bottom: 18px; }
+.card > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; cursor: pointer; list-style: none; color: var(--text); font-size: inherit; margin: 0; }
+.card > summary::-webkit-details-marker { display: none; }
+.card > summary::before { content: "\25B8"; color: var(--muted); width: 0.8em; flex: none; }
+.card[open] > summary::before { content: "\25BE"; }
+.card[open] > summary { margin-bottom: 8px; }
+.card > summary .no { font-family: var(--mono); color: var(--muted); font-size: 0.9rem; }
+.card > summary h3 { flex: 1 1 320px; min-width: 0; }
+.card > summary .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.card .cause { max-width: 90ch; }
+.field { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 16px; margin: 12px 0 0; }
+.field > dt { font-size: 0.82rem; font-weight: 600; color: var(--muted); padding-top: 2px; }
+.field > dd { margin: 0; min-width: 0; }
+.field ul { margin: 0; padding-left: 18px; }
+.field li { margin-bottom: 4px; }
+.tests { list-style: none; padding: 0 !important; }
+.tests li { margin-bottom: 8px; }
+.tests .counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: 0.85rem; }
+.bots { display: grid; grid-template-columns: minmax(0, max-content) minmax(60px, 180px) max-content; gap: 4px 12px; align-items: center; font-size: 0.85rem; margin-top: 6px; }
+.bots .name { overflow-wrap: anywhere; }
+.bots .name small { color: var(--muted); }
+.meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; display: flex; gap: 2px; }
+.meter i { display: block; height: 100%; }
+.meter .f { background: var(--failed); }
+.meter .k { background: var(--flaky); }
+.bots .fig { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+pre.error { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.diff { white-space: pre; }
+pre.diff .add { background: var(--add-bg); display: inline-block; min-width: 100%; }
+pre.diff .del { background: var(--del-bg); display: inline-block; min-width: 100%; }
+pre.diff .hunk { color: var(--muted); }
+.issue-draft { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.issue-draft pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+@media (max-width: 620px) {
+  .field { grid-template-columns: 1fr; gap: 2px; }
+  .field > dt { margin-top: 10px; }
+  .card > summary .badges { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+{{CONTENT}}
+</main>
+<div id="tip" role="status"></div>
+<script>
+// The hover tooltip of the chart columns, and links that open a closed card. The page reads the
+// same without this script: the data table has the numbers, and a click opens a card.
+(() => {
+  const tip = document.getElementById('tip');
+  const show = event => {
+    const target = event.target.closest && event.target.closest('[data-tip]');
+    if (!target) {
+      tip.style.display = 'none';
+      return;
+    }
+    const [head, ...lines] = target.getAttribute('data-tip').split('|');
+    tip.textContent = '';
+    const title = document.createElement('b');
+    title.textContent = head;
+    tip.append(title);
+    for (const line of lines) {
+      const row = document.createElement('div');
+      row.textContent = line;
+      tip.append(row);
+    }
+    tip.style.display = 'block';
+    const box = tip.getBoundingClientRect();
+    const x = Math.min(event.clientX + 14, window.innerWidth - box.width - 8);
+    const y = event.clientY + 16 + box.height > window.innerHeight ? event.clientY - box.height - 10 : event.clientY + 16;
+    tip.style.left = Math.max(8, x) + 'px';
+    tip.style.top = Math.max(8, y) + 'px';
+  };
+  document.addEventListener('pointermove', show);
+  document.addEventListener('pointerleave', () => tip.style.display = 'none');
+  document.addEventListener('scroll', () => tip.style.display = 'none', { passive: true });
+  // A link from the table opens the card that it points to.
+  const openTarget = () => {
+    const target = location.hash && document.getElementById(location.hash.slice(1));
+    // The card, and the closed section around it.
+    for (let element = target; element; element = element.parentElement) {
+      if (element.tagName === 'DETAILS')
+        element.open = true;
+    }
+    if (target)
+      target.scrollIntoView();
+  };
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+</script>
+</body>
+</html>
