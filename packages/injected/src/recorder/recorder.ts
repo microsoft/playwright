@@ -662,6 +662,7 @@ class RecordActionTool implements RecorderTool {
 
 class JsonRecordActionTool implements RecorderTool {
   private _recorder: Recorder;
+  private _enter: { event: KeyboardEvent, target: HTMLElement } | undefined;
 
   constructor(recorder: Recorder) {
     this._recorder = recorder;
@@ -673,13 +674,28 @@ class JsonRecordActionTool implements RecorderTool {
   }
 
   uninstall() {
+    this._enter = undefined;
     this._recorder.highlight.install();
   }
 
   onClick(event: MouseEvent) {
+    const element = this._recorder.deepEventTarget(event);
+    const enter = this._enter;
+    this._enter = undefined;
+    if (enter && !enter.event.defaultPrevented && (event as PointerEvent).pointerId === -1) {
+      const { target } = enter;
+      if (element === target && (element.matches('a[href], area[href], button, summary')
+          || element instanceof HTMLInputElement && ['button', 'submit', 'reset', 'image'].includes(element.type)))
+        return;
+      // Implicit submission leaves focus on the control that received Enter.
+      if ((target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.form && target.matches(':focus')
+          && (element instanceof HTMLButtonElement || element instanceof HTMLInputElement)
+          && element.form === target.form && (element.type === 'submit' || element.type === 'image'))
+        return;
+    }
+
     // in webkit, sliding a range element may trigger a click event with a different target if the mouse is released outside the element bounding box.
     // So we check the hovered element instead, and if it is a range input, we skip click handling
-    const element = this._recorder.deepEventTarget(event);
     if (isRangeInput(element))
       return;
     // Right clicks are handled by 'contextmenu' event if its auxclick
@@ -773,10 +789,13 @@ class JsonRecordActionTool implements RecorderTool {
   }
 
   onKeyDown(event: KeyboardEvent) {
+    this._enter = undefined;
     if (!this._shouldGenerateKeyPressFor(event))
       return;
 
     const element = this._recorder.deepEventTarget(event);
+    if (event.key === 'Enter')
+      this._enter = { event, target: element };
     const { ariaSnapshot, selector, ref } = this._ariaSnapshot(element);
 
     // Similarly to click, trigger checkbox on key event, not input.
