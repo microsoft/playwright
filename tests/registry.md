@@ -321,6 +321,20 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-182` | `page/page-aria-snapshot-ai.spec.ts` | should wait for an iframe that is still loading |
 | `AR-183` | `page/page-aria-snapshot-ai.spec.ts` | should respect depth limit across iframe boundaries |
 | `AR-187` | `page/page-aria-snapshot.spec.ts` | should respect aria-owns inside shadow dom |
+| `AR-188` | `page/page-aria-snapshot.spec.ts` | should snapshot shadow content of a display: contents host |
+| `AR-189` | `page/page-aria-snapshot.spec.ts` | should snapshot shadow text of a display: contents host |
+| `AR-190` | `page/page-aria-snapshot.spec.ts` | should snapshot slot fallback content of a display: contents host |
+| `AR-191` | `page/page-aria-snapshot.spec.ts` | should not snapshot shadow content of an aria-hidden display: contents host |
+| `AR-192` | `page/page-aria-snapshot.spec.ts` | should not snapshot shadow content of a visibility: hidden display: contents host |
+| `AR-193` | `page/page-aria-snapshot.spec.ts` | should not snapshot unslotted children of a display: contents host |
+| `AR-194` | `page/page-aria-snapshot.spec.ts` | should snapshot a display: contents host with an empty slot |
+| `AR-196` | `page/page-aria-snapshot-ai.spec.ts` | should snapshot shadow text of a display: contents host in ai mode |
+| `AR-197` | `library/role-utils.spec.ts` | should compute name from shadow content of a display: contents host |
+| `AR-198` | `library/role-utils.spec.ts` | display:contents host should be visible when shadow contents are visible |
+| `AR-199` | `library/role-utils.spec.ts` | display:contents host should be visible when slotted text is aria-hidden |
+| `AR-201` | `library/role-utils.spec.ts` | should compute name from slotted text with an empty box |
+| `AR-202` | `page/page-aria-snapshot.spec.ts` | should not snapshot aria-hidden text of a display: contents element |
+| `AR-203` | `page/page-aria-snapshot.spec.ts` | should not snapshot visibility: hidden text of a display: contents element |
 
 ### AT — Add script and style tags
 

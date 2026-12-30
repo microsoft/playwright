@@ -1171,3 +1171,12 @@ it('AR-183 should respect depth limit across iframe boundaries', {
   `);
   expect(depth2).not.toContain('link');
 });
+
+it('AR-196 should snapshot shadow text of a display: contents host in ai mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45087' } }, async ({ page }) => {
+  await page.setContent(`
+    <my-text style="display: contents"><template shadowrootmode=open>Shadow text</template></my-text>
+  `);
+  expect(await snapshotForAI(page)).toContainYaml(`
+    - generic [active] [ref=e1]: Shadow text
+  `);
+});
