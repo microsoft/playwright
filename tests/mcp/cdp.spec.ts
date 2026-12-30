@@ -15,6 +15,8 @@
  */
 
 import { spawnSync } from 'child_process';
+import fs from 'fs';
+
 import { test, expect, mcpServerPath } from './fixtures';
 
 test.describe.configure({
@@ -94,6 +96,39 @@ test('cdp connection does not wait for a busy page', {
     page: `- Page URL: ${server.HELLO_WORLD}
 - Page Title: Title`,
     inlineSnapshot: `- generic [active] [ref=e1]: Hello, world!`,
+  });
+});
+
+test('cdp connection uploads large files from the same machine', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45162' },
+}, async ({ cdpServer, startClient, server }, testInfo) => {
+  await cdpServer.start();
+  server.setContent('/', `<input type="file" />`, 'text/html');
+  const filePath = testInfo.outputPath('large.bin');
+  await fs.promises.writeFile(filePath, '');
+  await fs.promises.truncate(filePath, 50 * 1024 * 1024);
+
+  const { client } = await startClient({ args: [`--cdp-endpoint=${cdpServer.endpoint}`] });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+  await client.callTool({
+    name: 'browser_click',
+    arguments: { element: 'File input', target: 'input' },
+  });
+  expect(await client.callTool({
+    name: 'browser_file_upload',
+    arguments: { paths: [filePath] },
+  })).toHaveResponse({
+    code: expect.stringContaining(`await fileChooser.setFiles(`),
+    modalState: undefined,
+  });
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: { function: '() => document.querySelector("input").files[0].size' },
+  })).toHaveResponse({
+    result: String(50 * 1024 * 1024),
   });
 });
 

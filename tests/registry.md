@@ -815,6 +815,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CD-059` | `library/chromium/connect-over-cdp.spec.ts` | should not attribute a child frame request to the main frame when connecting to a busy page |
 | `CD-060` | `library/chromium/session.spec.ts` | should emit close event for browser CDP session when browser closes |
 | `CD-061` | `library/chromium/connect-over-cdp.spec.ts` | should emit close event on CDPSessions when connectOverCDP disconnects |
+| `CD-062` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should upload large files when the browser sees the same files |
+| `CD-063` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should not upload large files when the browser does not see the file |
+| `CD-064` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should upload large files when the page navigates |
+| `CD-065` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should not upload large files when the browser sees a different file |
 
 ### CF — Code frame
 

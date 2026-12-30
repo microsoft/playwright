@@ -1370,7 +1370,7 @@ export class Frame extends SdkObject<FrameEventMap> {
   }
 
   async setInputFiles(progress: Progress, target: types.SelectorTarget, params: Omit<channels.FrameSetInputFilesParams, 'timeout'>): Promise<channels.FrameSetInputFilesResult> {
-    const inputFileItems = await progress.race(prepareFilesForUpload(this, params));
+    const inputFileItems = await prepareFilesForUpload(progress, this, 'setInputFiles', params);
     return dom.assertDone(await this._retryWithProgressIfNotConnected(progress, target, { waitForFrameVisible: false }, (progress, handle, box) => handle._setInputFiles(progress, inputFileItems, box)));
   }
 
@@ -1379,7 +1379,7 @@ export class Frame extends SdkObject<FrameEventMap> {
     const hasData = !!params.data?.length;
     if (!hasFiles && !hasData)
       throw new Error('At least one of "files" or "data" must be provided.');
-    const inputFileItems = hasFiles ? await progress.race(prepareFilesForUpload(this, params)) : { filePayloads: undefined, localPaths: undefined };
+    const inputFileItems = hasFiles ? await prepareFilesForUpload(progress, this, 'drop', params) : { filePayloads: undefined, localPaths: undefined };
     const data = params.data ?? [];
     dom.assertDone(await this._retryWithProgressIfNotConnected(progress, target, { waitForFrameVisible: true }, (progress, handle, box, frameVisible) => handle._drop(progress, inputFileItems, data, params, frameVisible)));
   }
