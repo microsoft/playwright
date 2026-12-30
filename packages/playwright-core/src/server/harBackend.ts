@@ -143,6 +143,7 @@ export class HarBackend {
       const locationHeader = entry.response.headers.find(h => h.name.toLowerCase() === 'location');
       if (redirectStatus.includes(entry.response.status) && locationHeader) {
         const locationURL = new URL(locationHeader.value, url);
+        locationURL.hash = '';
         url = locationURL.toString();
         if ((entry.response.status === 301 || entry.response.status === 302) && method === 'POST' ||
           entry.response.status === 303 && !['GET', 'HEAD'].includes(method)) {
