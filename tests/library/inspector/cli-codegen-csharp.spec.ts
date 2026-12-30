@@ -30,6 +30,7 @@ test('CG-150 should print the correct imports and context options', async ({ bro
   const expectedResult = `using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 using System;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 using var playwright = await Playwright.CreateAsync();
@@ -248,6 +249,7 @@ test(`CG-161 should print a valid basic program in mstest`, async ({ runCLI, ser
   await cli.waitFor(`Page.GotoAsync("${server.EMPTY_PAGE}")`);
   const expected = `using Microsoft.Playwright.MSTest;
 using Microsoft.Playwright;
+using System.Text.RegularExpressions;
 
 [TestClass]
 public class Tests : PageTest
@@ -274,6 +276,7 @@ test(`CG-162 should print a valid basic program in nunit`, async ({ runCLI, serv
   await cli.waitFor(`Page.GotoAsync("${server.EMPTY_PAGE}")`);
   const expected = `using Microsoft.Playwright.NUnit;
 using Microsoft.Playwright;
+using System.Text.RegularExpressions;
 
 [Parallelizable(ParallelScope.Self)]
 [TestFixture]
@@ -302,6 +305,7 @@ test(`CG-163 should print a valid basic program in xunit`, async ({ runCLI, serv
   const expected = `using Microsoft.Playwright.Xunit;
 using Microsoft.Playwright;
 using Xunit;
+using System.Text.RegularExpressions;
 
 public class Tests : PageTest
 {
