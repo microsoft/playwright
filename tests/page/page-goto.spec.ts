@@ -492,6 +492,21 @@ it('NA-029 should fail when main resources failed to load', async ({ page, brows
     expect(error.message).toContain('NS_ERROR_CONNECTION_REFUSED');
 });
 
+it('NA-102 should navigate immediately after a connection refused error', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45153' },
+}, async ({ page, server, channel }) => {
+  it.skip(channel === 'webkit-wsl', 'Networking mode mirrored stalls refused connections.');
+  it.slow();
+  const url = server.CROSS_PROCESS_PREFIX + '/empty.html';
+  for (let i = 0; i < 20; ++i) {
+    const error = await page.goto('http://127.0.0.1:44123/non-existing-url').catch(e => e);
+    const response = await page.goto(url);
+    expect(error).toBeInstanceOf(Error);
+    expect(response.status()).toBe(200);
+    expect(page.url()).toBe(url);
+  }
+});
+
 it('NA-030 should fail when exceeding maximum navigation timeout', async ({ page, server, playwright }) => {
   // Hang for request to the empty.html
   server.setRoute('/empty.html', (req, res) => { });

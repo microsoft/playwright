@@ -79,6 +79,8 @@ export type NavigationEvent = {
   // Information about the new document for cross-document navigations.
   // Undefined for same-document navigations.
   newDocument?: DocumentInfo,
+  // A newer document that is still pending when this navigation commits.
+  pendingDocumentId?: string,
   // Error for cross-document navigations if any. When error is present,
   // the navigation did not commit.
   error?: Error,
@@ -273,7 +275,7 @@ export class FrameManager {
     }
 
     frame._onClearLifecycle();
-    const navigationEvent: NavigationEvent = { url, name, newDocument: frame._currentDocument, isPublic: true };
+    const navigationEvent: NavigationEvent = { url, name, newDocument: frame._currentDocument, pendingDocumentId: keepPending?.documentId, isPublic: true };
     this._fireInternalFrameNavigation(frame, navigationEvent);
     if (!initial) {
       frame.apiLog(`  navigated to "${url}"`);
@@ -659,8 +661,10 @@ export class Frame extends SdkObject<FrameEventMap> {
     if (navigateResult.newDocumentId) {
       const predicate = (event: NavigationEvent) => {
         // We are interested either in this specific document, or any other document that
-        // did commit and replaced the expected document.
-        return event.newDocument && (event.newDocument.documentId === navigateResult.newDocumentId || !event.error);
+        // did commit and replaced the expected document. An older document (for example,
+        // a late error page) can commit while the expected document is still pending.
+        return event.newDocument && (event.newDocument.documentId === navigateResult.newDocumentId ||
+          (!event.error && event.pendingDocumentId !== navigateResult.newDocumentId));
       };
       const events = navigationEvents.filter(predicate);
       if (events.length)

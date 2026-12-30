@@ -4012,6 +4012,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NA-099` | `page/page-goto.spec.ts` | should fail request of a canceled cross-process navigation |
 | `NA-100` | `page/page-goto.spec.ts` | should report cross-process redirect chain back to the initial site |
 | `NA-101` | `page/page-goto.spec.ts` | should report cross-process redirect chain through visited {sites, sites with route} *(2 copies)* |
+| `NA-102` | `page/page-goto.spec.ts` | should navigate immediately after a connection refused error |
 
 ### NE — Network
 
