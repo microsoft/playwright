@@ -22,7 +22,7 @@ export function getFromENV(name: string): string | undefined {
 }
 
 export function getAsBooleanFromENV(name: string, defaultValue?: boolean | undefined): boolean {
-  const value = getFromENV(name);
+  const value = getFromENV(name)?.trim().toLowerCase();
   if (value === 'false' || value === '0')
     return false;
   if (value)
