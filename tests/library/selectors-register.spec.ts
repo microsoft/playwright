@@ -26,6 +26,17 @@ const createTagSelector = () => ({
   }
 });
 
+it('should reject concurrent register with the same name', async ({ playwright }) => {
+  const script = '(' + createTagSelector.toString() + ')()';
+  const results = await Promise.allSettled([
+    playwright.selectors.register('concurrent-tag', script),
+    playwright.selectors.register('concurrent-tag', script),
+  ]);
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  const rejected = results.find(result => result.status === 'rejected') as PromiseRejectedResult;
+  expect(rejected.reason.message).toContain('"concurrent-tag" selector engine has been already registered');
+});
+
 it('SE-160 should work', async ({ playwright, browser }) => {
   // Register one engine before creating context.
   await playwright.selectors.register('tag', `(${createTagSelector.toString()})()`);
