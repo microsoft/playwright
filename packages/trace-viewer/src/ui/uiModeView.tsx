@@ -23,6 +23,7 @@ import type { TeleTestCase } from '@testIsomorphic/teleReceiver';
 import type * as reporterTypes from 'playwright/types/testReporter';
 import { SplitView } from '@web/components/splitView';
 import type { SourceLocation } from '@isomorphic/trace/traceModel';
+import { webBase64 } from '@isomorphic/typedArrays';
 import './uiModeView.css';
 import { ToolbarButton } from '@web/components/toolbarButton';
 import { Toolbar } from '@web/components/toolbar';
@@ -160,12 +161,10 @@ export const UIModeView: React.FC<{}> = ({
       return;
     const disposables = [
       testServerConnection.onStdio(params => {
-        if (params.buffer) {
-          const data = atob(params.buffer);
-          xtermDataSource.write(data);
-        } else {
+        if (params.buffer)
+          xtermDataSource.write(webBase64.decode(params.buffer));
+        else
           xtermDataSource.write(params.text!);
-        }
 
         if (params.type === 'stderr')
           setOutputContainsError(true);
