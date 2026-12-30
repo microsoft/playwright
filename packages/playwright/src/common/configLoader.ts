@@ -230,9 +230,9 @@ function validateConfig(file: string, config: Config) {
   if ('shard' in config && config.shard !== undefined && config.shard !== null) {
     if (!config.shard || typeof config.shard !== 'object')
       throw errorWithFile(file, `config.shard must be an object`);
-    if (!('total' in config.shard) || typeof config.shard.total !== 'number' || config.shard.total < 1)
+    if (!('total' in config.shard) || typeof config.shard.total !== 'number' || !Number.isInteger(config.shard.total) || config.shard.total < 1)
       throw errorWithFile(file, `config.shard.total must be a positive number`);
-    if (!('current' in config.shard) || typeof config.shard.current !== 'number' || config.shard.current < 1 || config.shard.current > config.shard.total)
+    if (!('current' in config.shard) || typeof config.shard.current !== 'number' || !Number.isInteger(config.shard.current) || config.shard.current < 1 || config.shard.current > config.shard.total)
       throw errorWithFile(file, `config.shard.current must be a positive number, not greater than config.shard.total`);
   }
 
