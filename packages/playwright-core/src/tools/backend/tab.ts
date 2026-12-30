@@ -150,6 +150,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
   private _initializedPromise: Promise<void>;
   private _recentEventEntries: EventEntry[] = [];
   private _webmcpTools: WebMCPListing | undefined;
+  private _pendingWebMCPUpdate: Promise<void> | undefined;
   private _lastPageSnapshot: PageSnapshot | undefined;
   private _consoleLog: LogFile;
   private _disposables: Disposable[];
@@ -186,10 +187,13 @@ export class Tab extends EventEmitter<TabEventsInterface> {
           this._modalStates = [];
           const navigation = this._pendingNavigation;
           this._pendingNavigation = undefined;
+          const hadWebMCPTools = !!this._webmcpTools?.tools.length;
           if (navigation?.request.url().split('#')[0] === frame.url().split('#')[0])
             this._clearCollectedArtifacts(navigation);
           else if (this._navigating)
             this._clearCollectedArtifacts();
+          if (hadWebMCPTools && !this._webmcpTools)
+            this._scheduleWebMCPUpdate();
         }
       }),
       eventsHelper.addEventListener(p, 'dialog', dialog => this._dialogShown(dialog)),
@@ -633,15 +637,18 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return this._webmcpTools;
   }
 
+  private _scheduleWebMCPUpdate() {
+    if (this.context.config.webmcp === false)
+      return;
+    // A page registers many tools while it loads, list them once.
+    this._pendingWebMCPUpdate ??= this.waitForLoadState('load').then(() => {
+      this._pendingWebMCPUpdate = undefined;
+      return this.updateWebMCPTools();
+    }).catch(e => debug('pw:tools:error')(e));
+  }
+
   private _listenForWebMCPTools() {
-    let pendingUpdate: Promise<void> | undefined;
-    const update = () => {
-      // A page registers many tools while it loads, list them once.
-      pendingUpdate ??= this.waitForLoadState('load').then(() => {
-        pendingUpdate = undefined;
-        return this.updateWebMCPTools();
-      }).catch(e => debug('pw:tools:error')(e));
-    };
+    const update = () => this._scheduleWebMCPUpdate();
     const listen = (frame: playwright.Frame) => void frame.webmcp.on('toolsupdated', update);
     // Navigation and detachment drop the tools of a frame without an event.
     const updateIfHadTools = (frame: playwright.Frame) => {

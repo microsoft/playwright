@@ -408,3 +408,25 @@ test('--no-webmcp opts out of page tools entirely', async ({ startClient, server
   });
   expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
 });
+
+test('navigating the main frame to a page without tools notifies the MCP client', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45140' },
+}, async ({ startClient, server, mcpBrowser }) => {
+  let navigate: (() => void) | undefined;
+  server.setRoute('/navigate', (req, res) => {
+    navigate = () => res.end();
+  });
+  server.setContent('/', registerScript(`${kAdd} fetch('/navigate').then(() => { location.href = '/empty'; });`), 'text/html');
+  server.setContent('/empty', '', 'text/html');
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  expect((await client.listTools()).tools.map(tool => tool.name)).toContain('webmcp_add');
+
+  let changes = 0;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => { ++changes; });
+  await expect.poll(() => !!navigate).toBe(true);
+  navigate!();
+  await expect.poll(() => changes).toBe(1);
+  expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
+});
