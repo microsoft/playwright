@@ -280,6 +280,10 @@ export class CRPage implements PageDelegate {
     await this._mainFrameSession._client.send('HeapProfiler.collectGarbage');
   }
 
+  async crashForTests(): Promise<void> {
+    await this._mainFrameSession._client.send('Page.crash');
+  }
+
   async addInitScript(initScript: InitScript, world: types.World = 'main'): Promise<void> {
     await this._forAllFrameSessions(frame => frame._evaluateOnNewDocument(initScript, world));
   }
@@ -621,9 +625,9 @@ class FrameSession {
           this._crPage._browserContext === this._crPage._browserContext._browser._defaultContext;
       if (this._crPage._browserContext.needsPlaywrightBinding())
         promises.push(this.exposePlaywrightBinding());
-      if (this._isMainFrame())
-        promises.push(this._client.send('Emulation.setFocusEmulationEnabled', { enabled: true }));
       const options = this._crPage._browserContext._options;
+      if (this._isMainFrame() && !(options as any).__testHookNoFocusEmulation)
+        promises.push(this._client.send('Emulation.setFocusEmulationEnabled', { enabled: true }));
       if (options.bypassCSP)
         promises.push(this._client.send('Page.setBypassCSP', { enabled: true }));
       if (options.ignoreHTTPSErrors || options.internalIgnoreHTTPSErrors)

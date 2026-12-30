@@ -4015,6 +4015,7 @@ export interface PageChannel extends PageEventTarget, Channel {
   goBack(params: PageGoBackParams, options: TimeoutOptions): Promise<PageGoBackResult>;
   goForward(params: PageGoForwardParams, options: TimeoutOptions): Promise<PageGoForwardResult>;
   requestGC(params: PageRequestGCParams, options: TimeoutOptions): Promise<PageRequestGCResult>;
+  crashForTests(params: PageCrashForTestsParams, options: TimeoutOptions): Promise<PageCrashForTestsResult>;
   registerLocatorHandler(params: PageRegisterLocatorHandlerParams, options: TimeoutOptions): Promise<PageRegisterLocatorHandlerResult>;
   resolveLocatorHandlerNoReply(params: PageResolveLocatorHandlerNoReplyParams, options: TimeoutOptions): Promise<PageResolveLocatorHandlerNoReplyResult>;
   unregisterLocatorHandler(params: PageUnregisterLocatorHandlerParams, options: TimeoutOptions): Promise<PageUnregisterLocatorHandlerResult>;
@@ -4203,6 +4204,9 @@ export type PageGoForwardResult = {
 export type PageRequestGCParams = {};
 export type PageRequestGCOptions = {};
 export type PageRequestGCResult = void;
+export type PageCrashForTestsParams = {};
+export type PageCrashForTestsOptions = {};
+export type PageCrashForTestsResult = void;
 export type PageRegisterLocatorHandlerParams = {
   selector: string,
   noWaitAfter?: boolean,

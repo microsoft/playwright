@@ -172,6 +172,10 @@ export class WVPage implements PageDelegate {
     await this._session.send('Heap.gc');
   }
 
+  crashForTests(): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+
   updateFileChooserInterception(): Promise<void> {
     throw new Error('Method not implemented.');
   }
