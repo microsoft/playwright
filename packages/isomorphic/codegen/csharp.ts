@@ -20,7 +20,6 @@ import { expectSignalAction, sanitizeDeviceOptions, toClickOptionsForSourceCode,
 import { deviceDescriptors } from '../deviceDescriptors';
 
 import type { Language, LanguageGenerator, LanguageGeneratorOptions } from './types';
-import type { BrowserContextOptions } from 'playwright-core';
 import type * as actions from './actions';
 
 type CSharpLanguageMode = 'library' | 'mstest' | 'nunit' | 'xunit';
@@ -199,7 +198,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
 
       using var playwright = await Playwright.CreateAsync();
       await using var browser = await playwright.${toPascal(options.browserName)}.LaunchAsync(${formatObject(options.launchOptions, '    ')});
-      var context = await browser.NewContextAsync(${formatContextOptions(options.contextOptions, options.deviceName)});`);
+      var context = await browser.NewContextAsync(${formatContextOptions(options, 'playwright')});`);
     if (options.contextOptions.recordHar) {
       const url = options.contextOptions.recordHar.urlFilter;
       formatter.add(`      await context.RouteFromHARAsync(${quote(options.contextOptions.recordHar.path)}${url ? `, ${formatObject({ url }, '    ')}` : ''});`);
@@ -221,7 +220,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
 
       ${classAttributes}public class Tests : PageTest
       {`);
-    const formattedContextOptions = formatContextOptions(options.contextOptions, options.deviceName);
+    const formattedContextOptions = formatContextOptions(options, 'Playwright');
     if (formattedContextOptions) {
       formatter.add(`public override BrowserNewContextOptions ContextOptions()
       {
@@ -301,7 +300,7 @@ function toPascal(value: string): string {
   return value[0].toUpperCase() + value.slice(1);
 }
 
-function formatContextOptions(contextOptions: BrowserContextOptions, deviceName: string | undefined): string {
+function formatContextOptions({ contextOptions, deviceName }: LanguageGeneratorOptions, playwright: 'playwright' | 'Playwright'): string {
   const options = { ...contextOptions };
   // recordHAR is replaced with routeFromHAR in the generated code.
   delete options.recordHar;
@@ -314,7 +313,7 @@ function formatContextOptions(contextOptions: BrowserContextOptions, deviceName:
 
   // NOTE: If options are the same as in the device, we just use the device.
   if (!Object.entries(sanitizeDeviceOptions(device, options)).length)
-    return `playwright.Devices[${quote(deviceName!)}]`;
+    return `${playwright}.Devices[${quote(deviceName!)}]`;
   // NOTE: In csharp there is no easy way to merge options, so we just expand everything.
   delete (options as any)['defaultBrowserType'];
   return formatObject(options, '    ');

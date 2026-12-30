@@ -219,6 +219,13 @@ for (const testFramework of ['nunit', 'mstest', 'xunit'] as const) {
 `);
   });
 
+  test(`CG-198 should use the Playwright property for devices in ${testFramework}`, { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45173' } }, async ({ browserName, runCLI, server }) => {
+    const device = { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }[browserName];
+    const cli = runCLI([`--target=csharp-${testFramework}`, `--device=${device}`, server.EMPTY_PAGE]);
+    await cli.waitFor(`Page.GotoAsync("${server.EMPTY_PAGE}")`);
+    expect(await cli.text()).toContain(`return Playwright.Devices["${device}"];`);
+  });
+
   test(`CG-159 should work with --save-har in ${testFramework}`, async ({ runCLI }, testInfo) => {
     const harFileName = testInfo.outputPath('har.har');
     const expectedResult = `await Context.RouteFromHARAsync(${JSON.stringify(harFileName)});`;

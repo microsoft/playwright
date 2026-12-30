@@ -1035,6 +1035,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CG-195` | `library/inspector/cli-codegen-1.spec.ts` | cli codegen › should double click with options |
 | `CG-196` | `library/unit/codegen.spec.ts` | python › should merge device overrides before passing keyword arguments to new\_context |
 | `CG-197` | `library/inspector/cli-codegen-javascript.spec.ts` | should preserve --save-har-glob in standalone JavaScript |
+| `CG-198` | `library/inspector/cli-codegen-csharp.spec.ts` | should use the Playwright property for devices in {nunit, mstest, xunit} *(3 copies)* |
 
 ### CH — Check
 
