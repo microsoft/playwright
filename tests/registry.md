@@ -4189,6 +4189,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `OO-029` | `library/chromium/oopif.spec.ts` | should report the whole frame tree when connecting over CDP to nested OOPIFs |
 | `OO-030` | `library/chromium/oopif.spec.ts` | should detach an oopif that was removed right after it went cross-process |
 | `OO-031` | `library/chromium/oopif.spec.ts` | should preserve replacement oopif sessions during old-session cleanup |
+| `OO-032` | `library/chromium/oopif.spec.ts` | should detach a frame that was removed right after remote to local transition |
+| `OO-033` | `library/chromium/oopif.spec.ts` | should navigate a frame right after remote to local transition |
 
 ### PA — Page
 

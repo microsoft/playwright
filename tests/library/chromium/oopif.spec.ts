@@ -555,6 +555,43 @@ it('OO-031 should preserve replacement oopif sessions during old-session cleanup
   await expect.poll(() => page.frames()[1].url()).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html#after-swap');
 });
 
+it('OO-032 should detach a frame that was removed right after remote to local transition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server }) => {
+  await page.goto(server.PREFIX + '/dynamic-oopif.html');
+  await assertOOPIFCount(browser, 1);
+  expect(page.frames().length).toBe(2);
+  // The load handler for about:blank runs right after the frame goes back to the parent's process,
+  // before Playwright disposes the oopif session.
+  await page.evaluate(() => {
+    const iframe = document.querySelector('iframe')!;
+    iframe.addEventListener('load', () => iframe.remove(), { once: true });
+    iframe.src = 'about:blank';
+  });
+  await expect.poll(() => page.frames().length).toBe(1);
+});
+
+it('OO-033 should navigate a frame right after remote to local transition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server }) => {
+  await page.goto(server.PREFIX + '/dynamic-oopif.html');
+  await assertOOPIFCount(browser, 1);
+  const frame = page.frames()[1];
+  const holdRequest = new Promise<() => void>(f => server.setRoute('/hold', (req, res) => f(() => res.end())));
+  // The load handler for about:blank runs right after the frame goes back to the parent's process.
+  // The synchronous request keeps the page there, so Playwright cannot dispose the oopif session yet.
+  await page.evaluate(() => {
+    const iframe = document.querySelector('iframe')!;
+    iframe.addEventListener('load', () => {
+      const request = new XMLHttpRequest();
+      request.open('GET', '/hold', false);
+      request.send();
+    }, { once: true });
+    iframe.src = 'about:blank';
+  });
+  const releaseRequest = await holdRequest;
+  const gotoPromise = frame.goto(server.EMPTY_PAGE);
+  releaseRequest();
+  await gotoPromise;
+  expect(await frame.evaluate(() => '' + location.href)).toBe(server.EMPTY_PAGE);
+});
+
 async function assertOOPIFCount(browser: Browser, count: number) {
   if (browser.browserType().name() !== 'chromium')
     return;
