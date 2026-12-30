@@ -80,6 +80,24 @@ test('max-failures should work with retries', async ({ runInlineTest }) => {
   expect(result.output.split('\n').filter(l => l.includes('Received:')).length).toBe(2 * (4 + 1)); // 2 tests * (4 retries + 1 original)
 });
 
+test('max-failures should count a missing snapshot even with retries', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45155' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.spec.js': `
+      import { test, expect } from '@playwright/test';
+      test('missing snapshot', () => {
+        expect('actual').toMatchSnapshot('baseline.txt');
+      });
+      test('later test', () => {});
+    `,
+  }, { 'workers': 1, 'retries': 2, 'max-failures': 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(1);
+  expect(result.didNotRun).toBe(1);
+  expect(result.output).toContain('Testing stopped early after 1 maximum allowed failures');
+});
+
 test('max-failures should stop workers', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.spec.js': `
