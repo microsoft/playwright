@@ -231,13 +231,13 @@ class JUnitReporter implements ReporterV2 {
     }
 
     if (this.includeRetries && test.ok()) {
-      const passResult = test.results[test.results.length - 1];
+      // A serial test may fail or be skipped on a retry after it already passed.
+      const passResult = test.results.findLast(result => result.status === test.expectedStatus)!;
       entry.attributes!.time = passResult.duration / 1000;
       await this._appendStdIO(entry, [passResult]);
       // Add <flakyFailure>/<flakyError> for each failed retry.
-      for (let i = 0; i < test.results.length - 1; i++) {
-        const result = test.results[i];
-        if (result.status === 'passed' || result.status === 'skipped')
+      for (const result of test.results) {
+        if (result.status === test.expectedStatus || result.status === 'passed' || result.status === 'skipped')
           continue;
         entry.children!.push(await this._buildRetryEntry(result, 'flaky'));
       }

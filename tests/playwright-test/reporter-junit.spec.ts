@@ -806,6 +806,39 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(1);
     });
 
+    test('should keep passing serial executions when a retry fails or skips', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'playwright.config.ts': `
+          export default {
+            retries: 1,
+            reporter: [['junit', { includeRetries: true }]]
+          };
+        `,
+        'serial.spec.ts': `
+          import { test } from '@playwright/test';
+          test.describe.configure({ mode: 'serial' });
+          test('sign in', ({}, testInfo) => {
+            if (testInfo.retry)
+              throw new TypeError('sign in failed');
+            console.log('signed in');
+          });
+          test('edit', () => console.log('edited document'));
+          test('save', () => { throw new Error('save failed'); });
+        `,
+      }, { reporter: '' });
+      expect(result.exitCode).toBe(1);
+      const xml = parseXML(result.output);
+      const [signIn, edit] = xml['testsuites']['testsuite'][0]['testcase'];
+      expect(signIn['system-out']?.[0]).toContain('signed in');
+      expect(signIn['flakyError']).toHaveLength(1);
+      expect(signIn['flakyError'][0]['$']['message']).toBe('sign in failed');
+      const attempts = result.report.suites[0].specs[1].tests[0].results;
+      expect(attempts.map(attempt => attempt.status)).toEqual(['passed', 'skipped']);
+      expect(Number(edit['$']['time'])).toBe(attempts[0].duration / 1000);
+      expect(edit['system-out'][0]).toContain('edited document');
+      expect(edit['flakyFailure']).toBeUndefined();
+    });
+
     test('should report the first execution of a serial test skipped before retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45130' } }, async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'playwright.config.ts': `
