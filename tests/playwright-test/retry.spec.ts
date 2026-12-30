@@ -40,6 +40,29 @@ test('should retry failures', async ({ runInlineTest }) => {
   expect(result.results[1].status).toBe('passed');
 });
 
+test('should report retries already used when a snapshot is missing', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45155' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'reporter.js': `
+      module.exports = class {
+        onTestEnd(test, result) {
+          console.log('%%retry=' + result.retry + ', retries=' + test.retries);
+        }
+      };
+    `,
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test('missing snapshot', ({}, testInfo) => {
+        expect(testInfo.retry).toBe(1);
+        expect('actual').toMatchSnapshot('baseline.txt');
+      });
+    `,
+  }, { retries: 3, reporter: './reporter.js' });
+  expect(result.exitCode).toBe(1);
+  expect(result.outputLines).toEqual(['retry=0, retries=3', 'retry=1, retries=1']);
+});
+
 test('should retry based on config', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'playwright.config.js': `
