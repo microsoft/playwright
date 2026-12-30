@@ -19,7 +19,7 @@ import path from 'path';
 
 import debug from 'debug';
 import { actionInContext, codeframeForLanguage, renderCode, substituteSecrets } from './codegen';
-import { renderModalStates } from './tab';
+import { ignoreIfClosed, renderModalStates } from './tab';
 import { renderWebMCPToolsYaml, webmcpToolsJSON } from './webmcp';
 
 import { isSuitableOutputDirectory, outputDir as resolveOutputDir } from './context';
@@ -27,7 +27,7 @@ import { isSuitableOutputDirectory, outputDir as resolveOutputDir } from './cont
 import type * as playwright from '../../..';
 import type * as actions from '@isomorphic/codegen/actions';
 import type { CodeItem } from './codegen';
-import type { TabHeader } from './tab';
+import type { Tab, TabHeader } from './tab';
 import type { CallToolResult, ImageContent, TextContent } from '@modelcontextprotocol/sdk/types.js';
 import type { Context, FilenameTemplate } from './context';
 
@@ -296,8 +296,13 @@ export class Response {
     const ariaFormat = this._includeSnapshot === 'none' ? 'none' : (this._json && !snapshotToFile ? 'json' : 'text');
     const updateWebMCP = this._includeSnapshot !== 'none'; // Collect the page's WebMCP tools whenever a snapshot is taken anyway.
     const logRelativeTo = this._context.config.filePaths === 'absolute' ? undefined : this._clientWorkspace;
-    const tabSnapshot = this._context.currentTab() ? await this._context.currentTabOrDie().captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP) : undefined;
-    const tabHeaders = await Promise.all(this._context.tabs().map(tab => tab.headerSnapshot()));
+    const captureSnapshot = async (tab: Tab | undefined, root?: playwright.Locator) => tab?.captureSnapshot(root, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP);
+    const tab = this._context.currentTab();
+    let tabSnapshot = await captureSnapshot(tab, this._includeSnapshotRoot).catch(ignoreIfClosed(tab));
+    const tabHeaders = await this._context.tabHeaders();
+    // The tab closed itself while it was captured, for example a sign-in popup. Capture the tab that replaced it.
+    if (tab?.page.isClosed())
+      tabSnapshot = await captureSnapshot(this._context.currentTab());
     const extensionDetachHint = `Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`;
     let needsExtensionDetachHint = !!this._context.config.extension;
     if (this._includeSnapshot !== 'none' || tabHeaders.some(header => header.changed)) {

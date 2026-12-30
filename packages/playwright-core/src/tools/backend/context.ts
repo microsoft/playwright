@@ -27,7 +27,7 @@ import { isPathInside, isSystemDirectory, isWritableDirectory, resolveSymlinks, 
 import { playwright } from '../../inprocess';
 
 import { dedent, languageGeneratorId, secretCode } from './codegen';
-import { Tab } from './tab';
+import { Tab, ignoreIfClosed } from './tab';
 import { throwIfExecutableMissing } from '../utils/browserErrors';
 
 import type { BrowserContextEx } from './browserContextEx';
@@ -209,6 +209,12 @@ export class Context {
 
   tabs(): Tab[] {
     return this._tabs;
+  }
+
+  async tabHeaders() {
+    const headers = await Promise.all(this._tabs.map(async tab => ({ tab, header: await tab.headerSnapshot().catch(ignoreIfClosed(tab)) })));
+    // A tab may also close while the titles of the other tabs are read.
+    return headers.flatMap(({ tab, header }) => header && !tab.page.isClosed() ? [header] : []);
   }
 
   currentTab(): Tab | undefined {

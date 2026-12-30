@@ -743,6 +743,14 @@ export type ConsoleMessage = {
   toString(): string;
 };
 
+export function ignoreIfClosed(tab: Tab | undefined) {
+  return (error: Error) => {
+    if (!tab?.page.isClosed())
+      throw error;
+    return undefined;
+  };
+}
+
 export function locatorSelector(locator: playwright.Locator): string {
   return (locator as unknown as { selectorForQuery(): string }).selectorForQuery();
 }

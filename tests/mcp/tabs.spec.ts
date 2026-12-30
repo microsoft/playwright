@@ -180,6 +180,35 @@ test('report the current tab that the user closed', {
   });
 });
 
+test('popup closes itself while its snapshot is captured', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45178' },
+}, async ({ client, server }) => {
+  // The snapshot waits for the body, so the popup always closes before its snapshot is ready.
+  server.setContent('/popup', `
+    <title>Popup</title>
+    <button onclick="opener.document.body.append('Signed in'); document.body.remove(); setTimeout(() => window.close(), 1500)">Allow</button>
+  `, 'text/html');
+  server.setContent('/', `
+    <title>Main</title>
+    <button onclick="window.open('/popup')">Sign in</button>
+  `, 'text/html');
+
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  await client.callTool({ name: 'browser_click', arguments: { target: 'button' } });
+  await expect.poll(() => client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 1 } })).toHaveResponse({
+    result: expect.stringContaining(`(current) [Popup]`),
+  });
+  await client.callTool({ name: 'browser_wait_for', arguments: { text: 'Allow' } });
+
+  expect(await client.callTool({ name: 'browser_click', arguments: { target: 'button' } })).toHaveResponse({
+    isError: undefined,
+    code: `await page.locator('button').click();`,
+    page: expect.stringContaining(`- Page Title: Main`),
+    snapshot: expect.stringContaining('Signed in'),
+    events: expect.stringContaining(`- Current tab was closed: ${server.PREFIX}/popup`),
+  });
+});
+
 test('reuse first tab when navigating', async ({ startClient, cdpServer, server }) => {
   const browserContext = await cdpServer.start();
   const pages = browserContext.pages();
