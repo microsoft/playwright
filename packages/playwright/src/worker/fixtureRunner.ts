@@ -186,9 +186,6 @@ export class FixtureRunner {
   instanceForId = new Map<string, Fixture>();
   workerFixtureTimeout = 0;
 
-  constructor(private _onWorkerFixtureSetup: (id: string, testInfo: TestInfoImpl, setup: () => Promise<void>) => Promise<void>) {
-  }
-
   setPool(pool: fixtures.FixturePool) {
     if (!this.testScopeClean)
       throw new Error('Did not teardown test scope');
@@ -260,11 +257,9 @@ export class FixtureRunner {
   }
 
   async resolveParametersForFunction(fn: Function, testInfo: TestInfoImpl, autoFixtures: 'worker' | 'test' | 'all-hooks-only', runnable: RunnableDescription): Promise<{ result: object } | null> {
-    const collector = this.collectFixturesForFunction(fn, autoFixtures);
-
     // Setup fixtures.
-    for (const registration of collector)
-      await this._setupFixtureForRegistration(registration, testInfo, runnable);
+    for (const registration of this.collectFixturesForFunction(fn, autoFixtures))
+      await this.setupFixture(registration, testInfo, runnable);
 
     // Create params object.
     const params: { [key: string]: any } = {};
@@ -288,20 +283,15 @@ export class FixtureRunner {
     await testInfo._runWithTimeout(runnable, () => fn(params.result, testInfo));
   }
 
-  private async _setupFixtureForRegistration(registration: fixtures.FixtureRegistration, testInfo: TestInfoImpl, runnable: RunnableDescription): Promise<Fixture> {
+  async setupFixture(registration: fixtures.FixtureRegistration, testInfo: TestInfoImpl, runnable: RunnableDescription) {
     if (registration.scope === 'test')
       this.testScopeClean = false;
 
-    const existingFixture = this.instanceForId.get(registration.id);
-    if (existingFixture)
-      return existingFixture;
+    if (this.instanceForId.has(registration.id))
+      return;
 
     const fixture = new Fixture(this, registration);
-    if (registration.scope === 'worker')
-      await this._onWorkerFixtureSetup(registration.id, testInfo, () => fixture.setup(testInfo, runnable));
-    else
-      await fixture.setup(testInfo, runnable);
-    return fixture;
+    await fixture.setup(testInfo, runnable);
   }
 
   dependsOnWorkerFixturesOnly(fn: Function, location: Location): boolean {

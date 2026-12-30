@@ -489,6 +489,41 @@ test('should skip every test using a skipped worker fixture', { annotation: { ty
   }
 });
 
+test('should skip every test after an automatic worker fixture skips', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45107' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'helper.ts': `
+      import { test as base } from '@playwright/test';
+      export const test = base.extend({
+        token: [async ({}, use) => {
+          console.log('\\n%%setup');
+          base.skip(true, 'Token is not available');
+          await use('token');
+        }, { scope: 'worker', auto: true }],
+      });
+    `,
+    'a.test.ts': `
+      import { test } from './helper';
+      test('first', async () => { throw new Error('body ran'); });
+      test('second', async () => { throw new Error('body ran'); });
+    `,
+    'b.test.ts': `
+      import { test } from './helper';
+      test.beforeEach(async () => { throw new Error('hook ran'); });
+      test('third', async () => { throw new Error('body ran'); });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(0);
+  expect(result.skipped).toBe(3);
+  expect(result.outputLines).toEqual(['setup']);
+  const tests = result.report.suites.flatMap(suite => suite.specs).flatMap(spec => spec.tests);
+  expect(tests).toHaveLength(3);
+  for (const test of tests) {
+    expect(test.expectedStatus).toBe('skipped');
+    expect(test.results[0].status).toBe('skipped');
+    expect(test.annotations).toEqual([{ type: 'skip', description: 'Token is not available', location: { file: expect.any(String), line: 6, column: 16 } }]);
+  }
+});
+
 test('should inherit worker fixture fixme annotations in hooks', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45107' } }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.test.ts': `
