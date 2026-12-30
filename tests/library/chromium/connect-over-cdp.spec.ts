@@ -936,38 +936,41 @@ test('CD-063 setInputFiles should not upload large files when the browser does n
   }
 });
 
-test('CD-065 setInputFiles should not upload large files when the browser sees a different file', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45162' },
-}, async ({ browserType, toImpl }, testInfo) => {
-  const port = 9339 + testInfo.workerIndex;
-  const browserServer = await browserType.launch({
-    args: ['--remote-debugging-port=' + port]
-  });
-  try {
-    const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
-    const page = await cdpBrowser.contexts()[0].newPage();
-    await page.setContent(`<input type=file>`);
-    const file = testInfo.outputPath('large.bin');
-    await fs.promises.writeFile(file, '');
-    await fs.promises.truncate(file, 50 * 1024 * 1024);
-    const remoteFile = testInfo.outputPath('remote.bin');
-    await fs.promises.writeFile(remoteFile, '');
-    await fs.promises.truncate(remoteFile, 50 * 1024 * 1024);
-    await fs.promises.utimes(remoteFile, new Date(2020, 0, 1), new Date(2020, 0, 1));
+for (const difference of ['time', 'content']) {
+  test(`CD-065 setInputFiles should not upload large files when the browser sees a file with different ${difference}`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45162' },
+  }, async ({ browserType, toImpl }, testInfo) => {
+    const port = 9339 + testInfo.workerIndex;
+    const browserServer = await browserType.launch({
+      args: ['--remote-debugging-port=' + port]
+    });
+    try {
+      const cdpBrowser = await browserType.connectOverCDP(`http://127.0.0.1:${port}/`);
+      const page = await cdpBrowser.contexts()[0].newPage();
+      await page.setContent(`<input type=file>`);
+      const file = testInfo.outputPath('large.bin');
+      await fs.promises.writeFile(file, '');
+      await fs.promises.truncate(file, 50 * 1024 * 1024);
+      const remoteFile = testInfo.outputPath('remote.bin');
+      await fs.promises.writeFile(remoteFile, difference === 'content' ? 'a' : '');
+      await fs.promises.truncate(remoteFile, 50 * 1024 * 1024);
+      const mtime = difference === 'time' ? new Date(2020, 0, 1) : (await fs.promises.stat(file)).mtime;
+      await fs.promises.utimes(remoteFile, mtime, mtime);
 
-    // Emulate a browser on another machine, where the path leads to a file with the same size.
-    const delegate = toImpl(page).delegate;
-    const setInputFilePaths = delegate.setInputFilePaths;
-    delegate.setInputFilePaths = (progress, handle) => setInputFilePaths.call(delegate, progress, handle, [remoteFile]);
-    const input = page.locator('input');
-    const error = await input.setInputFiles(file).catch(e => e);
-    expect(error.message).toContain('Cannot transfer files larger than 50Mb to a browser not co-located with the server');
-    expect(await input.evaluate((e: HTMLInputElement) => e.files.length)).toBe(0);
-    await cdpBrowser.close();
-  } finally {
-    await browserServer.close();
-  }
-});
+      // Emulate a browser on another machine, where the path leads to a file with the same size.
+      const delegate = toImpl(page).delegate;
+      const setInputFilePaths = delegate.setInputFilePaths;
+      delegate.setInputFilePaths = (progress, handle) => setInputFilePaths.call(delegate, progress, handle, [remoteFile]);
+      const input = page.locator('input');
+      const error = await input.setInputFiles(file).catch(e => e);
+      expect(error.message).toContain('Cannot transfer files larger than 50Mb to a browser not co-located with the server');
+      expect(await input.evaluate((e: HTMLInputElement) => e.files.length)).toBe(0);
+      await cdpBrowser.close();
+    } finally {
+      await browserServer.close();
+    }
+  });
+}
 
 test('CD-064 setInputFiles should upload large files when the page navigates', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45162' },

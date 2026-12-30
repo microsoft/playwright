@@ -35,9 +35,29 @@ async function filesExceedUploadLimit(files: string[]) {
   return sizes.reduce((total, size) => total + size, 0) >= fileUploadSizeLimit;
 }
 
+const fileSampleSize = 1024;
+
+async function readFileSamples(file: string) {
+  const handle = await fs.promises.open(file);
+  try {
+    const { size, mtimeMs } = await handle.stat();
+    const offsets = [0, Math.floor(size / 2), Math.max(0, size - fileSampleSize)];
+    const samples: Buffer[] = [];
+    for (const offset of offsets) {
+      const { buffer, bytesRead } = await handle.read(Buffer.alloc(fileSampleSize), 0, fileSampleSize, offset);
+      samples.push(buffer.subarray(0, bytesRead));
+    }
+    return { size, mtimeMs, offsets, content: Buffer.concat(samples) };
+  } finally {
+    await handle.close();
+  }
+}
+
 async function browserSeesSameFiles(progress: Progress, frame: Frame, files: string[]): Promise<boolean> {
-  const stats = await progress.race(Promise.all(files.map(file => fs.promises.stat(file))));
-  const expected = stats.map(({ size, mtimeMs }) => ({ size, mtimeMs }));
+  const samples: Awaited<ReturnType<typeof readFileSamples>>[] = [];
+  for (const file of files)
+    samples.push(await progress.race(readFileSamples(file)));
+  const expected = samples.map(({ size, mtimeMs, offsets }) => ({ size, mtimeMs, offsets }));
   return await frame.retryWithProgressAndBackoff(progress, async progress => {
     const context = await progress.race(frame.utilityContext());
     try {
@@ -50,15 +70,21 @@ async function browserSeesSameFiles(progress: Progress, frame: Frame, files: str
       }), input => input.dispose());
       try {
         await frame._page.delegate.setInputFilePaths(progress, input, files);
-        return await progress.race(input.evaluate(async (input, expected) => {
+        // The content is compared here, so that a browser on another machine does not receive it.
+        const contents = await progress.race(input.evaluate(async (input, { expected, fileSampleSize }) => {
           const files = [...input.files!];
           // Browsers round the timestamp, sometimes to seconds.
           if (files.length !== expected.length || files.some((file, i) => file.size !== expected[i].size || Math.abs(file.lastModified - expected[i].mtimeMs) > 1000))
-            return false;
+            return [];
           // Throws when the browser is not allowed to read the file.
-          await Promise.all(files.map(file => file.slice(0, 1).arrayBuffer()));
-          return true;
-        }, expected));
+          const contents: Uint8Array[] = [];
+          for (let i = 0; i < files.length; i++) {
+            const samples = expected[i].offsets.map(offset => files[i].slice(offset, offset + fileSampleSize));
+            contents.push(new Uint8Array(await new Blob(samples).arrayBuffer()));
+          }
+          return contents;
+        }, { expected, fileSampleSize }));
+        return contents.length === samples.length && samples.every(({ content }, i) => content.equals(contents[i]));
       } finally {
         input.dispose();
       }

@@ -818,7 +818,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CD-062` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should upload large files when the browser sees the same files |
 | `CD-063` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should not upload large files when the browser does not see the file |
 | `CD-064` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should upload large files when the page navigates |
-| `CD-065` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should not upload large files when the browser sees a different file |
+| `CD-065` | `library/chromium/connect-over-cdp.spec.ts` | setInputFiles should not upload large files when the browser sees a file with different {time, content} *(2 copies)* |
 
 ### CF — Code frame
 
