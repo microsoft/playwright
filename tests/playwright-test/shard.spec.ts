@@ -18,6 +18,25 @@ import { test, expect } from './playwright-test-fixtures';
 
 test.describe.configure({ mode: 'parallel' });
 
+test('should reject non-integer shard from CLI', async ({ runInlineTest }) => {
+  for (const shard of ['1.5/2', '1/2.5', 'NaN/2', '1/Infinity']) {
+    const result = await runInlineTest(tests, { shard });
+    expect(result.exitCode, shard).toBe(1);
+    expect(result.output, shard).toContain('must be a positive number');
+  }
+});
+
+test('should reject non-integer shard from config', async ({ runInlineTest }) => {
+  for (const shard of ['{ current: 1.5, total: 2 }', '{ current: NaN, total: 2 }', '{ current: 1, total: Infinity }']) {
+    const result = await runInlineTest({
+      'playwright.config.ts': `export default { shard: ${shard} };`,
+      'a.spec.ts': tests['a1.spec.ts'],
+    });
+    expect(result.exitCode, shard).toBe(1);
+    expect(result.output, shard).toContain('shard');
+  }
+});
+
 const tests = {
   'a1.spec.ts': `
     import { test } from '@playwright/test';
