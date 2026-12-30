@@ -71,6 +71,7 @@ def test_my_app_is_working(fixture_name):
 - `browser_type_launch_args`: Override launch arguments for [`method: BrowserType.launch`]. It should return a Dict.
 - `browser_context_args`: Override the options for [`method: Browser.newContext`]. It should return a Dict.
 - `connect_options`: Connect to an existing browser via WebSocket endpoint. It should return a Dict with [`method: BrowserType.connect`] options.
+- `cdp_options`: Connect to an existing Chromium browser via Chrome DevTools Protocol (CDP). It should return a Dict with [`method: BrowserType.connectOverCDP`] options.
 
 Its also possible to override the context options ([`method: Browser.newContext`]) for a single test by using the `browser_context_args` marker:
 
@@ -236,8 +237,29 @@ def connect_options():
 ```
 
 This fixture does not accept Chrome DevTools Protocol (CDP) endpoints. For a Chromium CDP endpoint,
-override the session-scoped `browser` fixture to use [`method: BrowserType.connectOverCDP`] instead.
-The plugin's `context` and `page` fixtures can still be used with this browser.
+use the `cdp_options` fixture instead.
+
+### Connect to a browser over CDP
+
+Override `cdp_options` to connect to a running Chromium-based browser using [`method: BrowserType.connectOverCDP`].
+The dictionary is passed as keyword arguments to this method and must include `endpoint_url`, a CDP HTTP or WebSocket URL.
+
+```py title="conftest.py"
+import pytest
+
+@pytest.fixture(scope="session")
+def cdp_options():
+    return {
+        "endpoint_url": "http://localhost:9222"
+    }
+```
+
+The plugin does not launch a browser in this mode, so launch options such as `--headed`, `--browser-channel` and
+`--slowmo` are not applied. Pass the connection options, for example `slow_mo`, in the dictionary instead.
+Each test still gets a new `context` and `page`, and the browser keeps running after the tests end.
+
+This connection mode works with Chromium only. Set either `connect_options` or `cdp_options`, not both:
+the plugin reports a usage error when both are set.
 
 ### Using with `unittest.TestCase`
 
