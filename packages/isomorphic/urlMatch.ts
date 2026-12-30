@@ -238,6 +238,17 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
       || match.startsWith('chrome:') || match.startsWith('edge:')
       || match.startsWith('file:'))
       return match;
+    // Keep schemes in brace alternatives from being parsed as an empty port.
+    let inGroup = false;
+    match = match.replace(/\\.|[{}]|,[a-z][a-z0-9+.-]*:(?=\/\/)/gi, token => {
+      if (token === '{')
+        inGroup = true;
+      else if (token === '}')
+        inGroup = false;
+      else if (inGroup && token.startsWith(','))
+        return mapToken(token, `.x$_scheme_${tokenMap.size}_$x`);
+      return token;
+    });
     // Glob symbols may be escaped in the URL and some of them such as ? affect resolution,
     // so we replace them with safe components first.
     const relativePath = match.split('/').map((token, index) => {

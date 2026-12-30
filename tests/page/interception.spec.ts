@@ -88,7 +88,7 @@ it('RO-152 should intercept after a service worker', {
   }
 });
 
-it('RO-153 should work with glob', async () => {
+it('RO-153 should work with glob', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45151' } }, async () => {
   function globToRegex(glob: string): RegExp {
     return new RegExp(globToRegexPattern(glob));
   }
@@ -158,6 +158,9 @@ it('RO-153 should work with glob', async () => {
   expect(urlMatches(undefined, 'http://localhost/', 'http://localhost:80/**')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/foo%20bar', 'http://example.com/foo bar')).toBeTruthy();
   expect(urlMatches(undefined, 'http://xn--mnchen-3ya.de/', 'http://münchen.de/')).toBeTruthy();
+  expect(urlMatches(undefined, 'https://alpha.example/', '{https://alpha.example,https://beta.example}/**')).toBeTruthy();
+  expect(urlMatches(undefined, 'https://beta.example/', '{https://alpha.example,https://beta.example}/**')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://alpha.example,beta/path', 'http://alpha.example,beta:/path')).toBeTruthy();
   // https://github.com/microsoft/playwright/issues/44650
   expect(urlMatches(undefined, 'http://example.com/caf%C3%A9-noir', 'http://example.com/caf\u00e9-*')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/search?q=caf%C3%A9', 'http://example.com/search?q=caf\u00e9')).toBeTruthy();
