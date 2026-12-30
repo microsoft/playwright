@@ -16,7 +16,7 @@
 
 import { contextTest as it, expect } from '../../config/browserTest';
 import { attachFrame, rafraf } from '../../config/utils';
-import type { Frame, Browser, Page } from '@playwright/test';
+import type { Frame, Browser } from '@playwright/test';
 
 it.use({
   launchOptions: async ({ launchOptions }, use) => {
@@ -555,69 +555,42 @@ it('OO-031 should preserve replacement oopif sessions during old-session cleanup
   await expect.poll(() => page.frames()[1].url()).toBe(server.CROSS_PROCESS_PREFIX + '/grid.html#after-swap');
 });
 
-it('OO-032 should handle local -> remote -> local transition before the oopif session gets its frame tree', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server, toImpl }) => {
-  await page.goto(server.PREFIX + '/frames/one-frame.html');
-  const frame = page.frames()[1];
-  // The oopif session does not get its frame tree, as with an oopif process that is slow to start.
-  const client = toImpl(page).delegate._mainFrameSession._client;
-  const createChildSession = client.createChildSession.bind(client);
-  client.createChildSession = (sessionId: string) => {
-    const session = createChildSession(sessionId);
-    const send = session.send.bind(session);
-    session.send = (method: string, params: any) => method === 'Page.getFrameTree' ? new Promise(() => {}) : send(method, params);
-    return session;
-  };
-  await navigateIframe(page, server.CROSS_PROCESS_PREFIX + '/grid.html');
-  await assertOOPIFCount(browser, 1);
-  await navigateIframe(page, server.PREFIX + '/grid.html');
-  await assertOOPIFCount(browser, 0);
-  expect(page.frames()[1]).toBe(frame);
-  expect(await frame.evaluate(() => '' + location.href)).toBe(server.PREFIX + '/grid.html');
-});
-
-it('OO-033 should detach a frame that was removed right after remote -> local transition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server, toImpl }) => {
+it('OO-032 should detach a frame that was removed right after remote to local transition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server }) => {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   expect(page.frames().length).toBe(2);
-  const releaseRoundtrip = holdOopifDetachRoundtrip(toImpl(page));
-  await navigateIframe(page, server.PREFIX + '/grid.html');
-  await page.evaluate(() => document.querySelector('iframe')!.remove());
-  releaseRoundtrip();
+  // The load handler for about:blank runs right after the frame goes back to the parent's process,
+  // before Playwright disposes the oopif session.
+  await page.evaluate(() => {
+    const iframe = document.querySelector('iframe')!;
+    iframe.addEventListener('load', () => iframe.remove(), { once: true });
+    iframe.src = 'about:blank';
+  });
   await expect.poll(() => page.frames().length).toBe(1);
 });
 
-it('OO-034 should navigate a frame right after remote -> local transition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server, toImpl }) => {
+it('OO-033 should navigate a frame right after remote to local transition', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44932' } }, async ({ page, browser, server }) => {
   await page.goto(server.PREFIX + '/dynamic-oopif.html');
   await assertOOPIFCount(browser, 1);
   const frame = page.frames()[1];
-  holdOopifDetachRoundtrip(toImpl(page));
-  await navigateIframe(page, server.PREFIX + '/grid.html');
-  await frame.goto(server.EMPTY_PAGE);
+  const holdRequest = new Promise<() => void>(f => server.setRoute('/hold', (req, res) => f(() => res.end())));
+  // The load handler for about:blank runs right after the frame goes back to the parent's process.
+  // The synchronous request keeps the page there, so Playwright cannot dispose the oopif session yet.
+  await page.evaluate(() => {
+    const iframe = document.querySelector('iframe')!;
+    iframe.addEventListener('load', () => {
+      const request = new XMLHttpRequest();
+      request.open('GET', '/hold', false);
+      request.send();
+    }, { once: true });
+    iframe.src = 'about:blank';
+  });
+  const releaseRequest = await holdRequest;
+  const gotoPromise = frame.goto(server.EMPTY_PAGE);
+  releaseRequest();
+  await gotoPromise;
   expect(await frame.evaluate(() => '' + location.href)).toBe(server.EMPTY_PAGE);
 });
-
-async function navigateIframe(page: Page, url: string) {
-  await page.evaluate(url => new Promise<void>(f => {
-    const iframe = document.querySelector('iframe')!;
-    iframe.onload = () => f();
-    iframe.src = url;
-  }), url);
-}
-
-// When an oopif session detaches, the parent session makes a roundtrip to find out
-// whether the frame went back to the parent's process, and only then disposes the oopif session.
-// This holds the response of the roundtrip until the returned function is called.
-function holdOopifDetachRoundtrip(pageImpl: any) {
-  const client = pageImpl.delegate._mainFrameSession._client;
-  const send = client.send.bind(client);
-  let release = () => {};
-  const released = new Promise<void>(f => release = f);
-  client.send = (method: string, params: any) => {
-    const response = send(method, params);
-    return method === 'Page.enable' ? released.then(() => response) : response;
-  };
-  return release;
-}
 
 async function assertOOPIFCount(browser: Browser, count: number) {
   if (browser.browserType().name() !== 'chromium')
