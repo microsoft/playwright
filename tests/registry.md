@@ -3270,6 +3270,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-121` | `library/browsercontext-har.spec.ts` | should update and replay har redirect chains |
 | `HA-122` | `library/browsercontext-har.spec.ts` | should only update context har for requests falling back from page routes |
 | `HA-123` | `library/browsercontext-har.spec.ts` | should not attach request bodies for requests bypassing the har route |
+| `HA-124` | `library/har.spec.ts` | tracing.startHar › should record a HAR with resourcesDir over remote connection |
 
 ### HE — Headful
 

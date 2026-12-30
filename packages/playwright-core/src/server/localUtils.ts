@@ -199,13 +199,25 @@ export async function harUnzip(progress: Progress, params: channels.LocalUtilsHa
   if (params.resourcesDir)
     assertAbsolutePath('resourcesDir', params.resourcesDir);
   const resourcesDir = params.resourcesDir ?? path.dirname(params.zipFile);
+  const relativeResourcesDir = path.relative(path.dirname(params.harFile), resourcesDir).split(path.sep).join('/');
   const zipFile = new ZipFile(params.zipFile);
   let resourcesDirCreated = false;
   try {
     for (const entry of await progress.race(zipFile.entries())) {
       const buffer = await progress.race(zipFile.read(entry));
       if (entry === 'har.har') {
-        await progress.race(fs.promises.writeFile(params.harFile, buffer));
+        let content: Buffer | string = buffer;
+        if (relativeResourcesDir) {
+          const harFile = JSON.parse(buffer.toString('utf-8')) as har.HARFile;
+          for (const harEntry of harFile.log?.entries ?? []) {
+            if (harEntry.response?.content?._file)
+              harEntry.response.content._file = `${relativeResourcesDir}/${harEntry.response.content._file}`;
+            if (harEntry.request?.postData?._file)
+              harEntry.request.postData._file = `${relativeResourcesDir}/${harEntry.request.postData._file}`;
+          }
+          content = JSON.stringify(harFile);
+        }
+        await progress.race(fs.promises.writeFile(params.harFile, content));
       } else {
         if (!resourcesDirCreated) {
           await progress.race(fs.promises.mkdir(resourcesDir, { recursive: true }));

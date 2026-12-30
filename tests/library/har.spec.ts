@@ -1373,4 +1373,50 @@ it.describe('tracing.startHar', () => {
     await expect(context.tracing.startHar(harPath, { content: 'attach', resourcesDir })).rejects.toThrow(/resourcesDir option is not compatible with a \.zip har file/);
     await context.close();
   });
+
+  it('HA-124 should record a HAR with resourcesDir over remote connection', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45138' },
+  }, async ({ browserType, server, mode }, testInfo) => {
+    it.skip(mode !== 'default', 'launchServer requires default browser mode');
+    server.setRoute('/post', (req, res) => res.end('ok'));
+    const browserServer = await browserType.launchServer();
+    try {
+      const browser = await browserType.connect(browserServer.wsEndpoint());
+      const context = await browser.newContext();
+      const harPath = testInfo.outputPath('tracing.har');
+      const resourcesDir = testInfo.outputPath('nested', 'har-resources');
+      await context.tracing.startHar(harPath, { content: 'attach', resourcesDir });
+      const page = await context.newPage();
+      await page.goto(server.PREFIX + '/one-style.html');
+      await page.evaluate(url => fetch(url, { method: 'POST', body: 'hello-post' }).then(r => r.text()), server.PREFIX + '/post');
+      await context.tracing.stopHar();
+
+      const plainHarPath = testInfo.outputPath('plain.har');
+      await context.tracing.startHar(plainHarPath, { content: 'attach' });
+      await page.reload();
+      await context.tracing.stopHar();
+      await browser.close();
+
+      const log = JSON.parse(fs.readFileSync(harPath).toString()).log as Log;
+      const styleEntry = log.entries.find(e => e.request.url.endsWith('/one-style.css'))!;
+      const styleFile = (styleEntry.response.content as any)._file as string;
+      expect(styleFile).toMatch(/^nested\/har-resources\/[^/\\]+$/);
+      const stylePath = path.join(path.dirname(harPath), styleFile);
+      expect(fs.existsSync(stylePath)).toBe(true);
+      expect(fs.readFileSync(stylePath).toString()).toContain('pink');
+
+      const postEntry = log.entries.find(e => e.request.url.endsWith('/post'))!;
+      const postFile = (postEntry.request.postData as any)._file as string;
+      expect(postFile).toMatch(/^nested\/har-resources\/[^/\\]+$/);
+      expect(fs.readFileSync(path.join(path.dirname(harPath), postFile)).toString()).toBe('hello-post');
+
+      const plainLog = JSON.parse(fs.readFileSync(plainHarPath).toString()).log as Log;
+      const plainEntry = plainLog.entries.find(e => e.request.url.endsWith('/one-style.css'))!;
+      const plainFile = (plainEntry.response.content as any)._file as string;
+      expect(plainFile).toMatch(/^[^/\\]+$/);
+      expect(fs.existsSync(path.join(path.dirname(plainHarPath), plainFile))).toBe(true);
+    } finally {
+      await browserServer.close();
+    }
+  });
 });
