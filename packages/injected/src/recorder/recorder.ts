@@ -191,6 +191,7 @@ class RecordActionTool implements RecorderTool {
   private _hoveredModel: HighlightModelWithSelector | null = null;
   private _hoveredElement: HTMLElement | null = null;
   private _activeModel: HighlightModelWithSelector | null = null;
+  private _expectedLabelClick: HTMLElement | null = null;
   private _observer: MutationObserver | null = null;
   private _dialog: Dialog;
 
@@ -228,10 +229,17 @@ class RecordActionTool implements RecorderTool {
     this._hoveredModel = null;
     this._hoveredElement = null;
     this._activeModel = null;
+    this._expectedLabelClick = null;
     this._dialog.close();
   }
 
   onClick(event: MouseEvent) {
+    const target = this._recorder.deepEventTarget(event);
+    const expectedLabelClick = this._expectedLabelClick;
+    this._expectedLabelClick = null;
+    if (target === expectedLabelClick)
+      return;
+
     if (this._dialog.isShowing()) {
       if (event.button === 2 && event.type === 'auxclick') {
         // Note: in some browsers, e.g. firefox mac,
@@ -260,7 +268,11 @@ class RecordActionTool implements RecorderTool {
     if (event.detail === 0)
       return;
 
-    const target = this._recorder.deepEventTarget(event);
+    // Label activation sends another trusted click to its control, without a new mouse down.
+    const label = event.composedPath().find(node => node instanceof HTMLLabelElement);
+    if (label?.control && !label.control.contains(target))
+      this._expectedLabelClick = label.control;
+
     const checkbox = asCheckbox(target);
     if (checkbox && event.detail === 1) {
       // Note: inputElement.checked already reflects the new state inside this event handler.
@@ -323,6 +335,7 @@ class RecordActionTool implements RecorderTool {
   }
 
   onMouseDown(event: MouseEvent) {
+    this._expectedLabelClick = null;
     if (this._dialog.isShowing())
       return;
     if (this._shouldIgnoreMouseEvent(event))

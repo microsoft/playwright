@@ -91,6 +91,29 @@ await page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).DblClickAsync()
     ]);
   });
 
+  test('CG-198 should record a single click when activating a switch through its label', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45171' } }, async ({ openRecorder }) => {
+    const { page, recorder } = await openRecorder();
+    await recorder.setContentAndWait(`
+      <label for="switch"><span>Dark mode</span></label>
+      <button id="switch" role="switch" aria-checked="false"
+        onclick="this.setAttribute('aria-checked', this.getAttribute('aria-checked') === 'false')">Toggle</button>
+    `);
+
+    await recorder.trustedMove('label span');
+    await Promise.all([
+      recorder.waitForActionPerformed(),
+      recorder.trustedClick(),
+    ]);
+    await expect(page.getByRole('switch')).toBeChecked();
+    // Wait for a possible duplicate action to reach the recorder UI.
+    await page.waitForTimeout(1000);
+
+    const sources = await recorder.waitForOutput('JavaScript', `getByText('Dark mode').click()`);
+    expect(sources.get('JavaScript')!.actions.filter(action => action.includes('.click('))).toEqual([
+      `  await page.getByText('Dark mode').click();`,
+    ]);
+  });
+
   test('CG-195 should double click with options', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45033' } }, async ({ openRecorder }) => {
     const { page, recorder } = await openRecorder();
 
