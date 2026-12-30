@@ -95,10 +95,18 @@ export class Response {
 
   async resolveClientOutputFile(template: FilenameTemplate, title: string): Promise<ResolvedFile> {
     let fileName: string;
-    if (template.suggestedFilename && (path.isAbsolute(template.suggestedFilename) || isSuitableOutputDirectory(this._context.options, this._clientWorkspace)))
-      fileName = await this.resolveClientFilename(template.suggestedFilename);
-    else
+    if (template.suggestedFilename && (path.isAbsolute(template.suggestedFilename) || isSuitableOutputDirectory(this._context.options, this._clientWorkspace))) {
+      let filename = template.suggestedFilename;
+      const clientId = this._context.config.isolateNamedOutputs ? this._context.options.clientId : undefined;
+      const basename = path.basename(filename);
+      if (clientId && basename && basename !== '.' && basename !== '..' && !filename.endsWith(path.sep) && !filename.endsWith('/')) {
+        const resolved = path.resolve(this._clientWorkspace, filename);
+        filename = path.join(path.dirname(resolved), clientId, path.basename(resolved));
+      }
+      fileName = await this.resolveClientFilename(filename);
+    } else {
       fileName = await this._context.outputFile(template, { origin: 'llm' });
+    }
     await fs.promises.mkdir(path.dirname(fileName), { recursive: true });
     const relativeName = this._printablePath(fileName);
     const printableLink = `- [${title}](${relativeName})`;
@@ -137,6 +145,7 @@ export class Response {
 
   addFileLink(title: string, fileName: string) {
     const relativeName = this._printablePath(fileName);
+    this._writtenFiles.add(path.resolve(fileName));
     this.addTextResult(`- [${title}](${relativeName})`);
   }
 

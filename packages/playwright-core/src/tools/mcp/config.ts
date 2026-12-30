@@ -62,6 +62,7 @@ export type CLIOptions = {
   initScript?: string[];
   initPage?: string[];
   isolated?: boolean;
+  isolateNamedOutputs?: boolean;
   idleTimeout?: number;
   imageResponses?: 'allow' | 'omit' | 'only';
   mobile?: boolean;
@@ -431,6 +432,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
     showSensitiveHeaders: cliOptions.showSensitiveHeaders,
     snapshot: cliOptions.snapshotMode || cliOptions.snapshotBoxes !== undefined ? { mode: cliOptions.snapshotMode, boxes: cliOptions.snapshotBoxes } : undefined,
     outputDir: cliOptions.outputDir,
+    isolateNamedOutputs: cliOptions.isolateNamedOutputs,
     outputMaxSize: cliOptions.outputMaxSize,
     imageResponses: cliOptions.imageResponses,
     filePaths: cliOptions.filePaths,
@@ -496,6 +498,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   if (initScript)
     options.initScript = [initScript];
   options.isolated = envToBoolean(e.PLAYWRIGHT_MCP_ISOLATED);
+  options.isolateNamedOutputs = envToBoolean(e.PLAYWRIGHT_MCP_ISOLATE_NAMED_OUTPUTS);
   if (e.PLAYWRIGHT_MCP_IMAGE_RESPONSES)
     options.imageResponses = enumParser<'allow' | 'omit' | 'only'>('--image-responses', ['allow', 'omit', 'only'], e.PLAYWRIGHT_MCP_IMAGE_RESPONSES);
   options.mobile = envToBoolean(e.PLAYWRIGHT_MCP_MOBILE);

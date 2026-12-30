@@ -246,6 +246,116 @@ test('http transport browser lifecycle (isolated, concurrent clients)', {
   });
 });
 
+for (const isolate of [false, true]) {
+  for (const { tool, filename, title } of [
+    { tool: 'browser_snapshot', filename: 'reports/same.yml', title: 'Snapshot' },
+    { tool: 'browser_take_screenshot', filename: 'reports/same.png', title: 'Screenshot of viewport' },
+  ]) {
+    test(`http transport named outputs (${tool}, isolate=${isolate})`, {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' },
+    }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+      const { url } = await serverEndpoint({
+        args: ['--isolated', `--browser=${mcpBrowser}`],
+        env: { PLAYWRIGHT_MCP_ISOLATE_NAMED_OUTPUTS: String(isolate) },
+      });
+      const clients = await Promise.all(['Alpha', 'Beta'].map(name => connectClient(url, name)));
+      const files: string[] = [];
+      const contents: Buffer[] = [];
+      for (let i = 0; i < clients.length; ++i) {
+        server.setContent(`/client-${i}`, `<button>${i ? 'Beta' : 'Alpha'}</button>`, 'text/html');
+        expect(await clients[i].client.callTool({
+          name: 'browser_navigate',
+          arguments: { url: `${server.PREFIX}/client-${i}` },
+        })).toHaveResponse({ snapshot: expect.stringContaining(i ? 'Beta' : 'Alpha') });
+        const response = await clients[i].client.callTool({
+          name: tool,
+          arguments: { filename: tool === 'browser_snapshot' ? filename : testInfo.outputPath(filename) },
+        });
+        expect(response.isError).toBeFalsy();
+        const text = response.content[0].text as string;
+        const link = text.match(/\]\(([^)]+)\)/)![1];
+        expect(text).toContain(`[${title}](${link})`);
+        const file = testInfo.outputPath(link);
+        expect(path.basename(file)).toBe(path.basename(filename));
+        if (isolate) {
+          expect(path.dirname(path.dirname(file))).toBe(testInfo.outputPath('reports'));
+          expect(path.basename(path.dirname(file))).toMatch(/^[0-9a-f]{6}$/);
+        } else {
+          expect(file).toBe(testInfo.outputPath(filename));
+        }
+        files.push(file);
+        contents.push(await fs.promises.readFile(file));
+      }
+      expect(new Set(files).size).toBe(isolate ? 2 : 1);
+      expect(contents[0].equals(contents[1])).toBe(false);
+      for (let i = 0; i < files.length; ++i)
+        expect(await fs.promises.readFile(files[i])).toEqual(contents[isolate ? i : 1]);
+      for (const client of clients)
+        await client.close();
+    });
+  }
+}
+
+for (const named of [true, false]) {
+  test(`http transport named output isolation links recorded video (named=${named})`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' },
+  }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+    const { url } = await serverEndpoint({
+      args: ['--isolated', `--browser=${mcpBrowser}`, '--isolate-named-outputs', '--caps=devtools', '--output-max-size=1'],
+    });
+    const { client, close } = await connectClient(url, 'test');
+    expect(await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })).toHaveResponse({ snapshot: expect.stringContaining('Hello, world!') });
+    expect(await client.callTool({
+      name: 'browser_start_video',
+      arguments: named ? { filename: 'reports/video.webm' } : {},
+    })).toHaveResponse({ result: 'Video recording started.' });
+    await client.callTool({
+      name: 'browser_evaluate',
+      arguments: { function: `async () => {
+        for (let i = 0; i < 10; ++i) {
+          document.body.style.background = i % 2 ? 'red' : 'blue';
+          await new Promise(f => requestAnimationFrame(f));
+        }
+      }` },
+    });
+    const response = await client.callTool({ name: 'browser_stop_video' });
+    expect(response.isError).toBeFalsy();
+    const text = response.content[0].text as string;
+    const link = text.match(/\[Video\]\(([^)]+)\)/)![1];
+    const file = testInfo.outputPath(link);
+    expect((await fs.promises.stat(file)).size).toBeGreaterThan(0);
+    expect(path.basename(path.dirname(file))).toMatch(/^[0-9a-f]{6}$/);
+    expect(path.dirname(path.dirname(file))).toBe(testInfo.outputPath(named ? 'reports' : '.playwright-mcp'));
+    await close();
+  });
+}
+
+test('http transport named output isolation keeps file access checks', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' },
+}, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
+  const { url } = await serverEndpoint({
+    args: ['--isolated', `--browser=${mcpBrowser}`, '--isolate-named-outputs'],
+  });
+  const { client, close } = await connectClient(url, 'test');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+  const filename = path.join(path.dirname(testInfo.outputPath()), 'outside', 'snapshot.yml');
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+    arguments: { filename },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('File access denied:'),
+  });
+  expect(fs.existsSync(path.dirname(filename))).toBe(false);
+  await close();
+});
+
 test('http transport should link trace files that exist', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44720' } }, async ({ serverEndpoint, server, mcpBrowser }, testInfo) => {
   const { url } = await serverEndpoint({ args: ['--isolated', `--browser=${mcpBrowser}`, '--caps=tracing'] });
   const transport = new StreamableHTTPClientTransport(new URL('/mcp', url));

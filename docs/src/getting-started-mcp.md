@@ -329,6 +329,8 @@ Then point your MCP client to the HTTP endpoint:
 
 The server listens on localhost. Pass `--host 0.0.0.0` to listen on all interfaces, and list the host names that clients use to reach the server in `--allowed-hosts`. `localhost` and IP addresses are always allowed. Web pages cannot call its tools.
 
+When several HTTP clients use the same server, automatically named outputs have separate client directories. Explicitly named outputs keep their workspace-relative or absolute destinations by default. Pass `--isolate-named-outputs` to insert a client-specific directory before the basename: `reports/result.png` becomes `reports/<client-id>/result.png`. This also applies to absolute output paths, but not to input paths or stdio sessions. Set `isolateNamedOutputs: true` in JSON, `isolateNamedOutputs = true` in INI, or `PLAYWRIGHT_MCP_ISOLATE_NAMED_OUTPUTS=true` for the same behavior. This prevents accidental overwrites; it does not restrict clients' file access.
+
 ### Docker
 
 The `mcr.microsoft.com/playwright/mcp` image runs the server with headless Chromium:

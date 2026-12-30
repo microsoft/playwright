@@ -43,6 +43,22 @@ const emptyEnv = {};
 
 test.skip(({ mcpBrowser }) => mcpBrowser !== 'chrome', 'Channel-agnostic tests.');
 
+test('isolateNamedOutputs config sources and precedence', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' },
+}, async ({}, testInfo) => {
+  expect((await resolveCLIConfigForMCP({}, emptyEnv)).isolateNamedOutputs).toBeUndefined();
+  const env = { PLAYWRIGHT_MCP_ISOLATE_NAMED_OUTPUTS: 'true' };
+  expect((await resolveCLIConfigForMCP({}, env)).isolateNamedOutputs).toBe(true);
+  expect((await resolveCLIConfigForMCP(await parseCLIOptions(['--isolate-named-outputs']), emptyEnv)).isolateNamedOutputs).toBe(true);
+  expect((await resolveCLIConfigForMCP({ isolateNamedOutputs: false }, env)).isolateNamedOutputs).toBe(false);
+  for (const format of ['json', 'ini']) {
+    const configFile = testInfo.outputPath(`config.${format}`);
+    await fs.promises.writeFile(configFile, format === 'json' ? JSON.stringify({ isolateNamedOutputs: true }) : 'isolateNamedOutputs = 1');
+    expect((await resolveCLIConfigForMCP({ config: configFile }, emptyEnv)).isolateNamedOutputs).toBe(true);
+    expect((await resolveCLIConfigForMCP({ config: configFile }, { PLAYWRIGHT_MCP_ISOLATE_NAMED_OUTPUTS: 'false' })).isolateNamedOutputs).toBe(false);
+  }
+});
+
 test.describe('browserName and channel', () => {
   test('no browser option defaults to chromium / chrome', async () => {
     const config = await resolveCLIConfigForMCP({}, emptyEnv);

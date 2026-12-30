@@ -234,6 +234,14 @@ export type Config = {
   outputDir?: string;
 
   /**
+   * Insert an HTTP client-specific directory between the parent directory and basename of explicitly
+   * named output files. For example, reports/result.png becomes reports/<client-id>/result.png.
+   * Applies to relative and absolute output paths. Defaults to false; has no effect with stdio.
+   * This prevents accidental overwrites, but does not restrict access to other clients' files.
+   */
+  isolateNamedOutputs?: boolean;
+
+  /**
    * Threshold for evicting old output files, in bytes.
    */
   outputMaxSize?: number;

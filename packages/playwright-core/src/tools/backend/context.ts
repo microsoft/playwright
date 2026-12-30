@@ -47,6 +47,7 @@ export type ContextConfig = {
   console?: { level?: 'error' | 'warning' | 'info' | 'debug' };
   extension?: boolean;
   imageResponses?: 'allow' | 'omit' | 'only';
+  isolateNamedOutputs?: boolean;
   filePaths?: 'relative' | 'absolute';
   network?: {
     allowedOrigins?: string[];

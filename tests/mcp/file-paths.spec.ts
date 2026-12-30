@@ -47,6 +47,21 @@ test('--file-paths=absolute', async ({ startClient, server }, testInfo) => {
   });
 });
 
+test('named output isolation does not change stdio destinations', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44954' },
+}, async ({ startClient, server }, testInfo) => {
+  const { client } = await startClient({ args: ['--isolate-named-outputs'] });
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+    arguments: { filename: 'reports/same.yml' },
+  })).toHaveTextResponse(expect.stringContaining(`[Snapshot](${path.join('reports', 'same.yml')})`));
+  expect(await fs.promises.readFile(testInfo.outputPath('reports', 'same.yml'), 'utf8')).toContain('Hello, world!');
+});
+
 test('explicit filenames fall back from an unwritable workspace', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44138' },
 }, async ({ startClient, server }, testInfo) => {
