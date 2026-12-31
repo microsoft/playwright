@@ -173,6 +173,10 @@ export class PageDispatcher extends Dispatcher<Page, channels.PageChannel, Brows
     await this._page.requestGC(progress);
   }
 
+  async crashForTests(params: channels.PageCrashForTestsParams, progress: Progress): Promise<channels.PageCrashForTestsResult> {
+    await this._page.crashForTests(progress);
+  }
+
   async registerLocatorHandler(params: channels.PageRegisterLocatorHandlerParams, progress: Progress): Promise<channels.PageRegisterLocatorHandlerResult> {
     const uid = this._page.registerLocatorHandler(params.selector, params.noWaitAfter);
     this._locatorHandlers.add(uid);

@@ -53,7 +53,7 @@ export class AndroidServerLauncherImpl {
 
     // 2. Start the server
     const server = new PlaywrightServer({ mode: 'launchServer', path, maxConnections: 1, preLaunchedAndroidDevice: device });
-    const wsEndpoint = await server.listen(options.port, options.host);
+    const wsEndpoint = await server.listen({ port: options.port, host: options.host });
 
     // 3. Return the BrowserServer interface
     const browserServer = new EventEmitter() as BrowserServer & EventEmitter;

@@ -442,6 +442,10 @@ export class FFPage implements PageDelegate {
     await this._session.send('Heap.collectGarbage');
   }
 
+  async crashForTests(): Promise<void> {
+    await this._session.send('Page.crash');
+  }
+
   async addInitScript(initScript: InitScript, worldName?: string): Promise<void> {
     this._initScripts.push({ initScript, worldName });
     await this._updateInitScripts();

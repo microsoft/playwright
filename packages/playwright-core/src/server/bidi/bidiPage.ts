@@ -313,6 +313,10 @@ export class BidiPage implements PageDelegate {
 
   private _onLogEntryAdded(params: bidi.Log.Entry) {
     if (params.type === 'javascript' && params.level === 'error') {
+      if (params.text?.startsWith('Content-Security-Policy:')) {
+        this._page.addConsoleMessage(null, 'error', [], { url: '', lineNumber: 1, columnNumber: 1 }, params.text, params.timestamp);
+        return;
+      }
       let errorName = '';
       let errorMessage: string | undefined;
       if (params.text?.includes(': ')) {
@@ -486,6 +490,10 @@ export class BidiPage implements PageDelegate {
     });
     if (result.type === 'exception')
       throw new Error('Method not implemented.');
+  }
+
+  crashForTests(): Promise<void> {
+    throw new Error('Method not implemented.');
   }
 
   private async _onScriptMessage(event: bidi.Script.MessageParameters) {

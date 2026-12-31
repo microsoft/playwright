@@ -112,10 +112,10 @@ export const test = baseTest.extend<{
   },
 });
 
-export function spawnDashboardServer(childProcess: CommonFixtures['childProcess'], options?: { cwd?: string, session?: string }) {
+export function spawnDashboardServer(childProcess: CommonFixtures['childProcess'], options?: { cwd?: string, session?: string, args?: string[] }) {
   const showArgs = options?.session ? [`-s=${options.session}`, 'show'] : ['show'];
   return childProcess({
-    command: [process.execPath, require.resolve('../../packages/playwright-core/lib/tools/cli-client/cli.js'), ...showArgs, '--port=0'],
+    command: [process.execPath, require.resolve('../../packages/playwright-core/lib/tools/cli-client/cli.js'), ...showArgs, '--port=0', ...(options?.args ?? [])],
     cwd: options?.cwd ?? test.info().outputPath(),
     env: inheritAndCleanEnv(cliEnv()),
   });

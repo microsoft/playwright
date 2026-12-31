@@ -18,20 +18,21 @@
 import domain from 'domain';
 import { playwrightTest, expect } from '../config/browserTest';
 
-// Use something worker-scoped (e.g. expectScopeState) forces a new worker for this file.
-// Otherwise, a browser launched for other tests in this worker will affect the expectations.
-const it = playwrightTest.extend<{}, { expectScopeState: (object: any, golden: any) => void }>({
-  expectScopeState: [async ({ toImplInWorkerScope }, use) => {
+const it = playwrightTest.extend<{ expectScopeState: (object: any, golden: any) => void }, { dummy: string }>({
+  expectScopeState: async ({ toImpl }, use) => {
     await use((object, golden) => {
       golden = trimGuids(golden);
-      const remoteRoot = toImplInWorkerScope();
+      const remoteRoot = toImpl();
       const remoteState = trimGuids(remoteRoot._debugScopeState());
       const localRoot = object._connection._rootObject;
       const localState = trimGuids(localRoot._debugScopeState());
       expect(localState).toEqual(golden);
       expect(remoteState).toEqual(golden);
     });
-  }, { scope: 'worker' }],
+  },
+  // Force a separate worker for this file.
+  // Otherwise, a browser launched for other tests in this worker will affect the expectations.
+  dummy: ['', { scope: 'worker' }],
 });
 
 it.skip(({ mode }) => mode !== 'default');

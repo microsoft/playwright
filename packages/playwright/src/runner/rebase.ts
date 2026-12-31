@@ -179,9 +179,9 @@ function applyPatchWithConflictMarkers(oldText: string, newText: string) {
         conflict = false;
       } else {
         result += '<<<<<<< HEAD\n';
-        result += part.value;
         result += '=======\n';
-        conflict = true;
+        result += part.value;
+        result += '>>>>>>> SNAPSHOT\n';
       }
     } else if (part.removed) {
       result += '<<<<<<< HEAD\n';

@@ -803,6 +803,10 @@ export class WKPage implements PageDelegate {
     await this._session.send('Heap.gc');
   }
 
+  async crashForTests(): Promise<void> {
+    await this._session.send('Page.crash');
+  }
+
   async addInitScript(initScript: InitScript): Promise<void> {
     await this._updateBootstrapScript();
   }

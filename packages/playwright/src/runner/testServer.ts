@@ -40,6 +40,7 @@ import type { ReporterV2 } from '../reporters/reporterV2';
 
 type TraceViewerRedirectOptions = coreServer.TraceViewerRedirectOptions;
 type TraceViewerServerOptions = coreServer.TraceViewerServerOptions;
+type ServerListenOptions = Pick<TraceViewerServerOptions, 'host' | 'port' | 'allowedHosts'>;
 
 const originalDebugLog = debug.log;
 // eslint-disable-next-line no-restricted-properties
@@ -60,11 +61,13 @@ class TestServer {
   }
 
   // One server has the trace viewer and the WebSocket. The client is a tool, for example an IDE.
-  async start(options: { host?: string, port?: number }): Promise<HttpServer> {
+  async start(options: ServerListenOptions): Promise<HttpServer> {
     this._dispatcher = new TestServerDispatcher(this._configLocation, this._configCLIOverrides);
     return await coreServer.startTraceViewerServer({
       host: options.host,
       port: options.port,
+      allowedHosts: options.allowedHosts,
+      allowedHostsOption: '--allowed-hosts',
       allowedFileRoots: () => this._allowedFileRoots(),
       transport: this._dispatcher.transport,
     });
@@ -73,17 +76,21 @@ class TestServer {
   // UI mode embeds the trace viewer, which shows content from the pages under test.
   // The trace viewer has its own server on a different port, so the browser keeps it in a different origin.
   // The UI mode server has the WebSocket, and it does not give files.
-  async startUIMode(options: { host?: string, port?: number }): Promise<{ server: HttpServer, traceViewerServer: HttpServer }> {
+  async startUIMode(options: ServerListenOptions): Promise<{ server: HttpServer, traceViewerServer: HttpServer }> {
     this._dispatcher = new TestServerDispatcher(this._configLocation, this._configCLIOverrides);
     const [server, traceViewerServer] = await Promise.all([
       coreServer.startTraceViewerServer({
         host: options.host,
         port: options.port,
+        allowedHosts: options.allowedHosts,
+        allowedHostsOption: '--ui-allowed-hosts',
         allowedFileRoots: () => [],
         transport: this._dispatcher.transport,
       }),
       coreServer.startTraceViewerServer({
         host: options.host,
+        allowedHosts: options.allowedHosts,
+        allowedHostsOption: '--ui-allowed-hosts',
         allowedFileRoots: () => this._allowedFileRoots(),
       }),
     ]);
@@ -302,15 +309,13 @@ export async function runUIMode(configFile: string | undefined, configCLIOverrid
   const configLocation = configLoader.resolveConfigLocation(configFile);
   return await innerRunTestServer(configLocation, configCLIOverrides, async (testServer, cancelPromise) => {
     const { server, traceViewerServer } = await testServer.startUIMode(options);
-    // The page gets to the two servers through the same host, so it only needs the port and the path.
-    const traceViewerPath = traceViewerServer.urlPrefix('precise').substring(traceViewerServer.rootUrl('precise').length) + '/trace/';
-    const uiModePath = coreServer.traceViewerPath(undefined, { ...options, webApp: 'uiMode.html' }) + '&traceViewer=' + encodeURIComponent(traceViewerServer.port() + traceViewerPath);
+    // The page gets to the two servers through the same host, so it only needs the port.
+    server.redirectRoot(coreServer.traceViewerPath(undefined, { ...options, webApp: 'uiMode.html' }) + '&traceViewerPort=' + traceViewerServer.port());
     if (options.host !== undefined || options.port !== undefined) {
-      server.installRootRedirect(uiModePath);
-      await coreServer.openTraceInBrowser(server.rootUrl('human-readable'));
+      await coreServer.openTraceInBrowser(server.urlPrefix('human-readable'));
     } else {
       const channel = await installedChromiumChannelForUI(configLocation, configCLIOverrides);
-      const page = await coreServer.openTraceViewerApp(server.urlPrefix('precise') + uiModePath, 'chromium', {
+      const page = await coreServer.openTraceViewerApp(server.urlPrefix('precise'), 'chromium', {
         headless: isUnderTest() && process.env.PWTEST_HEADED_FOR_TEST !== '1',
         persistentContextOptions: {
           handleSIGINT: false,
@@ -336,7 +341,7 @@ async function installedChromiumChannelForUI(configLocation: ConfigLocation, con
   return undefined;
 }
 
-export async function runTestServer(configFile: string | undefined, configCLIOverrides: ipc.ConfigCLIOverrides, options: { host?: string, port?: number }): Promise<reporterTypes.FullResult['status']> {
+export async function runTestServer(configFile: string | undefined, configCLIOverrides: ipc.ConfigCLIOverrides, options: ServerListenOptions): Promise<reporterTypes.FullResult['status']> {
   const configLocation = configLoader.resolveConfigLocation(configFile);
   return await innerRunTestServer(configLocation, configCLIOverrides, async testServer => {
     const server = await testServer.start(options);

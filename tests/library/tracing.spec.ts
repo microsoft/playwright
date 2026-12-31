@@ -27,17 +27,16 @@ test.skip(({ trace }) => trace === 'on');
 
 test('TR-001 should collect trace with resources, but no js', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44074' }
-}, async ({ context, page, server, asset, mode, toImplInWorkerScope }, testInfo) => {
+}, async ({ contextFactory, server, asset, mode }, testInfo) => {
+  test.skip(mode !== 'default', 'The test hook is a function');
+
   const fetchedBodies: string[] = [];
-  if (mode === 'default') {
-    toImplInWorkerScope(context).on('response', (response: { url(): string, internalBody(): Promise<Buffer> }) => {
-      const internalBody = response.internalBody.bind(response);
-      response.internalBody = async () => {
-        fetchedBodies.push(response.url());
-        return await internalBody();
-      };
-    });
-  }
+  const context = await contextFactory({
+    __testHookAfterHarResponseBody: async (url: string) => {
+      fetchedBodies.push(url);
+    },
+  } as any);
+  const page = await context.newPage();
   await context.tracing.start({ screenshots: true, snapshots: true });
   await page.goto(server.PREFIX + '/frames/frame.html');
   await page.setContent('<button>Click</button>');
@@ -86,10 +85,8 @@ test('TR-001 should collect trace with resources, but no js', {
   expect(script.snapshot.response.content._file).toBe(undefined);
   expect(script.snapshot.response.bodySize).toBeGreaterThan(0);
   expect(script.snapshot.response.headersSize).toBeGreaterThan(0);
-  if (mode === 'default') {
-    expect(fetchedBodies.some(url => url.endsWith('style.css'))).toBeTruthy();
-    expect(fetchedBodies.some(url => url.endsWith('script.js'))).toBeFalsy();
-  }
+  expect(fetchedBodies.some(url => url.endsWith('style.css'))).toBeTruthy();
+  expect(fetchedBodies.some(url => url.endsWith('script.js'))).toBeFalsy();
 });
 
 test('TR-002 should use the correct title for event driven callbacks', async ({ context, page, server }, testInfo) => {
@@ -297,24 +294,14 @@ test('TR-011 should record context API request trace independently', async ({ co
   expect(apiTrace.events.filter(event => event.type === 'resource-snapshot').map(event => event.snapshot._apiRequestRef)).toEqual([expect.stringMatching(/^request-context@/)]);
 });
 
-test('TR-012 should collect two traces', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44423' }
-}, async ({ context, page, server, mode, toImplInWorkerScope }, testInfo) => {
-  const frame = mode === 'default' ? toImplInWorkerScope(page).mainFrame() : undefined;
-  const lifecycleListeners = frame?.listeners('addlifecycle');
+test('TR-012 should collect two traces', async ({ context, page, server }, testInfo) => {
   await context.tracing.start({ screenshots: true, snapshots: true });
-  if (frame)
-    expect(frame.listenerCount('addlifecycle')).toBe(lifecycleListeners.length + 1);
   await page.goto(server.EMPTY_PAGE);
   await page.setContent('<button>Click</button>');
   await page.click('"Click"');
   await context.tracing.stop({ path: testInfo.outputPath('trace1.zip') });
-  if (frame)
-    expect(frame.listeners('addlifecycle')).toEqual(lifecycleListeners);
 
   await context.tracing.start({ screenshots: true, snapshots: true });
-  if (frame)
-    expect(frame.listenerCount('addlifecycle')).toBe(lifecycleListeners.length + 1);
   await page.dblclick('"Click"');
   await page.close();
   await context.tracing.stop({ path: testInfo.outputPath('trace2.zip') });

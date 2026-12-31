@@ -730,6 +730,7 @@ scheme.BrowserContextBindingCallEvent = tObject({
 scheme.BrowserContextConsoleEvent = tObject({
   type: tString,
   text: tString,
+  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   location: tObject({
     url: tString,
     lineNumber: tInt,
@@ -737,7 +738,6 @@ scheme.BrowserContextConsoleEvent = tObject({
   }),
   timestamp: tFloat,
 }, {
-  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   page: tChannel(['Page']),
   worker: tChannel(['Worker']),
 });
@@ -969,7 +969,7 @@ scheme.BrowserContextCreateTempFilesResult = tObject({
   rootDir: tChannel(['WritableStream']),
 });
 scheme.BrowserContextUpdateSubscriptionParams = tObject({
-  event: tEnum(['console', 'consoleText', 'dialog', 'dialogClosed', 'request', 'response', 'requestFinished', 'requestFailed']),
+  event: tEnum(['console', 'dialog', 'dialogClosed', 'request', 'response', 'requestFinished', 'requestFailed']),
   enabled: tBoolean,
 });
 scheme.BrowserContextUpdateSubscriptionResult = tOptional(tObject({}));
@@ -1267,14 +1267,13 @@ scheme.ElectronApplicationCloseEvent = tOptional(tObject({}));
 scheme.ElectronApplicationConsoleEvent = tObject({
   type: tString,
   text: tString,
+  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   location: tObject({
     url: tString,
     lineNumber: tInt,
     columnNumber: tInt,
   }),
   timestamp: tFloat,
-}, {
-  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
 });
 scheme.ElectronApplicationBrowserWindowParams = tObject({
   page: tChannel(['Page']),
@@ -2503,14 +2502,13 @@ scheme.PageConsoleMessagesResult = tObject({
   messages: tArray(tObject({
     type: tString,
     text: tString,
+    args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
     location: tObject({
       url: tString,
       lineNumber: tInt,
       columnNumber: tInt,
     }),
     timestamp: tFloat,
-  }, {
-    args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   })),
 });
 scheme.PageEmulateMediaParams = tObject({}, {
@@ -2543,6 +2541,8 @@ scheme.PageGoForwardResult = tObject({}, {
 });
 scheme.PageRequestGCParams = tOptional(tObject({}));
 scheme.PageRequestGCResult = tOptional(tObject({}));
+scheme.PageCrashForTestsParams = tOptional(tObject({}));
+scheme.PageCrashForTestsResult = tOptional(tObject({}));
 scheme.PageRegisterLocatorHandlerParams = tObject({
   selector: tString,
 }, {
@@ -2855,7 +2855,7 @@ scheme.PageScreencastFrameAckResult = tOptional(tObject({}));
 scheme.PageScreencastStopParams = tOptional(tObject({}));
 scheme.PageScreencastStopResult = tOptional(tObject({}));
 scheme.PageUpdateSubscriptionParams = tObject({
-  event: tEnum(['console', 'consoleText', 'dialog', 'dialogClosed', 'fileChooser', 'request', 'response', 'requestFinished', 'requestFailed', 'webmcpToolsUpdated']),
+  event: tEnum(['console', 'dialog', 'dialogClosed', 'fileChooser', 'request', 'response', 'requestFinished', 'requestFailed', 'webmcpToolsUpdated']),
   enabled: tBoolean,
 });
 scheme.PageUpdateSubscriptionResult = tOptional(tObject({}));
@@ -3392,14 +3392,13 @@ scheme.WorkerInitializer = tObject({
 scheme.WorkerConsoleEvent = tObject({
   type: tString,
   text: tString,
+  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
   location: tObject({
     url: tString,
     lineNumber: tInt,
     columnNumber: tInt,
   }),
   timestamp: tFloat,
-}, {
-  args: tArray(tChannel(['ElementHandle', 'JSHandle'])),
 });
 scheme.WorkerCloseEvent = tOptional(tObject({}));
 scheme.WorkerWebSocketEvent = tObject({

@@ -24,11 +24,11 @@ import type { SerializedSettings, UIModeTraceEvent, UIModeTraceParams, UIModeTra
 
 const searchParams = new URLSearchParams(window.location.search);
 // The trace viewer has its own server on a different port, so it has a different origin.
-// The browser gets to the two servers through the same host. The parameter is "<port>/<path>".
-const traceViewerPortAndPath = searchParams.get('traceViewer') ?? '';
-if (!/^\d+\//.test(traceViewerPortAndPath))
-  throw new Error('UI mode does not have the address of the trace viewer');
-const traceViewerBase = new URL(`${window.location.protocol}//${window.location.hostname}:${traceViewerPortAndPath}`);
+// The browser gets to the two servers through the same host.
+const traceViewerPort = searchParams.get('traceViewerPort') ?? '';
+if (!/^\d+$/.test(traceViewerPort))
+  throw new Error('UI mode does not have the port of the trace viewer');
+const traceViewerBase = new URL(`${window.location.protocol}//${window.location.hostname}:${traceViewerPort}/trace/`);
 const traceViewerOrigin = traceViewerBase.origin;
 const traceViewerSettingsKey = 'traceViewerSettings';
 const traceViewerParams = new URLSearchParams();

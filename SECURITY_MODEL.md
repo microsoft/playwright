@@ -34,7 +34,7 @@ The server listens on a non-loopback host, for example `--host 0.0.0.0`. It has 
 
 Examples: `run-server` has no authentication; the Docker command publishes the server; a network client sends a `Host` header that `allowedHosts` accepts.
 
-Not covered: a cross-site web page in the user's browser.
+Not covered: a web page of a different origin in the user's browser. The ports of `localhost` are different origins.
 
 ### A process on the same machine
 
@@ -42,7 +42,7 @@ The attacker runs a process on the machine, under any account.
 
 Examples: the secret path of a server in `/proc/<pid>/cmdline`; a connection to a port on `127.0.0.1`; a file in a temporary folder or in the compilation cache; a predictable socket path.
 
-Not covered: a cross-site web page in the user's browser.
+Not covered: a web page of a different origin in the user's browser. The ports of `localhost` are different origins.
 
 ### Untrusted web content in the browser
 

@@ -22,7 +22,7 @@ import { traceViewerFixtures } from '../config/traceViewerFixtures';
 import { extractZip } from '../../packages/utils/third_party/extractZip';
 import fs from 'fs';
 import path from 'path';
-import type http from 'http';
+import http from 'http';
 import { pathToFileURL } from 'url';
 import { expect, playwrightTest } from '../config/browserTest';
 import type { FrameLocator, Locator, Page } from '@playwright/test';
@@ -1533,17 +1533,26 @@ test('TV-066 should display waitForLoadState even if did not wait for it', async
   ]);
 });
 
-test('TV-067 should display language-specific locators', async ({ runAndTrace, server, page, toImpl }) => {
-  toImpl(page).attribution.browser.options.sdkLanguage = 'python';
-  const traceViewer = await runAndTrace(async () => {
-    await page.setContent('<button>Submit</button>');
-    await page.getByRole('button', { name: 'Submit' }).click();
-  });
+test('TV-067 should display language-specific locators', async ({ context, page, showTraceViewer }, testInfo) => {
+  const zipFile = testInfo.outputPath('trace.zip');
+  await context.tracing.start();
+  await page.setContent('<button>Submit</button>');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await context.tracing.stop({ path: zipFile });
+
+  // The trace has the language of the client that recorded it. Change it to Python.
+  const traceDir = testInfo.outputPath('trace');
+  await extractZip(zipFile, { dir: traceDir });
+  const eventsFile = path.join(traceDir, 'trace.trace');
+  const events = await fs.promises.readFile(eventsFile, 'utf8');
+  expect(events).toContain('"sdkLanguage":"javascript"');
+  await fs.promises.writeFile(eventsFile, events.replace('"sdkLanguage":"javascript"', '"sdkLanguage":"python"'));
+
+  const traceViewer = await showTraceViewer(traceDir);
   await expect(traceViewer.actionTitles).toHaveText([
     /Set content/,
     /Click.*get_by_role\("button", name="Submit"\)/,
   ]);
-  toImpl(page).attribution.browser.options.sdkLanguage = 'javascript';
 });
 
 test('TV-068 should pick locator', async ({ page, runAndTrace, server }) => {
@@ -2894,4 +2903,38 @@ test('TV-122 take trace paths via stdin', async ({ showTraceViewer }) => {
   await expect(traceViewer.actionTitles).toContainText([
     /Create page/,
   ]);
+});
+
+test('TV-141 show-trace should refuse unknown host names on all interfaces', async ({ childProcess }) => {
+  const cp = childProcess({
+    command: ['node', path.join(__dirname, '../../packages/playwright-core/cli.js'), 'show-trace', '--host=0.0.0.0', '--port=0', '--allowed-hosts=devbox', traceFile],
+  });
+  await cp.waitForOutput('Listening on');
+  const port = cp.output.match(/Listening on http:\/\/[^:]+:(\d+)/)![1];
+  const status = async (host: string) => await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, headers: { host } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+  // The root redirects to the viewer.
+  expect(await status(`localhost:${port}`)).toBe(302);
+  expect(await status(`devbox:${port}`)).toBe(302);
+  expect(await status(`evil.com:${port}`)).toBe(403);
+});
+
+test('TV-142 should not load viewer files in pages of a different origin', async ({ showTraceViewer, server }) => {
+  const { page } = await showTraceViewer(traceFile);
+  await expect(page).toHaveTitle('Playwright Trace Viewer');
+  const url = new URL('sw.bundle.js', page.url()).toString();
+  const loadScript = () => page.evaluate(url => new Promise(f => {
+    const script = document.createElement('script');
+    script.onload = () => f('loaded');
+    script.onerror = () => f('error');
+    script.src = url;
+    document.head.appendChild(script);
+  }), url);
+  expect(await loadScript()).toBe('loaded');
+  await page.goto(server.EMPTY_PAGE);
+  expect(await loadScript()).toBe('error');
 });

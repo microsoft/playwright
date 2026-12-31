@@ -1003,24 +1003,8 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-   * ```
-   *
    */
-  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -1246,16 +1230,7 @@ export interface Page {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
@@ -1375,24 +1350,8 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-   * ```
-   *
    */
-  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -1843,24 +1802,8 @@ export interface Page {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-   * ```
-   *
    */
-  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Emitted when the page crashes. Browser pages might crash if they try to allocate too much memory. When the page
@@ -5509,13 +5452,6 @@ export interface Page {
    *   console.log(...values);
    * });
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
-   * ```
-   *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
@@ -9536,24 +9472,8 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-   * ```
-   *
    */
-  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  on(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -9737,16 +9657,7 @@ export interface BrowserContext {
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
    */
-  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  once(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Adds an event listener that will be automatically removed after it is triggered once. See `addListener` for more information about this event.
@@ -9859,24 +9770,8 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-   * ```
-   *
    */
-  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  addListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -10268,24 +10163,8 @@ export interface BrowserContext {
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
    * ```
    *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-   * ```
-   *
    */
-  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any, options?: {
-    /**
-     * Whether to call this listener with messages that have empty
-     * [consoleMessage.args()](https://playwright.dev/docs/api/class-consolemessage#console-message-args). Argument
-     * handles are not created, unless another listener or
-     * [page.consoleMessages([options])](https://playwright.dev/docs/api/class-page#page-console-messages) needs them.
-     * Defaults to `false`.
-     */
-    omitArgs?: boolean;
-  }): this;
+  prependListener(event: 'console', listener: (consoleMessage: ConsoleMessage) => any): this;
 
   /**
    * Emitted when a JavaScript dialog appears, such as `alert`, `prompt`, `confirm` or `beforeunload`. Listener **must**
@@ -11213,13 +11092,6 @@ export interface BrowserContext {
    *   console.log(...values);
    * });
    * await page.evaluate(() => console.log('hello', 5, { foo: 'bar' }));
-   * ```
-   *
-   * If you do not need the arguments, receive the messages without argument handles. This uses less memory when there
-   * are many messages:
-   *
-   * ```js
-   * context.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
    * ```
    *
    */
@@ -18786,13 +18658,14 @@ export interface BrowserType<Unused = {}> {
    */
   launchServer(options?: {
     /**
-     * List of `Host` header values that the server accepts, for example `['playwright:3000']` when clients connect
-     * through a reverse proxy at `ws://playwright:3000/`. Each value must match the `Host` header exactly, with the port
-     * when the header has one. Pass `['*']` to accept any value.
+     * List of host names that clients use to reach the server, for example `['playwright']` when clients connect through
+     * a reverse proxy at `ws://playwright:3000/`. The server compares them with the `Host` header. A name without a port
+     * accepts any port, and `playwright:3000` accepts only this port. Pass `['*']` to accept any name.
      *
-     * This list replaces the default one. By default, a server on a loopback address accepts only `localhost`,
-     * `127.0.0.1` and `[::1]` with any port, to protect it from DNS rebinding, and a server on another address accepts
-     * any value.
+     * This list adds to the default one: `localhost`, IP addresses and the
+     * [`host`](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server-option-host). Without this
+     * option, a server on a loopback address accepts only the default list, and a server on another address accepts any
+     * name. The server never accepts connections from web pages.
      */
     allowedHosts?: Array<string>;
 
@@ -18953,11 +18826,10 @@ export interface BrowserType<Unused = {}> {
     /**
      * Path at which to serve the Browser Server. For security, this defaults to an unguessable string.
      *
-     * **NOTE** Any process or web page (including those running in Playwright) with knowledge of the `wsPath` can take
-     * control of the OS user. For this reason, you should use an unguessable token when using this option.
+     * **NOTE** Any process with knowledge of the `wsPath` can take control of the OS user. For this reason, you should
+     * use an unguessable token when using this option.
      *
-     * The unguessable path protects a server on the loopback interface from web pages and from other local processes. It
-     * is not a replacement for network access control: the path is a part of the URL and is sent in plain text over
+     * The path is not access control. Other users of the same machine can read it, and it is sent in plain text over
      * `ws://`. See [`host`](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-server-option-host).
      *
      */
@@ -25543,8 +25415,8 @@ export interface Android {
     /**
      * Path at which to serve the Android Server. For security, this defaults to an unguessable string.
      *
-     * **NOTE** Any process or web page (including those running in Playwright) with knowledge of the `wsPath` can take
-     * control of the OS user. For this reason, you should use an unguessable token when using this option.
+     * **NOTE** Any process with knowledge of the `wsPath` can take control of the OS user. For this reason, you should
+     * use an unguessable token when using this option.
      *
      */
     wsPath?: string;

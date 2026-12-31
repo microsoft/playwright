@@ -128,6 +128,7 @@ class ExtensionServer {
       onHeaders: () => {},
       onUpgrade: () => undefined,
       isAllowedPathname: pathname => pathname === this._path,
+      isAllowedOrigin: origin => origin.startsWith('chrome-extension://'),
       onConnection: (request, url, ws) => {
         if (this.transport.isDone())
           ws.close(1000, 'Another extension connection already established');
@@ -139,7 +140,7 @@ class ExtensionServer {
   }
 
   async start(): Promise<string> {
-    return await this._wsServer.listen(0, undefined, '') + this._path;
+    return await this._wsServer.listen({ path: this._path });
   }
 
   fail(error: Error) {

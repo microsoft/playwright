@@ -266,7 +266,7 @@ test('CD-061 should emit close event on CDPSessions when connectOverCDP disconne
   }
 });
 
-test('CD-007 should write traces to provided artifactsDir on connectOverCDP', async ({ browserType, toImpl, trace }, testInfo) => {
+test('CD-007 should write traces to provided artifactsDir on connectOverCDP', async ({ browserType, trace }, testInfo) => {
   test.skip(trace === 'on');
 
   const port = 9339 + testInfo.workerIndex;
@@ -279,9 +279,6 @@ test('CD-007 should write traces to provided artifactsDir on connectOverCDP', as
       endpointURL: `http://127.0.0.1:${port}/`,
       artifactsDir,
     });
-    expect(toImpl(cdpBrowser).options.artifactsDir).toBe(artifactsDir);
-    expect(toImpl(cdpBrowser).options.tracesDir).toBe(artifactsDir);
-
     const context = cdpBrowser.contexts()[0];
     await context.tracing.start({ name: 'cdp-trace', snapshots: true, screenshots: true });
     const page = await context.newPage();

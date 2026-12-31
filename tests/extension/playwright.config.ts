@@ -18,6 +18,8 @@ import { defineConfig } from '@playwright/test';
 
 import type { TestOptions } from '../mcp/fixtures';
 
+process.env.PWTEST_UNDER_TEST = '1';
+
 export default defineConfig<TestOptions>({
   testDir: './',
   fullyParallel: true,

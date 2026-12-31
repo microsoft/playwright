@@ -235,6 +235,27 @@ test('a page that navigates after a snapshot updates the MCP tool list', { annot
   await expect.poll(names).toEqual(['webmcp_subtract']);
 });
 
+test('navigating the main frame to a page without tools updates the MCP tool list', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45140' } }, async ({ startClient, server, mcpBrowser }) => {
+  let navigate: (() => void) | undefined;
+  server.setRoute('/navigate', (req, res) => {
+    navigate = () => res.end();
+  });
+  server.setContent('/', registerScript(`${kAdd} fetch('/navigate').then(() => { location.href = '/empty'; });`), 'text/html');
+  server.setContent('/empty', '', 'text/html');
+
+  const { client } = await startClient({ config: webmcpConfig(mcpBrowser) });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  expect((await client.listTools()).tools.map(tool => tool.name)).toContain('webmcp_add');
+
+  let changes = 0;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => { ++changes; });
+  await expect.poll(() => !!navigate).toBe(true);
+  navigate!();
+  await expect.poll(() => changes).toBe(1);
+
+  expect((await client.listTools()).tools.map(tool => tool.name)).not.toContain('webmcp_add');
+});
+
 test('a page that registers tools in steps while it loads reports them once', async ({ startClient, server, mcpBrowser }) => {
   server.setRoute('/subtract.js', (req, res) => {
     setTimeout(() => {

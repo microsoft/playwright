@@ -240,58 +240,11 @@ Browser-specific implementations live in:
 
 ## Step 6: Write Tests
 
-### Test Location
-- Page-only tests: `tests/page/xxx.spec.ts` — use `page` fixture
-- Context tests: `tests/library/xxx.spec.ts` — use `context` fixture
+Follow [Writing Tests](testing.md): where the test goes, fixtures, test identifiers, and best practices.
 
-### Test Patterns
-
-**Page test:**
-```typescript
-import { test as it, expect } from './pageTest';
-
-it('should do something @smoke', async ({ page, server }) => {
-  await page.goto(server.EMPTY_PAGE);
-  // ... assertions ...
-  expect(page.url()).toBe(server.EMPTY_PAGE);
-});
-
-it('should handle options', async ({ page, server, browserName, isAndroid }) => {
-  it.skip(isAndroid, 'Not supported on Android');
-  it.info().annotations.push({ type: 'issue', description: 'https://github.com/user/repo/issues/123' });
-  // ...
-});
-```
-
-**Library/context test:**
-```typescript
-import { contextTest as it, expect } from '../config/browserTest';
-
-it('should work with context', async ({ context, server }) => {
-  const page = await context.newPage();
-  await page.goto(server.EMPTY_PAGE);
-  // ...
-});
-```
-
-### Available Fixtures
-- `page` — isolated page instance
-- `context` — browser context (library tests)
-- `server` — HTTP test server (`server.EMPTY_PAGE`, `server.PREFIX`, `server.CROSS_PROCESS_PREFIX`)
-- `httpsServer` — HTTPS test server
-- `asset(name)` — path to test asset file
-- `browserName` — `'chromium' | 'firefox' | 'webkit'`
-- `channel` — browser channel string
-- `isAndroid`, `isBidi`, `isElectron` — platform booleans
-- `isWindows`, `isMac`, `isLinux` — OS booleans
-- `mode` — test mode (`'default'`, `'service'`, etc.)
-
-### Running Tests
-```bash
-npm run ctest tests/page/xxx.spec.ts          # Chromium only
-npm run test tests/page/xxx.spec.ts           # All browsers
-npm run ctest -- --grep "should do something" # Filter by name
-```
+- Page-only tests: `tests/page/xxx.spec.ts` — use the `page` fixture.
+- Context tests: `tests/library/xxx.spec.ts` — use the `context` fixture.
+- Write a separate test for each aspect of the new API.
 
 ## Architecture Overview
 

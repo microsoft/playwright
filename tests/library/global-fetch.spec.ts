@@ -17,7 +17,6 @@
 import fs from 'fs';
 import os from 'os';
 import * as util from 'util';
-import { mock } from 'node:test';
 import { getPlaywrightVersion, utils } from '../../packages/playwright-core/lib/coreBundle';
 import { expect, playwrightTest as base } from '../config/browserTest';
 
@@ -77,19 +76,20 @@ it('FE-004 should support global timeout option', async ({ playwright, server })
 
 it('FE-193 should not schedule negative timers for a short positive timeout', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45118' },
-}, async ({ request, server }) => {
+}, async ({ request, server, mode }) => {
+  it.skip(mode !== 'default', 'The warning is emitted in the process of the server');
   server.setRoute('/empty.html', (req, res) => {});
-  let time = performance.now();
-  const now = mock.method(performance, 'now', () => ++time);
-  const timer = mock.method(globalThis, 'setTimeout');
+  const warnings: string[] = [];
+  const onWarning = (warning: Error) => warnings.push(warning.name);
+  process.on('warning', onWarning);
   try {
     const error = await request.get(server.EMPTY_PAGE, { timeout: 0.001 }).catch(e => e);
     expect(error.message).toContain('Timeout 0.001ms exceeded');
-    const delays = timer.mock.calls.map(call => call.arguments[1]);
-    expect(delays.filter(delay => delay !== undefined && delay < 0)).toEqual([]);
+    // Node.js emits a warning for a negative timer delay on the next tick.
+    await new Promise(f => setImmediate(f));
+    expect(warnings).not.toContain('TimeoutNegativeWarning');
   } finally {
-    timer.mock.restore();
-    now.mock.restore();
+    process.off('warning', onWarning);
   }
 });
 

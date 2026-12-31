@@ -408,7 +408,7 @@ export class HarTracer {
     const omitScript = this._options.omitScripts && request.resourceType() === 'script';
     const bodyPromise = omitScript ? sizesPromise.then(() => {
       compressionCalculationBarrier?.setDecodedBodySize(0);
-    }) : response.internalBody().then(buffer => {
+    }) : this._responseBody(response).then(buffer => {
       const content = harEntry.response.content;
       compressionCalculationBarrier?.setDecodedBodySize(buffer.length);
       this._storeResponseContent(buffer, content);
@@ -566,6 +566,16 @@ export class HarTracer {
 
     if (this._started)
       this._delegate.onEntryStarted(harEntry);
+  }
+
+  private _responseBody(response: network.Response): Promise<Buffer> {
+    const testHook = this._context instanceof BrowserContext ? (this._context._options as any).__testHookAfterHarResponseBody : undefined;
+    if (!testHook)
+      return response.internalBody();
+    return response.internalBody().then(async buffer => {
+      await testHook(response.url());
+      return buffer;
+    });
   }
 
   private _storeResponseContent(buffer: Buffer, content: har.Content) {

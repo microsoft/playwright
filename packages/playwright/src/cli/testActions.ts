@@ -18,6 +18,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { gracefullyProcessExitDoNotHang } from '@utils/processLauncher';
+import { parseAllowedHosts } from '@utils/requestCheck';
 
 import { builtInReporters, configLoader, ipc } from '../common';
 import { base, projectUtils, testServer, watchMode, testRunner, runnerReporters } from '../runner';
@@ -54,6 +55,7 @@ export async function runTests(args: string[], opts: { [key: string]: any }) {
     const status = await testServer.runUIMode(opts.config, cliOverrides, {
       host: opts.uiHost,
       port: opts.uiPort ? +opts.uiPort : undefined,
+      allowedHosts: opts.uiAllowedHosts ? parseAllowedHosts(opts.uiAllowedHosts) : undefined,
       args,
       grep: opts.grep as string | undefined,
       grepInvert: opts.grepInvert as string | undefined,
@@ -95,7 +97,7 @@ export async function runTests(args: string[], opts: { [key: string]: any }) {
 export async function runTestServerAction(opts: { [key: string]: any }) {
   const host = opts.host;
   const port = opts.port ? +opts.port : undefined;
-  const status = await testServer.runTestServer(opts.config, { }, { host, port });
+  const status = await testServer.runTestServer(opts.config, { }, { host, port, allowedHosts: opts.allowedHosts });
   const exitCode = status === 'interrupted' ? 130 : (status === 'passed' ? 0 : 1);
   gracefullyProcessExitDoNotHang(exitCode);
 }

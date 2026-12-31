@@ -222,8 +222,7 @@ Path at which to serve the Android Server. For security, this defaults to an
 unguessable string.
 
 :::warning
-Any process or web page (including those running in Playwright) with knowledge
-of the `wsPath` can take control of the OS user. For this reason, you should
+Any process with knowledge of the `wsPath` can take control of the OS user. For this reason, you should
 use an unguessable token when using this option.
 :::
 

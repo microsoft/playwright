@@ -23,8 +23,8 @@ import { html, merge } from '../runner';
 
 import type { ReporterDescription } from '../../types/test';
 
-export async function showReport(report: string | undefined, host: string, port: number) {
-  await html.showHTMLReport(report, host, port);
+export async function showReport(report: string | undefined, host: string, port: number, allowedHosts?: string[]) {
+  await html.showHTMLReport(report, { host, port, allowedHosts, allowedHostsOption: '--allowed-hosts' });
 }
 
 export async function mergeReports(reportDir: string | undefined, opts: { [key: string]: any }) {

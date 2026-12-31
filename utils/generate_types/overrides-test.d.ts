@@ -32,6 +32,7 @@ export type HtmlReporterOptions = {
   open?: 'always' | 'never' | 'on-failure';
   host?: string;
   port?: number;
+  allowedHosts?: string[];
   attachmentsBaseURL?: string;
   title?: string;
   noSnippets?: boolean;

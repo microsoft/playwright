@@ -15,6 +15,7 @@
  */
 
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import url from 'url';
 import * as yazl from 'yazl';
@@ -3894,6 +3895,64 @@ test('should print show-report command with path relative to npm invocation dir'
   expect(result.exitCode).toBe(0);
   expect(result.output).toContain(`npx playwright show-report ${path.join('sub', 'playwright-report')}\n`);
 });
+
+test('show-report should refuse unknown host names on all interfaces', async ({ runInlineTest, childProcess, findFreePort }, testInfo) => {
+  await runInlineTest({
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test('passes', async ({}) => {});
+    `,
+  }, { reporter: 'html' }, { PLAYWRIGHT_HTML_OPEN: 'never' });
+
+  const port = await findFreePort();
+  const proc = childProcess({
+    command: [...cliCommand, 'show-report', '--host=0.0.0.0', `--port=${port}`, '--allowed-hosts=devbox'],
+    cwd: testInfo.outputPath(),
+    env: { ...process.env, PLAYWRIGHT_HTML_OPEN: 'never' },
+  });
+  await proc.waitForOutput('Serving HTML report at');
+  const status = async (host: string) => await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, headers: { host } }, response => {
+      response.resume();
+      resolve(response.statusCode);
+    }).on('error', reject);
+  });
+  expect(await status(`localhost:${port}`)).toBe(200);
+  expect(await status(`devbox:${port}`)).toBe(200);
+  expect(await status(`evil.com:${port}`)).toBe(403);
+});
+
+for (const allowedHosts of ['option', 'environment variable']) {
+  test(`should accept allowedHosts from the ${allowedHosts} when the report opens after the run`, async ({ interactWithTestRunner, findFreePort }) => {
+    const port = await findFreePort();
+    const testProcess = await interactWithTestRunner({
+      'playwright.config.js': `
+        process.stdin.isTTY = true;
+        // Do not open a real browser.
+        require('child_process').spawn = () => { throw new Error('No browser'); };
+        module.exports = { reporter: [['html', { open: 'always', host: '0.0.0.0', port: ${port}, ${allowedHosts === 'option' ? `allowedHosts: ['devbox']` : ''} }]] };
+      `,
+      'a.test.js': `
+        import { test, expect } from '@playwright/test';
+        test('passes', async ({}) => {});
+      `,
+    }, {}, {
+      CLAUDECODE: undefined,
+      COPILOT_CLI: undefined,
+      PLAYWRIGHT_HTML_ALLOWED_HOSTS: allowedHosts === 'option' ? undefined : 'other, devbox',
+    });
+    await testProcess.waitForOutput('Serving HTML report at');
+    const get = async (host: string) => await new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, headers: { host } }, response => {
+        let text = '';
+        response.on('data', chunk => text += chunk);
+        response.on('end', () => resolve({ status: response.statusCode, text: response.statusCode === 200 ? '' : text }));
+      }).on('error', reject);
+    });
+    expect(await get(`devbox:${port}`)).toEqual({ status: 200, text: '' });
+    expect(await get(`evil.com:${port}`)).toEqual({ status: 403, text: `Host "evil.com:${port}" is not allowed. To allow it, add "evil.com" to the "allowedHosts" option of the HTML reporter.` });
+  });
+}
 
 test.describe('show-report .zip support', () => {
   test('should serve a zipped report', async ({ runInlineTest, childProcess, findFreePort, page }, testInfo) => {

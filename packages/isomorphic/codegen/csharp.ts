@@ -195,6 +195,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
       using Microsoft.Playwright;
       using static Microsoft.Playwright.Assertions;
       using System;
+      using System.Text.RegularExpressions;
       using System.Threading.Tasks;
 
       using var playwright = await Playwright.CreateAsync();
@@ -218,6 +219,7 @@ export class CSharpLanguageGenerator implements LanguageGenerator {
     formatter.add(`
       using Microsoft.Playwright.${playwrightNamespace};
       using Microsoft.Playwright;${this._mode === 'xunit' ? `\n      using Xunit;` : ''}
+      using System.Text.RegularExpressions;
 
       ${classAttributes}public class Tests : PageTest
       {`);

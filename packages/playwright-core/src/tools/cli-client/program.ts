@@ -241,6 +241,8 @@ export async function program(options?: { args?: MinimistArgs, embedderVersion?:
         daemonArgs.push(`--port=${args.port}`);
       if (args.host !== undefined)
         daemonArgs.push(`--host=${args.host as string}`);
+      if (args['allowed-hosts'] !== undefined)
+        daemonArgs.push(`--allowedHosts=${args['allowed-hosts'] as string}`);
       if (args.kill) {
         daemonArgs.push(`--kill`);
         const child = spawn(process.execPath, daemonArgs, { stdio: 'ignore' });

@@ -82,7 +82,7 @@ async function serveTraceSnapshot(storage: SnapshotStorage, loader: TraceLoader,
     const snapshotCallId = decodeURIComponent(url.pathname.substring('/snapshot/'.length));
     const snapshotResponse = snapshotServer.serveSnapshot(snapshotCallId, url.searchParams, url.href);
     response.statusCode = snapshotResponse.status;
-    snapshotResponse.headers.forEach((value: string, key: string) => response.setHeader(key, value));
+    snapshotResponse.headers.forEach((value: string, key: string) => response.appendHeader(key, value));
     snapshotResponse.text().then((text: string) => response.end(text));
     return true;
   });
@@ -103,7 +103,11 @@ async function serveTraceSnapshot(storage: SnapshotStorage, loader: TraceLoader,
     const method = url.searchParams.get('method')!;
     snapshotServer.serveResource([requestUrl], method, snapshotUrl).then(async resp => {
       response.statusCode = resp.status;
-      resp.headers.forEach((value: string, key: string) => response.appendHeader(key, value));
+      resp.headers.forEach((value: string, key: string) => {
+        // The service worker of the snapshot page is the only client. Pages of other origins must not read the resource.
+        if (!key.startsWith('access-control-'))
+          response.appendHeader(key, value);
+      });
       response.end(Buffer.from(await resp.arrayBuffer()));
     }).catch(() => {
       response.statusCode = 500;

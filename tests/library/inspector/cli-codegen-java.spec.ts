@@ -28,6 +28,7 @@ import com.microsoft.playwright.options.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.*;
 
 public class Example {
   public static void main(String[] args) {
@@ -119,6 +120,7 @@ import com.microsoft.playwright.junit.*;
 import com.microsoft.playwright.options.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.*;
 import org.junit.jupiter.api.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.*;`;
   await cli.waitFor(expectedImportResult);
@@ -131,6 +133,7 @@ import com.microsoft.playwright.junit.*;
 import com.microsoft.playwright.options.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.*;
 import org.junit.jupiter.api.*;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.*;
 

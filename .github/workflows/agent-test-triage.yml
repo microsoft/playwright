@@ -1,0 +1,37 @@
+# Asks the Playwright bot to triage the failing and flaky tests of the CI bots, three times a week.
+# The bot does it with the playwright-test-triage skill: the run of the bot gets the report page as
+# an artifact, and the bot opens a pull request with the skips and the test fixes, and files an
+# issue for a product defect that the tests found.
+name: "Agent: test triage"
+
+on:
+  workflow_dispatch:
+  schedule:
+    # At 1:30pm UTC (5:30AM PST) on Monday, Wednesday and Friday. The test results database gets
+    # its update at noon UTC.
+    - cron: "30 13 * * 1,3,5"
+
+permissions: {}
+
+jobs:
+  start:
+    name: Hand the triage to the bot
+    if: github.repository == 'microsoft/playwright'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      id: app-token
+      with:
+        client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}
+        private-key: ${{ secrets.PLAYWRIGHT_PRIVATE_KEY }}
+        owner: microsoft
+        repositories: devops.playwright.dev
+        permission-actions: write
+    - name: Start the bot
+      env:
+        GH_TOKEN: ${{ steps.app-token.outputs.token }}
+      run: |
+        TASK="Use the playwright-test-triage skill to triage the failing and flaky tests of the CI bots. Do all its steps: write the page to \$OUTPUT_DIR/test-triage.html, and create a pull request with the skips and the test fixes, and file an issue for a product defect. The pull request description and the issue have the link to the page, as the skill says. When no item has a change, create no pull request. Put the link to the page into the summary."
+        gh workflow run task.yml --repo microsoft/devops.playwright.dev --ref main \
+          -f repo="$GITHUB_REPOSITORY" -f platform=linux -f task="$TASK"

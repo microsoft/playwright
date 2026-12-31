@@ -28,7 +28,7 @@ import { FixtureRunner } from './fixtureRunner';
 import { TestSkipError, TestInfoImpl, emtpyTestInfoCallbacks } from './testInfo';
 import { testInfoError } from './util';
 
-import type { TimeSlot } from './timeoutManager';
+import type { RunnableDescription, TimeSlot } from './timeoutManager';
 import type { Location } from '../../types/testReporter';
 import type { config as commonConfig, FullConfigInternal, test as testNs } from '../common';
 import type { TestAnnotation, TestInfoError } from '../../types/test';
@@ -61,6 +61,8 @@ export class WorkerMain extends ProcessRunner {
   // These suites still need afterAll hooks to be executed for the proper cleanup.
   // Contains dynamic annotations originated by modifiers with a callback, e.g. `test.skip(() => true)`.
   private _activeSuites = new Map<testNs.Suite, TestAnnotation[]>();
+  // Annotations originated by worker fixtures during setup, e.g. `test.skip()`.
+  private _workerFixtureIdToAnnotations = new Map<string, TestAnnotation[]>();
 
   constructor(params: ipc.WorkerInitParams) {
     super();
@@ -326,6 +328,13 @@ export class WorkerMain extends ProcessRunner {
         processAnnotation(annotation);
     }
 
+    // Process existing annotations set by worker fixtures that this test uses.
+    // Some of them are already inherited from a parent suite.
+    for (const annotation of this._collectWorkerFixtureAnnotations(test, suites, testInfo)) {
+      if (!testInfo.annotations.includes(annotation))
+        processAnnotation(annotation);
+    }
+
     this._currentTest = testInfo;
     globals.setCurrentTestInfo(testInfo);
     setExpectConfig({
@@ -396,6 +405,7 @@ export class WorkerMain extends ProcessRunner {
         await this._runEachHooksForSuites(suites, 'beforeEach', testInfo);
 
         // Setup fixtures required by the test.
+        await this._setupFixtures(test.fn, testInfo, 'test', { type: 'test' });
         const params = await this._fixtureRunner.resolveParametersForFunction(test.fn, testInfo, 'test', { type: 'test' });
         if (params !== null)
           testFunctionParams = params.result;
@@ -526,6 +536,55 @@ export class WorkerMain extends ProcessRunner {
       await removeFolders([testInfo.outputDir]);
   }
 
+  private async _recordNewAnnotations(testInfo: TestInfoImpl, annotations: TestAnnotation[], callback: () => Promise<void>) {
+    const existingAnnotations = new Set(testInfo.annotations);
+    try {
+      await callback();
+    } finally {
+      annotations.push(...testInfo.annotations.filter(a => !existingAnnotations.has(a)));
+    }
+  }
+
+  private async _setupFixtures(fn: Function, testInfo: TestInfoImpl, autoFixtures: 'test' | 'all-hooks-only', runnable: RunnableDescription) {
+    for (const registration of this._fixtureRunner.collectFixturesForFunction(fn, autoFixtures)) {
+      if (registration.scope !== 'worker') {
+        await this._fixtureRunner.setupFixture(registration, testInfo, runnable);
+        continue;
+      }
+      const annotations: TestAnnotation[] = [];
+      try {
+        await this._recordNewAnnotations(testInfo, annotations, () => this._fixtureRunner.setupFixture(registration, testInfo, runnable));
+      } finally {
+        if (annotations.length)
+          this._workerFixtureIdToAnnotations.set(registration.id, annotations);
+      }
+    }
+  }
+
+  private _collectWorkerFixtureAnnotations(test: testNs.TestCase, suites: testNs.Suite[], testInfo: TestInfoImpl): Set<TestAnnotation> {
+    const annotations = new Set<TestAnnotation>();
+    if (this._isStopped || !this._workerFixtureIdToAnnotations.size)
+      return annotations;
+    const collect = (fn: Function, autoFixtures: 'test' | 'all-hooks-only') => {
+      for (const registration of this._fixtureRunner.collectFixturesForFunction(fn, autoFixtures)) {
+        for (const annotation of this._workerFixtureIdToAnnotations.get(registration.id) || [])
+          annotations.add(annotation);
+      }
+    };
+    for (const suite of suites) {
+      for (const hook of this._collectHooksAndModifiers(suite, 'beforeAll', testInfo))
+        collect(hook.fn, 'all-hooks-only');
+    }
+    for (const hook of this._collectEachHooksAndModifiers(suites, 'beforeEach', testInfo))
+      collect(hook.fn, 'test');
+    collect(test.fn, 'test');
+    return annotations;
+  }
+
+  private _collectEachHooksAndModifiers(suites: testNs.Suite[], type: 'beforeEach' | 'afterEach', testInfo: TestInfoImpl) {
+    return suites.map(suite => this._collectHooksAndModifiers(suite, type, testInfo)).flat();
+  }
+
   private _collectHooksAndModifiers(suite: testNs.Suite, type: 'beforeAll' | 'beforeEach' | 'afterAll' | 'afterEach', testInfo: TestInfoImpl) {
     type Runnable = { type: 'beforeEach' | 'afterEach' | 'beforeAll' | 'afterAll' | 'fixme' | 'skip' | 'slow' | 'fail', fn: Function, title: string, location: Location };
     const runnables: Runnable[] = [];
@@ -567,15 +626,13 @@ export class WorkerMain extends ProcessRunner {
           // Separate time slot for each beforeAll/afterAll hook.
           const timeSlot = { timeout: this._project.project.timeout, elapsed: 0 };
           const runnable = { type: hook.type, slot: timeSlot, location: hook.location };
-          const existingAnnotations = new Set(testInfo.annotations);
           try {
-            await this._fixtureRunner.resolveParametersAndRunFunction(hook.fn, testInfo, 'all-hooks-only', runnable);
+            // Inherit all annotations defined in the beforeAll/modifer to all tests in the suite.
+            await this._recordNewAnnotations(testInfo, extraAnnotations ?? [], async () => {
+              await this._setupFixtures(hook.fn, testInfo, 'all-hooks-only', runnable);
+              await this._fixtureRunner.resolveParametersAndRunFunction(hook.fn, testInfo, 'all-hooks-only', runnable);
+            });
           } finally {
-            if (extraAnnotations) {
-              // Inherit all annotations defined in the beforeAll/modifer to all tests in the suite.
-              const newAnnotations = testInfo.annotations.filter(a => !existingAnnotations.has(a));
-              extraAnnotations.push(...newAnnotations);
-            }
             // Each beforeAll/afterAll hook has its own scope for test fixtures. Attribute to the same runnable and timeSlot.
             // Note: we must teardown even after hook fails, because we'll run more hooks.
             await this._fixtureRunner.teardownScope('test', testInfo, runnable);
@@ -608,8 +665,7 @@ export class WorkerMain extends ProcessRunner {
   private async _runEachHooksForSuites(suites: testNs.Suite[], type: 'beforeEach' | 'afterEach', testInfo: TestInfoImpl, slot?: TimeSlot) {
     // Always run all the hooks, unless one of the times out, and capture the first error.
     let firstError: Error | undefined;
-    const hooks = suites.map(suite => this._collectHooksAndModifiers(suite, type, testInfo)).flat();
-    for (const hook of hooks) {
+    for (const hook of this._collectEachHooksAndModifiers(suites, type, testInfo)) {
       const runnable = { type: hook.type, location: hook.location, slot };
       if (testInfo._timeoutManager.isTimeExhaustedFor(runnable)) {
         // Do not run hooks that will timeout right away.
@@ -617,6 +673,7 @@ export class WorkerMain extends ProcessRunner {
       }
       try {
         await testInfo._runAsStep({ title: hook.title, category: 'hook', stack: [hook.location] }, async () => {
+          await this._setupFixtures(hook.fn, testInfo, 'test', runnable);
           await this._fixtureRunner.resolveParametersAndRunFunction(hook.fn, testInfo, 'test', runnable);
         });
       } catch (error) {

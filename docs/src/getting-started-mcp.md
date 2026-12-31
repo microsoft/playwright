@@ -327,7 +327,7 @@ Then point your MCP client to the HTTP endpoint:
 }
 ```
 
-The server listens on localhost. Pass `--host 0.0.0.0` to listen on all interfaces, and list the host names that clients use to reach the server in `--allowed-hosts`.
+The server listens on localhost. Pass `--host 0.0.0.0` to listen on all interfaces, and list the host names that clients use to reach the server in `--allowed-hosts`. `localhost` and IP addresses are always allowed. Web pages cannot call its tools.
 
 ### Docker
 

@@ -645,7 +645,7 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     const listen = (frame: playwright.Frame) => void frame.webmcp.on('toolsupdated', update);
     // Navigation and detachment drop the tools of a frame without an event.
     const updateIfHadTools = (frame: playwright.Frame) => {
-      if (this._webmcpTools?.frames.some(entry => entry.frame === frame && entry.tools.length))
+      if (!this._webmcpTools || this._webmcpTools.frames.some(entry => entry.frame === frame && entry.tools.length))
         update();
     };
     this.page.frames().forEach(listen);

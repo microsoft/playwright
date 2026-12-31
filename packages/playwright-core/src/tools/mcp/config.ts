@@ -43,6 +43,7 @@ export type CLIOptions = {
   browser?: string;
   caps?: string[];
   cdpEndpoint?: string;
+  cdpIsLocal?: boolean;
   cdpHeader?: Record<string, string>;
   cdpTimeout?: number;
   closeTabsOnDisconnect?: boolean;
@@ -394,6 +395,7 @@ function configFromCLIOptions(cliOptions: CLIOptions): Config & { configFile?: s
       launchOptions,
       contextOptions,
       cdpEndpoint: cliOptions.cdpEndpoint,
+      cdpIsLocal: cliOptions.cdpIsLocal,
       cdpHeaders: cliOptions.cdpHeader,
       cdpTimeout: cliOptions.cdpTimeout,
       initPage: cliOptions.initPage,
@@ -471,6 +473,7 @@ export function configFromEnv(env?: NodeJS.ProcessEnv): Config & { configFile?: 
   options.browser = envToString(e.PLAYWRIGHT_MCP_BROWSER);
   options.caps = commaSeparatedList(e.PLAYWRIGHT_MCP_CAPS);
   options.cdpEndpoint = envToString(e.PLAYWRIGHT_MCP_CDP_ENDPOINT);
+  options.cdpIsLocal = envToBoolean(e.PLAYWRIGHT_MCP_CDP_IS_LOCAL);
   options.cdpHeader = headerParser(envToString(e.PLAYWRIGHT_MCP_CDP_HEADERS));
   options.cdpTimeout = numberParser(e.PLAYWRIGHT_MCP_CDP_TIMEOUT);
   options.closeTabsOnDisconnect = envToBoolean(e.PLAYWRIGHT_MCP_CLOSE_TABS_ON_DISCONNECT);

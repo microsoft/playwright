@@ -296,8 +296,13 @@ export class Response {
     const ariaFormat = this._includeSnapshot === 'none' ? 'none' : (this._json && !snapshotToFile ? 'json' : 'text');
     const updateWebMCP = this._includeSnapshot !== 'none'; // Collect the page's WebMCP tools whenever a snapshot is taken anyway.
     const logRelativeTo = this._context.config.filePaths === 'absolute' ? undefined : this._clientWorkspace;
-    const tabSnapshot = this._context.currentTab() ? await this._context.currentTabOrDie().captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP) : undefined;
-    const tabHeaders = await Promise.all(this._context.tabs().map(tab => tab.headerSnapshot()));
+    const tab = this._context.currentTab();
+    const tabSnapshot = await tab?.captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP).catch(error => {
+      if (tab.page.isClosed())
+        return undefined;
+      throw error;
+    });
+    const tabHeaders = await this._context.tabHeaders();
     const extensionDetachHint = `Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`;
     let needsExtensionDetachHint = !!this._context.config.extension;
     if (this._includeSnapshot !== 'none' || tabHeaders.some(header => header.changed)) {
@@ -320,7 +325,7 @@ export class Response {
       addSection('Modal state', renderModalStates(this._context.config, tabSnapshot.modalStates));
 
     // Handle tab snapshot and WebMCP tools.
-    if (tabSnapshot && this._includeSnapshot !== 'none') {
+    if (tabSnapshot && !tab?.page.isClosed() && this._includeSnapshot !== 'none') {
       const webmcpListing = this._context.currentTab()?.webmcpTools();
       if (!snapshotToFile && tabSnapshot.ariaSnapshotJSON !== undefined) {
         if (webmcpListing?.tools.length)

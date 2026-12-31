@@ -78,16 +78,9 @@ npm run ctest -- --grep "should click"                 # By test name
 npm run ctest-mcp snapshot                             # By file name part
 ```
 
-### Test Directories and Fixtures
+### Writing Tests
 
-| Directory | Import | Key Fixtures | What to Test |
-|-----------|--------|--------------|--------------|
-| `tests/page/` | `import { test, expect } from './pageTest'` | `page`, `server`, `browserName` | User interactions: click, fill, navigate, locators, assertions |
-| `tests/library/` | `import { browserTest, expect } from '../config/browserTest'` | `browser`, `context`, `browserType` | Browser/context lifecycle, cookies, permissions, browser-specific features |
-| `tests/playwright-test/` | `import { test, expect } from './playwright-test-fixtures'` | test runner fixtures | Test runner: reporters, config, annotations, retries |
-| `tests/mcp/` | `import { test, expect } from './fixtures'` | `client`, `server` | MCP tools via `client.callTool()` |
-
-**Decision rule**: Does the test need `browser`/`browserType`/`context` → `tests/library/`. Just needs `page` + `server` → `tests/page/`.
+Before you write or change a test, read [Writing Tests](.claude/skills/playwright-dev/testing.md): where a test goes, fixtures, test identifiers, regression tests, timers in the page, and how to force a race.
 
 ### Test Scope
 
@@ -98,13 +91,6 @@ These rules take priority over any other guide, skill, or prompt that tells you 
 - **A similar setup is not a reason to use an existing test**: write a new test and repeat the setup there. An existing test protects one behavior. When you change its operations, that behavior has no test, and a failure does not show which behavior broke.
 - **One aspect, one test**: never put different aspects of the same feature into the same test. Write a separate test for each aspect.
 - **Check the diff before you commit**: when the diff adds or changes a write operation inside an existing test, move the new case to a new test and restore the existing test.
-
-### Regression tests
-
-- Tag the test with the issue: `test('...', { annotation: { type: 'issue', description: '<issue url>' } }, async ({ page, server }) => { ... })`. This is a new test, or an existing test that gets only an assertion, as Test Scope says.
-- No `test.beforeAll`, `test.afterAll`, `http.createServer`, or manual setup and teardown. The fixtures give you a page and a web server: `server.setRoute(...)`, `server.setRedirect(...)`, `server.PREFIX`, `server.EMPTY_PAGE`. Drive the page with `page.setContent(...)` or `page.goto(server.PREFIX + '/...')`.
-- Good models: "should return event source" in `tests/page/page-network-request.spec.ts` (an SSE endpoint through `server.setRoute`, no lifecycle hooks); "should use light DOM structure for child combinator with slotted content" in `tests/page/selectors-css.spec.ts` (`page.setContent` with inline shadow DOM); "should report worker script as network request after redirect" in `tests/page/workers.spec.ts` (routes and redirects, plus a `fixme` for a browser gap).
-- Run the test on all three browsers: `npm run ctest <file>`, `npm run ftest <file>`, `npm run wtest <file>`; `--headed` for a headed run.
 
 ## New APIs
 
@@ -196,6 +182,7 @@ When the root cause is in a browser and the fix does not belong in this repo:
 Detailed guides for common development tasks:
 
 - **[Architecture: Client, Server, and Dispatchers](docs/design/library.md)** — package layout, protocol layer, ChannelOwner/SdkObject/Dispatcher base classes, DEPS rules, end-to-end RPC flow, object lifecycle
+- **[Writing Tests](.claude/skills/playwright-dev/testing.md)** — test directories and fixtures, test identifiers, regression tests, public API only, `builtins` timers, how to force a race, test hooks, test modes
 - **[Adding and Modifying APIs](.claude/skills/playwright-dev/api.md)** — 6-step process: define docs → implement client → define protocol → implement dispatcher → implement server → write tests
 - **[MCP Tools and CLI Commands](.claude/skills/playwright-dev/tools.md)** — `defineTool()`/`defineTabTool()`, tool capabilities, CLI `declareCommand()`, config options, testing with MCP fixtures
 - **[Vendoring Dependencies](.claude/skills/playwright-dev/vendor.md)** — bundle architecture, esbuild setup, typed wrappers, adding deps to existing bundles

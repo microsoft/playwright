@@ -25,6 +25,11 @@ import { EventEmitter } from './utils';
 import { test, expect } from '@playwright/test';
 import * as common from './utils';
 
+const defaultMaxListeners = events.EventEmitter.defaultMaxListeners;
+test.afterEach(() => {
+  events.EventEmitter.defaultMaxListeners = defaultMaxListeners;
+});
+
 test('EE-008 defaultMaxListeners', () => {
   const e = new EventEmitter();
 

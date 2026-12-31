@@ -290,6 +290,27 @@ test('trace snapshot replays sub-resource stylesheets from the archive', async (
   expect(stdout).toContain('rgb(255, 0, 0)');
 });
 
+test('trace snapshot --serve should not let other origins read resources', async ({ runTraceCli, childProcess, traceCwd, page, server }) => {
+  const { stdout: listOutput } = await runTraceCli(['actions', '--grep', 'Click']);
+  const actionId = listOutput.match(/^\s+(\d+)\.\s/m)![1];
+  const child = childProcess({
+    command: [process.execPath, path.resolve(__dirname, '../../packages/playwright-core/cli.js'), 'trace', 'snapshot', '--serve', actionId],
+    cwd: traceCwd,
+  });
+  await child.waitForOutput('Serving snapshot at ');
+  const url = child.output.match(/Serving snapshot at (\S+)/)![1];
+
+  // The service worker of the snapshot page gets the stylesheet.
+  const [resource] = await Promise.all([
+    page.context().waitForEvent('response', response => response.url().includes('/__pwsnapshot/resource') && response.url().includes('style.css')),
+    page.goto(url),
+  ]);
+  expect(resource.status()).toBe(200);
+  await page.goto(server.EMPTY_PAGE);
+  const result = await page.evaluate(url => fetch(url).then(() => 'can read', () => 'cannot read'), resource.url());
+  expect(result).toBe('cannot read');
+});
+
 test('trace snapshot resolves element refs', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45057' } }, async ({ runTraceCli }) => {
   const { stdout: listOutput } = await runTraceCli(['actions', '--grep', 'Click']);
   const match = listOutput.match(/^\s+(\d+)\.\s/m);

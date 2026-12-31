@@ -681,6 +681,37 @@ test.describe('update-source-method', () => {
 `);
   });
 
+  test('should 3way source with added lines', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45169' } }, async ({ runInlineTest }, testInfo) => {
+    const result = await runInlineTest({
+      '.git/marker': '',
+      'a.spec.ts': `
+        import { test, expect } from '@playwright/test';
+        test('test', async ({ page }) => {
+          await page.setContent(\`<h1>hello</h1><p>world</p>\`);
+          await expect(page.locator('body')).toMatchAriaSnapshot(\`
+            - heading "hello" [level=1]
+          \`);
+        });
+      `
+    }, { 'update-snapshots': 'all', 'update-source-method': '3way' });
+
+    expect(result.exitCode).toBe(0);
+    const data = fs.readFileSync(testInfo.outputPath('a.spec.ts'), 'utf-8');
+    expect(data).toBe(`
+        import { test, expect } from '@playwright/test';
+        test('test', async ({ page }) => {
+          await page.setContent(\`<h1>hello</h1><p>world</p>\`);
+          await expect(page.locator('body')).toMatchAriaSnapshot(\`
+            - heading "hello" [level=1]
+\<<<<<<< HEAD
+=======
+            - paragraph: world
+>>>>>>> SNAPSHOT
+          \`);
+        });
+      `);
+  });
+
   test('should overwrite source when specified in the config', async ({ runInlineTest }, testInfo) => {
     const result = await runInlineTest({
       '.git/marker': '',
