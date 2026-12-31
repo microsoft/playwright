@@ -508,7 +508,7 @@ page.route("**/*", route -> route.resume(new Route.ResumeOptions().setMethod("PO
 # Delete header
 async def handle_route(route):
     headers = route.request.headers
-    del headers["x-secret"]
+    headers.pop("x-secret", None)
     await route.continue_(headers=headers)
 await page.route("**/*", handle_route)
 
@@ -520,7 +520,7 @@ await page.route("**/*", lambda route: route.continue_(method="POST"))
 # Delete header
 def handle_route(route):
     headers = route.request.headers
-    del headers["x-secret"]
+    headers.pop("x-secret", None)
     route.continue_(headers=headers)
 page.route("**/*", handle_route)
 
