@@ -676,6 +676,68 @@ test('should not run user fn when require fixture has failed', async ({ runInlin
   ]);
 });
 
+test('should not run user fn when required fixture timed out during setup', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45205' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.spec.ts': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend<{ foo: string, bar: string }>({
+        foo: async ({}, use) => {
+          console.log('\\n%%foo');
+          await new Promise(() => {});
+          await use('foo');
+        },
+        bar: async ({ foo }, use) => {
+          console.log('\\n%%bar-' + foo);
+          await use('bar');
+        },
+      });
+      test.afterEach(({ foo }) => {
+        console.log('\\n%%afterEach-foo-' + foo);
+      });
+      test.afterEach(({ bar }) => {
+        console.log('\\n%%afterEach-bar-' + bar);
+      });
+      test.afterEach(() => {
+        console.log('\\n%%afterEach-unrelated');
+      });
+      test('test scope timeout', async ({ foo }) => {
+        console.log('\\n%%test-' + foo);
+      });
+    `,
+    'b.spec.ts': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend<{}, { workerFoo: string }>({
+        workerFoo: [async ({}, use) => {
+          console.log('\\n%%workerFoo');
+          await new Promise(() => {});
+          await use('workerFoo');
+        }, { scope: 'worker', timeout: 200 }],
+      });
+      test.beforeAll(({ workerFoo }) => {
+        console.log('\\n%%beforeAll1-' + workerFoo);
+      });
+      test.beforeAll(({ workerFoo }) => {
+        console.log('\\n%%beforeAll2-' + workerFoo);
+      });
+      test.afterAll(({ workerFoo }) => {
+        console.log('\\n%%afterAll-' + workerFoo);
+      });
+      test('worker scope timeout', async ({ workerFoo }) => {
+        console.log('\\n%%workerTest-' + workerFoo);
+      });
+    `,
+  }, { timeout: 500, workers: '1' });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(2);
+  expect(result.output).toContain('Test timeout of 500ms exceeded while setting up "foo".');
+  expect(result.output).toContain('Fixture "workerFoo" timeout of 200ms exceeded during setup.');
+  expect(result.outputLines).toEqual([
+    'foo',
+    'afterEach-unrelated',
+    'workerFoo',
+  ]);
+});
+
 test('should provide helpful error message when digests do not match', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'helper.ts': `

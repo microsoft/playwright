@@ -77,10 +77,15 @@ class Fixture {
     }
 
     const run = () => testInfo._runWithTimeout({ ...runnable, fixture: this._setupDescription }, () => this._setupInternal(testInfo));
-    if (this._stepInfo)
-      await testInfo._runAsStep(this._stepInfo, run);
-    else
-      await run();
+    try {
+      if (this._stepInfo)
+        await testInfo._runAsStep(this._stepInfo, run);
+      else
+        await run();
+    } catch (error) {
+      this.failed = true;
+      throw error;
+    }
   }
 
   private async _setupInternal(testInfo: TestInfoImpl) {
