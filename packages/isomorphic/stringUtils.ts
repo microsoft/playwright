@@ -60,12 +60,16 @@ export function formatObject(value: any, indent = '  ', mode: 'multiline' | 'one
       return '{}';
     const tokens: string[] = [];
     for (const key of keys)
-      tokens.push(`${key}: ${formatObject(value[key])}`);
+      tokens.push(`${formatObjectKey(key)}: ${formatObject(value[key])}`);
     if (mode === 'multiline')
       return `{\n${tokens.map(t => indent + t).join(`,\n`)}\n}`;
     return `{ ${tokens.join(', ')} }`;
   }
   return String(value);
+}
+
+function formatObjectKey(key: string): string {
+  return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : escapeWithQuotes(key, '\'');
 }
 
 export function formatObjectOrVoid(value: any, indent = '  '): string {
