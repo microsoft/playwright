@@ -20,6 +20,16 @@ import path from 'path';
 import * as yazl from 'yazl';
 import { extractZip } from '../../packages/utils/third_party/extractZip';
 
+it('HA-124 should follow a HAR subresource redirect with a fragment', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45167' } }, async ({ context, asset }, testInfo) => {
+  const harPath = testInfo.outputPath('redirect.har');
+  const har = fs.readFileSync(asset('har-fulfill.har'), 'utf8');
+  fs.writeFileSync(harPath, har.replace('"value": "http://no.playwright/script2.js"', '"value": "http://no.playwright/script2.js#section"'));
+  await context.routeFromHAR(harPath);
+  const page = await context.newPage();
+  await page.goto('http://no.playwright/');
+  expect(await page.evaluate('window.value')).toBe('foo');
+});
+
 it('HA-068 should context.routeFromHAR, matching the method and following redirects', async ({ context, asset }) => {
   const path = asset('har-fulfill.har');
   await context.routeFromHAR(path);
