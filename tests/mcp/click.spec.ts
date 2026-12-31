@@ -224,3 +224,22 @@ test('browser_click (locator target containing aria-ref-like substring)', async 
     code: `await page.locator('#z2l9e43l3').click();`,
   });
 });
+
+test('browser_click succeeds when the popup closes during the response snapshot', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45178' },
+}, async ({ client, server }) => {
+  server.setContent('/', `<title>Main</title><button onclick="window.open('/popup')">Open</button>`, 'text/html');
+  // The snapshot waits for the body, so the popup always closes before its snapshot is ready.
+  server.setContent('/popup', `<title>Popup</title><button onclick="document.body.remove(); setTimeout(() => window.close(), 1500)">Sign in</button>`, 'text/html');
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  await client.callTool({ name: 'browser_click', arguments: { target: 'button' } });
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 1 } });
+
+  expect(await client.callTool({ name: 'browser_click', arguments: { target: 'button' } })).toHaveResponse({
+    isError: undefined,
+    code: `await page.locator('button').click();`,
+    page: expect.stringContaining('- Page Title: Main'),
+    snapshot: undefined,
+    events: `- Current tab was closed: ${server.PREFIX}/popup`,
+  });
+});
