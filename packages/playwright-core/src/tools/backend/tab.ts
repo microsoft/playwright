@@ -117,7 +117,7 @@ type PageSnapshot = {
   boxes: boolean;
 };
 
-type TabSnapshot = {
+export type TabSnapshot = {
   ariaSnapshot: string;
   ariaSnapshotJSON?: AriaSnapshotJSON;
   // Set for snapshots of the whole page. The changes are relative to the previous revision.

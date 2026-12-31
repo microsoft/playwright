@@ -27,7 +27,7 @@ import { isSuitableOutputDirectory, outputDir as resolveOutputDir } from './cont
 import type * as playwright from '../../..';
 import type * as actions from '@isomorphic/codegen/actions';
 import type { CodeItem } from './codegen';
-import type { TabHeader } from './tab';
+import type { TabHeader, TabSnapshot } from './tab';
 import type { CallToolResult, ImageContent, TextContent } from '@modelcontextprotocol/sdk/types.js';
 import type { Context, FilenameTemplate } from './context';
 
@@ -296,8 +296,23 @@ export class Response {
     const ariaFormat = this._includeSnapshot === 'none' ? 'none' : (this._json && !snapshotToFile ? 'json' : 'text');
     const updateWebMCP = this._includeSnapshot !== 'none'; // Collect the page's WebMCP tools whenever a snapshot is taken anyway.
     const logRelativeTo = this._context.config.filePaths === 'absolute' ? undefined : this._clientWorkspace;
-    const tabSnapshot = this._context.currentTab() ? await this._context.currentTabOrDie().captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP) : undefined;
-    const tabHeaders = await Promise.all(this._context.tabs().map(tab => tab.headerSnapshot()));
+    let tabSnapshot: TabSnapshot | undefined;
+    let tabHeaders: (TabHeader & { changed: boolean })[];
+    let snapshotRoot = this._includeSnapshotRoot;
+    for (;;) {
+      const tab = this._context.currentTab();
+      try {
+        tabSnapshot = tab ? await tab.captureSnapshot(snapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP) : undefined;
+      } catch (error) {
+        if (!tab?.page.isClosed())
+          throw error;
+      }
+      tabHeaders = await this._context.tabHeaders();
+      if (tab === this._context.currentTab())
+        break;
+      // A closed tab's locator cannot be used to capture its replacement.
+      snapshotRoot = undefined;
+    }
     const extensionDetachHint = `Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`;
     let needsExtensionDetachHint = !!this._context.config.extension;
     if (this._includeSnapshot !== 'none' || tabHeaders.some(header => header.changed)) {

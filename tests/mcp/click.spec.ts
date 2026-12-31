@@ -16,6 +16,8 @@
 
 import { test, expect } from './fixtures';
 
+import type { ServerResponse } from 'http';
+
 test('browser_click', async ({ client, server }) => {
   server.setContent('/', `
     <title>Title</title>
@@ -222,5 +224,43 @@ test('browser_click (locator target containing aria-ref-like substring)', async 
     },
   })).toHaveResponse({
     code: `await page.locator('#z2l9e43l3').click();`,
+  });
+});
+
+test('browser_click succeeds when the popup closes during the response snapshot', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45178' },
+}, async ({ startClient, server }) => {
+  server.setContent('/', `
+    <title>Sign in</title>
+    <button onclick="window.open('/popup')">Open popup</button>
+    <div id="status"></div>
+  `, 'text/html');
+  server.setContent('/popup', `
+    <button onclick="
+      opener.document.querySelector('#status').textContent = 'Signed in';
+      document.body.remove();
+      opener.fetch('/close').then(() => window.close());
+    ">Sign in</button>
+  `, 'text/html');
+  const closeResponse = new Promise<ServerResponse>(resolve => {
+    server.setRoute('/close', (req, res) => resolve(res));
+  });
+  const { client, stderr } = await startClient({ env: { DEBUG: 'pw:channel' } });
+  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
+  await client.callTool({ name: 'browser_click', arguments: { target: 'button' } });
+  await client.callTool({ name: 'browser_tabs', arguments: { action: 'select', index: 1 } });
+
+  const logOffset = stderr().length;
+  const click = client.callTool({ name: 'browser_click', arguments: { target: 'button' } });
+  const response = await closeResponse;
+  // With no body, the snapshot waits until the popup closes.
+  await expect.poll(() => stderr().slice(logOffset)).toContain('"method":"ariaSnapshotJSON"');
+  response.end();
+
+  expect(await click).toHaveResponse({
+    isError: undefined,
+    page: expect.stringContaining(`Page URL: ${server.PREFIX}/`),
+    snapshot: expect.stringContaining('Signed in'),
+    events: `- Current tab was closed: ${server.PREFIX}/popup`,
   });
 });
