@@ -19,6 +19,156 @@ import path from 'path';
 import { test, expect } from './playwright-test-fixtures';
 import fs from 'fs';
 
+function parseXML(xml: string): any {
+  let result: any;
+  xml2js.parseString(xml, (err, r) => result = r);
+  return result;
+}
+
+test('should retain a passing serial execution skipped on retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test('sign in', ({}, testInfo) => {
+        if (testInfo.retry)
+          throw new TypeError('sign in failed');
+      });
+      test('edit', async () => {
+        console.log('edited document');
+        await new Promise(f => setTimeout(f, 25));
+      });
+      test('save', () => {
+        throw new Error('save failed');
+      });
+    `,
+  }, { reporter: '' });
+  expect(result.exitCode).toBe(1);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][1];
+  const attempts = result.report.suites[0].specs[1].tests[0].results;
+  expect(attempts.map(attempt => attempt.status)).toEqual(['passed', 'skipped']);
+  expect(attempts[0].duration).toBeGreaterThan(0);
+  expect(Number(testcase['$']['time'])).toBe(attempts[0].duration / 1000);
+  expect(testcase['system-out'][0]).toContain('edited document');
+});
+
+test('should retain a passing serial execution before a failed retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test('sign in', ({}, testInfo) => {
+        if (testInfo.retry)
+          throw new TypeError('sign in failed');
+        console.log('signed in');
+      });
+      test('save', () => {
+        throw new Error('save failed');
+      });
+    `,
+  }, { reporter: '' });
+  expect(result.exitCode).toBe(1);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['system-out'][0]).toContain('signed in');
+  expect(testcase['flakyError']).toHaveLength(1);
+  expect(testcase['flakyError'][0]['$']).toMatchObject({ message: 'sign in failed', type: 'TypeError' });
+});
+
+test('should not report interrupted serial retries as flaky failures', async ({ interactWithTestRunner }, testInfo) => {
+  test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
+  const testProcess = await interactWithTestRunner({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true, outputFile: 'report.xml' }], ['json', { outputFile: 'report.json' }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test('sign in', async ({}, testInfo) => {
+        if (testInfo.retry) {
+          console.log('\\n%%retry started%%');
+          await new Promise(() => {});
+        }
+      });
+      test('save', () => {
+        throw new Error('save failed');
+      });
+    `,
+  }, { workers: 1 });
+  await testProcess.waitForOutput('%%retry started%%');
+  process.kill(-testProcess.process.pid!, 'SIGINT');
+  const { exitCode } = await testProcess.exited;
+  expect(exitCode).toBe(130);
+  const report = JSON.parse(fs.readFileSync(testInfo.outputPath('report.json'), 'utf8'));
+  expect(report.suites[0].specs[0].tests[0].results).toMatchObject([{ status: 'passed' }, { status: 'interrupted' }]);
+  const testcase = parseXML(fs.readFileSync(testInfo.outputPath('report.xml'), 'utf8'))['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['flakyFailure']).toBeUndefined();
+  expect(testcase['flakyError']).toBeUndefined();
+});
+
+test('should report an unexpected pass on a serial retry as a flaky failure', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test.fail('known bug', ({}, testInfo) => {
+        if (!testInfo.retry)
+          throw new Error('known bug');
+      });
+      test('save', ({}, testInfo) => {
+        if (!testInfo.retry)
+          throw new Error('save failed');
+      });
+    `,
+  }, { reporter: '' });
+  const attempts = result.report.suites[0].specs[0].tests[0].results;
+  expect(attempts.map(attempt => attempt.status)).toEqual(['failed', 'passed']);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['flakyError']).toBeUndefined();
+  expect(testcase['flakyFailure']).toHaveLength(1);
+  expect(testcase['flakyFailure'][0]['$']).toMatchObject({ message: 'Expected to fail, but passed.' });
+});
+
+test('should report repeated unexpected passes as rerun failures', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test.fail('fixed bug', () => {});
+    `,
+  }, { reporter: '' });
+  expect(result.exitCode).toBe(1);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['failure']).toHaveLength(1);
+  expect(testcase['rerunFailure']).toHaveLength(1);
+  expect(testcase['rerunFailure'][0]['$']).toMatchObject({ message: 'Expected to fail, but passed.' });
+});
+
 for (const useIntermediateMergeReport of [false, true] as const) {
   test.describe(`${useIntermediateMergeReport ? 'merged' : 'created'}`, () => {
     test.use({ useIntermediateMergeReport });
@@ -182,7 +332,7 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(0);
     });
 
-    test('should render stdout', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44292' } }, async ({ runInlineTest }) => {
+    test('should render stdout', async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'a.test.ts': `
           import colors from 'colors/safe';
@@ -192,11 +342,6 @@ for (const useIntermediateMergeReport of [false, true] as const) {
             console.log('Hello again');
             console.error('My error');
             console.error('\\0'); // null control character
-            const bytes = Buffer.from('\\u{1f916}');
-            for (const stream of [process.stdout, process.stderr]) {
-              stream.write(bytes.subarray(0, 2));
-              stream.write(bytes.subarray(2));
-            }
             test.expect("abc").toBe('abcd');
           });
         `,
@@ -205,13 +350,30 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
       expect(testcase['system-out'].length).toBe(1);
       expect(testcase['system-out'][0]).toContain('[33mHello world[39m\nHello again');
-      expect(testcase['system-out'][0]).toContain('\u{1f916}');
       expect(testcase['system-out'][0]).not.toContain('u00');
       expect(testcase['system-err'][0]).toContain('My error');
-      expect(testcase['system-err'][0]).toContain('\u{1f916}');
       expect(testcase['system-err'][0]).not.toContain('\u0000'); // null control character
-      expect(testcase['failure'][0]['_']).toContain(`> 14 |             test.expect("abc").toBe('abcd');`);
+      expect(testcase['failure'][0]['_']).toContain(`>  9 |             test.expect("abc").toBe('abcd');`);
       expect(result.exitCode).toBe(1);
+    });
+
+    test('should render UTF-8 characters split across output buffers', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44292' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'a.test.ts': `
+          import { test } from '@playwright/test';
+          test('one', () => {
+            const bytes = Buffer.from('\\u{1f916}');
+            for (const stream of [process.stdout, process.stderr]) {
+              stream.write(bytes.subarray(0, 2));
+              stream.write(bytes.subarray(2));
+            }
+          });
+        `,
+      }, { reporter: 'junit' });
+      expect(result.exitCode).toBe(0);
+      const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+      expect(testcase['system-out'][0].trim()).toBe('\u{1f916}');
+      expect(testcase['system-err'][0].trim()).toBe('\u{1f916}');
     });
 
     test('should render stdout without ansi escapes', async ({ runInlineTest }) => {
@@ -495,12 +657,6 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       ].join('\n'));
       expect(result.exitCode).toBe(0);
     });
-
-    function parseXML(xml: string): any {
-      let result: any;
-      xml2js.parseString(xml, (err, r) => result = r);
-      return result;
-    }
 
     test('should render annotations to custom testcase properties', async ({ runInlineTest }) => {
       const result = await runInlineTest({

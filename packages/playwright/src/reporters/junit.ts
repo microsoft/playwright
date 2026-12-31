@@ -21,7 +21,7 @@ import { StringDecoder } from 'string_decoder';
 import { getAsBooleanFromENV } from '@utils/env';
 import { toPosixPath } from '@utils/fileUtils';
 
-import { createTestFilter, filterTests, formatError, formatFailure, nonTerminalScreen, resolveOutputFile, visitTests } from './base';
+import { createTestFilter, filterTests, formatError, formatFailure, formatResultFailure, nonTerminalScreen, resolveOutputFile, visitTests } from './base';
 import { stripAnsiEscapes } from '../util';
 
 import type { ReporterV2 } from './reporterV2';
@@ -230,34 +230,26 @@ class JUnitReporter implements ReporterV2 {
       return null;
     }
 
+    const failedResults = test.results.filter(result => result.status !== test.expectedStatus && result.status !== 'skipped' && result.status !== 'interrupted');
+
     if (this.includeRetries && test.ok()) {
-      const passResult = test.results[test.results.length - 1];
+      const passResult = test.results.findLast(result => result.status === test.expectedStatus)!;
       entry.attributes!.time = passResult.duration / 1000;
       await this._appendStdIO(entry, [passResult]);
       // Add <flakyFailure>/<flakyError> for each failed retry.
-      for (let i = 0; i < test.results.length - 1; i++) {
-        const result = test.results[i];
-        if (result.status === 'passed' || result.status === 'skipped')
-          continue;
-        entry.children!.push(await this._buildRetryEntry(result, 'flaky'));
-      }
+      for (const result of failedResults)
+        entry.children!.push(await this._buildRetryEntry(test, result, 'flaky'));
       // No <failure> element — flaky tests count as passed.
       return null;
     }
 
     if (this.includeRetries) {
-      // A serial test can be skipped before it first runs on a retry.
-      const firstIndex = Math.max(0, test.results.findIndex(result => result.status !== 'skipped'));
-      const firstResult = test.results[firstIndex];
+      const [firstResult, ...reruns] = failedResults;
       entry.attributes!.time = firstResult.duration / 1000;
       await this._appendStdIO(entry, [firstResult]);
       // Add <rerunFailure>/<rerunError> for each subsequent retry.
-      for (let i = firstIndex + 1; i < test.results.length; i++) {
-        const result = test.results[i];
-        if (result.status === 'passed' || result.status === 'skipped')
-          continue;
-        entry.children!.push(await this._buildRetryEntry(result, 'rerun'));
-      }
+      for (const result of reruns)
+        entry.children!.push(await this._buildRetryEntry(test, result, 'rerun'));
       return this._addFailureEntry(test, classifyError(firstResult.error), entry);
     }
 
@@ -324,11 +316,12 @@ class JUnitReporter implements ReporterV2 {
       entry.children!.push({ name: 'system-err', text: systemErr.join('') });
   }
 
-  private async _buildRetryEntry(result: TestResult, prefix: 'flaky' | 'rerun'): Promise<XMLEntry> {
+  private async _buildRetryEntry(test: TestCase, result: TestResult, prefix: 'flaky' | 'rerun'): Promise<XMLEntry> {
     const errorInfo = classifyError(result.error);
+    const message = errorInfo?.message ?? stripAnsiEscapes(formatResultFailure(nonTerminalScreen, test, result, '')[0]?.message ?? '');
     const entry: XMLEntry = {
       name: `${prefix}${errorInfo?.elementName === 'error' ? 'Error' : 'Failure'}`,
-      attributes: { message: errorInfo?.message || '', type: errorInfo?.type || 'FAILURE', time: result.duration / 1000 },
+      attributes: { message, type: errorInfo?.type || 'FAILURE', time: result.duration / 1000 },
       children: [],
     };
     const stackTrace = result.error?.stack || result.error?.message || result.error?.value || '';
