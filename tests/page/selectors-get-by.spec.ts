@@ -71,6 +71,14 @@ it('SE-076 getByText should work', async ({ page }) => {
   expect(await page.getByText('Hello', { exact: true }).evaluate(e => e.outerHTML)).toContain('>Hello</div>');
 });
 
+it('SE-168 locators should escape consecutive quotes in regex', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-python/issues/3459' } }, async ({ page }) => {
+  await page.setContent('<button>""\'\'``</button>');
+  const locator = page.getByText(/""''``/).first();
+  await expect(locator).toHaveText('""\'\'``');
+  await expect(page.getByRole('button', { name: /""''``/ }).first()).toHaveCount(1);
+  expect(locator.toString()).toBe('getByText(/""\'\'``/).first()');
+});
+
 it('SE-077 getByLabel should work', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43898' } }, async ({ page }) => {
   await page.setContent(`<div><label for=target>Name</label><input id=target type=text></div>`);
   expect(await page.getByText('Name').evaluate(e => e.nodeName)).toBe('LABEL');
