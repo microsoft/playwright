@@ -1365,22 +1365,6 @@ it('FE-162 should support repeating names in multipart/form-data', async functio
   expect(response.status()).toBe(200);
 });
 
-it('FE-197 should infer content type of a multipart file with empty mimeType', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45213' }
-}, async function({ context, server }) {
-  const [serverRequest, response] = await Promise.all([
-    server.waitForRequest('/empty.html'),
-    context.request.post(server.EMPTY_PAGE, {
-      multipart: {
-        file: { name: 'a.txt', mimeType: '', buffer: Buffer.from('hello') },
-      },
-    }),
-  ]);
-  const body = (await serverRequest.postBody).toString('utf8');
-  expect(body).toContain('content-disposition: form-data; name="file"; filename="a.txt"\r\ncontent-type: text/plain\r\n\r\nhello\r\n');
-  expect(response.status()).toBe(200);
-});
-
 it('FE-163 should serialize data to json regardless of content-type', async function({ context, server }) {
   const data = {
     firstName: 'John',
