@@ -146,3 +146,14 @@ it('WA-120 should work on frame', async ({ page, server }) => {
   await frame.evaluate(url => window.location.href = url, server.PREFIX + '/grid.html');
   await frame.waitForURL('**/grid.html');
 });
+
+it('WA-138 should accept frozen regular expressions', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45225' },
+}, async ({ page, server }) => {
+  await page.goto(server.EMPTY_PAGE);
+  await page.waitForURL(Object.freeze(/empty\.html/));
+  const pattern = /empty\.html/g;
+  pattern.lastIndex = 100;
+  await page.waitForURL(Object.freeze(pattern));
+  expect(pattern.lastIndex).toBe(100);
+});

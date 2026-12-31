@@ -5657,6 +5657,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WA-135` | `page/page-wait-for-response.spec.ts` | sync predicate should be only called once |
 | `WA-136` | `page/page-wait-for-response.spec.ts` | should work with no timeout |
 | `WA-137` | `page/page-wait-for-function.spec.ts` | should not overflow a long waitForTimeout |
+| `WA-138` | `page/page-wait-for-url.spec.ts` | should accept frozen regular expressions |
 
 ### WM — WebMCP
 

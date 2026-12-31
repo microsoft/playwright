@@ -193,7 +193,9 @@ export function urlMatches(baseURL: string | undefined, urlString: string, match
   if (isString(match))
     match = new RegExp(resolveGlobToRegexPattern(baseURL, match, webSocketUrl));
   if (isRegExp(match)) {
-    match.lastIndex = 0;
+    // Stateful expressions must start at zero without writing to the caller's lastIndex.
+    if (match.global || match.sticky)
+      return new RegExp(match.source, match.flags).test(urlString);
     return match.test(urlString);
   }
   const url = parseURL(urlString);
