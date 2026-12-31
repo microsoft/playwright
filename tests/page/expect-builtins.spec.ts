@@ -10,6 +10,7 @@
 // asymmetricMatchers.test.ts and toThrowMatchers.test.ts.
 
 import { test, expect } from './pageTest';
+import { stripAnsi } from '../config/utils';
 
 test.describe('.toBe()', () => {
   test('EX-087 does not throw', () => {
@@ -137,6 +138,16 @@ test.describe('.toEqual()', () => {
     ['abd', expect.stringMatching(/bc/i)],
     [undefined, expect.anything()],
     [undefined, expect.any(Function)],
+    [new Uint8Array([1, 2]).buffer, new Uint8Array([1, 3]).buffer],
+    [new Uint8Array([1, 2]).buffer, new Uint8Array([]).buffer],
+    [new DataView(new Uint8Array([1, 2]).buffer), new DataView(new Uint8Array([1, 3]).buffer)],
+    [new DataView(new Uint8Array([1, 2]).buffer, 0, 1), new DataView(new Uint8Array([1, 2]).buffer, 1, 1)],
+    [{ a: [new Uint8Array([1]).buffer] }, { a: [new Uint8Array([2]).buffer] }],
+    [new Map([['a', new Uint8Array([1]).buffer]]), new Map([['a', new Uint8Array([2]).buffer]])],
+    [{ a: new Uint8Array([1]).buffer }, expect.objectContaining({ a: new Uint8Array([2]).buffer })],
+    [[new Uint8Array([1]).buffer], expect.arrayContaining([new Uint8Array([2]).buffer])],
+    [new Uint8Array([1]).buffer, new DataView(new Uint8Array([1]).buffer)],
+    [new Uint8Array([255]), new Int8Array([-1])],
   ].entries()) {
     test(`EX-098 {pass: false} expect().toEqual() #${a}`, () => {
       expect(() => expect(b[0]).toEqual(b[1])).toThrow();
@@ -163,6 +174,11 @@ test.describe('.toEqual()', () => {
     ['abcd', expect.stringMatching('bc')],
     [true, expect.anything()],
     [() => {}, expect.any(Function)],
+    [new Uint8Array([1, 2]).buffer, new Uint8Array([1, 2]).buffer],
+    [new Uint8Array([]).buffer, new Uint8Array([]).buffer],
+    [new DataView(new Uint8Array([1, 2]).buffer, 1, 1), new DataView(new Uint8Array([2]).buffer)],
+    [{ a: [new Uint8Array([1]).buffer] }, { a: [new Uint8Array([1]).buffer] }],
+    [{ a: new Uint8Array([1]).buffer, b: 2 }, expect.objectContaining({ a: new Uint8Array([1]).buffer })],
   ].entries()) {
     test(`EX-099 {pass: true} expect().toEqual() #${a}`, () => {
       expect(b[0]).toEqual(b[1]);
@@ -207,6 +223,38 @@ test.describe('.toEqual()', () => {
     const expected = expect.objectContaining({ b: 7 });
     expect({ a: 1, b: 2 }).not.toEqual(expected);
     expect({ a: 3, b: 7 }).toEqual(expected);
+  });
+
+  test('EX-331 compares own properties of ArrayBuffers', () => {
+    const withTag = (tag: string) => Object.assign(new Uint8Array([1]).buffer, { tag });
+    expect(withTag('a')).toEqual(withTag('a'));
+    expect(withTag('a')).not.toEqual(withTag('b'));
+  });
+
+  test('EX-332 does not throw for detached ArrayBuffers', () => {
+    const detached = new Uint8Array([1]).buffer;
+    const view = new DataView(detached);
+    structuredClone(detached, { transfer: [detached] });
+    expect(detached).not.toEqual(new Uint8Array([1]).buffer);
+    expect(view).not.toEqual(new DataView(new Uint8Array([1]).buffer));
+  });
+
+  test('EX-333 prints a diff for ArrayBuffer and DataView', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45201' },
+  }, () => {
+    const received = new Uint8Array([1, 2]).buffer;
+    const expected = new Uint8Array([1, 3]).buffer;
+    const message = (callback: () => void) => {
+      try {
+        callback();
+      } catch (e) {
+        return stripAnsi(e.message);
+      }
+    };
+    const diff = '-   3,\n+   2,';
+    expect(message(() => expect(received).toEqual(expected))).toContain(diff);
+    expect(message(() => expect(received).toStrictEqual(expected))).toContain(diff);
+    expect(message(() => expect(new DataView(received)).toEqual(new DataView(expected)))).toContain(diff);
   });
 
   test.describe('cyclic object equality', () => {
@@ -681,6 +729,7 @@ test.describe('.toMatchObject()', () => {
     [[1, 2], [1, 2]],
     [new Error('foo'), new Error('foo')],
     [new Error('bar'), { message: 'bar' }],
+    [{ a: new Uint8Array([1]).buffer, b: 'b' }, { a: new Uint8Array([1]).buffer }],
   ] as const).entries()) {
     test(`EX-144 {pass: true} toMatchObject #${i}`, () => {
       expect(a).toMatchObject(b as any);
@@ -696,6 +745,7 @@ test.describe('.toMatchObject()', () => {
     [[1, 2], [1, 3]],
     [new Set([1, 2]), new Set([2])],
     [new Error('foo'), new Error('bar')],
+    [{ a: new Uint8Array([1]).buffer, b: 'b' }, { a: new Uint8Array([2]).buffer }],
   ] as const).entries()) {
     test(`EX-145 {pass: false} toMatchObject #${i}`, () => {
       expect(a).not.toMatchObject(b as any);

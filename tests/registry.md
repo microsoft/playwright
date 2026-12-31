@@ -2441,8 +2441,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-095` | `page/expect-builtins.spec.ts` | .toStrictEqual() › does not pass for different types |
 | `EX-096` | `page/expect-builtins.spec.ts` | .toStrictEqual() › passes for matching buffers |
 | `EX-097` | `page/expect-builtins.spec.ts` | .toStrictEqual() › does not pass when ArrayBuffers are not equal |
-| `EX-098` | `page/expect-builtins.spec.ts` | .toEqual() › {pass: false} expect().toEqual() {#0, #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16} *(17 copies)* |
-| `EX-099` | `page/expect-builtins.spec.ts` | .toEqual() › {pass: true} expect().toEqual() {#0, #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17} *(18 copies)* |
+| `EX-098` | `page/expect-builtins.spec.ts` | .toEqual() › {pass: false} expect().toEqual() {#0, #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #22, #23, #24, #25, #26} *(27 copies)* |
+| `EX-099` | `page/expect-builtins.spec.ts` | .toEqual() › {pass: true} expect().toEqual() {#0, #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #22} *(23 copies)* |
 | `EX-100` | `page/expect-builtins.spec.ts` | .toEqual() › assertion error matcherResult property contains matcher name, expected and actual values |
 | `EX-101` | `page/expect-builtins.spec.ts` | .toEqual() › symbol based keys in arrays are processed correctly |
 | `EX-102` | `page/expect-builtins.spec.ts` | .toEqual() › non-enumerable members should be skipped during equal |
@@ -2487,8 +2487,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-141` | `page/expect-builtins.spec.ts` | .toHaveProperty() › {pass: true} toHaveProperty without value {#0, #1, #2, #3, #4} *(5 copies)* |
 | `EX-142` | `page/expect-builtins.spec.ts` | .toHaveProperty() › {pass: false} toHaveProperty without value {#0, #1, #2} *(3 copies)* |
 | `EX-143` | `page/expect-builtins.spec.ts` | .toHaveProperty() › {error} toHaveProperty {#0, #1, #2, #3, #4} *(5 copies)* |
-| `EX-144` | `page/expect-builtins.spec.ts` | .toMatchObject() › {pass: true} toMatchObject {#0, #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11} *(12 copies)* |
-| `EX-145` | `page/expect-builtins.spec.ts` | .toMatchObject() › {pass: false} toMatchObject {#0, #1, #2, #3, #4, #5, #6} *(7 copies)* |
+| `EX-144` | `page/expect-builtins.spec.ts` | .toMatchObject() › {pass: true} toMatchObject {#0, #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12} *(13 copies)* |
+| `EX-145` | `page/expect-builtins.spec.ts` | .toMatchObject() › {pass: false} toMatchObject {#0, #1, #2, #3, #4, #5, #6, #7} *(8 copies)* |
 | `EX-146` | `page/expect-builtins.spec.ts` | .toMatchObject() › throws toMatchObject {#0, #1, #2, #3, #4, #5, #6} *(7 copies)* |
 | `EX-147` | `page/expect-builtins.spec.ts` | .toMatchObject() › does not match properties up in the prototype chain |
 | `EX-148` | `page/expect-builtins.spec.ts` | .toThrow() › to throw or not to throw |
@@ -2674,6 +2674,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-328` | `page/matchers.misc.spec.ts` | should print no-locator-resolved error when locator matcher did not resolve to any element |
 | `EX-329` | `page/expect-to-have-text.spec.ts` | not.toHaveText › should preserve received text when negated normalized matches fail |
 | `EX-330` | `page/expect-misc.spec.ts` | toHaveURL › resolve predicate while the load event is pending |
+| `EX-331` | `page/expect-builtins.spec.ts` | .toEqual() › compares own properties of ArrayBuffers |
+| `EX-332` | `page/expect-builtins.spec.ts` | .toEqual() › does not throw for detached ArrayBuffers |
+| `EX-333` | `page/expect-builtins.spec.ts` | .toEqual() › prints a diff for ArrayBuffer and DataView |
 
 ### FA — Favicon
 

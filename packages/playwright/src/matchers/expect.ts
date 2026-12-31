@@ -28,6 +28,7 @@ import {
   buildCustomAsymmetricMatcher,
   closeTo,
   createThrowMatcher,
+  customTesters,
   getMessage,
   validateMatcherResult,
   isPromise,
@@ -392,7 +393,7 @@ function invokeMatcher(
   const isNot = !!info.isNot;
   const timeout = info.timeout ?? expectConfig().timeout ?? defaultExpectTimeout;
   const matcherContext: MatcherContext & ExpectMatcherStateInternal = {
-    customTesters: [],
+    customTesters,
     isNot,
     promise: promise ?? '',
     utils,

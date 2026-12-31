@@ -13,10 +13,13 @@
 // - Removed spy matchers: toHaveBeenCalled, toHaveReturned, etc.
 // - Removed expect.assertions() and expect.hasAssertions() support.
 // - Removed global state, INTERNAL_MATCHER_FLAG, addCustomEqualityTesters.
-// - MatcherContext has only stubs for customTesters, getState and dontThrow.
+// - MatcherContext has only stubs for getState and dontThrow.
+// - customTesters always contain binaryDataEquality.
 // - MatcherState has no expand, currentTestName, assertionCalls, etc.
 // - Extracted explicit buildCustomAsymmetricMatcher, createExpectedPromiseMessage,
 //   createExpectedToResolveMessage, createExpectedToRejectMessage from internals.
+
+import util from 'util';
 
 import {
   arrayBufferEquality,
@@ -45,7 +48,6 @@ import {
   getLabelPrinter,
   matcherErrorMessage,
   matcherHint,
-  printDiffOrStringify,
   printExpected,
   printReceived,
   printWithType,
@@ -158,8 +160,38 @@ function fnNameFor(func: () => unknown) {
   return matches ? matches[1] : '<anonymous>';
 }
 
+function binaryDataBytes(value: unknown): Buffer | undefined {
+  // Detached buffers throw when accessed, so treat them as empty.
+  if (util.types.isAnyArrayBuffer(value))
+    return value.byteLength ? Buffer.from(value) : Buffer.alloc(0);
+  if (util.types.isDataView(value))
+    return value.buffer.byteLength ? Buffer.from(value.buffer, value.byteOffset, value.byteLength) : Buffer.alloc(0);
+}
+
+// ArrayBuffer and DataView have no enumerable keys, so equals() considers any two of them equal.
+function binaryDataEquality(a: unknown, b: unknown): boolean | undefined {
+  const aBytes = binaryDataBytes(a);
+  const bBytes = binaryDataBytes(b);
+  if (aBytes && bBytes && !aBytes.equals(bBytes))
+    return false;
+  // Let equals() compare types and own properties.
+  return undefined;
+}
+
+export const customTesters: Array<Tester> = [binaryDataEquality];
+
+const printDiffOrStringify: typeof matcherUtils.printDiffOrStringify = (expected, received, expectedLabel, receivedLabel, expand) => {
+  try {
+    return matcherUtils.printDiffOrStringify(expected, received, expectedLabel, receivedLabel, expand);
+  } catch {
+    // Throws for ArrayBuffer and DataView, see https://github.com/jestjs/jest/issues/16541.
+    return matcherUtils.diff(expected, received, { aAnnotation: expectedLabel, bAnnotation: receivedLabel, expand, includeChangeCounts: true }) ?? '';
+  }
+};
+
 export const utils = Object.freeze({
   ...matcherUtils,
+  printDiffOrStringify,
   iterableEquality,
   subsetEquality,
 });
@@ -182,7 +214,7 @@ export abstract class AsymmetricMatcher<T> implements AsymmetricMatcherInterface
 
   protected getMatcherContext(): MatcherContext {
     return {
-      customTesters: [],
+      customTesters,
       equals,
       isNot: this.inverse,
       utils,
