@@ -86,6 +86,7 @@ type RecordingState = {
 };
 
 export class Tracing extends SdkObject implements InstrumentationListener, SnapshotterDelegate, HarTracerDelegate {
+  private static _activeByDir = new Map<string, Set<Tracing>>();
   private _fs = new SerializedFS();
   private _snapshotter?: Snapshotter;
   private _harTracer: HarTracer;
@@ -99,6 +100,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   private _precreatedTracesDir: string | undefined;
   private _tracesTmpDir: string | undefined;
   private _allResources = new Set<string>();
+  private _pendingArchiveFiles = new Set<string>();
   private _contextCreatedEvent: trace.ContextCreatedTraceEvent;
   private _pendingHarEntries = new Set<har.Entry>();
   private _started = false;
@@ -162,6 +164,12 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     const traceName = options.name || createGuid();
 
     const tracesDir = this._createTracesDirIfNeeded();
+    let active = Tracing._activeByDir.get(tracesDir);
+    if (!active) {
+      active = new Set();
+      Tracing._activeByDir.set(tracesDir, active);
+    }
+    active.add(this);
 
     // Init the state synchronously.
     this._state = {
@@ -351,8 +359,34 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     this._coverageRecorder = undefined;
     await coverageRecorder?.uninstall();
     await this._fs.sync().finally(() => {
+      this._unregisterTracesDir();
+      this._allResources.clear();
       this._state = undefined;
     });
+  }
+
+  private _unregisterTracesDir() {
+    if (!this._state)
+      return;
+    const active = Tracing._activeByDir.get(this._state.tracesDir);
+    if (!active)
+      return;
+    active.delete(this);
+    if (!active.size)
+      Tracing._activeByDir.delete(this._state.tracesDir);
+  }
+
+  private _isResourceInUse(tracesDir: string, file: string): boolean {
+    const active = Tracing._activeByDir.get(tracesDir);
+    if (!active)
+      return false;
+    for (const other of active) {
+      if (other === this || !other._state)
+        continue;
+      if (other._state.chunkFiles.has(file) || other._state.crossChunkFiles.has(file) || other._pendingArchiveFiles.has(file))
+        return true;
+    }
+    return false;
   }
 
   async deleteTmpTracesDir() {
@@ -368,6 +402,8 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
   }
 
   abort() {
+    this._unregisterTracesDir();
+    this._allResources.clear();
     this._snapshotter?.dispose();
     this._harTracer.stop();
   }
@@ -453,6 +489,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
       return { artifact };
     } finally {
       // Always release the recording state, even when saving the chunk failed.
+      this._pendingArchiveFiles.clear();
       this._isStopping = false;
       if (this._state)
         this._state.recording = false;
@@ -505,7 +542,7 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
         return undefined;
       this._fs.removeFile(this._state.traceFile);
       for (const file of chunkFiles) {
-        if (this._state.crossChunkFiles.has(file))
+        if (this._state.crossChunkFiles.has(file) || this._isResourceInUse(this._state.tracesDir, file))
           continue;
         this._allResources.delete(file);
         this._fs.removeFile(path.join(this._state.tracesDir, file));
@@ -516,8 +553,10 @@ export class Tracing extends SdkObject implements InstrumentationListener, Snaps
     this._fs.copyFile(this._state.networkFile, newNetworkFile);
 
     const zipFileName = this._state.traceFile + '.zip';
-    if (params.mode === 'archive')
+    if (params.mode === 'archive') {
+      this._pendingArchiveFiles = chunkFiles;
       this._fs.zip(entries, zipFileName);
+    }
 
     return { entries, zipFileName };
   }

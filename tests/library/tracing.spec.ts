@@ -1112,6 +1112,61 @@ test('TR-042 should save trace while a WebSocket keeps streaming frames', {
   expect(webSocketLines[1].lines).toEqual(webSocketLines[1].lines);
 });
 
+test('TR-050 discarding trace should preserve shared resources used by another context', async ({ browser, server }, testInfo) => {
+  server.setRoute('/shared.css', (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/css' });
+    res.end('body { color: red }');
+  });
+  server.setRoute('/shared.html', (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<link id="s" rel="stylesheet" href="/shared.css"><button>b</button>');
+  });
+
+  const openAndMutate = async (context: import('playwright-core').BrowserContext) => {
+    await context.tracing.start({ snapshots: true, screenshots: true });
+    const page = await context.newPage();
+    await page.goto(server.PREFIX + '/shared.html');
+    await page.evaluate(() => (document.getElementById('s') as HTMLLinkElement).sheet!.insertRule('button { color: blue }'));
+    await page.click('button');
+    return page;
+  };
+
+  const hasMutatedCss = async (zipPath: string) => {
+    const { resources } = await parseTraceRaw(zipPath);
+    for (const [name, buf] of resources) {
+      if (name.startsWith('resources/') && name.endsWith('.css') && buf.toString('utf8').includes('color: blue'))
+        return true;
+    }
+    return false;
+  };
+
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  await openAndMutate(contextA);
+  await openAndMutate(contextB);
+
+  // Discarding A must not delete the shared CSS blob still needed by B.
+  await contextA.tracing.stop();
+  const bTrace = testInfo.outputPath('b.zip');
+  await contextB.tracing.stop({ path: bTrace });
+  expect(await hasMutatedCss(bTrace)).toBe(true);
+
+  // Restarting B after A discards the unreferenced blob must rewrite the resource.
+  await openAndMutate(contextA);
+  await openAndMutate(contextB);
+  const bFirst = testInfo.outputPath('b-first.zip');
+  await contextB.tracing.stop({ path: bFirst });
+  await contextA.tracing.stop();
+  await openAndMutate(contextB);
+  const bSecond = testInfo.outputPath('b-second.zip');
+  await contextB.tracing.stop({ path: bSecond });
+  expect(await hasMutatedCss(bFirst)).toBe(true);
+  expect(await hasMutatedCss(bSecond)).toBe(true);
+
+  await contextA.close();
+  await contextB.close();
+});
+
 function expectRed(pixels: Buffer, offset: number) {
   const r = pixels.readUInt8(offset);
   const g = pixels.readUInt8(offset + 1);
