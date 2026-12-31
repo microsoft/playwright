@@ -226,7 +226,7 @@ ConsoleMessage:
     type: string
     text: string
     args:
-      type: array?
+      type: array
       items: JSHandle
     location:
       type: object

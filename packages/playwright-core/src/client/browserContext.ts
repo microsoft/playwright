@@ -121,18 +121,16 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
       const worker = Worker.fromNullable(event.worker);
       const page = Page.fromNullable(event.page);
       const consoleMessage = new ConsoleMessage(event, page, worker);
-      const messageWithoutArgs = new ConsoleMessage({ ...event, args: undefined }, page, worker);
-      const argsFor = (omitArgs: boolean) => omitArgs ? [messageWithoutArgs] : event.args && [consoleMessage];
-      worker?._emit(Events.Worker.Console, argsFor);
-      page?._emit(Events.Page.Console, argsFor);
+      worker?.emit(Events.Worker.Console, consoleMessage);
+      page?.emit(Events.Page.Console, consoleMessage);
       if (worker && this._serviceWorkers.has(worker)) {
         const scope = this._serviceWorkerScope(worker);
         for (const page of this._pages) {
           if (scope && page.url().startsWith(scope))
-            page._emit(Events.Page.Console, argsFor);
+            page.emit(Events.Page.Console, consoleMessage);
         }
       }
-      this._emit(Events.BrowserContext.Console, argsFor);
+      this.emit(Events.BrowserContext.Console, consoleMessage);
     });
     this._channel.on('pageError', ({ error, page, location }) => {
       const pageObject = Page.from(page);
@@ -181,7 +179,6 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
 
     this._setEventToSubscriptionMapping(new Map<string, channels.BrowserContextUpdateSubscriptionParams['event']>([
       [Events.BrowserContext.Console, 'console'],
-      [`${Events.BrowserContext.Console}:omitArgs`, 'consoleText'],
       [Events.BrowserContext.Dialog, 'dialog'],
       [Events.BrowserContext.DialogClosed, 'dialogClosed'],
       [Events.BrowserContext.Request, 'request'],

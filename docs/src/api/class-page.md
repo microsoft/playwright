@@ -222,53 +222,6 @@ page.Console += async (_, msg) =>
 await page.EvaluateAsync("console.log('hello', 5, { foo: 'bar' })");
 ```
 
-If you do not need the arguments, receive the messages without argument handles. This uses less memory when there are
-many messages:
-
-```js
-page.on('console', msg => console.log(msg.type(), msg.text()), { omitArgs: true });
-```
-
-```java
-page.onConsoleMessage(
-    msg -> System.out.println(msg.type() + " " + msg.text()),
-    new Page.OnConsoleMessageOptions().setOmitArgs(true));
-```
-
-```python async
-page.on("console", lambda msg: print(msg.type, msg.text), omit_args=True)
-```
-
-```python sync
-page.on("console", lambda msg: print(msg.type, msg.text), omit_args=True)
-```
-
-```csharp
-page.ConsoleWithoutArgs += (_, msg) => Console.WriteLine($"{msg.Type} {msg.Text}");
-```
-
-### option: Page.console.omitArgs
-* since: v1.67
-* langs: js, python, java
-- `omitArgs` <[boolean]>
-
-Whether to call this listener with messages that have empty [`method: ConsoleMessage.args`]. Argument handles are not
-created, unless another listener or [`method: Page.consoleMessages`] needs them. Defaults to `false`.
-
-## event: Page.consoleWithoutArgs
-* since: v1.67
-* langs: csharp
-- argument: <[ConsoleMessage]>
-
-The same as [`event: Page.console`], but the messages have empty [`method: ConsoleMessage.args`]. Argument handles are
-not created, unless a [`event: Page.console`] listener or [`method: Page.consoleMessages`] needs them.
-
-**Usage**
-
-```csharp
-page.ConsoleWithoutArgs += (_, msg) => Console.WriteLine($"{msg.Type} {msg.Text}");
-```
-
 ## event: Page.crash
 * since: v1.8
 - argument: <[Page]>

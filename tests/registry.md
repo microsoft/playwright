@@ -514,9 +514,6 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC-083` | `library/browsercontext-reuse.spec.ts` | reuse {launch, connect} › should update viewport and media *(2 copies)* |
 | `BC-084` | `library/browsercontext-basic.spec.ts` | should locate only visible elements when configured |
 | `BC-089` | `library/browsercontext-pages.spec.ts` | should click in a page opened in the background |
-| `BC-090` | `library/browsercontext-events.spec.ts` | should omit context console arguments with a regular page listener |
-| `BC-091` | `library/browsercontext-events.spec.ts` | should not transfer omitted console arguments from unrelated pages |
-| `BC-092` | `library/browsercontext-events.spec.ts` | should omit console arguments with a regular listener on another page |
 
 ### BP — Browsers path
 
@@ -1451,15 +1448,6 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CM-018` | `page/page-event-console.spec.ts` | clearConsoleMessages should work |
 | `CM-019` | `page/page-event-console.spec.ts` | consoleMessages since-navigation filter should work |
 | `CM-020` | `page/page-event-console.spec.ts` | pageErrors since-navigation filter should work |
-| `CM-021` | `page/page-event-console.spec.ts` | should stream console text without argument handles |
-| `CM-022` | `page/page-event-console.spec.ts` | should keep console arguments with a console text listener |
-| `CM-023` | `page/page-event-console.spec.ts` | should stream context console text without argument handles |
-| `CM-024` | `page/page-event-console.spec.ts` | should remove console text subscriptions independently |
-| `CM-025` | `page/page-event-console.spec.ts` | should omit console arguments per listener on the same page |
-| `CM-026` | `page/page-event-console.spec.ts` | should remove all console listeners with omitted arguments |
-| `CM-027` | `page/page-event-console.spec.ts` | should keep console history arguments with omitted listener arguments |
-| `CM-028` | `page/page-event-console.spec.ts` | should call console listeners in order with omitted arguments |
-| `CM-029` | `page/page-event-console.spec.ts` | should receive all messages after consoleMessages with omitted arguments |
 
 ### CN — Channels
 
@@ -5732,8 +5720,6 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WO-030` | `library/browsercontext-service-worker-policy.spec.ts` | block › should not throw error on about:blank |
 | `WO-031` | `library/browsercontext-service-worker-policy.spec.ts` | block › should not throw error in opaque sandboxed iframe |
 | `WO-032` | `page/workers.spec.ts` | should run a shared worker after redirected dedicated workers |
-| `WO-033` | `page/workers.spec.ts` | should report worker console text on page and context |
-| `WO-034` | `page/workers.spec.ts` | should keep reporting worker console logs after another listener is removed |
 
 ### WS — WebSocket
 

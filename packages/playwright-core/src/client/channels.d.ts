@@ -1358,7 +1358,7 @@ export type BrowserContextBindingCallEvent = {
 export type BrowserContextConsoleEvent = {
   type: string,
   text: string,
-  args?: JSHandleChannel[],
+  args: JSHandleChannel[],
   location: {
     url: string,
     lineNumber: number,
@@ -1687,7 +1687,7 @@ export type BrowserContextCreateTempFilesResult = {
   writableStreams: WritableStreamChannel[],
 };
 export type BrowserContextUpdateSubscriptionParams = {
-  event: 'console' | 'consoleText' | 'dialog' | 'dialogClosed' | 'request' | 'response' | 'requestFinished' | 'requestFailed',
+  event: 'console' | 'dialog' | 'dialogClosed' | 'request' | 'response' | 'requestFinished' | 'requestFailed',
   enabled: boolean,
 };
 export type BrowserContextUpdateSubscriptionOptions = {
@@ -2237,7 +2237,7 @@ export type ElectronApplicationCloseEvent = {};
 export type ElectronApplicationConsoleEvent = {
   type: string,
   text: string,
-  args?: JSHandleChannel[],
+  args: JSHandleChannel[],
   location: {
     url: string,
     lineNumber: number,
@@ -4149,7 +4149,7 @@ export type PageConsoleMessagesResult = {
   messages: {
     type: string,
     text: string,
-    args?: JSHandleChannel[],
+    args: JSHandleChannel[],
     location: {
       url: string,
       lineNumber: number,
@@ -4688,7 +4688,7 @@ export type PageScreencastStopParams = {};
 export type PageScreencastStopOptions = {};
 export type PageScreencastStopResult = void;
 export type PageUpdateSubscriptionParams = {
-  event: 'console' | 'consoleText' | 'dialog' | 'dialogClosed' | 'fileChooser' | 'request' | 'response' | 'requestFinished' | 'requestFailed' | 'webmcpToolsUpdated',
+  event: 'console' | 'dialog' | 'dialogClosed' | 'fileChooser' | 'request' | 'response' | 'requestFinished' | 'requestFailed' | 'webmcpToolsUpdated',
   enabled: boolean,
 };
 export type PageUpdateSubscriptionOptions = {
@@ -5355,7 +5355,7 @@ export interface WorkerChannel extends WorkerEventTarget, Channel {
 export type WorkerConsoleEvent = {
   type: string,
   text: string,
-  args?: JSHandleChannel[],
+  args: JSHandleChannel[],
   location: {
     url: string,
     lineNumber: number,
