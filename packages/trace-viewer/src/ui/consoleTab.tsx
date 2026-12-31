@@ -21,6 +21,7 @@ import type { TraceModel } from '@isomorphic/trace/traceModel';
 import { ListView } from '@web/components/listView';
 import type { Boundaries } from './geometry';
 import { msToString } from '@isomorphic/formatUtils';
+import { webBase64 } from '@isomorphic/typedArrays';
 import { ansi2html } from '@web/ansi2html';
 import { PlaceholderPanel } from './placeholderPanel';
 
@@ -128,7 +129,7 @@ export function useConsoleTabModel(model: TraceModel | undefined, selectedTime: 
         if (event.text)
           html = ansi2html(event.text.trim(), colours) || '';
         if (event.base64)
-          html = ansi2html(atob(event.base64).trim(), colours) || '';
+          html = ansi2html(new TextDecoder().decode(webBase64.decode(event.base64)).trim(), colours) || '';
 
         addEntry({
           nodeMessage: { html },

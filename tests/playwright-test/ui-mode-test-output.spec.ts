@@ -286,3 +286,37 @@ test('should print web server output', async ({ runUITest }, { workerIndex }) =>
   await expect(page.getByTestId('output')).toContainText('output from server');
   await expect(page.getByTestId('output')).toContainText('error from server');
 });
+
+test('should decode buffers written to stdout as utf-8 in the console tab', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45157' } }, async ({ runUITest }) => {
+  const { page } = await runUITest({
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('print', () => {
+        process.stdout.write(Buffer.from('Привет, 你好, café 🎭'));
+      });
+    `,
+  });
+  await page.getByRole('treeitem', { name: 'print' }).dblclick();
+  await expect(page.getByTestId('status-line')).toHaveText('1/1 (100%) — 1 passed');
+  await traceFrame(page).getByRole('tab', { name: 'Console' }).click();
+  await expect(traceFrame(page).locator('.console-tab .console-line-message')).toHaveText('Привет, 你好, café 🎭');
+});
+
+test('should decode buffers written to stdout as utf-8 in the output pane', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45157' } }, async ({ runUITest }) => {
+  const { page } = await runUITest({
+    'playwright.config.ts': `
+      export default { globalSetup: './globalSetup' };
+    `,
+    'globalSetup.ts': `
+      export default () => {
+        process.stdout.write(Buffer.from('Привет, café'));
+      };
+    `,
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('pass', () => {});
+    `,
+  });
+  await page.getByTitle('Toggle output').click();
+  await expect(page.getByTestId('output')).toContainText('Привет, café');
+});
