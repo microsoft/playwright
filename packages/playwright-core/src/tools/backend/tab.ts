@@ -117,7 +117,7 @@ type PageSnapshot = {
   boxes: boolean;
 };
 
-export type TabSnapshot = {
+type TabSnapshot = {
   ariaSnapshot: string;
   ariaSnapshotJSON?: AriaSnapshotJSON;
   // Set for snapshots of the whole page. The changes are relative to the previous revision.
@@ -439,6 +439,15 @@ export class Tab extends EventEmitter<TabEventsInterface> {
       return { ...this._lastHeader, changed: true };
     }
     return { ...this._lastHeader, changed: false };
+  }
+
+  // The page can close at any time, for example a sign-in popup after a click.
+  async unlessClosed<T>(promise: Promise<T>): Promise<T | undefined> {
+    return await promise.catch(error => {
+      if (!this.page.isClosed())
+        throw error;
+      return undefined;
+    });
   }
 
   isCurrentTab(): boolean {

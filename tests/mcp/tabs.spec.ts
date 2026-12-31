@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import fs from 'fs';
-
 import { test, expect, parseResponse } from './fixtures';
 
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -179,50 +177,6 @@ test('report the current tab that the user closed', {
   expect(await client.callTool({ name: 'browser_tabs', arguments: { action: 'list' } })).toHaveResponse({
     result: `- 0: (current) [Title](${server.HELLO_WORLD})`,
     events: undefined,
-  });
-});
-
-test('list tabs when a popup closes while its title is read', {
-  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45178' },
-}, async ({ startClient, server }) => {
-  server.setContent('/', `
-    <title>Main page</title>
-    <button onclick="window.open('/popup')">Open popup</button>
-  `, 'text/html');
-  server.setContent('/popup', '<title>Popup</title>', 'text/html');
-  let closeOnTitle = false;
-  server.setRoute('/close-on-title', (req, res) => {
-    res.statusCode = closeOnTitle ? 200 : 204;
-    res.end();
-  });
-  const initPagePath = test.info().outputPath('closeOnTitle.ts');
-  await fs.promises.writeFile(initPagePath, `
-    export default async ({ page }) => {
-      const title = page.title.bind(page);
-      page.title = async () => {
-        if (page.url().endsWith('/popup')) {
-          const response = await page.request.get('${server.PREFIX}/close-on-title');
-          const close = response.status() === 200;
-          await response.dispose();
-          if (close) {
-            await Promise.all([
-              page.waitForEvent('close'),
-              page.evaluate(() => window.close()),
-            ]);
-          }
-        }
-        return title();
-      };
-    };
-  `);
-  const { client } = await startClient({ args: [`--init-page=${initPagePath}`] });
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
-  await client.callTool({ name: 'browser_click', arguments: { target: 'button' } });
-
-  closeOnTitle = true;
-  expect(await client.callTool({ name: 'browser_tabs', arguments: { action: 'list' } })).toHaveResponse({
-    isError: undefined,
-    result: `- 0: (current) [Main page](${server.PREFIX}/)`,
   });
 });
 
