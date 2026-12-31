@@ -120,6 +120,55 @@ test('should not report interrupted serial retries as flaky failures', async ({ 
   expect(testcase['flakyError']).toBeUndefined();
 });
 
+test('should report an unexpected pass on a serial retry as a flaky failure', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test.fail('known bug', ({}, testInfo) => {
+        if (!testInfo.retry)
+          throw new Error('known bug');
+      });
+      test('save', ({}, testInfo) => {
+        if (!testInfo.retry)
+          throw new Error('save failed');
+      });
+    `,
+  }, { reporter: '' });
+  const attempts = result.report.suites[0].specs[0].tests[0].results;
+  expect(attempts.map(attempt => attempt.status)).toEqual(['failed', 'passed']);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['flakyError']).toBeUndefined();
+  expect(testcase['flakyFailure']).toHaveLength(1);
+  expect(testcase['flakyFailure'][0]['$']).toMatchObject({ message: 'Expected to fail, but passed.' });
+});
+
+test('should report repeated unexpected passes as rerun failures', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test.fail('fixed bug', () => {});
+    `,
+  }, { reporter: '' });
+  expect(result.exitCode).toBe(1);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['failure']).toHaveLength(1);
+  expect(testcase['rerunFailure']).toHaveLength(1);
+  expect(testcase['rerunFailure'][0]['$']).toMatchObject({ message: 'Expected to fail, but passed.' });
+});
+
 for (const useIntermediateMergeReport of [false, true] as const) {
   test.describe(`${useIntermediateMergeReport ? 'merged' : 'created'}`, () => {
     test.use({ useIntermediateMergeReport });
