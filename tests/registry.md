@@ -1046,6 +1046,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CG-195` | `library/inspector/cli-codegen-1.spec.ts` | cli codegen › should double click with options |
 | `CG-196` | `library/unit/codegen.spec.ts` | python › should merge device overrides before passing keyword arguments to new\_context |
 | `CG-197` | `library/inspector/cli-codegen-javascript.spec.ts` | should preserve --save-har-glob in standalone JavaScript |
+| `CG-198` | `library/unit/codegen.spec.ts` | should preserve duplicate query parameters |
+| `CG-199` | `library/unit/codegen.spec.ts` | javascript › should escape request URLs |
+| `CG-200` | `library/unit/codegen.spec.ts` | javascript › should escape multiline request bodies |
 
 ### CH — Check
 

@@ -15,6 +15,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { runInNewContext } from 'vm';
 import { PythonLanguageGenerator } from '../../../packages/isomorphic/codegen/python';
 import { getAPIRequestCodeGen } from '../../../packages/trace-viewer/src/ui/codegen';
 
@@ -221,6 +222,44 @@ await page.request.get('http://example.com/foo', {
     'F\\\\o': 'B\\\\r'
   }
 });`.trim());
+  });
+
+  test('CG-199 should escape request URLs', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45197' } }, async () => {
+    const url = 'http://example.com/it\'s';
+    const code = impl.generatePlaywrightRequestCall({
+      url,
+      method: 'GET',
+      headers: [],
+      httpVersion: '1.1',
+      cookies: [],
+      queryString: [],
+      headersSize: 0,
+      bodySize: 0,
+      comment: '',
+    }, undefined);
+    const result = await runInNewContext(`(async () => { return ${code} })()`, {
+      page: { request: { get: (url: string) => url } },
+    });
+    expect(result).toBe(url);
+  });
+
+  test('CG-200 should escape multiline request bodies', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45197' } }, async () => {
+    const body = 'line1\r\n\t`${evil}`\\path\'';
+    const code = impl.generatePlaywrightRequestCall({
+      url: 'http://example.com/foo',
+      method: 'POST',
+      headers: [],
+      httpVersion: '1.1',
+      cookies: [],
+      queryString: [],
+      headersSize: 0,
+      bodySize: 0,
+      comment: '',
+    }, body);
+    const result = await runInNewContext(`(async () => { return ${code} })()`, {
+      page: { request: { post: (url: string, options: { data: string }) => options.data } },
+    });
+    expect(result).toBe(body);
   });
 
 });
@@ -685,5 +724,28 @@ request.delete("http://example.com/foo", RequestOptions.create()
 request.get(\"http://example.com/foo\", RequestOptions.create()
   .setHeader(\"F\\\\o\", \"B\\\\r\")
 );`.trim());
+  });
+});
+
+test('CG-198 should preserve duplicate query parameters', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45197' } }, () => {
+  const request = {
+    url: 'http://example.com/foo?tag=a&other=1&%74ag=b&tag=&encoded=a%20b#fragment',
+    method: 'GET',
+    headers: [],
+    httpVersion: '1.1',
+    cookies: [],
+    queryString: [],
+    headersSize: 0,
+    bodySize: 0,
+    comment: '',
+  };
+  const generated = Object.fromEntries((['javascript', 'python', 'csharp', 'java'] as const).map(language => [
+    language, getAPIRequestCodeGen(language).generatePlaywrightRequestCall(request, undefined),
+  ]));
+  expect(generated).toEqual({
+    javascript: 'await page.request.get(\'http://example.com/foo?tag=a&other=1&%74ag=b&tag=&encoded=a%20b\');',
+    python: 'await page.request.get("http://example.com/foo?tag=a&other=1&%74ag=b&tag=&encoded=a%20b")',
+    csharp: 'await request.GetAsync("http://example.com/foo?tag=a&other=1&%74ag=b&tag=&encoded=a%20b");',
+    java: 'request.get("http://example.com/foo?tag=a&other=1&%74ag=b&tag=&encoded=a%20b");',
   });
 });

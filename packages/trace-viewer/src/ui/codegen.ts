@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { escapeTemplateString, escapeWithQuotes } from '@isomorphic/stringUtils';
 import type { Language } from '@isomorphic/locatorGenerators';
 import type * as har from '@isomorphic/trace/versions/har';
 
@@ -21,24 +22,32 @@ interface APIRequestCodegen {
   generatePlaywrightRequestCall(request: har.Request, body: string | undefined): string;
 }
 
+function parseRequestURL(requestURL: string) {
+  const url = new URL(requestURL);
+  const urlParam = `${url.origin}${url.pathname}`;
+  const hasDuplicateParams = new Set(url.searchParams.keys()).size < url.searchParams.size;
+  if (hasDuplicateParams)
+    return { urlParam: urlParam + url.search, searchParams: new URLSearchParams() };
+  return { urlParam, searchParams: url.searchParams };
+}
+
 class JSCodeGen implements APIRequestCodegen {
   generatePlaywrightRequestCall(request: har.Request, body: string | undefined): string {
     let method = request.method.toLowerCase();
-    const url = new URL(request.url);
-    const urlParam = `${url.origin}${url.pathname}`;
+    const { urlParam, searchParams } = parseRequestURL(request.url);
     const options: any = {};
     if (!['delete', 'get', 'head', 'post', 'put', 'patch'].includes(method)) {
       options.method = method;
       method = 'fetch';
     }
-    if (url.searchParams.size)
-      options.params = Object.fromEntries(url.searchParams.entries());
+    if (searchParams.size)
+      options.params = Object.fromEntries(searchParams.entries());
     if (body)
       options.data = body;
     if (request.headers.length)
       options.headers = Object.fromEntries(request.headers.map(header => [header.name, header.value]));
 
-    const params = [`'${urlParam}'`];
+    const params = [this.stringLiteral(urlParam)];
     const hasOptions = Object.keys(options).length > 0;
     if (hasOptions)
       params.push(this.prettyPrintObject(options));
@@ -92,18 +101,16 @@ class JSCodeGen implements APIRequestCodegen {
   }
 
   private stringLiteral(v: string): string {
-    v = v.replace(/\\/g, '\\\\').replace(/'/g, '\\\'');
     if (v.includes('\n') || v.includes('\r') || v.includes('\t'))
-      return '`' + v + '`';
-    return `'${v}'`;
+      return '`' + escapeTemplateString(v).replace(/\r/g, '\\r') + '`';
+    return escapeWithQuotes(v);
   }
 }
 
 class PythonCodeGen implements APIRequestCodegen {
   generatePlaywrightRequestCall(request: har.Request, body: string | undefined): string {
-    const url = new URL(request.url);
-    const urlParam = `${url.origin}${url.pathname}`;
-    const params: string[] = [`"${urlParam}"`];
+    const { urlParam, searchParams } = parseRequestURL(request.url);
+    const params: string[] = [this.stringLiteral(urlParam)];
 
 
     let method = request.method.toLowerCase();
@@ -112,8 +119,8 @@ class PythonCodeGen implements APIRequestCodegen {
       method = 'fetch';
     }
 
-    if (url.searchParams.size)
-      params.push(`params=${this.prettyPrintObject(Object.fromEntries(url.searchParams.entries()))}`);
+    if (searchParams.size)
+      params.push(`params=${this.prettyPrintObject(Object.fromEntries(searchParams.entries()))}`);
     if (body)
       params.push(`data=${this.prettyPrintObject(body)}`);
     if (request.headers.length)
@@ -178,8 +185,7 @@ class PythonCodeGen implements APIRequestCodegen {
 
 class CSharpCodeGen implements APIRequestCodegen {
   generatePlaywrightRequestCall(request: har.Request, body: string | undefined): string {
-    const url = new URL(request.url);
-    const urlParam = `${url.origin}${url.pathname}`;
+    const { urlParam, searchParams } = parseRequestURL(request.url);
     const options: any = {};
 
     const initLines: string[] = [];
@@ -190,14 +196,14 @@ class CSharpCodeGen implements APIRequestCodegen {
       method = 'fetch';
     }
 
-    if (url.searchParams.size)
-      options.Params = Object.fromEntries(url.searchParams.entries());
+    if (searchParams.size)
+      options.Params = Object.fromEntries(searchParams.entries());
     if (body)
       options.Data = body;
     if (request.headers.length)
       options.Headers = Object.fromEntries(request.headers.map(header => [header.name, header.value]));
 
-    const params = [`"${urlParam}"`];
+    const params = [this.stringLiteral(urlParam)];
     const hasOptions = Object.keys(options).length > 0;
     if (hasOptions)
       params.push(this.prettyPrintObject(options));
@@ -261,8 +267,8 @@ class CSharpCodeGen implements APIRequestCodegen {
 
 class JavaCodeGen implements APIRequestCodegen {
   generatePlaywrightRequestCall(request: har.Request, body: string | undefined): string {
-    const url = new URL(request.url);
-    const params = [`"${url.origin}${url.pathname}"`];
+    const { urlParam, searchParams } = parseRequestURL(request.url);
+    const params = [this.stringLiteral(urlParam)];
 
     const options: string[] = [];
 
@@ -272,7 +278,7 @@ class JavaCodeGen implements APIRequestCodegen {
       method = 'fetch';
     }
 
-    for (const [key, value] of url.searchParams)
+    for (const [key, value] of searchParams)
       options.push(`setQueryParam(${this.stringLiteral(key)}, ${this.stringLiteral(value)})`);
     if (body)
       options.push(`setData(${this.stringLiteral(body)})`);
