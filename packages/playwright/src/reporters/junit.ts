@@ -412,8 +412,9 @@ function escape(text: string, stripANSIControlSequences: boolean, isCharacterDat
   if (isCharacterData) {
     text = '<![CDATA[' + text.replace(/]]>/g, ']]&gt;') + ']]>';
   } else {
-    const escapeRe = /[&"'<>]/g;
-    text = text.replace(escapeRe, c => ({ '&': '&amp;', '"': '&quot;', "'": '&apos;', '<': '&lt;', '>': '&gt;' }[c]!));
+    // XML parsers replace literal tabs and line breaks in attribute values with spaces.
+    const escapeRe = /[&"'<>\t\n\r]/g;
+    text = text.replace(escapeRe, c => ({ '&': '&amp;', '"': '&quot;', "'": '&apos;', '<': '&lt;', '>': '&gt;', '\t': '&#9;', '\n': '&#10;', '\r': '&#13;' }[c]!));
   }
 
   return text;

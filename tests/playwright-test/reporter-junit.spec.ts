@@ -423,6 +423,22 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(0);
     });
 
+    test('should preserve tabs and line breaks in attributes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45215' } }, async ({ runInlineTest }) => {
+      const result = await runInlineTest({
+        'a.test.js': `
+          import { test, expect } from '@playwright/test';
+          for (const title of ['a b', 'a\\tb', 'a\\nb', 'a\\rb', 'a\\r\\nb'])
+            test(title, () => {});
+        `,
+      }, { reporter: 'junit' });
+      expect(result.exitCode).toBe(0);
+      // XML parsers replace literal tabs and line breaks in attributes with spaces, but xml2js does not. Check the raw report.
+      const rawNames = [...result.output.matchAll(/<testcase name="([^"]*)"/g)].map(match => match[1]);
+      expect(rawNames).toEqual(['a b', 'a&#9;b', 'a&#10;b', 'a&#13;b', 'a&#13;&#10;b']);
+      const testcases = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'];
+      expect(testcases.map(testcase => testcase['$']['name'])).toEqual(['a b', 'a\tb', 'a\nb', 'a\rb', 'a\r\nb']);
+    });
+
     test('should render skipped', async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'a.test.js': `
