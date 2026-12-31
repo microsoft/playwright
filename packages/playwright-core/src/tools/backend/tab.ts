@@ -441,15 +441,6 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     return { ...this._lastHeader, changed: false };
   }
 
-  // The page can close at any time, for example a sign-in popup after a click.
-  async unlessClosed<T>(promise: Promise<T>): Promise<T | undefined> {
-    return await promise.catch(error => {
-      if (!this.page.isClosed())
-        throw error;
-      return undefined;
-    });
-  }
-
   isCurrentTab(): boolean {
     return this === this.context.currentTab();
   }

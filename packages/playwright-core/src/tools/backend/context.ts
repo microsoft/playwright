@@ -212,7 +212,11 @@ export class Context {
   }
 
   async tabHeaders() {
-    const headers = await Promise.all(this._tabs.map(tab => tab.unlessClosed(tab.headerSnapshot())));
+    const headers = await Promise.all(this._tabs.map(tab => tab.headerSnapshot().catch(error => {
+      if (tab.page.isClosed())
+        return undefined;
+      throw error;
+    })));
     return headers.filter(header => header !== undefined);
   }
 

@@ -297,7 +297,11 @@ export class Response {
     const updateWebMCP = this._includeSnapshot !== 'none'; // Collect the page's WebMCP tools whenever a snapshot is taken anyway.
     const logRelativeTo = this._context.config.filePaths === 'absolute' ? undefined : this._clientWorkspace;
     const tab = this._context.currentTab();
-    const tabSnapshot = await tab?.unlessClosed(tab.captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP));
+    const tabSnapshot = await tab?.captureSnapshot(this._includeSnapshotRoot, this._includeSnapshotDepth, this._includeSnapshotBoxes, logRelativeTo, ariaFormat, updateWebMCP).catch(error => {
+      if (tab.page.isClosed())
+        return undefined;
+      throw error;
+    });
     const tabHeaders = await this._context.tabHeaders();
     const extensionDetachHint = `Chrome may have detached the debugger because the page contains a frame that extensions are not allowed to debug, for example a frame added by another extension. If so, set that extension's site access to "On click" and navigate again.`;
     let needsExtensionDetachHint = !!this._context.config.extension;
