@@ -159,6 +159,8 @@ it('RO-153 should work with glob', async () => {
   expect(urlMatches(undefined, 'http://example.com/foo%20bar', 'http://example.com/foo bar')).toBeTruthy();
   expect(urlMatches(undefined, 'http://xn--mnchen-3ya.de/', 'http://münchen.de/')).toBeTruthy();
   expect(urlMatches(undefined, new URL('http://example.com/a^b,c:/d').href, 'http://example.com/a^b,c:/d')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://one.example,https/resource', 'http://one.example,https:/resource')).toBeTruthy();
+  expect(urlMatches(undefined, 'https://one.example,https/resource', '{http,https}://one.example,https:/resource')).toBeTruthy();
   // https://github.com/microsoft/playwright/issues/44650
   expect(urlMatches(undefined, 'http://example.com/caf%C3%A9-noir', 'http://example.com/caf\u00e9-*')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/search?q=caf%C3%A9', 'http://example.com/search?q=caf\u00e9')).toBeTruthy();

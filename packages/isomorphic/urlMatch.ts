@@ -240,7 +240,10 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
       return match;
     // Glob symbols may be escaped in the URL and some of them such as ? affect resolution,
     // so we replace them with safe components first.
+    let inGroup = false;
     const relativePath = match.split('/').map((token, index) => {
+      for (const [brace] of token.matchAll(/\\.|[{}]/g))
+        inGroup = brace === '{' || (inGroup && brace !== '}');
       if (token === '.' || token === '..' || token === '')
         return token;
       // Handle special case of http*://, note that the new schema has to be
@@ -258,7 +261,7 @@ function resolveGlobBase(baseURL: string | undefined, match: string): string {
       // In '{https://a.com,https://b.com}', the component is 'a.com,https:' and new URL() would drop
       // its colon as an empty port, so the scheme is opaque. The placeholder is a valid IDN label of its own.
       if (!/[*?{}\\]/.test(token))
-        return token.replace(/,[\w+.-]+:$/, scheme => mapToken(scheme, `.x$_${index}_$x`));
+        return inGroup ? token.replace(/,[\w+.-]+:$/, scheme => mapToken(scheme, `.x$_${index}_$x`)) : token;
       const questionIndex = token.indexOf('?');
       if (questionIndex === -1)
         return mapToken(token, `$_${index}_$`);
