@@ -143,6 +143,9 @@ Page:
       title: Request garbage collection
       group: configuration
 
+    crashForTests:
+      internal: true
+
     registerLocatorHandler:
       title: Register locator handler
       subtitle: '{selector}'

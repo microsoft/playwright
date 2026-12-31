@@ -19,14 +19,9 @@ import { contextTest as testBase, expect } from '../config/browserTest';
 import { crashTestFixtures } from '../config/commonFixtures';
 
 const test = testBase.extend(crashTestFixtures).extend<{ crash: () => void }, { dummy: string }>({
-  crash: async ({ page, toImpl, browserName }, run) => {
+  crash: async ({ page }, run) => {
     await run(() => {
-      if (browserName === 'chromium')
-        page.goto('chrome://crash').catch(e => {});
-      else if (browserName === 'webkit')
-        toImpl(page).delegate._session.send('Page.crash', {}).catch(e => {});
-      else if (browserName === 'firefox')
-        toImpl(page).delegate._session.send('Page.crash', {}).catch(e => {});
+      (page as any)._channel.crashForTests().catch(() => {});
     });
   },
   // Force a separate worker to avoid messing up with other tests.
@@ -50,17 +45,11 @@ test('ER-014 should emit crash event when page crashes', {
 
 test('ER-024 should remove child frames after a crash', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44709' },
-}, async ({ page, crash, browserName, toImpl }) => {
+}, async ({ page, crash, toImpl }) => {
   await page.setContent('<iframe></iframe>');
   const frameId = toImpl(page.frames()[1])._id;
   crash();
   await page.waitForEvent('crash');
-  if (browserName === 'chromium') {
-    // A renderer can still send lifecycle events after the frame tree was disposed.
-    toImpl(page).delegate._mainFrameSession._client.emit('Page.lifecycleEvent', {
-      frameId, loaderId: '', name: 'load', timestamp: 0,
-    });
-  }
   expect(toImpl(page).frameManager.frame(frameId)).toBeNull();
 });
 

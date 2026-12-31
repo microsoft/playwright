@@ -29,7 +29,7 @@ export type BrowserWithExtension = {
   // Makes the relay start the Chrome stub in place of the Chrome executable.
   chromeStubEnv: Record<string, string>;
   launched: boolean;
-  launch: (mode?: 'disable-extension', additionalExtensions?: string[]) => Promise<BrowserContext>;
+  launch: (mode?: 'disable-extension', additionalExtensions?: string[], options?: { noFocusEmulation?: boolean }) => Promise<BrowserContext>;
   // Connects to the browser that the Chrome stub started.
   connect: () => Promise<BrowserContext>;
   // Disconnects from that browser. After this, the client is the only debugger of the browser.
@@ -78,7 +78,7 @@ export const test = base.extend<TestFixtures>({
         PWTEST_CHROME_STUB_EXTENSION: pathToExtension,
       },
       launched: false,
-      launch: async (mode?: 'disable-extension', additionalExtensions: string[] = []) => {
+      launch: async (mode?: 'disable-extension', additionalExtensions: string[] = [], options: { noFocusEmulation?: boolean } = {}) => {
         const extensions = [pathToExtension, ...additionalExtensions].join(',');
         browserContext = await chromium.launchPersistentContext(userDataDir, {
           channel: mcpBrowser,
@@ -88,6 +88,7 @@ export const test = base.extend<TestFixtures>({
             `--disable-extensions-except=${extensions}`,
             `--load-extension=${extensions}`,
           ],
+          ...(options.noFocusEmulation ? { __testHookNoFocusEmulation: true } : {}),
         });
 
         // MV3 service workers start lazily; wait for the extension's

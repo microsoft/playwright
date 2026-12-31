@@ -51,6 +51,9 @@ type ConnectOptions = {
 type Fixtures = {
   // Paths of more extensions that the browser loads.
   extraExtensions: string[];
+  // Playwright turns focus emulation on in the pages of the user. A tab of a real user does not have it.
+  // Set to true to leave focus emulation off.
+  noFocusEmulation: boolean;
   user: User;
   // Starts a client. The client connects to the extension on its first tool call.
   start: (clientName: string, options?: ConnectOptions) => Promise<ExtensionClient>;
@@ -70,9 +73,10 @@ type Fixtures = {
 
 export const test = base.extend<Fixtures>({
   extraExtensions: [[], { option: true }],
+  noFocusEmulation: [false, { option: true }],
 
-  user: async ({ browserWithExtension, extraExtensions, server }, use) => {
-    const browserContext = await browserWithExtension.launch(undefined, extraExtensions);
+  user: async ({ browserWithExtension, extraExtensions, noFocusEmulation, server }, use) => {
+    const browserContext = await browserWithExtension.launch(undefined, extraExtensions, { noFocusEmulation });
     await use(new User(browserContext, server));
   },
 

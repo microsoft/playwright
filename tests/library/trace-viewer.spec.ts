@@ -1533,17 +1533,26 @@ test('TV-066 should display waitForLoadState even if did not wait for it', async
   ]);
 });
 
-test('TV-067 should display language-specific locators', async ({ runAndTrace, server, page, toImpl }) => {
-  toImpl(page).attribution.browser.options.sdkLanguage = 'python';
-  const traceViewer = await runAndTrace(async () => {
-    await page.setContent('<button>Submit</button>');
-    await page.getByRole('button', { name: 'Submit' }).click();
-  });
+test('TV-067 should display language-specific locators', async ({ context, page, showTraceViewer }, testInfo) => {
+  const zipFile = testInfo.outputPath('trace.zip');
+  await context.tracing.start();
+  await page.setContent('<button>Submit</button>');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await context.tracing.stop({ path: zipFile });
+
+  // The trace has the language of the client that recorded it. Change it to Python.
+  const traceDir = testInfo.outputPath('trace');
+  await extractZip(zipFile, { dir: traceDir });
+  const eventsFile = path.join(traceDir, 'trace.trace');
+  const events = await fs.promises.readFile(eventsFile, 'utf8');
+  expect(events).toContain('"sdkLanguage":"javascript"');
+  await fs.promises.writeFile(eventsFile, events.replace('"sdkLanguage":"javascript"', '"sdkLanguage":"python"'));
+
+  const traceViewer = await showTraceViewer(traceDir);
   await expect(traceViewer.actionTitles).toHaveText([
     /Set content/,
     /Click.*get_by_role\("button", name="Submit"\)/,
   ]);
-  toImpl(page).attribution.browser.options.sdkLanguage = 'javascript';
 });
 
 test('TV-068 should pick locator', async ({ page, runAndTrace, server }) => {

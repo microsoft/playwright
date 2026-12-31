@@ -488,6 +488,10 @@ export class BidiPage implements PageDelegate {
       throw new Error('Method not implemented.');
   }
 
+  crashForTests(): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+
   private async _onScriptMessage(event: bidi.Script.MessageParameters) {
     if (event.channel !== kPlaywrightBindingChannel)
       return;

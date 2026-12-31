@@ -263,6 +263,7 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['Page.goBack', { title: 'Go back', slowMo: true, snapshot: true, pause: true, }],
   ['Page.goForward', { title: 'Go forward', slowMo: true, snapshot: true, pause: true, }],
   ['Page.requestGC', { title: 'Request garbage collection', group: 'configuration', }],
+  ['Page.crashForTests', { internal: true, }],
   ['Page.registerLocatorHandler', { title: 'Register locator handler', subtitle: '{selector}', }],
   ['Page.resolveLocatorHandlerNoReply', { internal: true, }],
   ['Page.unregisterLocatorHandler', { title: 'Unregister locator handler', }],

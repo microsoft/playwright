@@ -2543,6 +2543,8 @@ scheme.PageGoForwardResult = tObject({}, {
 });
 scheme.PageRequestGCParams = tOptional(tObject({}));
 scheme.PageRequestGCResult = tOptional(tObject({}));
+scheme.PageCrashForTestsParams = tOptional(tObject({}));
+scheme.PageCrashForTestsResult = tOptional(tObject({}));
 scheme.PageRegisterLocatorHandlerParams = tObject({
   selector: tString,
 }, {

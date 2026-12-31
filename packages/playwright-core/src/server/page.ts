@@ -65,6 +65,7 @@ export interface PageDelegate {
   goBack(): Promise<boolean>;
   goForward(): Promise<boolean>;
   requestGC(): Promise<void>;
+  crashForTests(): Promise<void>;
   addInitScript(initScript: InitScript): Promise<void>;
   removeInitScripts(initScripts: InitScript[]): Promise<void>;
   closePage(runBeforeUnload: boolean): Promise<void>;
@@ -522,6 +523,10 @@ export class Page extends SdkObject<PageEventMap> {
 
   requestGC(progress: Progress): Promise<void> {
     return progress.race(this.delegate.requestGC());
+  }
+
+  crashForTests(progress: Progress): Promise<void> {
+    return progress.race(this.delegate.crashForTests());
   }
 
   registerLocatorHandler(selector: string, noWaitAfter: boolean | undefined) {

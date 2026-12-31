@@ -1,6 +1,6 @@
 ---
 name: playwright-dev
-description: Explains how to develop Playwright - add APIs, MCP tools, CLI commands, and vendor dependencies.
+description: Explains how to develop Playwright - add APIs, write tests, add MCP tools, CLI commands, and vendor dependencies.
 ---
 
 # Playwright Development Guide
@@ -10,6 +10,7 @@ See [AGENTS.md](../../../AGENTS.md) for monorepo structure, build/test/lint comm
 ## Detailed Guides
 
 - [Adding and Modifying APIs](api.md) — define API docs, implement client/server, add tests
+- [Writing Tests](testing.md) — test directories and fixtures, test identifiers, regression tests, how to force a race, test hooks
 - [MCP Tools and CLI Commands](tools.md) — add MCP tools, CLI commands, config options
 - [Vendor Dependencies & Bundling](vendor.md) — utilsBundle, coreBundle, babelBundle; adding vendored npm packages; DEPS.list; `check_deps`
 - [Updating WebKit Safari Version](webkit-safari-version.md) — update the Safari version string in the WebKit user-agent

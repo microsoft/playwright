@@ -1149,12 +1149,8 @@ it('HA-059 should record resource type', async ({ contextFactory, server, asset 
 it.describe('tracing.startHar', () => {
   it('HA-115 should wait for response bodies added while flushing', {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44427' },
-  }, async ({ contextFactory, server, toImpl }, testInfo) => {
-    const context = await contextFactory();
-    const page = await context.newPage();
-    const page2 = await context.newPage();
-    await page.goto(server.EMPTY_PAGE);
-    await page2.goto(server.EMPTY_PAGE);
+  }, async ({ contextFactory, server, mode }, testInfo) => {
+    it.skip(mode !== 'default', 'The test hook is a function');
 
     const bodies = ['/body-1', '/body-2'].map(url => ({
       url: server.PREFIX + url,
@@ -1167,18 +1163,19 @@ it.describe('tracing.startHar', () => {
         res.end(body.url);
       });
     }
-    toImpl(context).on('response', (response: { url(): string, internalBody(): Promise<Buffer> }) => {
-      const body = bodies.find(body => body.url === response.url());
-      if (!body)
-        return;
-      const internalBody = response.internalBody.bind(response);
-      response.internalBody = async () => {
-        const buffer = await internalBody();
+    const context = await contextFactory({
+      __testHookAfterHarResponseBody: async (url: string) => {
+        const body = bodies.find(body => body.url === url);
+        if (!body)
+          return;
         body.started.resolve();
         await body.release;
-        return buffer;
-      };
-    });
+      },
+    } as any);
+    const page = await context.newPage();
+    const page2 = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    await page2.goto(server.EMPTY_PAGE);
 
     const harPath = testInfo.outputPath('tracing.har');
     await context.tracing.startHar(harPath);

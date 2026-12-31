@@ -298,7 +298,7 @@ it.describe('Drag and drop', () => {
     expect(await eventsHandle.jsonValue()).toEqual(['mousemove at 20;20', 'mousedown at 20;20', 'mousemove at 50;50', 'mouseup at 50;50']);
   });
 
-  it('DD-012 should work if a frame is stalled', async ({ page, server, toImpl }) => {
+  it('DD-012 should work if a frame is stalled', async ({ page, server }) => {
     await page.goto(server.PREFIX + '/drag-n-drop.html');
     let madeRequest;
     const routePromise = new Promise<Route>(x => madeRequest = x);

@@ -27,7 +27,6 @@ export type TestModeTestFixtures = {
 };
 
 export type TestModeWorkerFixtures = {
-  toImplInWorkerScope: (rpcObject?: any) => any;
   playwright: typeof import('@playwright/test');
 };
 
@@ -43,13 +42,9 @@ export const testModeTest = test.extend<TestModeTestFixtures, TestModeWorkerOpti
     await testMode.teardown();
   }, { scope: 'worker' }],
 
-  toImplInWorkerScope: [async ({ playwright }, use) => {
-    await use((playwright as any)._connection.toImpl);
-  }, { scope: 'worker' }],
-
-  toImpl: async ({ toImplInWorkerScope: toImplWorker, mode }, use, testInfo) => {
+  toImpl: async ({ playwright, mode }, use, testInfo) => {
     if (mode !== 'default' || process.env.PW_TEST_REUSE_CONTEXT)
       testInfo.skip();
-    await use(toImplWorker);
+    await use((playwright as any)._connection.toImpl);
   },
 });
