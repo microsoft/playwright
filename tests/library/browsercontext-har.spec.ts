@@ -466,6 +466,33 @@ it('HA-091 should update har.zip for context', async ({ contextFactory, server }
   await expect(page2.locator('body')).toHaveCSS('background-color', 'rgb(255, 192, 203)');
 });
 
+it('HA-125 should distinguish multipart uploads with different binary contents during HAR replay', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45210' }
+}, async ({ contextFactory, server }, testInfo) => {
+  server.setRoute('/upload', async (req, res) => {
+    res.end((await req.postBody).includes(0x80) ? 'first' : 'second');
+  });
+
+  const harPath = testInfo.outputPath('har.zip');
+  for (const update of [true, false]) {
+    const context = await contextFactory();
+    await context.routeFromHAR(harPath, { update });
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+    const upload = (byte: number) => page.evaluate(async byte => {
+      const body = new FormData();
+      body.append('file', new Blob([new Uint8Array([byte])]), 'blob.bin');
+      const multipart = new Response(body);
+      const response = await fetch('/upload', { method: 'POST', headers: multipart.headers, body: await multipart.arrayBuffer() });
+      return response.text();
+    }, byte);
+
+    expect(await upload(0x80)).toBe('first');
+    expect(await upload(0x81)).toBe('second');
+    await context.close();
+  }
+});
+
 it('HA-092 should ignore boundary when matching multipart/form-data body', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/31495' }
 }, async ({ contextFactory, server }, testInfo) => {
