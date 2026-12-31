@@ -169,6 +169,9 @@ export class BidiPage implements PageDelegate {
     const frame = this._page.frameManager.frame(realmInfo.context);
     if (!frame)
       return;
+    // Invalidate any previous document's contexts (including its utility world)
+    // before registering the new main realm, since realm destruction can arrive late.
+    this._removeContextsForFrame(frame, true);
     const delegate = new BidiExecutionContext(this._session, realmInfo);
     const context = new dom.FrameExecutionContext(delegate, frame, 'main');
     frame.contextCreated('main', context);

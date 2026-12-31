@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+export { BidiPage } from './bidi/bidiPage';
 export { Browser } from './browser';
 export { BrowserContext } from './browserContext';
 export { findRepeatedSubsequencesForTest } from './callLog';
