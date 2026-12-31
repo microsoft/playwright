@@ -43,6 +43,33 @@ const emptyEnv = {};
 
 test.skip(({ mcpBrowser }) => mcpBrowser !== 'chrome', 'Channel-agnostic tests.');
 
+test('CDP locality is opt-in on the command line', async () => {
+  const defaultConfig = await resolveCLIConfigForMCP(await parseCLIOptions(['--cdp-endpoint=http://localhost:9222']), emptyEnv);
+  expect(defaultConfig.browser.cdpIsLocal).toBeUndefined();
+  const localConfig = await resolveCLIConfigForMCP(await parseCLIOptions(['--cdp-endpoint=http://localhost:9222', '--cdp-is-local']), emptyEnv);
+  expect(localConfig.browser.cdpIsLocal).toBe(true);
+});
+
+test('CDP locality environment option and command line precedence', async () => {
+  const config = await resolveCLIConfigForMCP({}, { PLAYWRIGHT_MCP_CDP_IS_LOCAL: 'true' });
+  expect(config.browser.cdpIsLocal).toBe(true);
+  const options = await parseCLIOptions(['--cdp-is-local']);
+  const overridden = await resolveCLIConfigForMCP(options, { PLAYWRIGHT_MCP_CDP_IS_LOCAL: 'false' });
+  expect(overridden.browser.cdpIsLocal).toBe(true);
+});
+
+for (const format of ['json', 'ini']) {
+  test(`CDP locality from ${format} config can be disabled by environment`, async ({}, testInfo) => {
+    const configFile = testInfo.outputPath(`config.${format}`);
+    const fileConfig: Config = { browser: { cdpIsLocal: true } };
+    await fs.promises.writeFile(configFile, format === 'json' ? JSON.stringify(fileConfig) : 'browser.cdpIsLocal = 1\n');
+    const config = await resolveCLIConfigForMCP({ config: configFile }, emptyEnv);
+    expect(config.browser.cdpIsLocal).toBe(true);
+    const overridden = await resolveCLIConfigForMCP({ config: configFile }, { PLAYWRIGHT_MCP_CDP_IS_LOCAL: 'false' });
+    expect(overridden.browser.cdpIsLocal).toBe(false);
+  });
+}
+
 test.describe('browserName and channel', () => {
   test('no browser option defaults to chromium / chrome', async () => {
     const config = await resolveCLIConfigForMCP({}, emptyEnv);

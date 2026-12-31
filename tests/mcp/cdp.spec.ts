@@ -15,6 +15,7 @@
  */
 
 import { spawnSync } from 'child_process';
+import fs from 'fs/promises';
 import { test, expect, mcpServerPath } from './fixtures';
 
 test.describe.configure({
@@ -31,6 +32,57 @@ test('cdp server', async ({ cdpServer, startClient, server }) => {
     snapshot: expect.stringContaining(`- generic [active] [ref=e1]: Hello, world!`),
   });
 });
+
+for (const isLocal of [false, true]) {
+  for (const size of [10, 50]) {
+    test(`cdp file upload ${size} MB with isLocal=${isLocal}`, {
+      annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45162' },
+    }, async ({ cdpServer, startClient, server }, testInfo) => {
+      const browserContext = await cdpServer.start();
+      server.setContent('/', '<input type=file>', 'text/html');
+      const file = testInfo.outputPath('upload.bin');
+      await fs.writeFile(file, 'upload contents');
+      await fs.truncate(file, size * 1024 * 1024);
+      const { client } = await startClient({
+        args: [`--cdp-endpoint=${cdpServer.endpoint}`, ...(isLocal ? ['--cdp-is-local'] : [])],
+      });
+      expect(await client.callTool({
+        name: 'browser_navigate',
+        arguments: { url: server.PREFIX },
+      })).toHaveResponse({
+        isError: undefined,
+      });
+      expect(await client.callTool({
+        name: 'browser_click',
+        arguments: { target: 'input' },
+      })).toHaveResponse({
+        modalState: expect.stringContaining('[File chooser]'),
+      });
+      const result = await client.callTool({
+        name: 'browser_file_upload',
+        arguments: { paths: [file] },
+      });
+      const page = browserContext.pages()[0];
+      const input = page.locator('input');
+      if (!isLocal && size === 50) {
+        expect(result).toHaveResponse({
+          isError: true,
+          error: expect.stringContaining('Cannot transfer files larger than 50Mb to a browser not co-located with the server'),
+        });
+        expect(await input.evaluate((input: HTMLInputElement) => input.files!.length)).toBe(0);
+      } else {
+        expect(result).toHaveResponse({
+          isError: undefined,
+          modalState: undefined,
+        });
+        expect(await input.evaluate(async (input: HTMLInputElement) => {
+          const file = input.files![0];
+          return { name: file.name, size: file.size, content: await file.slice(0, 15).text() };
+        })).toEqual({ name: 'upload.bin', size: size * 1024 * 1024, content: 'upload contents' });
+      }
+    });
+  }
+}
 
 test('cdp server reuse tab', async ({ cdpServer, startClient, server }) => {
   const browserContext = await cdpServer.start();

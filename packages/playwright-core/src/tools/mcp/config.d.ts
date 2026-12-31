@@ -75,6 +75,13 @@ export type Config = {
     cdpEndpoint?: string;
 
     /**
+     * Whether the CDP browser shares the server's file system. Enables uploading files by path,
+     * including files of 50 MB or more. Set only when the browser and server can access the same paths.
+     * Defaults to false.
+     */
+    cdpIsLocal?: boolean;
+
+    /**
      * CDP headers to send with the connect request.
      */
     cdpHeaders?: Record<string, string>;

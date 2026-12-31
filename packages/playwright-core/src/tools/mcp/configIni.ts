@@ -106,6 +106,7 @@ const longhandTypes: Record<string, LonghandType> = {
   'browser.isolated': 'boolean',
   'browser.userDataDir': 'string',
   'browser.cdpEndpoint': 'string',
+  'browser.cdpIsLocal': 'boolean',
   'browser.cdpHeaders.*': 'string',
   'browser.cdpTimeout': 'number',
   'browser.remoteEndpoint': 'string',

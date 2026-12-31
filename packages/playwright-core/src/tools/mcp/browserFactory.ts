@@ -146,6 +146,7 @@ async function createCDPBrowser(config: FullConfig, clientInfo: ClientInfo): Pro
   testDebug('create browser (cdp)');
   const artifactsDir = await computeTracesDir(config, clientInfo);
   const browser = await playwright.chromium.connectOverCDP(config.browser.cdpEndpoint!, {
+    isLocal: config.browser.cdpIsLocal,
     headers: config.browser.cdpHeaders,
     timeout: config.browser.cdpTimeout,
     noDefaults: true,

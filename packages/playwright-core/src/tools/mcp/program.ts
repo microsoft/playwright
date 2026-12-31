@@ -42,6 +42,7 @@ export function decorateMCPCommand(command: Command) {
       .option('--browser <browser>', 'browser or chrome channel to use, possible values: chrome, firefox, webkit, msedge.')
       .option('--caps <caps>', 'comma-separated list of additional capabilities to enable, possible values: config, devtools, network, pdf, storage, testing, vision.', commaSeparatedList)
       .option('--cdp-endpoint <endpoint>', 'CDP endpoint to connect to. Also a URL such as remote-debugging://chrome, or extension://chrome/Default to connect to a browser profile with the Playwright Extension.')
+      .option('--cdp-is-local', 'the CDP browser shares the server\'s file system. Enables file uploads by path, including files of 50 MB or more. Set only when the browser and server can access the same paths.')
       .option('--cdp-header <headers...>', 'CDP headers to send with the connect request, multiple can be specified.', headerParser)
       .option('--cdp-timeout <timeout>', 'timeout in milliseconds for connecting to CDP endpoint, defaults to 30000ms', numberParser)
       .option('--close-tabs-on-disconnect', 'only with --extension: close the tabs of the session when the client disconnects, also the tabs that the user picked for it.')
