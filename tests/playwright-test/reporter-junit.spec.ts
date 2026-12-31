@@ -86,6 +86,40 @@ test('should retain a passing serial execution before a failed retry', { annotat
   expect(testcase['flakyError'][0]['$']).toMatchObject({ message: 'sign in failed', type: 'TypeError' });
 });
 
+test('should not report interrupted serial retries as flaky failures', async ({ interactWithTestRunner }, testInfo) => {
+  test.skip(process.platform === 'win32', 'No sending SIGINT on Windows');
+  const testProcess = await interactWithTestRunner({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true, outputFile: 'report.xml' }], ['json', { outputFile: 'report.json' }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test('sign in', async ({}, testInfo) => {
+        if (testInfo.retry) {
+          console.log('\\n%%retry started%%');
+          await new Promise(() => {});
+        }
+      });
+      test('save', () => {
+        throw new Error('save failed');
+      });
+    `,
+  }, { workers: 1 });
+  await testProcess.waitForOutput('%%retry started%%');
+  process.kill(-testProcess.process.pid!, 'SIGINT');
+  const { exitCode } = await testProcess.exited;
+  expect(exitCode).toBe(130);
+  const report = JSON.parse(fs.readFileSync(testInfo.outputPath('report.json'), 'utf8'));
+  expect(report.suites[0].specs[0].tests[0].results).toMatchObject([{ status: 'passed' }, { status: 'interrupted' }]);
+  const testcase = parseXML(fs.readFileSync(testInfo.outputPath('report.xml'), 'utf8'))['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['flakyFailure']).toBeUndefined();
+  expect(testcase['flakyError']).toBeUndefined();
+});
+
 for (const useIntermediateMergeReport of [false, true] as const) {
   test.describe(`${useIntermediateMergeReport ? 'merged' : 'created'}`, () => {
     test.use({ useIntermediateMergeReport });

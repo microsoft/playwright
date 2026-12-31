@@ -231,12 +231,12 @@ class JUnitReporter implements ReporterV2 {
     }
 
     if (this.includeRetries && test.ok()) {
-      const passResult = test.results.findLast(result => result.status === test.expectedStatus) || test.results[test.results.length - 1];
+      const passResult = test.results.findLast(result => result.status === test.expectedStatus)!;
       entry.attributes!.time = passResult.duration / 1000;
       await this._appendStdIO(entry, [passResult]);
       // Add <flakyFailure>/<flakyError> for each failed retry.
       for (const result of test.results) {
-        if (result === passResult || result.status === test.expectedStatus || result.status === 'passed' || result.status === 'skipped')
+        if (result.status === test.expectedStatus || result.status === 'passed' || result.status === 'skipped' || result.status === 'interrupted')
           continue;
         entry.children!.push(await this._buildRetryEntry(result, 'flaky'));
       }
