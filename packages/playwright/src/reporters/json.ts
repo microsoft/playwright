@@ -204,7 +204,7 @@ class JSONReporter implements ReporterV2 {
   }
 
   private _serializeTestResult(result: TestResult, test: TestCase): JSONReportTestResult {
-    const steps = result.steps.filter(s => s.category === 'test.step');
+    const steps = collectTestSteps(result.steps);
     const jsonResult: JSONReportTestResult = {
       workerIndex: result.workerIndex,
       parallelIndex: result.parallelIndex,
@@ -235,7 +235,7 @@ class JSONReporter implements ReporterV2 {
   }
 
   private _serializeTestStep(step: TestStep): JSONReportTestStep {
-    const steps = step.steps.filter(s => s.category === 'test.step');
+    const steps = collectTestSteps(step.steps);
     return {
       title: step.title,
       subtitle: step.subtitle,
@@ -244,6 +244,19 @@ class JSONReporter implements ReporterV2 {
       steps: steps.length ? steps.map(s => this._serializeTestStep(s)) : undefined,
     };
   }
+}
+
+function collectTestSteps(steps: TestStep[]): TestStep[] {
+  const result: TestStep[] = [];
+  // Look through hooks and fixtures, but keep nested test.step calls under their parent.
+  function visit(step: TestStep) {
+    if (step.category === 'test.step')
+      result.push(step);
+    else
+      step.steps.forEach(visit);
+  }
+  steps.forEach(visit);
+  return result;
 }
 
 async function outputReport(report: JSONReport, resolvedOutputFile: string | undefined) {

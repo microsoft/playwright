@@ -187,6 +187,36 @@ test('should show steps', async ({ runInlineTest }) => {
   expect(snippet).toContain('expect(2 + 2).toBe(5)');
 });
 
+test('should report test.step calls inside hooks and fixtures', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45223' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.js': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend({
+        account: async ({}, use) => {
+          await test.step('create account', async () => {});
+          await use('user');
+          await test.step('delete account', async () => {});
+        }
+      });
+      test.beforeEach(async ({ account }) => {
+        await test.step('sign in', async () => {
+          await test.step('select account', async () => {});
+        });
+      });
+      test('checkout', async () => {
+        await test.step('place order', async () => {});
+      });
+      test.afterEach(async () => {
+        await test.step('sign out', async () => {});
+      });
+    `
+  });
+  expect(result.exitCode).toBe(0);
+  const steps = result.report.suites[0].specs[0].tests[0].results[0].steps!;
+  expect(steps.map(step => step.title)).toEqual(['create account', 'sign in', 'place order', 'sign out', 'delete account']);
+  expect(steps[1].steps!.map(step => step.title)).toEqual(['select account']);
+});
+
 test('should display tags separately from title', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.test.js': `
