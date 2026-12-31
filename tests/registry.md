@@ -2911,6 +2911,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-191` | `library/global-fetch-cookie.spec.ts` | should send cookies with longer paths first |
 | `FE-192` | `library/browsercontext-fetch.spec.ts` | should send browser context cookies with longer paths first |
 | `FE-193` | `library/global-fetch.spec.ts` | should not schedule negative timers for a short positive timeout |
+| `FE-194` | `library/global-fetch.spec.ts` | should send basic credentials when the server offers other schemes first |
+| `FE-195` | `library/global-fetch.spec.ts` | should match the Basic scheme case-insensitively |
+| `FE-196` | `library/global-fetch.spec.ts` | should not send basic credentials when only the realm of another scheme mentions Basic |
 
 ### FF — Firefox
 

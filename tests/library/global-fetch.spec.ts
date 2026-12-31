@@ -214,6 +214,50 @@ it('FE-014 should support WWW-Authenticate: Basic', async ({ playwright, server 
   await request.dispose();
 });
 
+it('FE-194 should send basic credentials when the server offers other schemes first', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45199' }
+}, async ({ playwright, server }) => {
+  server.setRoute('/empty.html', (req, res) => {
+    const authorized = req.headers.authorization === 'Basic ' + Buffer.from('user:pass').toString('base64');
+    res.writeHead(authorized ? 200 : 401, { 'WWW-Authenticate': ['Negotiate', 'NTLM', 'Basic realm="site"'] });
+    res.end();
+  });
+  const request = await playwright.request.newContext({ httpCredentials: { username: 'user', password: 'pass' } });
+  const response = await request.get(server.EMPTY_PAGE);
+  expect(response.status()).toBe(200);
+  await request.dispose();
+});
+
+it('FE-195 should match the Basic scheme case-insensitively', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45199' }
+}, async ({ playwright, server }) => {
+  server.setRoute('/empty.html', (req, res) => {
+    const authorized = req.headers.authorization === 'Basic ' + Buffer.from('user:pass').toString('base64');
+    res.writeHead(authorized ? 200 : 401, { 'WWW-Authenticate': 'basic realm="site"' });
+    res.end();
+  });
+  const request = await playwright.request.newContext({ httpCredentials: { username: 'user', password: 'pass' } });
+  const response = await request.get(server.EMPTY_PAGE);
+  expect(response.status()).toBe(200);
+  await request.dispose();
+});
+
+it('FE-196 should not send basic credentials when only the realm of another scheme mentions Basic', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45199' }
+}, async ({ playwright, server }) => {
+  const authorizationHeaders: (string | undefined)[] = [];
+  server.setRoute('/empty.html', (req, res) => {
+    authorizationHeaders.push(req.headers.authorization);
+    res.writeHead(401, { 'WWW-Authenticate': 'Digest realm="Not \\"this\\", Basic realm", nonce="1"' });
+    res.end();
+  });
+  const request = await playwright.request.newContext({ httpCredentials: { username: 'user', password: 'pass' } });
+  const response = await request.get(server.EMPTY_PAGE);
+  expect(response.status()).toBe(401);
+  expect(authorizationHeaders).toEqual([undefined]);
+  await request.dispose();
+});
+
 it('FE-015 should support HTTPCredentials.send', async ({ playwright, server }) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/30534' });
   const request = await playwright.request.newContext({

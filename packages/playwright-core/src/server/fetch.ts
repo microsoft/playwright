@@ -513,9 +513,8 @@ export abstract class APIRequestContext extends SdkObject {
           }
         }
         if (response.statusCode === 401 && !getHeader(options.headers, 'authorization')) {
-          const auth = response.headers['www-authenticate'];
           const credentials = this._getHttpCredentials(url);
-          if (auth?.trim().startsWith('Basic') && credentials) {
+          if (credentials && offersBasicAuthentication(response.headers['www-authenticate'])) {
             setBasicAuthorizationHeader(options.headers, credentials);
             notifyRequestFinished();
             fulfill(this._sendRequest(progress, log, url, options, postData));
@@ -899,6 +898,13 @@ function removeHeader(headers: { [name: string]: string }, name: string) {
 function isNetworkConnectionError(e: any): boolean {
   const code = e?.code;
   return code === 'ECONNRESET' || code === 'EPIPE' || code === 'ECONNABORTED';
+}
+
+// https://datatracker.ietf.org/doc/html/rfc9110#section-11.6.1
+function offersBasicAuthentication(header: string | undefined): boolean {
+  // Both challenges and their parameters are separated by commas, and quoted values can contain commas too.
+  const withoutQuotedValues = (header ?? '').replace(/"(?:\\.|[^"\\])*"/g, '');
+  return withoutQuotedValues.split(',').some(part => /^\s*basic(\s|$)/i.test(part));
 }
 
 function setBasicAuthorizationHeader(headers: { [name: string]: string }, credentials: HttpCredentials) {
