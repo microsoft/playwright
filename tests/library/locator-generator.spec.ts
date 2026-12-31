@@ -693,3 +693,8 @@ it('GN-027 asLocatorDescription via LocalUtils', async ({ page }) => {
   const described = await channel.asLocatorDescription({ selector: `#submit >> internal:describe="Submit button"`, sdkLanguage: 'python' });
   expect(described.description).toBe(`Submit button`);
 });
+
+it('GN-028 should escape template substitution in backtick quoted locators', async ({ page }) => {
+  const selector = (page.getByText('price ${amount} total') as any)._selector;
+  expect(asLocators('javascript', selector, false, 1, '`')).toEqual(['getByText(`price \\${amount} total`)']);
+});
