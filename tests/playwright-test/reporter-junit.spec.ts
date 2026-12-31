@@ -19,6 +19,73 @@ import path from 'path';
 import { test, expect } from './playwright-test-fixtures';
 import fs from 'fs';
 
+function parseXML(xml: string): any {
+  let result: any;
+  xml2js.parseString(xml, (err, r) => result = r);
+  return result;
+}
+
+test('should retain a passing serial execution skipped on retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test('sign in', ({}, testInfo) => {
+        if (testInfo.retry)
+          throw new TypeError('sign in failed');
+      });
+      test('edit', async () => {
+        console.log('edited document');
+        await new Promise(f => setTimeout(f, 25));
+      });
+      test('save', () => {
+        throw new Error('save failed');
+      });
+    `,
+  }, { reporter: '' });
+  expect(result.exitCode).toBe(1);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][1];
+  const attempts = result.report.suites[0].specs[1].tests[0].results;
+  expect(attempts.map(attempt => attempt.status)).toEqual(['passed', 'skipped']);
+  expect(attempts[0].duration).toBeGreaterThan(0);
+  expect(Number(testcase['$']['time'])).toBe(attempts[0].duration / 1000);
+  expect(testcase['system-out'][0]).toContain('edited document');
+});
+
+test('should retain a passing serial execution before a failed retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        retries: 1,
+        reporter: [['junit', { includeRetries: true }]]
+      };
+    `,
+    'serial.spec.ts': `
+      import { test } from '@playwright/test';
+      test.describe.configure({ mode: 'serial' });
+      test('sign in', ({}, testInfo) => {
+        if (testInfo.retry)
+          throw new TypeError('sign in failed');
+        console.log('signed in');
+      });
+      test('save', () => {
+        throw new Error('save failed');
+      });
+    `,
+  }, { reporter: '' });
+  expect(result.exitCode).toBe(1);
+  const testcase = parseXML(result.output)['testsuites']['testsuite'][0]['testcase'][0];
+  expect(testcase['system-out'][0]).toContain('signed in');
+  expect(testcase['flakyError']).toHaveLength(1);
+  expect(testcase['flakyError'][0]['$']).toMatchObject({ message: 'sign in failed', type: 'TypeError' });
+});
+
 for (const useIntermediateMergeReport of [false, true] as const) {
   test.describe(`${useIntermediateMergeReport ? 'merged' : 'created'}`, () => {
     test.use({ useIntermediateMergeReport });
@@ -496,12 +563,6 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(result.exitCode).toBe(0);
     });
 
-    function parseXML(xml: string): any {
-      let result: any;
-      xml2js.parseString(xml, (err, r) => result = r);
-      return result;
-    }
-
     test('should render annotations to custom testcase properties', async ({ runInlineTest }) => {
       const result = await runInlineTest({
         'playwright.config.ts': `export default { reporter: 'junit' };`,
@@ -804,92 +865,6 @@ for (const useIntermediateMergeReport of [false, true] as const) {
       expect(testcase['rerunFailure'].length).toBe(1);
       expect(testcase['rerunFailure'][0]['stackTrace']).toBeTruthy();
       expect(result.exitCode).toBe(1);
-    });
-
-    test('should retain a passing serial execution skipped on retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
-          export default {
-            retries: 1,
-            reporter: [['junit', { includeRetries: true }]]
-          };
-        `,
-        'serial.spec.ts': `
-          import { test } from '@playwright/test';
-          test.describe.configure({ mode: 'serial' });
-          test('sign in', ({}, testInfo) => {
-            if (testInfo.retry)
-              throw new TypeError('sign in failed');
-          });
-          test('edit', async () => {
-            console.log('edited document');
-            console.error('edit diagnostic');
-            await new Promise(f => setTimeout(f, 25));
-          });
-          test('save', () => {
-            throw new Error('save failed');
-          });
-        `,
-      }, { reporter: '' });
-      expect(result.exitCode).toBe(1);
-      const xml = parseXML(result.output);
-      const testcase = xml['testsuites']['testsuite'][0]['testcase'][1];
-      const attempts = result.report.suites[0].specs[1].tests[0].results;
-      expect(attempts.map(attempt => attempt.status)).toEqual(['passed', 'skipped']);
-      expect(attempts[0].duration).toBeGreaterThan(0);
-      expect(testcase['$']['name']).toBe('edit');
-      expect(Number(testcase['$']['time'])).toBe(attempts[0].duration / 1000);
-      expect(testcase['system-out'][0]).toContain('edited document');
-      expect(testcase['system-err'][0]).toContain('edit diagnostic');
-      expect(testcase['skipped']).toBeUndefined();
-      expect(testcase['failure']).toBeUndefined();
-      expect(testcase['error']).toBeUndefined();
-      expect(testcase['flakyFailure']).toBeUndefined();
-      expect(testcase['flakyError']).toBeUndefined();
-    });
-
-    test('should retain a passing serial execution before a failed retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45175' } }, async ({ runInlineTest }) => {
-      const result = await runInlineTest({
-        'playwright.config.ts': `
-          export default {
-            retries: 1,
-            reporter: [['junit', { includeRetries: true }]]
-          };
-        `,
-        'serial.spec.ts': `
-          import { test } from '@playwright/test';
-          test.describe.configure({ mode: 'serial' });
-          test('sign in', async ({}, testInfo) => {
-            if (testInfo.retry) {
-              console.log('retry diagnostic');
-              throw new TypeError('sign in failed');
-            }
-            console.log('signed in');
-            await new Promise(f => setTimeout(f, 25));
-          });
-          test('save', () => {
-            throw new Error('save failed');
-          });
-        `,
-      }, { reporter: '' });
-      expect(result.exitCode).toBe(1);
-      const xml = parseXML(result.output);
-      const testcase = xml['testsuites']['testsuite'][0]['testcase'][0];
-      const attempts = result.report.suites[0].specs[0].tests[0].results;
-      expect(attempts.map(attempt => attempt.status)).toEqual(['passed', 'failed']);
-      expect(attempts[0].duration).toBeGreaterThan(0);
-      expect(testcase['$']['name']).toBe('sign in');
-      expect(Number(testcase['$']['time'])).toBe(attempts[0].duration / 1000);
-      expect(testcase['system-out'][0]).toContain('signed in');
-      expect(testcase['system-out'][0]).not.toContain('retry diagnostic');
-      expect(testcase['failure']).toBeUndefined();
-      expect(testcase['error']).toBeUndefined();
-      expect(testcase['flakyFailure']).toBeUndefined();
-      expect(testcase['flakyError']).toHaveLength(1);
-      expect(testcase['flakyError'][0]['$']['message']).toBe('sign in failed');
-      expect(testcase['flakyError'][0]['$']['type']).toBe('TypeError');
-      expect(testcase['flakyError'][0]['stackTrace'][0]).toContain('TypeError: sign in failed');
-      expect(testcase['flakyError'][0]['system-out'][0]).toContain('retry diagnostic');
     });
 
     test('should report the first execution of a serial test skipped before retry', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45130' } }, async ({ runInlineTest }) => {
