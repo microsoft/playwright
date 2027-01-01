@@ -187,6 +187,54 @@ test('should show steps', async ({ runInlineTest }) => {
   expect(snippet).toContain('expect(2 + 2).toBe(5)');
 });
 
+test('should show steps inside hooks and fixtures', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45223' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test as base, expect } from '@playwright/test';
+      const test = base.extend<{ data: string }>({
+        data: async ({}, use) => {
+          await test.step('prepare fixture', async () => {});
+          await use('data');
+          await test.step('release fixture', async () => {});
+        },
+      });
+      test.beforeEach(async ({ data }) => {
+        await test.step('seed data', async () => {
+          await test.step('nested seed', async () => {});
+          let attempts = 0;
+          await expect(async () => {
+            await test.step('retry seed', async () => {
+              expect(++attempts).toBe(2);
+            });
+          }).toPass({ intervals: [0] });
+        });
+      });
+      test('checkout', async () => {
+        await test.step('place order', async () => {});
+        let attempts = 0;
+        await expect(async () => {
+          await test.step('retry order', async () => {
+            expect(++attempts).toBe(2);
+          });
+        }).toPass({ intervals: [0] });
+      });
+      test.afterEach(async () => {
+        await test.step('clean up', async () => {});
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.report.suites[0].specs[0].tests[0].results[0].steps).toEqual([
+    { title: 'prepare fixture', duration: expect.any(Number) },
+    { title: 'seed data', duration: expect.any(Number), steps: [
+      { title: 'nested seed', duration: expect.any(Number) },
+    ] },
+    { title: 'place order', duration: expect.any(Number) },
+    { title: 'clean up', duration: expect.any(Number) },
+    { title: 'release fixture', duration: expect.any(Number) },
+  ]);
+});
+
 test('should display tags separately from title', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45229' } }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.test.js': `
