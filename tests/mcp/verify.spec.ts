@@ -329,6 +329,35 @@ test('browser_verify_list_visible (item not found)', async ({ client, server }) 
   });
 });
 
+test('browser_verify_list_visible (hidden item)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1943' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Apple</li>
+      <li hidden>Banana</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Apple', 'Banana'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Item "Banana" not found',
+  });
+});
+
 test('browser_verify_value (textbox)', async ({ client, server }) => {
   server.setContent('/', `
     <title>Test Page</title>
