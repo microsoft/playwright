@@ -955,6 +955,34 @@ it('ST-019 should not leave IndexedDB connections open', { annotation: { type: '
   expect(await context.storageState({ indexedDB: true })).toEqual(state);
 });
 
+it('ST-036 setStorageState should fail when IndexedDB transaction is aborted on commit', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45228' } }, async ({ page, context, server, browserName }) => {
+  it.skip(browserName !== 'chromium', 'Uses CDP to limit the storage quota');
+
+  await page.goto(server.EMPTY_PAGE);
+  const client = await context.newCDPSession(page);
+  await client.send('Storage.overrideQuotaForOrigin', { origin: server.PREFIX, quotaSize: 1000 });
+
+  const storageState = {
+    cookies: [],
+    origins: [{
+      origin: server.PREFIX,
+      localStorage: [],
+      indexedDB: [{
+        name: 'db',
+        version: 1,
+        stores: [{
+          name: 'store',
+          autoIncrement: false,
+          records: [{ key: 'key', value: 'x'.repeat(10000) }],
+          indexes: [],
+        }],
+      }],
+    }],
+  };
+  // The quota is checked on commit, after the request to add the record has succeeded.
+  await expect(context.setStorageState(storageState)).rejects.toThrow('Unable to restore IndexedDB');
+});
+
 it('ST-020 should round-trip WebAuthn credentials with storageState', async ({ contextFactory, server }) => {
   const context = await contextFactory();
   const credential = await context.credentials.create(server.HOSTNAME);

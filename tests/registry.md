@@ -5210,6 +5210,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
 | `ST-034` | `library/browsercontext-storage-state.spec.ts` | should round-trip typed arrays in IndexedDB |
 | `ST-035` | `library/browsercontext-storage-state.spec.ts` | should round-trip cyclic and shared references in IndexedDB |
+| `ST-036` | `library/browsercontext-storage-state.spec.ts` | setStorageState should fail when IndexedDB transaction is aborted on commit |
 
 ### TA — Tap
 

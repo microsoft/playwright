@@ -222,7 +222,12 @@ export class StorageScript {
       if (db.objectStoreNames.length === 0)
         return;
       const transaction = db.transaction(db.objectStoreNames, 'readwrite');
-      await Promise.all(dbInfo.stores.map(async store => {
+      // The transaction can still abort after all its requests have succeeded.
+      const committed = new Promise<void>((resolve, reject) => {
+        transaction.addEventListener('complete', () => resolve());
+        transaction.addEventListener('abort', () => reject(transaction.error ?? new Error('Transaction was aborted')));
+      });
+      await Promise.all([committed, ...dbInfo.stores.map(async store => {
         const objectStore = transaction.objectStore(store.name);
         await Promise.all(store.records.map(async record => {
           await this._idbRequestToPromise(
@@ -232,7 +237,7 @@ export class StorageScript {
               )
           );
         }));
-      }));
+      })]);
     } finally {
       db.close();
     }
