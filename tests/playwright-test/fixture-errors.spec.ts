@@ -79,6 +79,34 @@ test('should handle worker fixture error', async ({ runInlineTest }) => {
   expect(result.output).toContain('Worker failed');
 });
 
+test('worker fixture failure should not count as an expected test failure', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45253' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test as base, expect } from '@playwright/test';
+      const test = base.extend({
+        failure: [async ({}, use) => {
+          throw new Error('Worker failed');
+        }, { scope: 'worker' }],
+      });
+      test.fail('known bug', ({ failure }) => {
+        console.log('\\n%%known bug');
+        expect(1).toBe(2);
+      });
+      test('also fails', ({ failure }) => {
+        console.log('\\n%%other test');
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(2);
+  expect(result.passed).toBe(0);
+  expect(result.output).toContain('Worker failed');
+  expect(result.report.stats.unexpected).toBe(2);
+  expect(result.outputLines).toEqual([]);
+});
+
 test('should handle worker tear down fixture error', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.spec.ts': `

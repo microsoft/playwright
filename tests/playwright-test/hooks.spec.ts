@@ -348,6 +348,29 @@ test('afterAll exception should fail the test', async ({ runInlineTest }) => {
   expect(result.output).toContain('From the afterAll');
 });
 
+test('afterAll failure should not count as an expected test failure', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45253' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test.afterAll(() => {
+        throw new Error('From the afterAll');
+      });
+      test.fail('known bug', () => {
+        console.log('\\n%%test');
+        expect(1).toBe(2);
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(1);
+  expect(result.passed).toBe(0);
+  expect(result.output).toContain('From the afterAll');
+  expect(result.report.stats.unexpected).toBe(1);
+  expect(result.outputLines).toEqual(['test']);
+});
+
 test('max-failures should still run afterEach/afterAll', async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.spec.js': `
@@ -404,6 +427,42 @@ test('beforeAll failure should prevent the test, but not afterAll', async ({ run
     'beforeAll',
     'afterAll',
   ]);
+});
+
+test('beforeAll failure should not count as an expected test failure', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45253' },
+}, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test.describe('affected', () => {
+        test.beforeAll(() => {
+          console.log('\\n%%beforeAll');
+          throw new Error('From the beforeAll');
+        });
+        test.afterAll(() => {
+          console.log('\\n%%afterAll');
+        });
+        test.fail('known bug', () => {
+          console.log('\\n%%known bug');
+          expect(1).toBe(2);
+        });
+        test('does not run', () => {
+          console.log('\\n%%affected test');
+        });
+      });
+      test('unaffected', () => {
+        console.log('\\n%%unaffected test');
+      });
+    `,
+  }, { workers: 1 });
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(1);
+  expect(result.didNotRun).toBe(1);
+  expect(result.passed).toBe(1);
+  expect(result.output).toContain('From the beforeAll');
+  expect(result.report.stats.unexpected).toBe(1);
+  expect(result.outputLines).toEqual(['beforeAll', 'afterAll', 'unaffected test']);
 });
 
 test('fixture error should not prevent afterAll', async ({ runInlineTest }) => {
