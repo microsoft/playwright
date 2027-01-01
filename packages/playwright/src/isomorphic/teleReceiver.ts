@@ -38,6 +38,7 @@ export type JsonPattern = {
 };
 
 export type JsonProject = {
+  id?: string;
   grep: JsonPattern[];
   grepInvert: JsonPattern[];
   metadata: Metadata;
@@ -473,7 +474,7 @@ export class TeleReporterReceiver {
   }
 
   private _parseProject(project: JsonProject): TeleFullProject {
-    return {
+    const parsed: TeleFullProject = {
       metadata: project.metadata,
       name: project.name,
       outputDir: this._absolutePath(project.outputDir),
@@ -493,6 +494,8 @@ export class TeleReporterReceiver {
       use: project.use,
       webServer: [],
     };
+    (parsed as any).__projectId = project.id ?? project.name;
+    return parsed;
   }
 
   private _parseAttachments(attachments: JsonAttachment[]): reporterTypes.TestResult['attachments'] {

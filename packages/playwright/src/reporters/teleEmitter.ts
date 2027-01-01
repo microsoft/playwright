@@ -190,6 +190,7 @@ export class TeleReporterEmitter implements ReporterV2 {
   private _serializeProject(suite: reporterTypes.Suite): teleReceiver.JsonProject {
     const project = suite.project()!;
     const report: teleReceiver.JsonProject = {
+      id: (project as any).__projectId,
       metadata: project.metadata,
       name: project.name,
       outputDir: this._relativePath(project.outputDir),
