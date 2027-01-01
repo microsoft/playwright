@@ -109,12 +109,18 @@ it('CV-014 should ignore injected stylesheets', async function({ page, server })
   expect(coverage.length).toBe(0);
 });
 
-it('CV-015 should report stylesheets across navigations', async function({ page, server }) {
+it('CV-015 should report stylesheets across navigations', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45244' },
+}, async function({ page, server }) {
   await page.coverage.startCSSCoverage({ resetOnNavigation: false });
   await page.goto(server.PREFIX + '/csscoverage/multiple.html');
   await page.goto(server.EMPTY_PAGE);
   const coverage = await page.coverage.stopCSSCoverage();
   expect(coverage.length).toBe(2);
+  expect(coverage.map(entry => entry.url).sort()).toEqual([
+    server.PREFIX + '/csscoverage/stylesheet1.css',
+    server.PREFIX + '/csscoverage/stylesheet2.css',
+  ]);
 });
 
 it('CV-016 should NOT report scripts across navigations', async function({ page, server }) {

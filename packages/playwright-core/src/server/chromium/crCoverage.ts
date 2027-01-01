@@ -191,12 +191,11 @@ class CSSCoverage {
     // Ignore anonymous scripts
     if (!header.sourceURL)
       return;
+    this._stylesheetURLs.set(header.styleSheetId, header.sourceURL);
     // This might fail if the page has already navigated away.
     const response = await this._client._sendMayFail('CSS.getStyleSheetText', { styleSheetId: header.styleSheetId });
-    if (response) {
-      this._stylesheetURLs.set(header.styleSheetId, header.sourceURL);
+    if (response && this._stylesheetURLs.has(header.styleSheetId))
       this._stylesheetSources.set(header.styleSheetId, response.text);
-    }
   }
 
   async stop(): Promise<channels.PageStopCSSCoverageResult> {
@@ -228,7 +227,7 @@ class CSSCoverage {
     const coverage: channels.PageStopCSSCoverageResult = { entries: [] };
     for (const styleSheetId of this._stylesheetURLs.keys()) {
       const url = this._stylesheetURLs.get(styleSheetId)!;
-      const text = this._stylesheetSources.get(styleSheetId)!;
+      const text = this._stylesheetSources.get(styleSheetId);
       const ranges = convertToDisjointRanges(styleSheetIdToCoverage.get(styleSheetId) || []);
       coverage.entries.push({ url, ranges, text });
     }
