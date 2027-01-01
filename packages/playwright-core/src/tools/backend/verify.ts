@@ -19,6 +19,7 @@ import { escapeWithQuotes } from '@isomorphic/stringUtils';
 
 import { defineTabTool } from './tool';
 import { locatorSelector } from './tab';
+import { parseChecked } from './utils';
 import type * as playwright from '../../..';
 
 const verifyElement = defineTabTool({
@@ -116,7 +117,7 @@ const verifyValue = defineTabTool({
       type: z.enum(['textbox', 'checkbox', 'radio', 'combobox', 'slider']).describe('Type of the element'),
       element: z.string().describe('Human-readable element description'),
       target: z.string().describe('Exact target element reference from the page snapshot'),
-      value: z.string().describe('Value to verify. For checkbox, use "true" or "false".'),
+      value: z.string().describe('Value to verify. For checkbox and radio, use "true" or "false".'),
     }),
     type: 'assertion',
   },
@@ -131,8 +132,9 @@ const verifyValue = defineTabTool({
       }
       response.addAction({ name: 'assertValue', selector, value: params.value });
     } else if (params.type === 'checkbox' || params.type === 'radio') {
+      const expected = parseChecked(params.type, params.value);
       const value = await locator.isChecked(tab.expectTimeoutOptions);
-      if (value !== (params.value === 'true')) {
+      if (value !== expected) {
         response.addError(`Expected value "${params.value}", but got "${value}"`);
         return;
       }

@@ -18,6 +18,7 @@ import * as z from 'zod';
 
 import { defineTabTool } from './tool';
 import { elementSchema } from './snapshot';
+import { parseChecked } from './utils';
 
 const fillForm = defineTabTool({
   capability: 'core',
@@ -30,7 +31,7 @@ const fillForm = defineTabTool({
       fields: z.array(elementSchema.extend({
         name: z.string().describe('Human-readable field name'),
         type: z.enum(['textbox', 'checkbox', 'radio', 'combobox', 'slider']).describe('Type of the field'),
-        value: z.string().describe('Value to fill in the field. If the field is a checkbox, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.'),
+        value: z.string().describe('Value to fill in the field. If the field is a checkbox or a radio button, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.'),
       })).describe('Fields to fill in'),
     }),
     type: 'input',
@@ -45,8 +46,9 @@ const fillForm = defineTabTool({
         response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
         await locator.fill(secret.value, tab.actionTimeoutOptions);
       } else if (field.type === 'checkbox' || field.type === 'radio') {
-        response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
-        await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
+        const checked = parseChecked(field.type, field.value);
+        response.addAction({ name: checked ? 'check' : 'uncheck', selector });
+        await locator.setChecked(checked, tab.actionTimeoutOptions);
       } else if (field.type === 'combobox') {
         response.addAction({ name: 'select', selector, options: [field.value] });
         await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);

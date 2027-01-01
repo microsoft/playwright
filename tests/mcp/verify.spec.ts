@@ -598,3 +598,24 @@ test('browser_verify_value (combobox)', async ({ client, server }) => {
     code: expect.stringContaining(`await expect(page.getByRole('combobox')).toHaveValue('United States');`),
   });
 });
+
+test('browser_verify_value rejects an invalid value for a radio button', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
+  server.setContent('/', `<label><input type="radio" name="color" value="red">Red</label>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_value',
+    arguments: {
+      type: 'radio',
+      element: 'Red',
+      target: 'getByLabel("Red")',
+      value: 'Red',
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('Invalid value "Red" for a radio, expected "true" or "false".'),
+  });
+});
