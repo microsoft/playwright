@@ -99,7 +99,7 @@ export function normalizeWhiteSpace(text: string): string {
 export function normalizeEscapedRegexQuotes(source: string) {
   // This function reverses the effect of escapeRegexForSelector below.
   // Odd number of backslashes followed by the quote -> remove unneeded backslash.
-  return source.replace(/(^|[^\\])(\\\\)*\\(['"`])/g, '$1$2$3');
+  return source.replace(/(?<!\\)((?:\\\\)*)\\(['"`])/g, '$1$2');
 }
 
 function escapeRegexForSelector(re: RegExp): string {
@@ -110,7 +110,7 @@ function escapeRegexForSelector(re: RegExp): string {
   if (re.unicode || (re as any).unicodeSets)
     return String(re);
   // Even number of backslashes followed by the quote -> insert a backslash.
-  return String(re).replace(/(^|[^\\])(\\\\)*(["'`])/g, '$1$2\\$3').replace(/>>/g, '\\>\\>');
+  return String(re).replace(/(?<!\\)((?:\\\\)*)(["'`])/g, '$1\\$2').replace(/>>/g, '\\>\\>');
 }
 
 export function escapeForTextSelector(text: string | RegExp, exact: boolean): string {
