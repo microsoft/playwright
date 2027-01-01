@@ -42,7 +42,7 @@ var context = await browser.NewContextAsync();`;
   await cli.waitFor(expectedResult);
 });
 
-test('CG-151 should print the correct context options for custom settings', async ({ browserName, channel, runCLI, server, proxyServer }) => {
+test('CG-151 should print the correct context options for custom settings', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45218' } }, async ({ browserName, channel, runCLI, server, proxyServer }) => {
   proxyServer.forwardTo(server.PORT);
   const cli = runCLI([
     '--color-scheme=dark',
@@ -69,8 +69,8 @@ var context = await browser.NewContextAsync(new()
     ColorScheme = ColorScheme.Dark,
     Geolocation = new()
     {
-        Latitude = 37.819722m,
-        Longitude = -122.478611m,
+        Latitude = 37.819722f,
+        Longitude = -122.478611f,
     },
     Locale = "es",
     Permissions = new[] { "geolocation" },
@@ -129,8 +129,8 @@ var context = await browser.NewContextAsync(new()
     ColorScheme = ColorScheme.Dark,
     Geolocation = new()
     {
-        Latitude = 37.819722m,
-        Longitude = -122.478611m,
+        Latitude = 37.819722f,
+        Longitude = -122.478611f,
     },${process.platform === 'linux' && browserName === 'webkit' ? '' : `
     HasTouch = true,
     IsMobile = true,`}

@@ -275,7 +275,7 @@ function formatObject(value: any, indent = '    ', name = ''): string {
     return `new()\n{\n${indent}${tokens.join(`\n${indent}`)}\n${indent}}`;
   }
   if (name === 'latitude' || name === 'longitude')
-    return String(value) + 'm';
+    return String(value) + 'f';
 
   return String(value);
 }
