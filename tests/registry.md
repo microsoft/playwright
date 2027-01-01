@@ -1625,6 +1625,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CV-028` | `library/coverage.spec.ts` | should count only the hits after start |
 | `CV-029` | `library/coverage.spec.ts` | should stop collecting when tracing stops |
 | `CV-030` | `library/coverage.spec.ts` | should surface a failure to stash the coverage |
+| `CV-031` | `library/chromium/css-coverage.spec.ts` | should keep a stylesheet when the page navigates before its text loads |
 
 ### DB — Debug
 

@@ -151,6 +151,7 @@ class CSSCoverage {
   _stylesheetSources: Map<string, string>;
   _eventListeners: RegisteredListener[];
   _resetOnNavigation: boolean;
+  _testHookBeforeGetStyleSheetText?: () => void | Promise<void>;
 
   constructor(client: CRSession) {
     this._client = client;
@@ -165,6 +166,7 @@ class CSSCoverage {
     assert(!this._enabled, 'CSSCoverage is already enabled');
     const { resetOnNavigation = true } = options;
     this._resetOnNavigation = resetOnNavigation;
+    this._testHookBeforeGetStyleSheetText = (options as any).__testHookBeforeGetStyleSheetText;
     this._enabled = true;
     this._stylesheetURLs.clear();
     this._stylesheetSources.clear();
@@ -191,12 +193,16 @@ class CSSCoverage {
     // Ignore anonymous scripts
     if (!header.sourceURL)
       return;
+    // Record the stylesheet before fetching its text, so a navigation during the fetch does not drop it.
+    this._stylesheetURLs.set(header.styleSheetId, header.sourceURL);
+    this._stylesheetSources.set(header.styleSheetId, '');
+    if (this._testHookBeforeGetStyleSheetText)
+      await this._testHookBeforeGetStyleSheetText();
     // This might fail if the page has already navigated away.
     const response = await this._client._sendMayFail('CSS.getStyleSheetText', { styleSheetId: header.styleSheetId });
-    if (response) {
-      this._stylesheetURLs.set(header.styleSheetId, header.sourceURL);
+    // Skip the response if the maps were reset by a navigation in the meantime.
+    if (response && this._stylesheetURLs.has(header.styleSheetId))
       this._stylesheetSources.set(header.styleSheetId, response.text);
-    }
   }
 
   async stop(): Promise<channels.PageStopCSSCoverageResult> {

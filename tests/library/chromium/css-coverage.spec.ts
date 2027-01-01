@@ -140,3 +140,33 @@ it('CV-017 should work with a recently loaded stylesheet', async function({ page
   const coverage = await page.coverage.stopCSSCoverage();
   expect(coverage.length).toBe(1);
 });
+
+it('CV-031 should keep a stylesheet when the page navigates before its text loads', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45244' },
+}, async function({ page, server, mode }) {
+  it.skip(mode !== 'default');
+  await page.goto(server.EMPTY_PAGE);
+  let navigated = false;
+  let onHook = () => {};
+  const hookCalled = new Promise<void>(resolve => onHook = resolve);
+  await page.coverage.startCSSCoverage({
+    resetOnNavigation: false,
+    __testHookBeforeGetStyleSheetText: async () => {
+      if (navigated)
+        return;
+      navigated = true;
+      await page.goto(server.EMPTY_PAGE);
+      onHook();
+    },
+  } as any);
+  await page.evaluate(url => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    document.head.appendChild(link);
+  }, server.PREFIX + '/csscoverage/stylesheet1.css');
+  await hookCalled;
+  const coverage = await page.coverage.stopCSSCoverage();
+  expect(coverage.length).toBe(1);
+  expect(coverage[0].url).toContain('/csscoverage/stylesheet1.css');
+});
