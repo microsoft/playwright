@@ -42,7 +42,7 @@ type GlobalOptions = {
 };
 
 type AttachOptions = {
-  config?: string;
+  config?: string | string[];
   cdp?: string;
   endpoint?: string;
   extension?: boolean | string;
@@ -53,7 +53,7 @@ type AttachOptions = {
 
 type OpenOptions = {
   browser?: string;
-  config?: string;
+  config?: string | string[];
   device?: string;
   headed?: boolean;
   mobile?: boolean;
@@ -183,14 +183,28 @@ export async function program(options?: { args?: MinimistArgs, embedderVersion?:
         args.extension = true;
       }
 
-      const cdpChannel = typeof args.cdp === 'string' ? attachTargetChannel(args.cdp) : undefined;
-      const targetName = attachTarget ?? cdpChannel ?? extensionChannel ?? args.endpoint as string ?? args.cdp as string;
+      const { tools } = require('../../coreBundle.js') as typeof import('../../coreBundle');
+      const config = await tools.resolveCLIConfigForCLI(clientInfo.daemonProfilesDir, sessionName, {
+        attach: true,
+        config: args.config,
+        endpoint: args.endpoint,
+        cdp: args.cdp,
+        extension: args.extension,
+        browser: args.browser,
+        sessionColor: args['session-color'],
+        tabGroup: args['tab-group'],
+        idleTimeout: args['idle-timeout'] !== undefined ? Number(args['idle-timeout']) : undefined,
+      });
+      const cdpChannel = config.browser.cdpEndpoint ? attachTargetChannel(config.browser.cdpEndpoint) : undefined;
+      const effectiveExtensionChannel = config.extension ? extensionChannel ?? config.browser.launchOptions.channel ?? config.browser.browserName : undefined;
+      const remoteEndpoint = typeof config.browser.remoteEndpoint === 'string' ? config.browser.remoteEndpoint : config.browser.remoteEndpoint?.endpoint;
+      const targetName = attachTarget ?? cdpChannel ?? effectiveExtensionChannel ?? remoteEndpoint ?? config.browser.cdpEndpoint;
       if (!targetName)
         output.errorAttachNoTarget();
-      const attachSessionName = explicitSessionName(args.session as string) ?? attachTarget ?? cdpChannel ?? extensionChannel ?? sessionName;
+      const attachSessionName = explicitSessionName(args.session as string) ?? attachTarget ?? cdpChannel ?? effectiveExtensionChannel ?? sessionName;
       args.session = attachSessionName;
       const { pid } = await startSession(attachSessionName, registry, clientInfo, args, 'attach').catch(async (e: Error) => {
-        if (!cdpChannel && !args.extension)
+        if (!cdpChannel && !config.extension)
           throw e;
         return output.errorAttachToChannel(e.message, await listChannelSessions());
       });

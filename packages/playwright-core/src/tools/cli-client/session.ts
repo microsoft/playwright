@@ -136,12 +136,19 @@ export class Session {
       args.push('--persistent');
     if (cliArgs.profile)
       args.push(`--profile=${cliArgs.profile}`);
-    if (cliArgs.config)
-      args.push(`--config=${cliArgs.config}`);
+    if (cliArgs.config) {
+      const configFiles = Array.isArray(cliArgs.config) ? cliArgs.config : [cliArgs.config];
+      for (const file of configFiles)
+        args.push(`--config=${file}`);
+    }
+    if (mode === 'attach')
+      args.push('--attach');
     if (cliArgs['idle-timeout'] !== undefined)
       args.push(`--idle-timeout=${cliArgs['idle-timeout']}`);
     if (cliArgs.extension)
       args.push('--extension');
+    else if (cliArgs.extension === false)
+      args.push('--no-extension');
     if (cliArgs['profile-dir-name'])
       args.push(`--profile-dir-name=${cliArgs['profile-dir-name']}`);
     if (cliArgs['tab-group'] === false)

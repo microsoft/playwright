@@ -228,6 +228,41 @@ playwright-cli close  # Stops default browser
 
 ## Browser Session Configuration
 
+`attach` can use a target from configuration: `extension: true`, `browser.cdpEndpoint`
+(including `extension://chrome/Profile 1`), or `browser.remoteEndpoint` (a bound name or a
+Playwright endpoint). With `extension: true`, `browser.launchOptions.channel` selects the
+browser; it defaults to Chrome. For example, save this in `~/.playwright/cli.config.json`:
+
+```json
+{
+  "extension": true,
+  "browser": { "launchOptions": { "channel": "chrome" } },
+  "sessionColor": "blue"
+}
+```
+
+Then `playwright-cli attach` uses Chrome's default profile and still requires extension consent.
+These settings also apply to `open`. To keep `open` separate, put them in a file used only with
+`attach --config=attach.json`.
+
+Without `--config`, the workspace `.playwright/cli.config.json` overlays the global file.
+A single `--config` replaces the workspace file, as before. Repeat `--config` to overlay the
+workspace and global settings with several files, in the order given:
+
+```bash
+playwright-cli attach --config=team.json --config=local.json
+```
+
+Supported `PLAYWRIGHT_MCP_*` environment variables override the files, and explicit flags
+override the environment. Fields that are omitted inherit earlier values; `false` and `0`
+override them. File paths stay relative to the file that defines them.
+
+Attach targets are one choice: a target in a later source replaces an earlier target, keeping
+unrelated settings such as `sessionColor`. An explicit name, `--cdp`, `--endpoint`, or
+`--extension=msedge` replaces the configured target for that invocation only, without editing
+any file. Two explicit targets still fail. With no target in any source, `attach` fails rather
+than choosing a running browser or another profile.
+
 Configure a browser session with specific settings when opening:
 
 ```bash

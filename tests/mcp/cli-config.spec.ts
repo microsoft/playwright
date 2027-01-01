@@ -186,3 +186,41 @@ test('project config overrides global config', async ({ cli, server }, testInfo)
   const { output } = await cli('eval', 'window.innerWidth + "x" + window.innerHeight', { env });
   expect(output).toContain('1024x768');
 });
+
+test('ordered config files overlay workspace and user defaults before env and flags', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/576' },
+}, async ({ cli }, testInfo) => {
+  const fakeHome = testInfo.outputPath('home');
+  await fs.promises.mkdir(path.join(fakeHome, '.playwright'), { recursive: true });
+  await fs.promises.writeFile(path.join(fakeHome, '.playwright', 'cli.config.json'), JSON.stringify({
+    sessionColor: 'blue',
+    background: true,
+    timeouts: { action: 1234, expect: 4567 },
+  }));
+  await fs.promises.writeFile(testInfo.outputPath('.playwright', 'cli.config.json'), JSON.stringify({
+    sessionColor: 'red',
+    timeouts: { navigation: 2345, settle: 3456 },
+  }));
+  await fs.promises.mkdir(testInfo.outputPath('settings'));
+  await fs.promises.writeFile(testInfo.outputPath('settings', 'first.json'), JSON.stringify({
+    outputDir: 'artifacts',
+    background: true,
+    timeouts: { action: 0 },
+  }));
+  await fs.promises.writeFile(testInfo.outputPath('second.json'), JSON.stringify({ sessionColor: 'yellow', background: false }));
+
+  const { exitCode } = await cli('open', '--config=settings/first.json', '--config=second.json', '--idle-timeout=0', {
+    env: {
+      PWTEST_CLI_GLOBAL_CONFIG: fakeHome,
+      PLAYWRIGHT_MCP_SESSION_COLOR: 'green',
+      PLAYWRIGHT_MCP_TIMEOUT_NAVIGATION: '0',
+    },
+  });
+  expect(exitCode).toBe(0);
+  const { output } = await cli('config-print');
+  const config = JSON.parse(output.slice(output.indexOf('{')));
+  expect(config.sessionColor).toBe('green');
+  expect(config.background).toBe(false);
+  expect(config.timeouts).toMatchObject({ action: 0, navigation: 0, idle: 0, settle: 3456, expect: 4567 });
+  expect(config.outputDir).toBe(testInfo.outputPath('settings', 'artifacts'));
+});

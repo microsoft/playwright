@@ -167,18 +167,17 @@ function validateOutputDir(outputDir: string | undefined) {
 }
 
 export async function resolveCLIConfigForCLI(daemonProfilesDir: string, sessionName: string, options: any, env?: NodeJS.ProcessEnv): Promise<FullConfig> {
-  const config = options.config ? path.resolve(options.config) : undefined;
-  try {
-    const defaultConfigFile = path.resolve('.playwright', 'cli.config.json');
-    if (!config && fs.existsSync(defaultConfigFile))
-      options.config = defaultConfigFile;
-  } catch {
-  }
+  const envOverrides = configFromEnv(env);
+  const defaultConfigFile = path.resolve('.playwright', 'cli.config.json');
+  const workspaceConfigFile = fs.existsSync(defaultConfigFile) ? defaultConfigFile : undefined;
+  const configFiles: string[] = Array.isArray(options.config)
+    ? [...(workspaceConfigFile ? [workspaceConfigFile] : []), ...options.config]
+    : [options.config ?? workspaceConfigFile ?? envOverrides.configFile].filter((file): file is string => !!file);
+  const configFile = configFiles.at(-1);
 
   const daemonOverrides = configFromCLIOptions({
     endpoint: options.endpoint,
     cdpEndpoint: options.cdp,
-    config: options.config,
     browser: options.browser,
     device: options.device,
     headless: options.headed ? false : undefined,
@@ -192,15 +191,15 @@ export async function resolveCLIConfigForCLI(daemonProfilesDir: string, sessionN
     snapshotMode: 'full',
   });
 
-  const envOverrides = configFromEnv(env);
-  const configFile = daemonOverrides.configFile ?? envOverrides.configFile;
   const globalConfigFile = path.join((env ?? process.env)['PWTEST_CLI_GLOBAL_CONFIG'] ?? os.homedir(), '.playwright', 'cli.config.json');
+  const merge = options.attach ? mergeAttachConfig : mergeConfig;
 
   let result = defaultConfig;
-  result = mergeConfig(result, await loadConfig(fs.existsSync(globalConfigFile) ? globalConfigFile : undefined));
-  result = mergeConfig(result, await loadConfig(configFile));
-  result = mergeConfig(result, resolveConfigPaths(envOverrides, process.cwd()));
-  result = mergeConfig(result, resolveConfigPaths(daemonOverrides, process.cwd()));
+  result = merge(result, await loadConfig(fs.existsSync(globalConfigFile) ? globalConfigFile : undefined));
+  for (const file of configFiles)
+    result = merge(result, await loadConfig(file));
+  result = merge(result, resolveConfigPaths(envOverrides, process.cwd()));
+  result = merge(result, resolveConfigPaths(daemonOverrides, process.cwd()));
   result = withExtensionURL(result);
 
   if (result.browser.isolated === undefined)
@@ -235,7 +234,7 @@ function withExtensionURL(config: MergedConfig): MergedConfig {
 // The URL for connectOverCDP: extension://<channel>[/<profile directory>][?userDataDir=<path>&executablePath=<path>].
 // The options give the parts that the URL in the CDP endpoint does not have.
 export function resolveExtensionURL(config: FullConfig, cliOptions: CLIOptions): string {
-  const { channel } = resolveBrowserParam(cliOptions.browser ?? envToString(process.env.PLAYWRIGHT_MCP_BROWSER));
+  const channel = config.browser.launchOptions.channel;
   const url = new URL(isExtensionURL(config.browser.cdpEndpoint) ? config.browser.cdpEndpoint : `extension://${channel ?? 'chrome'}`);
   const profileDirName = cliOptions.profileDirName ?? envToString(process.env.PLAYWRIGHT_MCP_PROFILE_DIR_NAME);
   if (profileDirName && !url.pathname.replace(/^\//, ''))
@@ -610,7 +609,7 @@ function mergeConfig(base: MergedConfig, overrides: Config): MergedConfig {
 
   // Firefox supports the `moz-firefox*` channels via WebDriver BiDi, so keep
   // those; otherwise channels are a Chromium-only concept and should be dropped.
-  if (browser.browserName !== 'chromium' && browser.launchOptions && !browser.launchOptions.channel?.startsWith('moz-'))
+  if (browser.browserName && browser.browserName !== 'chromium' && browser.launchOptions && !browser.launchOptions.channel?.startsWith('moz-'))
     delete browser.launchOptions.channel;
 
   return {
@@ -638,6 +637,20 @@ function mergeConfig(base: MergedConfig, overrides: Config): MergedConfig {
       ...pickDefined(overrides.timeouts),
     },
   } as FullConfig;
+}
+
+function mergeAttachConfig(base: MergedConfig, overrides: Config): MergedConfig {
+  const cdpEndpoint = overrides.browser?.cdpEndpoint;
+  const remoteEndpoint = overrides.browser?.remoteEndpoint;
+  const extension = overrides.extension;
+  const targetCount = (remoteEndpoint ? 1 : 0) + (cdpEndpoint ? 1 : 0) + (extension && !isExtensionURL(cdpEndpoint) ? 1 : 0);
+  if (targetCount > 1)
+    throw new Error('only one of [name], --cdp, --endpoint, or --extension can be specified');
+  if (targetCount)
+    base = { ...base, extension: false, browser: { ...base.browser, cdpEndpoint: undefined, remoteEndpoint: undefined } };
+  else if (extension === false && isExtensionURL(base.browser.cdpEndpoint))
+    base = { ...base, browser: { ...base.browser, cdpEndpoint: undefined } };
+  return withExtensionURL(mergeConfig(base, overrides));
 }
 
 export function semicolonSeparatedList(value: string | undefined): string[] | undefined {

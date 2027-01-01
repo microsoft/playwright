@@ -862,6 +862,38 @@ test.describe('resolveCLIConfigForCLI - config file discovery', () => {
 });
 
 test.describe('resolveCLIConfigForCLI - extension', () => {
+  test('attach target overlays replace inherited targets without dropping other settings', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/576' },
+  }, async ({}, testInfo) => {
+    const configFile = testInfo.outputPath('config.json');
+    await fs.promises.writeFile(configFile, JSON.stringify({
+      browser: { cdpEndpoint: 'extension://chrome/Profile 1' },
+      extension: true,
+      sessionColor: 'blue',
+      background: false,
+    }));
+    const env = { PLAYWRIGHT_MCP_CDP_ENDPOINT: 'extension://chrome/Profile 2' };
+    const inherited = await resolveCLIConfigForCLI(testInfo.outputPath('profiles'), 'work', { config: configFile, attach: true }, env);
+    expect(inherited.browser.cdpEndpoint).toBe('extension://chrome/Profile 2');
+    const disabled = await resolveCLIConfigForCLI(testInfo.outputPath('profiles'), 'work', { config: configFile, attach: true }, { PLAYWRIGHT_MCP_EXTENSION: 'false' });
+    expect(disabled.extension).toBe(false);
+    expect(disabled.browser.cdpEndpoint).toBeUndefined();
+    const options = { config: configFile, attach: true, endpoint: 'named-browser' };
+    const overridden = await resolveCLIConfigForCLI(testInfo.outputPath('profiles'), 'work', options, env);
+    expect(overridden.browser.remoteEndpoint).toBe('named-browser');
+    expect(overridden.browser.cdpEndpoint).toBeUndefined();
+    expect(overridden.extension).toBe(false);
+    expect(overridden.sessionColor).toBe('blue');
+    expect(overridden.background).toBe(false);
+    const extension = await resolveCLIConfigForCLI(testInfo.outputPath('profiles'), 'work', { config: configFile, attach: true, extension: true, browser: 'msedge' }, env);
+    expect(extension.extension).toBe(true);
+    expect(extension.browser.cdpEndpoint).toBeUndefined();
+    expect(extension.browser.launchOptions.channel).toBe('msedge');
+    const again = await resolveCLIConfigForCLI(testInfo.outputPath('profiles'), 'work', { config: configFile, attach: true }, env);
+    expect(again.browser.cdpEndpoint).toBe(inherited.browser.cdpEndpoint);
+    expect(options).toEqual({ config: configFile, attach: true, endpoint: 'named-browser' });
+  });
+
   test('--extension disables isolated', async ({}, testInfo) => {
     const config = await resolveCLI(testInfo.outputPath('profiles'), 'default', { extension: true }) as any;
     expect(config.extension).toBe(true);

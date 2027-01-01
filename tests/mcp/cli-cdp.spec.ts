@@ -57,6 +57,28 @@ test('attach via cdp URL keeps the default session', async ({ cdpServer, cli, se
   expect(listOutput).toContain('(attached)');
 });
 
+test('attach target overrides configuration for only this invocation', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/576' },
+}, async ({ cdpServer, cli }, testInfo) => {
+  await cdpServer.start();
+  const configFile = testInfo.outputPath('.playwright', 'cli.config.json');
+  const configText = JSON.stringify({
+    browser: { cdpEndpoint: cdpServer.endpoint },
+    sessionColor: 'blue',
+  });
+  await fs.promises.writeFile(configFile, configText);
+
+  const override = await cli('attach', '--cdp=chrome-dev');
+  expect(override.exitCode).toBe(1);
+  expect(override.error).toContain('Could not connect to chrome-dev');
+  const inherited = await cli('attach');
+  expect(inherited.exitCode).toBe(0);
+  expect(inherited.output).toContain(`attached to \`${cdpServer.endpoint}\``);
+  const { output } = await cli('config-print');
+  expect(JSON.parse(output.slice(output.indexOf('{'))).sessionColor).toBe('blue');
+  expect(await fs.promises.readFile(configFile, 'utf8')).toBe(configText);
+});
+
 test('attach via cdp URL honors PLAYWRIGHT_CLI_SESSION as session name', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/414' } }, async ({ cdpServer, cli }) => {
   await cdpServer.start();
   const { exitCode } = await cli('attach', `--cdp=${cdpServer.endpoint}`, { env: { PLAYWRIGHT_CLI_SESSION: 'myname' } });

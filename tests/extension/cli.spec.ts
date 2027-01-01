@@ -20,6 +20,33 @@ import path from 'path';
 import { test, expect } from './harness';
 import { extensionId } from './extension-fixtures';
 
+test('attach uses the configured extension target and still requires consent', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/576' },
+}, async ({ user, cli, browserWithExtension }, testInfo) => {
+  await fs.promises.mkdir(testInfo.outputPath('.playwright'));
+  await fs.promises.writeFile(testInfo.outputPath('.playwright', 'cli.config.json'), JSON.stringify({
+    extension: true,
+    background: false,
+    sessionColor: 'blue',
+    browser: { launchOptions: { headless: false } },
+  }));
+  const connectPage = user.waitForConnectPage();
+  const attached = cli(['attach', '--session=work'], {
+    env: { PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir },
+  });
+  const consentPage = await Promise.race([
+    connectPage,
+    attached.then(result => {
+      expect(result.error).toBe('');
+      throw new Error('attach must wait for extension consent');
+    }),
+  ]);
+  await user.allow(consentPage);
+  expect((await attached).output).toContain('attached to `chrome-for-testing`');
+  await cli(['--session=work', 'goto', user.urlOf('Alpha')]);
+  await expect.poll(user.groups).toEqual([{ title: 'work', color: 'blue', tabs: ['Alpha'] }]);
+});
+
 test('attach --extension', async ({ user, cli, browserWithExtension, server }) => {
   const connectPage = user.waitForConnectPage();
   const attached = cli(['attach', '--extension=chromium'], { env: { PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir } });

@@ -47,7 +47,7 @@ const open = declareCommand({
   }),
   options: z.object({
     browser: z.string().optional().describe('Browser or chrome channel to use, possible values: chrome, firefox, webkit, msedge.'),
-    config: z.string().optional().describe('Path to the configuration file, defaults to .playwright/cli.config.json'),
+    config: stringArrayArg.optional().describe('Path to the configuration file, defaults to .playwright/cli.config.json. Repeat to overlay files in order on workspace and global config.'),
     device: z.string().optional().describe('Emulate a specific device, for example "iPhone 15".'),
     headed: z.boolean().optional().describe('Run browser in headed mode'),
     ['idle-timeout']: numberArg.optional().describe('Shut the session down after this many milliseconds without a command. Defaults to one hour for headless browsers, never for headed ones. Pass 0 to disable.'),
@@ -71,7 +71,7 @@ const attach = declareCommand({
     endpoint: z.string().optional().describe('Playwright browser server endpoint to attach to.'),
     extension: z.union([z.boolean(), z.string()]).optional().describe('Connect to browser extension, optionally specify browser name (e.g. --extension=chrome)'),
     ['profile-dir-name']: z.string().optional().describe('With --extension, name of the profile directory to connect to, as shown by "list --all". Defaults to the Default profile directory.'),
-    config: z.string().optional().describe('Path to the configuration file, defaults to .playwright/cli.config.json'),
+    config: stringArrayArg.optional().describe('Path to the configuration file, defaults to .playwright/cli.config.json. Repeat to overlay files in order on workspace and global config.'),
     session: z.string().optional().describe('Session name (defaults to bound browser name or "default"). With --extension, it is the title of the tab group.'),
     ['session-color']: z.string().optional().describe('With --extension, color of the tab group of the session: blue, red, yellow, green, pink, purple, cyan or orange.'),
     ['no-tab-group']: z.boolean().optional().describe('With --extension, do not put the tabs of the session into a tab group.'),
