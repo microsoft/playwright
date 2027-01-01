@@ -44,6 +44,25 @@ test('list initial tabs', async ({ client }) => {
   });
 });
 
+test('concurrent first tool calls share one tab', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1942' },
+}, async ({ startClient, server }) => {
+  const { client } = await startClient({ args: ['--isolated'] });
+  await Promise.all([
+    client.callTool({ name: 'browser_navigate', arguments: { url: server.HELLO_WORLD } }),
+    client.callTool({ name: 'browser_console_messages' }),
+    client.callTool({ name: 'browser_network_requests' }),
+  ]);
+  expect(await client.callTool({
+    name: 'browser_tabs',
+    arguments: {
+      action: 'list',
+    },
+  })).toHaveResponse({
+    result: `- 0: (current) [Title](${server.HELLO_WORLD})`,
+  });
+});
+
 test('list first tab', async ({ client }) => {
   await createTab(client, 'Tab one', 'Body one');
   expect(await client.callTool({

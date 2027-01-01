@@ -129,6 +129,7 @@ export class Context {
   private _browserContexts = new Map<string | undefined, Promise<playwrightTypes.BrowserContext>>();
   private _tabs: Tab[] = [];
   private _currentTab: Tab | undefined;
+  private _firstTabPromise: Promise<Tab> | undefined;
   // URLs of the current tabs that closed, when the client did not close them. The next response reports them one time.
   private _closedCurrentTabUrls: string[] = [];
   private _tabsClosedByClient = new WeakSet<Tab>();
@@ -262,8 +263,11 @@ export class Context {
       await this._currentTab!.page.close().catch(() => {});
       this._setCurrentTab(undefined);
     }
-    if (!this._currentTab)
-      await this.newTab(isolatedContext);
+    if (!this._currentTab) {
+      // Concurrent calls wait for the same new tab, they do not open one each.
+      this._firstTabPromise ??= this.newTab(isolatedContext).finally(() => this._firstTabPromise = undefined);
+      await this._firstTabPromise;
+    }
     if (crashed)
       this._currentTab!.logErrorMessage('Page crashed and was reset to about:blank.');
     await this._currentTab!.waitForInitialized();
