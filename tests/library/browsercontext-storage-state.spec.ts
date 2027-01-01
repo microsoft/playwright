@@ -735,6 +735,33 @@ for (const restore of ['newContext', 'setStorageState'] as const) {
   });
 }
 
+it('ST-036 should report an IndexedDB transaction commit failure', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45228' } }, async ({ context, page, server, browserName, isAndroid, isBidi }) => {
+  it.skip(browserName !== 'chromium' || isAndroid || isBidi, 'Requires Chromium CDP storage quota override');
+
+  const session = await context.newCDPSession(page);
+  await session.send('Storage.overrideQuotaForOrigin', { origin: server.PREFIX, quotaSize: 1024 * 1024 });
+  const storageState = {
+    cookies: [],
+    origins: [{
+      origin: server.PREFIX,
+      localStorage: [],
+      indexedDB: [{
+        name: 'db',
+        version: 1,
+        stores: [{
+          name: 'store',
+          autoIncrement: false,
+          indexes: [],
+          records: [{ key: 'key', value: 'x'.repeat(2 * 1024 * 1024) }],
+        }],
+      }],
+    }],
+  };
+  const error = await context.setStorageState(storageState).catch(e => e);
+  expect(error?.message).toContain('Unable to restore IndexedDB:');
+  expect(error?.message).toContain('QuotaExceededError');
+});
+
 it('ST-034 should round-trip typed arrays in IndexedDB', async ({ page, server, contextFactory }) => {
   const names = ['Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array', 'Float16Array', 'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array'];
   await page.goto(server.EMPTY_PAGE);
