@@ -222,7 +222,11 @@ export class StorageScript {
       if (db.objectStoreNames.length === 0)
         return;
       const transaction = db.transaction(db.objectStoreNames, 'readwrite');
-      await Promise.all(dbInfo.stores.map(async store => {
+      const transactionDone = new Promise<void>((resolve, reject) => {
+        transaction.addEventListener('complete', () => resolve());
+        transaction.addEventListener('abort', () => reject(new Error(transaction.error?.message || transaction.error?.name || 'IndexedDB transaction aborted')));
+      });
+      await Promise.all([transactionDone, ...dbInfo.stores.map(async store => {
         const objectStore = transaction.objectStore(store.name);
         await Promise.all(store.records.map(async record => {
           await this._idbRequestToPromise(
@@ -232,7 +236,7 @@ export class StorageScript {
               )
           );
         }));
-      }));
+      })]);
     } finally {
       db.close();
     }
