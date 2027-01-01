@@ -258,7 +258,7 @@ function resolveWorkers(workers: string | number): number {
       throw new Error(`Workers must be a positive number, received ${parsedWorkers}.`);
     return parsedWorkers;
   }
-  if (workers < 1)
+  if (isNaN(workers) || workers < 1)
     throw new Error(`Workers must be a positive number, received ${workers}.`);
   return workers;
 }
