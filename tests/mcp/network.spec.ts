@@ -455,6 +455,54 @@ test('browser_network_request returns individual parts', async ({ client, server
   expect(responseBody!.result).toBe('{"name":"John Doe"}');
 });
 
+test('browser_network_request reports a missing part', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1944' },
+}, async ({ client, server }) => {
+  server.setContent('/', `<button onclick="fetch('/no-content'); fetch('/aborted').catch(() => {});">Click me</button>`, 'text/html');
+  server.setRoute('/no-content', (_req, res) => {
+    res.writeHead(204);
+    res.end();
+  });
+  server.setRoute('/aborted', req => req.socket.destroy());
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+  await client.callTool({
+    name: 'browser_click',
+    arguments: { element: 'Click me button', target: 'e2' },
+  });
+
+  const list = parseResponse(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: false },
+  }));
+  const indexOf = (path: string) => Number(list!.result!.match(new RegExp(`^(\\d+)\\. \\[GET\\] [^ ]+${path} =>`, 'm'))![1]);
+
+  expect(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: indexOf('/no-content'), part: 'request-body' },
+  })).toHaveResponse({
+    isError: true,
+    error: 'The request has no body.',
+  });
+  expect(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: indexOf('/no-content'), part: 'response-body' },
+  })).toHaveResponse({
+    isError: true,
+    error: 'The response body is empty or not available.',
+  });
+  expect(await client.callTool({
+    name: 'browser_network_request',
+    arguments: { index: indexOf('/aborted'), part: 'response-headers' },
+  })).toHaveResponse({
+    isError: true,
+    error: 'The request has no response.',
+  });
+});
+
 test('browser_network_request request-body part saves binary to a file', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1928' },
 }, async ({ client, server }) => {
