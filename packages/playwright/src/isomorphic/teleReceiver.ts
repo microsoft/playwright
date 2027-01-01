@@ -260,6 +260,7 @@ export class TeleReporterReceiver {
   private _tests = new Map<string, TeleTestCase>();
   private _rootDir!: string;
   private _config!: reporterTypes.FullConfig;
+  private _usedProjectIds = new Set<string>();
 
   constructor(reporter: ReporterV2, options: TeleReporterReceiverOptions = {}) {
     this._rootSuite = new TeleSuite('', 'root');
@@ -270,6 +271,7 @@ export class TeleReporterReceiver {
   reset() {
     this._rootSuite._entries = [];
     this._tests.clear();
+    this._usedProjectIds.clear();
   }
 
   dispatch(message: JsonEvent): Promise<void> | void {
@@ -473,6 +475,25 @@ export class TeleReporterReceiver {
     return result;
   }
 
+  private _projectIdFor(project: JsonProject): string {
+    if (project.id !== undefined) {
+      this._usedProjectIds.add(project.id);
+      return project.id;
+    }
+    // Older blobs do not store project ids. Falling back to the name alone can
+    // give two projects the same id. Assign the same unique suffixes the runner
+    // uses, among the projects present in this report. This is best effort:
+    // a filtered old blob may not contain projects that reserved earlier suffixes.
+    const name = project.name || '';
+    for (let i = 0; ; ++i) {
+      const candidate = name + (i ? i : '');
+      if (this._usedProjectIds.has(candidate))
+        continue;
+      this._usedProjectIds.add(candidate);
+      return candidate;
+    }
+  }
+
   private _parseProject(project: JsonProject): TeleFullProject {
     const parsed: TeleFullProject = {
       metadata: project.metadata,
@@ -494,7 +515,7 @@ export class TeleReporterReceiver {
       use: project.use,
       webServer: [],
     };
-    (parsed as any).__projectId = project.id ?? project.name;
+    (parsed as any).__projectId = this._projectIdFor(project);
     return parsed;
   }
 

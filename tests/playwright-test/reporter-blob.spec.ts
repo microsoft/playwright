@@ -1521,6 +1521,74 @@ test('blob report should include version', async ({ runInlineTest }) => {
   expect(metadataEvent.params.userAgent.split(' node/')[0]).toBe(getUserAgent().split(' node/')[0]);
 });
 
+
+test('preserve project ids in blob reports, including filtered duplicate names', async ({ runInlineTest, mergeReports }) => {
+  const files = {
+    'playwright.config.ts': `
+      export default {
+        reporter: [['blob']],
+        projects: [
+          { name: 'foo1', timeout: 10000 },
+          { name: 'foo', timeout: 5000 },
+          { name: 'foo', timeout: 15000 },
+        ],
+      };
+    `,
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test('passes', async ({}) => { expect(1).toBe(1); });
+    `,
+  };
+
+  await runInlineTest(files, { project: 'foo' });
+  const reportDir = test.info().outputPath('blob-report');
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report.json' }, { additionalArgs: ['--reporter', 'json'] });
+  expect(exitCode).toBe(0);
+  const report = JSON.parse(await fs.promises.readFile(test.info().outputPath('report.json'), 'utf8'));
+  expect(report.config.projects.map(p => [p.name, p.id])).toEqual([['foo', 'foo'], ['foo', 'foo2']]);
+  const projectIds = report.suites.flatMap(suite => suite.specs.flatMap(spec => spec.tests.map(t => t.projectId)));
+  expect(new Set(projectIds)).toEqual(new Set(['foo', 'foo2']));
+});
+
+test('older blob reports without project ids get unique fallback ids', async ({ runInlineTest, mergeReports }) => {
+  const files = {
+    'playwright.config.ts': `
+      export default {
+        reporter: [['blob']],
+        projects: [
+          { name: 'foo1', timeout: 10000 },
+          { name: 'foo', timeout: 5000 },
+          { name: 'foo', timeout: 15000 },
+        ],
+      };
+    `,
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test('passes', async ({}) => { expect(1).toBe(1); });
+    `,
+  };
+
+  await runInlineTest(files, { project: 'foo' });
+  const reportDir = test.info().outputPath('blob-report');
+  const reportFiles = await fs.promises.readdir(reportDir);
+  const zipPath = path.join(reportDir, reportFiles[0]);
+  const events = await extractReport(zipPath, test.info().outputPath('unzipped-old'));
+  for (const event of events) {
+    if (event.method === 'onProject')
+      delete event.params.project.id;
+  }
+  await zipReport(events, zipPath);
+
+  const { exitCode } = await mergeReports(reportDir, { PLAYWRIGHT_JSON_OUTPUT_NAME: 'report-old.json' }, { additionalArgs: ['--reporter', 'json'] });
+  expect(exitCode).toBe(0);
+  const report = JSON.parse(await fs.promises.readFile(test.info().outputPath('report-old.json'), 'utf8'));
+  const ids = report.config.projects.map(p => p.id);
+  // Best effort: the filtered-out "foo1" project is absent, so the second "foo"
+  // receives "foo1" rather than the original "foo2". The ids must still be unique.
+  expect(ids).toEqual(['foo', 'foo1']);
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
 async function extractReport(reportZipFile: string, unzippedReportDir: string): Promise<any[]> {
   await extractZip(reportZipFile, { dir: unzippedReportDir });
   const reportFile = path.join(unzippedReportDir, 'report.jsonl');
