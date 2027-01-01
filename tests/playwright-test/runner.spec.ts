@@ -847,6 +847,27 @@ test('should run last failed tests', async ({ runInlineTest }) => {
   expect(result2.failed).toBe(1);
 });
 
+for (const failOnFlakyTests of [true, false]) {
+  test(`--last-failed should ${failOnFlakyTests ? 'include' : 'exclude'} flaky tests when failOnFlakyTests is ${failOnFlakyTests}`, async ({ runInlineTest }) => {
+    const workspace = {
+      'a.spec.js': `
+        import { test, expect } from '@playwright/test';
+        test('pass', () => {});
+        test('flaky', ({}, testInfo) => {
+          expect(testInfo.retry).toBe(1);
+        });
+      `
+    };
+    const result1 = await runInlineTest(workspace, { retries: 1 }, {}, { additionalArgs: failOnFlakyTests ? ['--fail-on-flaky-tests'] : [] });
+    expect(result1.exitCode).toBe(failOnFlakyTests ? 1 : 0);
+    expect(result1.flaky).toBe(1);
+
+    const result2 = await runInlineTest(workspace, {}, {}, { additionalArgs: ['--last-failed', '--pass-with-no-tests'] });
+    expect(result2.failed).toBe(failOnFlakyTests ? 1 : 0);
+    expect(result2.passed).toBe(0);
+  });
+}
+
 test('should run nothing with --last-failed when previous run had no failures', async ({ runInlineTest }) => {
   const workspace = {
     'a.spec.js': `
