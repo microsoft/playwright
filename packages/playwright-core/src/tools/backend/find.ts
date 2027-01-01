@@ -66,11 +66,13 @@ const find = defineTabTool({
     }
 
     const snapshot = await tab.page.ariaSnapshot({ mode: 'ai' });
+    // Quoted strings in the snapshot have escaped quotes and backslashes.
+    const unescapeLine = (line: string) => line.replace(/''/g, `'`).replace(/\\(["\\])/g, '$1');
     const lines = snapshot.split('\n');
     const indents = lines.map(indentOf);
     const matchedLines: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (matches(lines[i]))
+      if (matches(lines[i]) || matches(unescapeLine(lines[i])))
         matchedLines.push(i);
     }
 
