@@ -484,5 +484,5 @@ function objectToArray(map?: { [key: string]: any }): NameValue[] | undefined {
 }
 
 function isFilePayload(value: any): boolean {
-  return typeof value === 'object' && value['name'] && value['mimeType'] && value['buffer'];
+  return typeof value === 'object' && value['name'] && typeof value['mimeType'] === 'string' && value['buffer'];
 }
