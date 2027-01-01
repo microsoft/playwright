@@ -191,12 +191,12 @@ class CSSCoverage {
     // Ignore anonymous scripts
     if (!header.sourceURL)
       return;
+    this._stylesheetURLs.set(header.styleSheetId, header.sourceURL);
+    this._stylesheetSources.set(header.styleSheetId, '');
     // This might fail if the page has already navigated away.
     const response = await this._client._sendMayFail('CSS.getStyleSheetText', { styleSheetId: header.styleSheetId });
-    if (response) {
-      this._stylesheetURLs.set(header.styleSheetId, header.sourceURL);
+    if (response && this._stylesheetURLs.has(header.styleSheetId))
       this._stylesheetSources.set(header.styleSheetId, response.text);
-    }
   }
 
   async stop(): Promise<channels.PageStopCSSCoverageResult> {
