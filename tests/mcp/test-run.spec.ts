@@ -202,3 +202,68 @@ Running 3 tests using 1 worker
   ok 3 [id=<ID>] [project=chromium] › example.test.ts:6:7 › example2 (XXms)
   3 passed (XXms)`);
 });
+
+test('test_run rejects an unknown project', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45265' } }, async ({ startClient }) => {
+  await writeFiles({
+    'playwright.config.ts': `export default { projects: [{ name: 'chromium' }] };`,
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('example', () => {});
+    `,
+  });
+
+  const { client } = await startClient();
+  expect(await client.callTool({
+    name: 'test_run',
+    arguments: { projects: ['nope'] },
+  })).toEqual({
+    content: [{ type: 'text', text: 'Error: Project(s) "nope" not found. Available projects: "chromium"' }],
+    isError: true,
+  });
+});
+
+test('test_run rejects an unmatched location', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45265' } }, async ({ startClient }) => {
+  await writeFiles({
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('example', () => {});
+    `,
+  });
+
+  const { client } = await startClient();
+  expect(await client.callTool({
+    name: 'test_run',
+    arguments: { locations: ['nope.spec.ts'] },
+  })).toEqual({
+    content: [{ type: 'text', text: 'Error: No tests found.' }],
+    isError: true,
+  });
+});
+
+test('test_run captures config output when filtering projects', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45265' } }, async ({ startClient }) => {
+  await writeFiles({
+    'playwright.config.ts': `
+      if (!process.env.PWTEST_CONFIG_LOGGED_45265) {
+        console.log('loading test config');
+        process.env.PWTEST_CONFIG_LOGGED_45265 = '1';
+      }
+      export default { projects: [{ name: 'chromium' }] };
+    `,
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('example', () => {});
+    `,
+  });
+
+  const { client } = await startClient();
+  const transportErrors: string[] = [];
+  client.onerror = error => transportErrors.push(error.message);
+  const response = await client.callTool({
+    name: 'test_run',
+    arguments: { projects: ['chromium'] },
+  });
+  expect(response.isError).toBeFalsy();
+  expect(response.content[0].text).toContain('loading test config');
+  expect(response.content[0].text).toContain('1 passed');
+  expect(transportErrors).toEqual([]);
+});
