@@ -295,7 +295,7 @@ npx playwright show-trace trace/
 
 | Option | Description |
 | :--- | :--- |
-| `-b, --browser <name>` | Browser to use: chromium, firefox, or webkit (default: chromium) |
+| `-b, --browser <name>` | Browser to use: chromium, firefox, or webkit (default: chromium). Ignored when `--host` or `--port` is specified. |
 | `-h, --host <host>` | Host to serve trace on |
 | `-p, --port <port>` | Port to serve trace on |
 | `--allowed-hosts <hosts>` | Comma-separated list of host names that browsers use to open the trace viewer. `localhost`, IP addresses and the host passed via `--host` are always accepted. Pass `*` to accept any name. |
