@@ -218,16 +218,20 @@ async function renderRequestPart(request: playwright.Request, part: RequestPart,
   }
   if (part === 'request-body') {
     const data = request.postDataBuffer();
-    if (data === null)
+    if (data === null) {
+      response.addError('The request has no body.');
       return;
+    }
     const contentType = request.headers()['content-type'];
     const isTextual = isTextualMimeType(contentType ?? '');
     await response.addResult('Request body', isTextual ? data.toString('utf-8') : data, { prefix: 'request', ext: getExtensionForMimeType(contentType), suggestedFilename });
     return;
   }
   const httpResponse = request.existingResponse();
-  if (!httpResponse)
+  if (!httpResponse) {
+    response.addError('The request has no response.');
     return;
+  }
   if (part === 'response-headers') {
     await response.addResult('Response headers', renderHeaders(httpResponse.headers()), { prefix: 'response', ext: 'txt', suggestedFilename });
     return;
@@ -243,13 +247,16 @@ async function renderRequestPart(request: playwright.Request, part: RequestPart,
     try {
       text = await httpResponse.text();
     } catch {
+      response.addError('The response body is not available.');
       return;
     }
     await response.addResult('Response body', text, { prefix: 'response', ext: 'txt', suggestedFilename });
     return;
   }
   const path = await saveResponseBody(request, response, suggestedFilename);
-  if (path !== undefined)
+  if (path === undefined)
+    response.addError('The response body is empty or not available.');
+  else
     response.addTextResult(path);
 }
 
