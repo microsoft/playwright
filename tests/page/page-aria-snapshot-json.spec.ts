@@ -158,7 +158,9 @@ it('AR-102 should mark clickable elements with cursor in ai mode', async ({ page
   expect(button?.cursor).toBe('pointer');
 });
 
-it('AR-103 should snapshot iframes in ai mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1910' } }, async ({ page, server }) => {
+it('AR-103 should snapshot iframes in ai mode', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1910' } }, async ({ page, server, isAndroid }) => {
+  it.skip(isAndroid, 'Snapshot boxes in nested frames are rounded differently on Android');
+
   server.setRoute('/outer.html', (req, res) => {
     res.setHeader('Content-Type', 'text/html');
     res.end(`

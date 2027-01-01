@@ -115,7 +115,9 @@ it('EV-011 should transfer typed arrays', async ({ page }) => {
   }
 });
 
-it('EV-139 should transfer Float16Array', async ({ page }) => {
+it('EV-139 should transfer Float16Array', async ({ page, isAndroid }) => {
+  it.skip(isAndroid, 'Android WebView does not support Float16Array');
+
   // The largest value, the smallest value, the values without a number.
   const values = [1.5, -2.25, 65504, 2 ** -24, -0, Infinity, -Infinity, NaN];
   const result = await page.evaluate(values => new Float16Array(values), values);
