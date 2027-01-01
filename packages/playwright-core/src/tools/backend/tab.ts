@@ -69,13 +69,20 @@ type DownloadFinishLogEntry = {
   download: Download;
 };
 
+type DownloadFailLogEntry = {
+  type: 'download-fail';
+  wallTime: number;
+  download: Download;
+  error: string;
+};
+
 type RequestLogEntry = {
   type: 'request';
   wallTime: number;
   request: playwright.Request;
 };
 
-type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
+type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | DownloadFailLogEntry | RequestLogEntry;
 
 type RequestEntry = {
   index: number;
@@ -291,7 +298,13 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     };
     this._downloads.push(entry);
     this._addLogEntry({ type: 'download-start', wallTime: Date.now(), download: entry });
-    await download.saveAs(entry.outputFile);
+    try {
+      await download.saveAs(entry.outputFile);
+    } catch (e) {
+      const error = await download.failure().catch(() => null) ?? (e instanceof Error ? e.message : String(e));
+      this._addLogEntry({ type: 'download-fail', wallTime: Date.now(), download: entry, error });
+      return;
+    }
     entry.finished = true;
     this._addLogEntry({ type: 'download-finish', wallTime: Date.now(), download: entry });
   }
