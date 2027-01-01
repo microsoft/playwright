@@ -92,7 +92,7 @@ const verifyList = defineTabTool({
     const { locator } = await tab.targetLocator(params);
     const itemTexts: string[] = [];
     for (const item of params.items) {
-      const itemLocator = locator.getByText(item);
+      const itemLocator = locator.getByText(item).filter({ visible: true });
       if (await itemLocator.count() === 0) {
         response.addError(`Item "${item}" not found`);
         return;
