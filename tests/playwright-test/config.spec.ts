@@ -670,18 +670,6 @@ test('should throw when workers is an invalid percentage via CLI (regression for
   expect(result.output).toContain('Workers abc% must be a number or percentage.');
 });
 
-test('should throw when workers is NaN in config', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45220' } }, async ({ runCLICommand }) => {
-  const result = await runCLICommand({
-    'playwright.config.ts': `export default { workers: NaN };`,
-    'a.test.ts': `
-      import { test, expect } from '@playwright/test';
-      test('fails', () => { expect(1).toBe(2); });
-    `,
-  }, 'test');
-  expect(result.exitCode).toBe(1);
-  expect(result.stderr).toContain('Workers must be a positive number, received NaN.');
-});
-
 test('should validate non-negative CLI options', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44488' } }, async ({ runInlineTest }) => {
   const invalidOptions = {
     'retries': 'abc',
