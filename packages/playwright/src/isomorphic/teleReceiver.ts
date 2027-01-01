@@ -38,7 +38,7 @@ export type JsonPattern = {
 };
 
 export type JsonProject = {
-  id?: string;
+  id: string;
   grep: JsonPattern[];
   grepInvert: JsonPattern[];
   metadata: Metadata;
@@ -350,21 +350,6 @@ export class TeleReporterReceiver {
   }
 
   private _onBegin() {
-    const projects = this._rootSuite.suites.map(suite => suite.project()!);
-    const usedIds = new Set(projects.map(project => project.__projectId).filter(id => id !== undefined));
-    // Older blobs did not store project ids. Reconstruct them among the reported projects.
-    for (const project of projects) {
-      if (project.__projectId !== undefined)
-        continue;
-      for (let i = 0; ; ++i) {
-        const candidate = project.name + (i ? i : '');
-        if (usedIds.has(candidate))
-          continue;
-        project.__projectId = candidate;
-        usedIds.add(candidate);
-        break;
-      }
-    }
     this._reporter.onBegin?.(this._rootSuite);
   }
 
