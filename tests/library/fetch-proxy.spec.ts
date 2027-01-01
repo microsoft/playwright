@@ -15,8 +15,11 @@
  */
 
 import https from 'node:https';
+import path from 'node:path';
 import { contextTest as it, expect } from '../config/browserTest';
 import { TestServer } from '../config/testserver';
+
+const playwrightCorePath = path.join(__dirname, '..', '..', 'packages', 'playwright-core');
 
 it.skip(({ mode }) => mode !== 'default');
 
@@ -199,4 +202,42 @@ it('PR-047 should apply proxy.bypass to redirect targets', { annotation: { type:
     expect(await response.json()).toEqual({ foo: 'bar' });
     expect(proxyServer.connectHosts).toEqual([crossProcessHost]);
   }
+});
+
+it('PR-048 should not fail an HTTPS request through a CONNECT proxy with unread handshake bytes', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45238' },
+}, async ({ childProcess, httpsServer, proxyServer }) => {
+  proxyServer.forwardTo(httpsServer.PORT, { allowConnectRequests: true });
+  // The client runs in its own process because it delays tls.connect() synchronously to make
+  // the server's handshake reply arrive before the request receives its socket.
+  const child = childProcess({
+    command: [process.execPath, '-e', `
+      const tls = require('tls');
+      const originalConnect = tls.connect;
+      tls.connect = function(...args) {
+        const socket = originalConnect.apply(this, args);
+        if (args[0]?.socket) {
+          const until = performance.now() + 20;
+          while (performance.now() < until);
+        }
+        return socket;
+      };
+      const { request } = require(${JSON.stringify(playwrightCorePath)});
+      (async () => {
+        const context = await request.newContext({
+          proxy: { server: 'http://127.0.0.1:${proxyServer.PORT}' },
+          ignoreHTTPSErrors: true,
+        });
+        for (let i = 0; i < 20; i++)
+          await context.get('https://localhost:${httpsServer.PORT}/empty.html');
+        await context.dispose();
+        console.log('PASSED');
+      })().catch(error => {
+        console.error(error);
+        process.exitCode = 1;
+      });
+    `],
+  });
+  await child.waitForOutput('PASSED');
+  await child.cleanExit();
 });

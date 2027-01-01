@@ -20,6 +20,7 @@ import http from 'http';
 import http2 from 'http2';
 import https from 'https';
 import net from 'net';
+import tls from 'tls';
 
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import { SocksProxyAgent } from 'socks-proxy-agent';
@@ -72,7 +73,7 @@ export function httpRequest(params: HTTPRequestParams, onResponse: (r: http.Inco
       options.headers = headers;
       url = parsedProxyURL;
     } else {
-      options.agent = new HttpsProxyAgent(parsedProxyURL);
+      options.agent = createHttpsProxyAgent(parsedProxyURL);
     }
   }
 
@@ -161,7 +162,7 @@ export function createProxyAgent(proxy?: ProxySettings, forUrl?: URL) {
     else if (proxyURL.protocol === 'socks4:')
       proxyURL.protocol = 'socks4a:';
 
-    return new SocksProxyAgent(proxyURL);
+    return withPendingReadGuard(new SocksProxyAgent(proxyURL));
   }
   if (proxy.username) {
     proxyURL.username = proxy.username;
@@ -170,11 +171,34 @@ export function createProxyAgent(proxy?: ProxySettings, forUrl?: URL) {
 
   if (forUrl && ['ws:', 'wss:'].includes(forUrl.protocol)) {
     // Force CONNECT method for WebSockets.
-    return new HttpsProxyAgent(proxyURL);
+    return createHttpsProxyAgent(proxyURL);
   }
 
   // TODO: This branch should be different from above. We should use HttpProxyAgent conditional on proxyURL.protocol instead of always using CONNECT method.
-  return new HttpsProxyAgent(proxyURL);
+  return createHttpsProxyAgent(proxyURL);
+}
+
+function createHttpsProxyAgent(proxyURL: URL) {
+  return withPendingReadGuard(new HttpsProxyAgent(proxyURL));
+}
+
+// Node.js 24.24.0+ fails a request when the socket handed to it has unread bytes:
+// https://github.com/nodejs/node/issues/68144. For a fresh TLS tunnel socket, those bytes are the
+// server's handshake reply. Hide the check until the request receives the socket, after which the
+// regular reuse guards apply again.
+function withPendingReadGuard<T extends { connect(req: http.ClientRequest, opts: any): Promise<net.Socket> }>(agent: T): T {
+  const connect = agent.connect.bind(agent);
+  agent.connect = (req, opts) => connect(req, opts).then(socket => {
+    const handle = (socket as any)._handle;
+    if (socket instanceof tls.TLSSocket && typeof handle?.hasPendingRead === 'function' && !Object.hasOwn(handle, 'hasPendingRead')) {
+      Object.defineProperty(handle, 'hasPendingRead', { value: () => false, configurable: true });
+      const restore = () => delete handle.hasPendingRead;
+      req.once('socket', restore);
+      req.once('close', restore);
+    }
+    return socket;
+  });
+  return agent;
 }
 
 // Node.js family-agnostic lookup passes AI_ADDRCONFIG to getaddrinfo(), which can filter out

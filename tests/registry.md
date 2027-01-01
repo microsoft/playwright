@@ -4395,6 +4395,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `PR-045` | `library/fetch-proxy.spec.ts` | should use socks proxy |
 | `PR-046` | `library/fetch-proxy.spec.ts` | should send correct ALPN protocol to HTTPS proxy |
 | `PR-047` | `library/fetch-proxy.spec.ts` | should apply proxy.bypass to redirect targets |
+| `PR-048` | `library/fetch-proxy.spec.ts` | should not fail an HTTPS request through a CONNECT proxy with unread handshake bytes |
 
 ### PS — Parser
 
