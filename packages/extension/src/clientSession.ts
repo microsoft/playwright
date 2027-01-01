@@ -134,6 +134,12 @@ export class ClientSession {
         return await this._createTarget(params?.url, params?.background);
       case 'Target.closeTarget':
         return await this._closeTarget(params?.targetId);
+      case 'Playwright.setTabKept':
+        this._targetForTargetId(params?.targetId).tab.kept = true;
+        return {};
+      case 'Playwright.closeCreatedTabs':
+        await this._closeCreatedTabs();
+        return {};
       case 'Page.bringToFront':
       case 'Target.activateTarget':
         if (this.options.background)
@@ -157,7 +163,7 @@ export class ClientSession {
     if (this._channel.closed)
       throw new Error('Client disconnected');
     // The response announces the tab to the client.
-    this._registry.claim(tab, this, { announce: false });
+    this._registry.claim(tab, this, { announce: false, created: true });
     this._attachableTabIds.add(tab.id!);
     const target = await this._attach(tab.id!);
     return { targetId: target.targetInfo.targetId };
@@ -177,6 +183,18 @@ export class ClientSession {
       return { success: false };
     await chrome.tabs.remove(target.tab.tabId);
     return { success: true };
+  }
+
+  private _targetForTargetId(targetId: string | undefined): Target {
+    const target = this._findTarget(target => target.targetInfo.targetId === targetId);
+    if (!target)
+      throw new Error(`Tab ${targetId} is not owned by this client`);
+    return target;
+  }
+
+  private async _closeCreatedTabs(): Promise<void> {
+    const tabIds = this._registry.createdTabIdsToClose(this);
+    await Promise.all(tabIds.map(tabId => chrome.tabs.remove(tabId).catch(() => {})));
   }
 
   // A command with no session is for the browser. Chrome needs a tab for each command, and the result does not depend on the tab.

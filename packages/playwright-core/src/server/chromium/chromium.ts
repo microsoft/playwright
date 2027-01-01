@@ -89,7 +89,7 @@ export class Chromium extends BrowserType {
     const attachURL = parseAttachURL(endpointURL);
     if (attachURL?.kind === 'extension') {
       const transport = await connectToExtension(progress, attachURL, headersArrayToObject(options.headers ?? [], true));
-      return this._connectOverCDPImpl(progress, transport, () => transport.closeAndWait(), { ...options, isLocal: true, noServiceWorkerAutoAttach: true }, onClose);
+      return this._connectOverCDPImpl(progress, transport, () => transport.closeAndWait(), { ...options, isLocal: true, noServiceWorkerAutoAttach: true, extension: true }, onClose);
     }
 
     let headersMap: { [key: string]: string; } | undefined;
@@ -119,7 +119,7 @@ export class Chromium extends BrowserType {
     return this._connectOverCDPImpl(progress, chromeTransport, closeAndWait, options, onClose);
   }
 
-  private async _connectOverCDPImpl(progress: Progress, transport: ConnectionTransport, closeAndWait: () => Promise<void>, options: types.LaunchOptions & { isLocal?: boolean, noDefaults?: boolean, isWebView?: boolean, maxPageAttachTime?: number, artifactsDir?: string, selectorEngines?: channels.SelectorEngine[], testIdAttributeName?: string, noServiceWorkerAutoAttach?: boolean }, onClose?: () => Promise<void>) {
+  private async _connectOverCDPImpl(progress: Progress, transport: ConnectionTransport, closeAndWait: () => Promise<void>, options: types.LaunchOptions & { isLocal?: boolean, noDefaults?: boolean, isWebView?: boolean, maxPageAttachTime?: number, artifactsDir?: string, selectorEngines?: channels.SelectorEngine[], testIdAttributeName?: string, noServiceWorkerAutoAttach?: boolean, extension?: boolean }, onClose?: () => Promise<void>) {
     const tempDirectories: string[] = [];
     const doCleanup = async () => {
       await removeFolders(tempDirectories);
@@ -162,6 +162,7 @@ export class Chromium extends BrowserType {
         isWebView: options.isWebView,
         maxPageAttachTime: options.maxPageAttachTime,
         noServiceWorkerAutoAttach: options.noServiceWorkerAutoAttach,
+        extension: options.extension,
       };
       validateBrowserContextOptions(persistent, browserOptions);
       const browser = await progress.race(CRBrowser.connect(this.attribution.playwright, transport, browserOptions));

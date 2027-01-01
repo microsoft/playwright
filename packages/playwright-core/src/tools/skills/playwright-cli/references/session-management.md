@@ -197,9 +197,13 @@ playwright-cli -s=finance detach
 
 # Close the tabs of the session. Use it to clean up tabs that the user does not need any more.
 playwright-cli -s=finance detach --close-tabs
+
+# Close only tabs that this session created, keeping selected and resumed tabs.
+playwright-cli -s=finance tab-keep
+playwright-cli -s=finance detach --close-created-tabs
 ```
 
-`--close-tabs` closes all tabs of the session, also the tabs that the user picked for it. It never closes other tabs of the user.
+`--close-tabs` closes all tabs of the session, also the tabs that the user picked for it. `--close-created-tabs` closes only tabs that this session created and that `tab-keep` did not mark to keep. Tabs the user selected, resumed, or dragged into the group stay open. It never closes other tabs of the user.
 
 ### Detach
 
@@ -213,7 +217,7 @@ playwright-cli detach
 playwright-cli -s=msedge detach
 ```
 
-`detach` only works on sessions created via `attach`. For sessions created via `open`, use `close`. `detach --close-tabs` only works on sessions attached with the extension.
+`detach` only works on sessions created via `attach`. For sessions created via `open`, use `close`. `detach --close-tabs` and `detach --close-created-tabs` only work on sessions attached with the extension. `tab-keep` also works only with the extension.
 
 ## Default Browser Session
 

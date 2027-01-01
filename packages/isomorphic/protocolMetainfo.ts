@@ -102,6 +102,8 @@ export const methodMetainfo = new Map<string, MethodMetainfo>([
   ['BrowserContext.stopRecording', { internal: true, }],
   ['BrowserContext.exposeConsoleApi', { internal: true, }],
   ['BrowserContext.newCDPSession', { title: 'Create CDP session', group: 'configuration', }],
+  ['BrowserContext.extensionKeepTab', { internal: true, }],
+  ['BrowserContext.extensionCloseCreatedTabs', { internal: true, }],
   ['BrowserContext.createTempFiles', { internal: true, }],
   ['BrowserContext.updateSubscription', { internal: true, }],
   ['BrowserContext.clockFastForward', { title: 'Fast forward clock "{ticksNumber|ticksString}"', }],

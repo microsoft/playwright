@@ -51,8 +51,10 @@ export class TabPicker {
 
   async apply(selection: Selection, session: ClientSession, connectTabId: number): Promise<chrome.tabs.Tab[]> {
     const tabs = await this._selectedTabs(selection, session, connectTabId);
+    // A blank tab made for a connection with no selection starts as a temporary tab.
+    const created = selection.groupId === undefined && !selection.tabIds?.length;
     for (const tab of tabs)
-      this._registry.claim(tab, session);
+      this._registry.claim(tab, session, { created });
     return tabs;
   }
 

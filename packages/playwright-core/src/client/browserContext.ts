@@ -565,6 +565,13 @@ export class BrowserContext extends ChannelOwner<channels.BrowserContextChannel>
     await this._channel.exposeConsoleApi({}, kNoTimeout);
   }
 
+  async _extensionKeepTab(page: Page) {
+    await this._channel.extensionKeepTab({ page: page._channel }, kNoTimeout);
+  }
+
+  async _extensionCloseCreatedTabs() {
+    await this._channel.extensionCloseCreatedTabs({}, kNoTimeout);
+  }
 }
 
 async function prepareStorageState(storageState: string | SetStorageState): Promise<NonNullable<channels.BrowserNewContextParams['storageState']>> {

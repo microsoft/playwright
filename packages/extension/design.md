@@ -114,6 +114,8 @@ The extension answers no command before the first tabs of the client are claimed
 | `Target.getTargetInfo` with no session | Empty result. Playwright sends this command after `Target.setAutoAttach`, and a client can have no attached tab at that time. |
 | `Target.createTarget` | `chrome.tabs.create` with `url`, in the window of the last tab of the session. The session asks Chrome for that window at this time, because the user can move a tab or a group to another window. For a session with no tabs, Chrome selects the window. The new tab belongs to the session. With `background`, or for a client with `background`, the tab does not become active. The other parameters are not used. |
 | `Target.closeTarget` | `chrome.tabs.remove` for a tab of the session. `{ success: false }` for another target. |
+| `Playwright.setTabKept` | Marks a tab of the session to stay open when the connection closes created tabs. The target must be owned by the session. |
+| `Playwright.closeCreatedTabs` | `chrome.tabs.remove` for the created tabs that the session still owns and that no `Playwright.setTabKept` marked to keep. |
 | `Page.bringToFront`, `Target.activateTarget` | Empty result for a client with `background`. If not, the command goes to Chrome. |
 
 Each other command goes to `chrome.debugger.sendCommand`:
@@ -213,7 +215,7 @@ The other values are the headers of `connectOverCDP`.
 | `x-playwright-extension-background` | `true` if the tabs of the client must not become active |
 | `x-playwright-extension-close-tabs-on-disconnect` | `true` if the tabs of the session must close when the session closes |
 
-The MCP server has the options `--session-name`, `--resume-session`, `--session-color`, `--no-tab-group`, `--background` and `--close-tabs-on-disconnect`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `Target.closeTarget` before the client stops, so the session leaves no gray group.
+The MCP server has the options `--session-name`, `--resume-session`, `--session-color`, `--no-tab-group`, `--background` and `--close-tabs-on-disconnect`. The session name is the title of the group, and the session color is its color. The CLI gives the name of its session as the title, and `attach` has the options `--session-color` and `--no-tab-group`. `detach --close-tabs` closes each page of the session with `Target.closeTarget` before the client stops, so the session leaves no gray group. `detach --close-created-tabs` closes only tabs that the session created and that `tab-keep` did not mark to keep; the extension checks ownership again at cleanup, so tabs moved out or transferred to another client stay open.
 
 ### Runtime messages
 
@@ -276,6 +278,8 @@ Resume is a pick of the user by default. A free group has no link to the client 
 A session with no tabs stays open. The client opens a blank tab with `Target.createTarget` on its next tool call.
 
 A client without grouping leaves no group. Its tabs become free and stay where they are.
+
+The extension records which owned tabs the connection created: the blank tab of a fresh connection, `Target.createTarget` tabs, and popups of owned tabs. Selected, resumed, and transferred tabs are pre-existing. At cleanup it closes only created tabs that are still owned by the session and are not kept. `Playwright.setTabKept` marks a tab to keep.
 
 With `closeTabsOnDisconnect`, the extension closes the tabs of the session in step 2, after it releases them. Chrome removes the group with its last tab. The tabs stay open in two cases:
 

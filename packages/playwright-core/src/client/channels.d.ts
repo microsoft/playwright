@@ -1338,6 +1338,8 @@ export interface BrowserContextChannel extends BrowserContextEventTarget, Channe
   stopRecording(params: BrowserContextStopRecordingParams, options: TimeoutOptions): Promise<BrowserContextStopRecordingResult>;
   exposeConsoleApi(params: BrowserContextExposeConsoleApiParams, options: TimeoutOptions): Promise<BrowserContextExposeConsoleApiResult>;
   newCDPSession(params: BrowserContextNewCDPSessionParams, options: TimeoutOptions): Promise<BrowserContextNewCDPSessionResult>;
+  extensionKeepTab(params: BrowserContextExtensionKeepTabParams, options: TimeoutOptions): Promise<BrowserContextExtensionKeepTabResult>;
+  extensionCloseCreatedTabs(params: BrowserContextExtensionCloseCreatedTabsParams, options: TimeoutOptions): Promise<BrowserContextExtensionCloseCreatedTabsResult>;
   createTempFiles(params: BrowserContextCreateTempFilesParams, options: TimeoutOptions): Promise<BrowserContextCreateTempFilesResult>;
   updateSubscription(params: BrowserContextUpdateSubscriptionParams, options: TimeoutOptions): Promise<BrowserContextUpdateSubscriptionResult>;
   clockFastForward(params: BrowserContextClockFastForwardParams, options: TimeoutOptions): Promise<BrowserContextClockFastForwardResult>;
@@ -1672,6 +1674,16 @@ export type BrowserContextNewCDPSessionOptions = {
 export type BrowserContextNewCDPSessionResult = {
   session: CDPSessionChannel,
 };
+export type BrowserContextExtensionKeepTabParams = {
+  page: PageChannel,
+};
+export type BrowserContextExtensionKeepTabOptions = {
+
+};
+export type BrowserContextExtensionKeepTabResult = void;
+export type BrowserContextExtensionCloseCreatedTabsParams = {};
+export type BrowserContextExtensionCloseCreatedTabsOptions = {};
+export type BrowserContextExtensionCloseCreatedTabsResult = void;
 export type BrowserContextCreateTempFilesParams = {
   rootDirName?: string,
   items: {

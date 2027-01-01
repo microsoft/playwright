@@ -28,14 +28,18 @@ export function isDebuggableUrl(url: string | undefined): boolean {
 export class OwnedTab {
   readonly tabId: number;
   readonly session: ClientSession;
+  // True only for tabs that this connection created. Transfers make a new OwnedTab, so a moved tab is pre-existing.
+  readonly created: boolean;
+  kept = false;
   private _announced: boolean;
   private _attached = false;
   private _disposed = false;
   private _lastReannounceTime = 0;
 
-  constructor(tab: chrome.tabs.Tab, session: ClientSession, announce: boolean) {
+  constructor(tab: chrome.tabs.Tab, session: ClientSession, announce: boolean, created: boolean) {
     this.tabId = tab.id!;
     this.session = session;
+    this.created = created;
     this._announced = !announce;
   }
 

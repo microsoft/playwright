@@ -64,6 +64,13 @@ With the CLI, `detach --close-tabs` closes the tabs of the session before it dis
 playwright-cli --session="my session" detach --close-tabs
 ```
 
+To close only the tabs that the session created, mark result tabs with `tab-keep` and use `detach --close-created-tabs`. Selected, resumed, and user-dragged tabs stay open:
+
+```bash
+playwright-cli --session="my session" tab-keep
+playwright-cli --session="my session" detach --close-created-tabs
+```
+
 To disable automatic grouping, pass `--no-tab-group` alongside `--extension`, or set `PLAYWRIGHT_MCP_NO_TAB_GROUP=1`. With the CLI, pass `--no-tab-group` to `attach`. Grouping stays enabled by default. With grouping disabled, the selected tabs and tabs opened by the client stay in their existing groups, if any. This does not grant access to all existing tabs or change connection approval; each controlled tab still belongs to only one client. Use the status page to see controlled tabs and disconnect clients.
 
 ### Bypassing the Connection Approval Dialog

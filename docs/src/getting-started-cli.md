@@ -188,6 +188,7 @@ playwright-cli tab-list                 # list all tabs
 playwright-cli tab-new [url]            # create a new tab
 playwright-cli tab-select <index>       # select a tab
 playwright-cli tab-close [index]        # close a tab
+playwright-cli tab-keep [index]         # keep a tab when an extension session detaches with --close-created-tabs
 ```
 
 Pass `--isolated-context=<name>` to `tab-new` to open the tab in a separate browser context. Tabs in the same isolated context share cookies and storage, so you can sign in as two users side by side.
@@ -408,6 +409,7 @@ playwright-cli attach --extension=chrome --session=finance --session-color=blue
 playwright-cli -s=finance goto https://example.com
 playwright-cli -s=finance detach        # leave the tabs open
 playwright-cli -s=finance detach --close-tabs # or close the tabs of the session
+playwright-cli -s=finance detach --close-created-tabs # close only tabs that the session created
 ```
 
 The extension connects to the default browser profile. Run `playwright-cli list --all` to see other profiles, and browsers with remote debugging enabled. Each entry that is ready comes with the command to attach to it:

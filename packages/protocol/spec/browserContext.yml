@@ -260,6 +260,14 @@ BrowserContext:
       returns:
         session: CDPSession
 
+    extensionKeepTab:
+      internal: true
+      parameters:
+        page: Page
+
+    extensionCloseCreatedTabs:
+      internal: true
+
     createTempFiles:
       internal: true
       parameters:

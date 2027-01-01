@@ -28,4 +28,9 @@ export type BrowserContextInternalApi = {
   _stopRecording(): Promise<void>;
 };
 
+export type ExtensionBrowserContextInternalApi = {
+  _extensionKeepTab(page: playwrightTypes.Page): Promise<void>;
+  _extensionCloseCreatedTabs(): Promise<void>;
+};
+
 export type BrowserContextEx = playwrightTypes.BrowserContext & BrowserContextInternalApi;

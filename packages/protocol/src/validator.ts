@@ -954,6 +954,12 @@ scheme.BrowserContextNewCDPSessionParams = tObject({}, {
 scheme.BrowserContextNewCDPSessionResult = tObject({
   session: tChannel(['CDPSession']),
 });
+scheme.BrowserContextExtensionKeepTabParams = tObject({
+  page: tChannel(['Page']),
+});
+scheme.BrowserContextExtensionKeepTabResult = tOptional(tObject({}));
+scheme.BrowserContextExtensionCloseCreatedTabsParams = tOptional(tObject({}));
+scheme.BrowserContextExtensionCloseCreatedTabsResult = tOptional(tObject({}));
 scheme.BrowserContextCreateTempFilesParams = tObject({
   items: tArray(tObject({
     name: tString,

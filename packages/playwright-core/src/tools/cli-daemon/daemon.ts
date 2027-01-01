@@ -30,6 +30,7 @@ import { commands } from './commands';
 import { SocketConnection } from '../utils/socketConnection';
 import type * as playwright from '../../..';
 import type { IdleTimer } from '../backend/idleTimer';
+import type { ExtensionBrowserContextInternalApi } from '../backend/browserContextEx';
 import type { SessionConfig, ClientInfo } from '../cli-client/registry';
 import type { CallToolRequest, CallToolResult } from '../backend/tool';
 import type { ContextConfig } from '../backend/context';
@@ -113,6 +114,10 @@ export async function startCliDaemonServer(
             if (!options.extension)
               throw new Error(`--close-tabs works only for a session attached with --extension.`);
             await Promise.all(browserContext.pages().map(page => page.close()));
+          } else if (params?.closeCreatedTabs) {
+            if (!options.extension)
+              throw new Error(`--close-created-tabs works only for a session attached with --extension.`);
+            await (browserContext as unknown as ExtensionBrowserContextInternalApi)._extensionCloseCreatedTabs().catch(() => {});
           }
           await exit(async () => connection.send({ id, result: 'ok' }).catch(() => {}));
         } else if (method === 'run') {

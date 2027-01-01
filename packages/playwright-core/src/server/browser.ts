@@ -72,6 +72,8 @@ export type BrowserOptions = {
   noInspectorEnableOnConnect?: boolean;
   // The connection does not auto-attach to service workers at browser level.
   noServiceWorkerAutoAttach?: boolean;
+  // True for the connection through the Playwright extension.
+  extension?: boolean;
 };
 
 export abstract class Browser extends SdkObject {

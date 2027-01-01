@@ -72,7 +72,12 @@ export class TabRegistry {
     return [...this._tabs.values()].filter(tab => tab.session === session).map(tab => tab.tabId);
   }
 
-  claim(tab: chrome.tabs.Tab, session: ClientSession, options: { announce: boolean } = { announce: true }): void {
+  // Ownership is checked here at cleanup time, so tabs that left the session are not closed.
+  createdTabIdsToClose(session: ClientSession): number[] {
+    return [...this._tabs.values()].filter(tab => tab.session === session && tab.created && !tab.kept).map(tab => tab.tabId);
+  }
+
+  claim(tab: chrome.tabs.Tab, session: ClientSession, options: { announce?: boolean, created?: boolean } = {}): void {
     const tabId = tab.id!;
     const owner = this.ownerOf(tabId);
     if (owner === session)
@@ -81,7 +86,7 @@ export class TabRegistry {
       throw new Error('This tab is already connected to another client');
     if (this._reservedTabIds.has(tabId))
       throw new Error('This tab is a connect page');
-    const ownedTab = new OwnedTab(tab, session, options.announce);
+    const ownedTab = new OwnedTab(tab, session, options.announce ?? true, options.created ?? false);
     this._tabs.set(tabId, ownedTab);
     ownedTab.announce(tab);
     this.onTabClaimed?.(tab, session);
@@ -108,7 +113,7 @@ export class TabRegistry {
   private _onTabCreated(tab: chrome.tabs.Tab): void {
     const opener = tab.openerTabId === undefined ? undefined : this.ownerOf(tab.openerTabId);
     if (opener)
-      this.claim(tab, opener);
+      this.claim(tab, opener, { created: true });
   }
 
   private _onTabRemoved(tabId: number): void {

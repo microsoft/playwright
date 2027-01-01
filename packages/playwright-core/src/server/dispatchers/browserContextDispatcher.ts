@@ -396,6 +396,25 @@ export class BrowserContextDispatcher extends Dispatcher<BrowserContext, channel
     return { session: new CDPSessionDispatcher(this, await progress.race(crBrowserContext.newCDPSession((params.page ? params.page as PageDispatcher : params.frame as FrameDispatcher)._object))) };
   }
 
+  async extensionKeepTab(params: channels.BrowserContextExtensionKeepTabParams, progress: Progress): Promise<void> {
+    const browser = this._extensionBrowser();
+    await progress.race(browser.extensionKeepTab((params.page as PageDispatcher)._object));
+  }
+
+  async extensionCloseCreatedTabs(params: channels.BrowserContextExtensionCloseCreatedTabsParams, progress: Progress): Promise<void> {
+    const browser = this._extensionBrowser();
+    await progress.race(browser.extensionCloseCreatedTabs());
+  }
+
+  private _extensionBrowser(): CRBrowser {
+    if (this._context._browser.options.browserType !== 'chromium')
+      throw new Error('Extension commands are only available in Chromium');
+    const browser = this._context._browser as CRBrowser;
+    if (!browser.options.extension)
+      throw new Error('Extension commands are only available for an extension connection');
+    return browser;
+  }
+
   async clockFastForward(params: channels.BrowserContextClockFastForwardParams, progress: Progress): Promise<channels.BrowserContextClockFastForwardResult> {
     await progress.race(this._context.clock.fastForward(params.ticksString ?? params.ticksNumber ?? 0));
   }

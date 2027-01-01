@@ -362,6 +362,15 @@ export class CRBrowser extends Browser {
       this._clientRootSessionPromise = this._connection.createBrowserSession();
     return this._clientRootSessionPromise;
   }
+
+  async extensionKeepTab(page: Page): Promise<void> {
+    const targetId = (page.delegate as CRPage)._targetId;
+    await this._connection.rootSession.send('Playwright.setTabKept' as any, { targetId } as any);
+  }
+
+  async extensionCloseCreatedTabs(): Promise<void> {
+    await this._connection.rootSession.send('Playwright.closeCreatedTabs' as any);
+  }
 }
 
 const CREvents = {

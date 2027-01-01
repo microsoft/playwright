@@ -97,6 +97,66 @@ test('detach --close-tabs closes the tabs of the session', async ({ user, cli, b
   expect(await user.groups()).toEqual([]);
 });
 
+test('detach --close-created-tabs closes only created tabs that are not kept', async ({ user, cli, browserWithExtension }) => {
+  await user.openTab('Alpha');
+
+  const connectPage = user.waitForConnectPage();
+  const attached = cli(['attach', '--extension=chromium', '--session=work'], {
+    env: { PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir },
+  });
+  await user.allow(await connectPage, { tabs: ['Alpha'] });
+  await attached;
+
+  // Beta is temporary, Gamma is a result tab that the client keeps.
+  await cli(['--session=work', 'tab-new', user.urlOf('Beta')]);
+  await cli(['--session=work', 'tab-new', user.urlOf('Gamma')]);
+  await cli(['--session=work', 'tab-keep']);
+  await expect.poll(user.groups).toEqual([{ title: 'work', color: 'green', tabs: ['Alpha', 'Beta', 'Gamma'] }]);
+
+  const { output } = await cli(['--session=work', 'detach', '--close-created-tabs']);
+  expect(output).toContain(`Browser 'work' detached`);
+  await expect.poll(() => user.tabs()).toEqual(expect.arrayContaining(['Alpha', 'Gamma']));
+  expect(await user.tabs()).not.toContain('Beta');
+  await expect.poll(user.groups).toEqual([{ title: 'work', color: 'grey', tabs: ['Alpha', 'Gamma'] }]);
+});
+
+test('detach --close-created-tabs leaves a created tab that the user dragged out', async ({ user, cli, browserWithExtension }) => {
+  await user.openTab('Alpha');
+
+  const connectPage = user.waitForConnectPage();
+  const attached = cli(['attach', '--extension=chromium', '--session=work'], {
+    env: { PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir },
+  });
+  await user.allow(await connectPage, { tabs: ['Alpha'] });
+  await attached;
+
+  await cli(['--session=work', 'tab-new', user.urlOf('Beta')]);
+  await cli(['--session=work', 'tab-new', user.urlOf('Gamma')]);
+  await expect.poll(user.groups).toEqual([{ title: 'work', color: 'green', tabs: ['Alpha', 'Beta', 'Gamma'] }]);
+  await user.dragOutOfGroup('Beta');
+
+  const { output } = await cli(['--session=work', 'detach', '--close-created-tabs']);
+  expect(output).toContain(`Browser 'work' detached`);
+  await expect.poll(() => user.tabs()).toEqual(expect.arrayContaining(['Alpha', 'Beta']));
+  expect(await user.tabs()).not.toContain('Gamma');
+});
+
+test('detach --close-created-tabs closes the bootstrap blank tab', async ({ user, cli, browserWithExtension }) => {
+  const userTabs = await user.tabs();
+
+  const connectPage = user.waitForConnectPage();
+  const attached = cli(['attach', '--extension=chromium', '--session=work'], {
+    env: { PWTEST_EXTENSION_USER_DATA_DIR: browserWithExtension.userDataDir },
+  });
+  await user.allow(await connectPage);
+  await attached;
+
+  const { output } = await cli(['--session=work', 'detach', '--close-created-tabs']);
+  expect(output).toContain(`Browser 'work' detached`);
+  await expect.poll(() => user.tabs()).toEqual(userTabs);
+  expect(await user.groups()).toEqual([]);
+});
+
 test('attach --extension --no-tab-group leaves the tab where the user has it', async ({ user, cli, browserWithExtension }) => {
   await user.openTab('Alpha');
   await user.dragIntoNewGroup('Alpha', 'My tabs');

@@ -30,7 +30,7 @@ import { dedent, languageGeneratorId, secretCode } from './codegen';
 import { Tab } from './tab';
 import { throwIfExecutableMissing } from '../utils/browserErrors';
 
-import type { BrowserContextEx } from './browserContextEx';
+import type { BrowserContextEx, ExtensionBrowserContextInternalApi } from './browserContextEx';
 import type { CodegenLanguage } from './codegen';
 import type * as playwrightTypes from '../../..';
 import type { SessionLog } from './sessionLog';
@@ -278,6 +278,15 @@ export class Context {
     this._tabsClosedByClient.add(tab);
     await tab.page.close();
     return url;
+  }
+
+  async keepTab(index: number | undefined): Promise<void> {
+    const tab = index === undefined ? this._currentTab : this._tabs[index];
+    if (!tab)
+      throw new Error(`Tab ${index} not found`);
+    if (!this.config.extension)
+      throw new Error('tab-keep works only for a session attached with --extension.');
+    await (tab.page.context() as unknown as ExtensionBrowserContextInternalApi)._extensionKeepTab(tab.page);
   }
 
   async workspaceFile(fileName: string, perCallWorkspaceDir: string | undefined): Promise<string> {

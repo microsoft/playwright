@@ -119,6 +119,8 @@ playwright-cli tab-new https://example.com/page --isolated-context=user-b
 playwright-cli tab-close
 playwright-cli tab-close 2
 playwright-cli tab-select 0
+playwright-cli tab-keep
+playwright-cli tab-keep 2
 ```
 
 ### Storage
@@ -299,6 +301,9 @@ playwright-cli attach --extension=chrome --session=finance --session-color=blue
 playwright-cli -s=finance goto https://example.com
 # Detach and close the tabs of the session, when the user does not need them
 playwright-cli -s=finance detach --close-tabs
+# Keep the current tab open when cleaning up only created tabs at detach
+playwright-cli -s=finance tab-keep
+playwright-cli -s=finance detach --close-created-tabs
 
 # To connect to a different browser profile, list the browsers and the browser profiles
 # available to attach. Each entry gives the command to attach to it.

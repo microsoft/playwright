@@ -97,6 +97,7 @@ const detach = declareCommand({
   args: z.object({}),
   options: z.object({
     ['close-tabs']: z.boolean().optional().describe('With --extension, close the tabs of the session before detaching.'),
+    ['close-created-tabs']: z.boolean().optional().describe('With --extension, close only the tabs that this session created and did not keep with tab-keep before detaching.'),
   }),
   toolName: '',
   toolParams: () => ({}),
@@ -644,6 +645,17 @@ const tabSelect = declareCommand({
   }),
   toolName: 'browser_tabs',
   toolParams: ({ index }) => ({ action: 'select', index }),
+});
+
+const tabKeep = declareCommand({
+  name: 'tab-keep',
+  description: 'Keep a browser tab open when the extension session detaches with --close-created-tabs',
+  category: 'tabs',
+  args: z.object({
+    index: numberArg.optional().describe('Tab index. If omitted, current tab is kept.'),
+  }),
+  toolName: 'browser_tabs',
+  toolParams: ({ index }) => ({ action: 'keep', index }),
 });
 
 // Storage
@@ -1394,6 +1406,7 @@ const commandsArray: AnyCommandSchema[] = [
   tabNew,
   tabClose,
   tabSelect,
+  tabKeep,
 
   // storage category
   stateLoad,

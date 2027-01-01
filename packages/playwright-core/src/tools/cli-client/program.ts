@@ -209,7 +209,7 @@ export async function program(options?: { args?: MinimistArgs, embedderVersion?:
       const detachEntry = registry.entry(clientInfo, sessionName);
       if (detachEntry && !detachEntry.config.attached)
         output.errorDetachNotAttached(sessionName);
-      const { wasOpen } = detachEntry ? await new Session(detachEntry).stop({ closeTabs: !!args['close-tabs'] }) : { wasOpen: false };
+      const { wasOpen } = detachEntry ? await new Session(detachEntry).stop({ closeTabs: !!args['close-tabs'], closeCreatedTabs: !!args['close-created-tabs'] }) : { wasOpen: false };
       output.detach(sessionName, wasOpen);
       return;
     }
