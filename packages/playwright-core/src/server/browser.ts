@@ -104,6 +104,10 @@ export abstract class Browser extends SdkObject {
   abstract version(): string;
   abstract userAgent(): string;
 
+  async startupDiagnostics(): Promise<channels.BrowserStartupDiagnosticsResult> {
+    throw new Error('Startup diagnostics are only available in Firefox');
+  }
+
   sdkLanguage() {
     return this.options.sdkLanguage || this.attribution.playwright.options.sdkLanguage;
   }

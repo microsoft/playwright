@@ -84,3 +84,68 @@ it('FF-004 should resize viewport with fractional device scale factor', async ({
   expect(await page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([400, 800]);
   await browser.close();
 });
+
+it('FF-009 should report configured and effective startup protections', async ({ browserType, browserName, isBidi, headless }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45242' });
+  it.skip(browserName !== 'firefox' || isBidi, 'Startup protection diagnostics are only available in Firefox');
+  const browser = await browserType.launch({
+    firefoxUserPrefs: {
+      'security.sandbox.content.level': 1,
+      'fission.webContentIsolationStrategy': 1,
+      'security.fileuri.strict_origin_policy': true,
+    },
+  });
+  const diagnostics = await browser.startupDiagnostics().catch(error => {
+    if (error.message.includes('is not supported'))
+      it.skip(true, 'The Firefox build does not include startup protection diagnostics yet');
+    throw error;
+  });
+  expect(diagnostics.contentSandbox.configuredLevel).toBe(1);
+  expect(diagnostics.contentSandbox.effectiveLevel).toBeGreaterThanOrEqual(diagnostics.contentSandbox.configuredLevel);
+  if (headless)
+    expect(diagnostics.preferencesCapturedBeforeFirstProcess).toBe(true);
+  const preferences = Object.fromEntries(diagnostics.preferences.map(preference => [preference.name, preference]));
+  expect(preferences['security.sandbox.content.level']).toEqual({ name: 'security.sandbox.content.level', value: 1, locked: false });
+  expect(preferences['fission.webContentIsolationStrategy']).toEqual({ name: 'fission.webContentIsolationStrategy', value: 1, locked: false });
+  expect(preferences['security.fileuri.strict_origin_policy']).toEqual({ name: 'security.fileuri.strict_origin_policy', value: true, locked: false });
+  expect(Object.keys(preferences).sort()).toEqual([
+    'fission.autostart',
+    'fission.webContentIsolationStrategy',
+    'security.block_fileuri_script_with_wrong_mime',
+    'security.fileuri.strict_origin_policy',
+    'security.sandbox.content.level',
+    'security.sandbox.gpu.level',
+  ]);
+  await browser.close();
+});
+
+it('FF-010 should report the first initialized content process', async ({ browserType, browserName, isBidi, headless }) => {
+  it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45242' });
+  it.skip(browserName !== 'firefox' || isBidi, 'Startup protection diagnostics are only available in Firefox');
+  const browser = await browserType.launch();
+  const beforeNavigation = await browser.startupDiagnostics().catch(error => {
+    if (error.message.includes('is not supported'))
+      it.skip(true, 'The Firefox build does not include startup protection diagnostics yet');
+    throw error;
+  });
+  if (headless)
+    expect(beforeNavigation.contentProcess.firstInitialized).toBe(undefined);
+  const page = await browser.newPage();
+  await page.goto('data:text/html,<title>first content process</title>');
+  const afterNavigation = await browser.startupDiagnostics();
+  expect(afterNavigation.contentProcess.createdCount).toBeGreaterThan(0);
+  expect(afterNavigation.contentProcess.initializedCount).toBeGreaterThan(0);
+  expect(afterNavigation.contentProcess.firstCreated).toEqual({
+    childId: expect.any(String),
+    osPid: expect.any(Number),
+    ordinal: 1,
+  });
+  expect(afterNavigation.contentProcess.firstInitialized).toEqual({
+    childId: expect.any(String),
+    osPid: expect.any(Number),
+    ordinal: 1,
+  });
+  expect(afterNavigation.contentProcess.firstInitialized!.osPid).toBeGreaterThan(0);
+  expect(afterNavigation.contentProcess.firstInitialized!.ordinal).toBe(1);
+  await browser.close();
+});

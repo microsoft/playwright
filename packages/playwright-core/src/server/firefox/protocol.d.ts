@@ -44,6 +44,55 @@ export namespace Protocol {
       behavior?: ("saveToDisk"|"cancel");
       downloadsDir?: string;
     };
+    export type SandboxLevelInfo = {
+      configuredLevel: number;
+      effectiveLevel: number;
+    };
+    export type SecurityPreference = {
+      name: string;
+      value: (boolean|(number|string));
+      locked: boolean;
+    };
+    export type ContentProcessDiagnostics = {
+      createdCount: number;
+      initializedCount: number;
+      firstCreated?: {
+        childId: string;
+        osPid: number;
+        ordinal: number;
+      };
+      firstInitialized?: {
+        childId: string;
+        osPid: number;
+        ordinal: number;
+      };
+    };
+    export type StartupDiagnostics = {
+      contentSandbox: {
+        configuredLevel: number;
+        effectiveLevel: number;
+      };
+      preferences: {
+        name: string;
+        value: (boolean|(number|string));
+        locked: boolean;
+      }[];
+      preferencesCapturedBeforeFirstProcess: boolean;
+      contentProcess: {
+        createdCount: number;
+        initializedCount: number;
+        firstCreated?: {
+          childId: string;
+          osPid: number;
+          ordinal: number;
+        };
+        firstInitialized?: {
+          childId: string;
+          osPid: number;
+          ordinal: number;
+        };
+      };
+    };
     export type attachedToTargetPayload = {
       sessionId: string;
       targetInfo: {
@@ -101,6 +150,33 @@ export namespace Protocol {
     export type getInfoReturnValue = {
       userAgent: string;
       version: string;
+    };
+    export type getStartupDiagnosticsParameters = void;
+    export type getStartupDiagnosticsReturnValue = {
+      contentSandbox: {
+        configuredLevel: number;
+        effectiveLevel: number;
+      };
+      preferences: {
+        name: string;
+        value: (boolean|(number|string));
+        locked: boolean;
+      }[];
+      preferencesCapturedBeforeFirstProcess: boolean;
+      contentProcess: {
+        createdCount: number;
+        initializedCount: number;
+        firstCreated?: {
+          childId: string;
+          osPid: number;
+          ordinal: number;
+        };
+        firstInitialized?: {
+          childId: string;
+          osPid: number;
+          ordinal: number;
+        };
+      };
     };
     export type setExtraHTTPHeadersParameters = {
       browserContextId?: string;
@@ -1050,6 +1126,7 @@ export namespace Protocol {
     "Browser.newPage": Browser.newPageParameters;
     "Browser.close": Browser.closeParameters;
     "Browser.getInfo": Browser.getInfoParameters;
+    "Browser.getStartupDiagnostics": Browser.getStartupDiagnosticsParameters;
     "Browser.setExtraHTTPHeaders": Browser.setExtraHTTPHeadersParameters;
     "Browser.clearCache": Browser.clearCacheParameters;
     "Browser.setBrowserProxy": Browser.setBrowserProxyParameters;
@@ -1132,6 +1209,7 @@ export namespace Protocol {
     "Browser.newPage": Browser.newPageReturnValue;
     "Browser.close": Browser.closeReturnValue;
     "Browser.getInfo": Browser.getInfoReturnValue;
+    "Browser.getStartupDiagnostics": Browser.getStartupDiagnosticsReturnValue;
     "Browser.setExtraHTTPHeaders": Browser.setExtraHTTPHeadersReturnValue;
     "Browser.clearCache": Browser.clearCacheReturnValue;
     "Browser.setBrowserProxy": Browser.setBrowserProxyReturnValue;

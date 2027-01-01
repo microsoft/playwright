@@ -110,6 +110,10 @@ export class FFBrowser extends Browser {
     return this._userAgent;
   }
 
+  override async startupDiagnostics(): Promise<channels.BrowserStartupDiagnosticsResult> {
+    return await this.session.send('Browser.getStartupDiagnostics');
+  }
+
   _onDetachedFromTarget(payload: Protocol.Browser.detachedFromTargetPayload) {
     const ffPage = this._ffPages.get(payload.targetId)!;
     this._ffPages.delete(payload.targetId);

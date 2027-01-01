@@ -56,6 +56,39 @@ browserTypes.DownloadOptions = {
   downloadsDir: t.Optional(t.String),
 };
 
+browserTypes.SandboxLevelInfo = {
+  configuredLevel: t.Number,
+  effectiveLevel: t.Number,
+};
+
+browserTypes.SecurityPreference = {
+  name: t.String,
+  value: t.Either(t.Boolean, t.Either(t.Number, t.String)),
+  locked: t.Boolean,
+};
+
+browserTypes.ContentProcessDiagnostics = {
+  createdCount: t.Number,
+  initializedCount: t.Number,
+  firstCreated: t.Optional({
+    childId: t.String,
+    osPid: t.Number,
+    ordinal: t.Number,
+  }),
+  firstInitialized: t.Optional({
+    childId: t.String,
+    osPid: t.Number,
+    ordinal: t.Number,
+  }),
+};
+
+browserTypes.StartupDiagnostics = {
+  contentSandbox: browserTypes.SandboxLevelInfo,
+  preferences: t.Array(browserTypes.SecurityPreference),
+  preferencesCapturedBeforeFirstProcess: t.Boolean,
+  contentProcess: browserTypes.ContentProcessDiagnostics,
+};
+
 const pageTypes = {};
 pageTypes.DOMPoint = {
   x: t.Number,
@@ -242,6 +275,9 @@ const Browser = {
         userAgent: t.String,
         version: t.String,
       },
+    },
+    'getStartupDiagnostics': {
+      returns: browserTypes.StartupDiagnostics,
     },
     'setExtraHTTPHeaders': {
       params: {

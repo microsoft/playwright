@@ -2927,6 +2927,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FF-006` | `page/firefox-network-response.spec.ts` | should preserve synthesized response header fields |
 | `FF-007` | `page/firefox-network-response.spec.ts` | should report current effective fields after cache revalidation |
 | `FF-008` | `page/firefox-network-response.spec.ts` | should report a standalone 304 response without waiting for a cache merge |
+| `FF-009` | `library/firefox/launcher.spec.ts` | should report configured and effective startup protections |
+| `FF-010` | `library/firefox/launcher.spec.ts` | should report the first initialized content process |
 
 ### FI — Fill
 

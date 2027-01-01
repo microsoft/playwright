@@ -360,6 +360,35 @@ Allows to wait for async listeners to complete or to ignore subsequent errors fr
 ### option: Browser.removeAllListeners.behavior = %%-remove-all-listeners-options-behavior-%%
 * since: v1.47
 
+## async method: Browser.startupDiagnostics
+* since: v1.67
+- returns: "StartupDiagnostics" <[Object]>
+  - `contentSandbox` <[Object]> Gecko content sandbox levels.
+    - `configuredLevel` <[int]> Value of the `security.sandbox.content.level` preference.
+    - `effectiveLevel` <[int]> Effective content sandbox level reported by the browser.
+  - `preferences` <[Array]<[Object]>> Allowlist of effective security preferences.
+    - `name` <[string]> Preference name.
+    - `value` <[any]> Current preference value.
+    - `locked` <[boolean]> Whether the preference is locked.
+  - `preferencesCapturedBeforeFirstProcess` <[boolean]> Whether the preferences were captured before the first content process was created.
+  - `contentProcess` <[Object]> Content process startup observations.
+    - `createdCount` <[int]> Number of content processes created.
+    - `initializedCount` <[int]> Number of content processes that completed initialization.
+    - `firstCreated` ?<[Object]> Identity of the first created content process.
+      - `childId` <[string]> Internal child process ID.
+      - `osPid` <[int]> OS process ID.
+      - `ordinal` <[int]> 1-based creation order.
+    - `firstInitialized` ?<[Object]> Identity of the first initialized content process.
+      - `childId` <[string]> Internal child process ID.
+      - `osPid` <[int]> OS process ID.
+      - `ordinal` <[int]> 1-based initialization order.
+
+Returns a read-only report of Firefox startup protections for this browser instance. It covers the effective Gecko content sandbox level, an allowlist of effective security preferences with their locked state, and the first successfully initialized Gecko content process.
+
+:::note
+Startup diagnostics are only supported in Firefox.
+:::
+
 ## async method: Browser.startTracing
 * since: v1.11
 * langs: java, js, python

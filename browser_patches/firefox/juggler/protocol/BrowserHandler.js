@@ -10,6 +10,7 @@ const {TargetRegistry} = ChromeUtils.importESModule("chrome://juggler/content/Ta
 const {Helper} = ChromeUtils.importESModule('chrome://juggler/content/Helper.js');
 const {PageHandler} = ChromeUtils.importESModule("chrome://juggler/content/protocol/PageHandler.js");
 const {AppConstants} = ChromeUtils.importESModule("resource://gre/modules/AppConstants.sys.mjs");
+const {startupDiagnostics} = ChromeUtils.importESModule("chrome://juggler/content/StartupDiagnostics.js");
 
 const helper = new Helper();
 
@@ -44,6 +45,9 @@ export class BrowserHandler {
       else
         throw new Error(`Preference "${name}" has unsupported value: ${JSON.stringify(value)}`);
     }
+    // Snapshot effective startup protections after Playwright preferences are
+    // applied and before the first page (and content process) is created.
+    startupDiagnostics.capturePreferences();
 
     this._eventListeners = [
       helper.on(this._targetRegistry, TargetRegistry.Events.TargetCreated, this._onTargetCreated.bind(this)),
@@ -294,6 +298,10 @@ export class BrowserHandler {
                                 .getService(Components.interfaces.nsIHttpProtocolHandler)
                                 .userAgent;
     return {version: 'Firefox/' + version, userAgent};
+  }
+
+  async ['Browser.getStartupDiagnostics']() {
+    return startupDiagnostics.report();
   }
 }
 

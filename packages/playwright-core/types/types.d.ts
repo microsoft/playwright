@@ -12128,6 +12128,111 @@ export interface Browser {
   }): Promise<void>;
 
   /**
+   * Returns a read-only report of Firefox startup protections for this browser instance. It covers the effective Gecko
+   * content sandbox level, an allowlist of effective security preferences with their locked state, and the first
+   * successfully initialized Gecko content process.
+   *
+   * **NOTE** Startup diagnostics are only supported in Firefox.
+   *
+   */
+  startupDiagnostics(): Promise<{
+    /**
+     * Gecko content sandbox levels.
+     */
+    contentSandbox: {
+      /**
+       * Value of the `security.sandbox.content.level` preference.
+       */
+      configuredLevel: number;
+
+      /**
+       * Effective content sandbox level reported by the browser.
+       */
+      effectiveLevel: number;
+    };
+
+    /**
+     * Allowlist of effective security preferences.
+     */
+    preferences: Array<{
+      /**
+       * Preference name.
+       */
+      name: string;
+
+      /**
+       * Current preference value.
+       */
+      value: any;
+
+      /**
+       * Whether the preference is locked.
+       */
+      locked: boolean;
+    }>;
+
+    /**
+     * Whether the preferences were captured before the first content process was created.
+     */
+    preferencesCapturedBeforeFirstProcess: boolean;
+
+    /**
+     * Content process startup observations.
+     */
+    contentProcess: {
+      /**
+       * Number of content processes created.
+       */
+      createdCount: number;
+
+      /**
+       * Number of content processes that completed initialization.
+       */
+      initializedCount: number;
+
+      /**
+       * Identity of the first created content process.
+       */
+      firstCreated?: {
+        /**
+         * Internal child process ID.
+         */
+        childId: string;
+
+        /**
+         * OS process ID.
+         */
+        osPid: number;
+
+        /**
+         * 1-based creation order.
+         */
+        ordinal: number;
+      };
+
+      /**
+       * Identity of the first initialized content process.
+       */
+      firstInitialized?: {
+        /**
+         * Internal child process ID.
+         */
+        childId: string;
+
+        /**
+         * OS process ID.
+         */
+        osPid: number;
+
+        /**
+         * 1-based initialization order.
+         */
+        ordinal: number;
+      };
+    };
+  }>;
+
+  /**
    * **NOTE** This API controls
    * [Chromium Tracing](https://www.chromium.org/developers/how-tos/trace-event-profiling-tool) which is a low-level
    * chromium-specific debugging tool. API to control [Playwright Tracing](https://playwright.dev/docs/trace-viewer) could be found

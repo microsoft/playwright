@@ -651,6 +651,34 @@ scheme.BrowserStopTracingParams = tOptional(tObject({}));
 scheme.BrowserStopTracingResult = tObject({
   artifact: tChannel(['Artifact']),
 });
+scheme.BrowserStartupDiagnosticsParams = tOptional(tObject({}));
+scheme.BrowserStartupDiagnosticsResult = tObject({
+  contentSandbox: tObject({
+    configuredLevel: tInt,
+    effectiveLevel: tInt,
+  }),
+  preferences: tArray(tObject({
+    name: tString,
+    value: tAny,
+    locked: tBoolean,
+  })),
+  preferencesCapturedBeforeFirstProcess: tBoolean,
+  contentProcess: tObject({
+    createdCount: tInt,
+    initializedCount: tInt,
+  }, {
+    firstCreated: tObject({
+      childId: tString,
+      osPid: tInt,
+      ordinal: tInt,
+    }),
+    firstInitialized: tObject({
+      childId: tString,
+      osPid: tInt,
+      ordinal: tInt,
+    }),
+  }),
+});
 scheme.BrowserContextInitializer = tObject({
   debugger: tChannel(['Debugger']),
   requestContext: tChannel(['APIRequestContext']),

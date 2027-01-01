@@ -163,6 +163,10 @@ export class Browser extends ChannelOwner<channels.BrowserChannel> implements ap
     return CDPSession.from((await this._channel.newBrowserCDPSession({}, kNoTimeout)).session);
   }
 
+  async startupDiagnostics(): Promise<channels.BrowserStartupDiagnosticsResult> {
+    return await this._channel.startupDiagnostics({}, kNoTimeout);
+  }
+
   async startTracing(page?: Page, options: { path?: string; screenshots?: boolean; categories?: string[]; } = {}) {
     this._path = options.path;
     await this._channel.startTracing({ ...options, page: page ? page._channel : undefined }, kNoTimeout);

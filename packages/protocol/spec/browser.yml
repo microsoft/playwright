@@ -131,6 +131,41 @@ Browser:
       returns:
         artifact: Artifact
 
+    startupDiagnostics:
+      title: Get startup protection diagnostics
+      returns:
+        contentSandbox:
+          type: object
+          properties:
+            configuredLevel: int
+            effectiveLevel: int
+        preferences:
+          type: array
+          items:
+            type: object
+            properties:
+              name: string
+              value: json
+              locked: boolean
+        preferencesCapturedBeforeFirstProcess: boolean
+        contentProcess:
+          type: object
+          properties:
+            createdCount: int
+            initializedCount: int
+            firstCreated:
+              type: object?
+              properties:
+                childId: string
+                osPid: int
+                ordinal: int
+            firstInitialized:
+              type: object?
+              properties:
+                childId: string
+                osPid: int
+                ordinal: int
+
   events:
 
     context:

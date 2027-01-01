@@ -12,6 +12,7 @@ const {BrowserHandler} = ChromeUtils.importESModule("chrome://juggler/content/pr
 const {NetworkObserver} = ChromeUtils.importESModule("chrome://juggler/content/NetworkObserver.js");
 const {TargetRegistry} = ChromeUtils.importESModule("chrome://juggler/content/TargetRegistry.js");
 const {Helper} = ChromeUtils.importESModule('chrome://juggler/content/Helper.js');
+const {startupDiagnostics} = ChromeUtils.importESModule("chrome://juggler/content/StartupDiagnostics.js");
 const {ActorManagerParent} = ChromeUtils.importESModule('resource://gre/modules/ActorManagerParent.sys.mjs');
 const helper = new Helper();
 
@@ -79,6 +80,9 @@ export class Juggler {
         const jugglerPipeFlag = cmdLine.handleFlag('juggler-pipe', false);
         if (!jugglerPipeFlag)
           return;
+
+        // Start observing content process lifecycle before the first one starts.
+        startupDiagnostics.register();
 
         this._silent = cmdLine.findFlag('silent', false) >= 0;
         if (this._silent) {

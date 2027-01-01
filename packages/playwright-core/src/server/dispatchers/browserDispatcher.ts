@@ -137,6 +137,10 @@ export class BrowserDispatcher extends Dispatcher<Browser, channels.BrowserChann
     await this._object.stopServer(progress);
   }
 
+  async startupDiagnostics(params: channels.BrowserStartupDiagnosticsParams, progress: Progress): Promise<channels.BrowserStartupDiagnosticsResult> {
+    return await progress.race(this._object.startupDiagnostics());
+  }
+
   async cleanupContexts() {
     await Promise.all(Array.from(this._isolatedContexts).map(context => context.close(nullProgress, { reason: 'Global context cleanup (connection terminated)' })));
   }

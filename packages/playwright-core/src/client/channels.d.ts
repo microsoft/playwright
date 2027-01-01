@@ -839,6 +839,7 @@ export interface BrowserChannel extends BrowserEventTarget, Channel {
   newBrowserCDPSession(params: BrowserNewBrowserCDPSessionParams, options: TimeoutOptions): Promise<BrowserNewBrowserCDPSessionResult>;
   startTracing(params: BrowserStartTracingParams, options: TimeoutOptions): Promise<BrowserStartTracingResult>;
   stopTracing(params: BrowserStopTracingParams, options: TimeoutOptions): Promise<BrowserStopTracingResult>;
+  startupDiagnostics(params: BrowserStartupDiagnosticsParams, options: TimeoutOptions): Promise<BrowserStartupDiagnosticsResult>;
 }
 export type BrowserContextEvent = {
   context: BrowserContextChannel,
@@ -1214,6 +1215,34 @@ export type BrowserStopTracingParams = {};
 export type BrowserStopTracingOptions = {};
 export type BrowserStopTracingResult = {
   artifact: ArtifactChannel,
+};
+export type BrowserStartupDiagnosticsParams = {};
+export type BrowserStartupDiagnosticsOptions = {};
+export type BrowserStartupDiagnosticsResult = {
+  contentSandbox: {
+    configuredLevel: number,
+    effectiveLevel: number,
+  },
+  preferences: {
+    name: string,
+    value: any,
+    locked: boolean,
+  }[],
+  preferencesCapturedBeforeFirstProcess: boolean,
+  contentProcess: {
+    createdCount: number,
+    initializedCount: number,
+    firstCreated?: {
+      childId: string,
+      osPid: number,
+      ordinal: number,
+    },
+    firstInitialized?: {
+      childId: string,
+      osPid: number,
+      ordinal: number,
+    },
+  },
 };
 
 export interface BrowserEvents {

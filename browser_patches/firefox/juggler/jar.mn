@@ -11,6 +11,7 @@ juggler.jar:
   content/NetworkObserver.js (NetworkObserver.js)
   content/ChannelEventSink.sys.mjs (ChannelEventSink.sys.mjs)
   content/TargetRegistry.js (TargetRegistry.js)
+  content/StartupDiagnostics.js (StartupDiagnostics.js)
   content/SimpleChannel.js (SimpleChannel.js)
   content/JugglerFrameParent.jsm (JugglerFrameParent.jsm)
   content/protocol/PrimitiveTypes.js (protocol/PrimitiveTypes.js)
