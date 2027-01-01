@@ -202,3 +202,31 @@ Running 3 tests using 1 worker
   ok 3 [id=<ID>] [project=chromium] › example.test.ts:6:7 › example2 (XXms)
   3 passed (XXms)`);
 });
+
+test('test_run reports an unknown project and a location without tests', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45265' } }, async ({ startClient }) => {
+  await writeFiles({
+    'playwright.config.ts': `
+      module.exports = { projects: [{ name: 'foo' }, { name: 'bar' }] };
+    `,
+    'a.test.ts': `
+      import { test, expect } from '@playwright/test';
+      test('example', async ({}) => {});
+    `,
+  });
+
+  const { client } = await startClient();
+  expect(await client.callTool({
+    name: 'test_run',
+    arguments: { projects: ['chromium'] },
+  })).toEqual({
+    content: [{ type: 'text', text: `Error: Project(s) "chromium" not found. Available projects: "foo", "bar"` }],
+    isError: true,
+  });
+  expect(await client.callTool({
+    name: 'test_run',
+    arguments: { locations: ['b.test.ts'] },
+  })).toEqual({
+    content: [{ type: 'text', text: `Error: No tests found.` }],
+    isError: true,
+  });
+});
