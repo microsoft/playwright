@@ -17,7 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import type { FullResult, Suite, TestCase } from '../../types/testReporter';
+import type { FullConfig, FullResult, Suite, TestCase } from '../../types/testReporter';
 import type { config as commonConfig } from '../common';
 import type { ReporterV2 } from '../reporters/reporterV2';
 
@@ -26,9 +26,10 @@ type LastRunInfo = {
   failedTests: string[];
 };
 
-function didNotRun(test: TestCase): boolean {
-  if (test.outcome() !== 'skipped')
-    return false;
+function shouldRerun(test: TestCase, failOnFlakyTests: boolean): boolean {
+  const outcome = test.outcome();
+  if (outcome !== 'skipped')
+    return outcome === 'unexpected' || (failOnFlakyTests && outcome === 'flaky');
   if (test.results.some(result => result.status === 'interrupted'))
     return false;
   return !test.results.length || test.expectedStatus !== 'skipped';
@@ -38,6 +39,7 @@ export class LastRunReporter implements ReporterV2 {
   private _lastRunFile: string | undefined;
   private _suite: Suite | undefined;
   private _listMode: boolean;
+  private _failOnFlakyTests = false;
 
   constructor(filteredProjects: commonConfig.FullProjectInternal[], listMode?: boolean, lastFailedFileOverride?: string) {
     this._listMode = !!listMode;
@@ -70,6 +72,10 @@ export class LastRunReporter implements ReporterV2 {
     return false;
   }
 
+  onConfigure(config: FullConfig) {
+    this._failOnFlakyTests = config.failOnFlakyTests;
+  }
+
   onBegin(suite: Suite) {
     this._suite = suite;
   }
@@ -79,7 +85,7 @@ export class LastRunReporter implements ReporterV2 {
       return;
     const lastRunInfo: LastRunInfo = {
       status: result.status,
-      failedTests: this._suite?.allTests().filter(t => !t.ok() || didNotRun(t)).map(t => t.id) || [],
+      failedTests: this._suite?.allTests().filter(t => shouldRerun(t, this._failOnFlakyTests)).map(t => t.id) || [],
     };
     await fs.promises.mkdir(path.dirname(this._lastRunFile), { recursive: true });
     await fs.promises.writeFile(this._lastRunFile, JSON.stringify(lastRunInfo, undefined, 2));
