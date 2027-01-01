@@ -102,6 +102,9 @@ export class HarBackend {
         if (candidate.request.url !== url || candidate.request.method !== method)
           continue;
         if (method === 'POST') {
+          // Embedded binary requests can have empty postData.text even when the body is non-empty.
+          if (!postData?.length && candidate.request.bodySize > 0)
+            continue;
           const buffer = candidate.request.postData && await this._loadContent(candidate.request.postData);
           if (!buffer || !postData) {
             if (buffer?.length || postData?.length)

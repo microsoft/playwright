@@ -3280,6 +3280,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-123` | `library/browsercontext-har.spec.ts` | should not attach request bodies for requests bypassing the har route |
 | `HA-124` | `library/browsercontext-har.spec.ts` | should follow a HAR subresource redirect with a fragment |
 | `HA-125` | `library/browsercontext-har.spec.ts` | should distinguish POST requests with and without a body |
+| `HA-126` | `library/browsercontext-har.spec.ts` | should not match an empty POST against a recorded binary body |
 
 ### HE — Headful
 

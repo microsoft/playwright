@@ -405,6 +405,30 @@ it('HA-125 should distinguish POST requests with and without a body', {
   expect(await replayPage.evaluate(post, { url: '/clear', body: 'data' })).toBe('fallback');
 });
 
+it('HA-126 should not match an empty POST against a recorded binary body', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45235' }
+}, async ({ contextFactory, server }, testInfo) => {
+  const harPath = testInfo.outputPath('binary.har');
+  server.setRoute('/save', (req, res) => res.end('saved'));
+  const recording = await contextFactory({ recordHar: { path: harPath } });
+  const page = await recording.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  await page.evaluate(() => fetch('/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: new Uint8Array([65, 66, 67]),
+  }).then(r => r.text()));
+  await recording.close();
+
+  const replay = await contextFactory();
+  await replay.routeFromHAR(harPath, { notFound: 'fallback' });
+  server.setRoute('/save', (req, res) => res.end('fallback'));
+  const replayPage = await replay.newPage();
+  await replayPage.goto(server.EMPTY_PAGE);
+  expect(await replayPage.evaluate(() => fetch('/save', { method: 'POST' }).then(r => r.text()))).toBe('fallback');
+  expect(await replayPage.evaluate(() => fetch('/save', { method: 'POST', body: '' }).then(r => r.text()))).toBe('fallback');
+});
+
 it('HA-089 should record overridden requests to har', async ({ contextFactory, server }, testInfo) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29190' });
   server.setRoute('/echo', async (req, res) => {
