@@ -185,9 +185,9 @@ A test that fails again goes to the end of the queue again, so each test gets it
 
 ## Serial mode
 
-Use [`method: Test.describe.serial`] to group dependent tests to ensure they will always run together and in order. If one of the tests fails, all subsequent tests are skipped. All tests in the group are retried together.
+Use [`method: Test.describe.configure`] with `mode: 'serial'` to run dependent tests in order. If one of the tests fails, all subsequent tests are skipped. All tests in the group are retried together.
 
-Consider the following snippet that uses `test.describe.serial`:
+The following example enables serial mode for the entire file.
 
 ```js
 import { test } from '@playwright/test';
