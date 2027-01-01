@@ -160,6 +160,10 @@ class JSONReporter implements ReporterV2 {
       if (toSpec) {
         toSpec.tests.push(...spec.tests);
         toSpec.ok &&= spec.ok;
+        for (const tag of spec.tags) {
+          if (!toSpec.tags.includes(tag))
+            toSpec.tags.push(tag);
+        }
       } else {
         to.specs.push(spec);
       }

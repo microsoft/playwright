@@ -2489,3 +2489,38 @@ test('workerIndex is rebased', async ({ runInlineTest, writeFiles, showReport, p
           - link "a.test.js:4"
   `);
 });
+
+test('should merge spec tags from multiple blob reports into json report', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45229' },
+}, async ({ runInlineTest, mergeReports }) => {
+  await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        tag: '@env-a',
+        reporter: [['blob', { outputFile: 'blob-report/report-a.zip' }]],
+      };
+    `,
+    'a.test.js': `
+      import { test } from '@playwright/test';
+      test('example', () => {});
+    `,
+  });
+  await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        tag: '@env-b',
+        reporter: [['blob', { outputFile: 'blob-report/report-b.zip' }]],
+      };
+    `,
+    'a.test.js': `
+      import { test } from '@playwright/test';
+      test('example', () => {});
+    `,
+  });
+
+  const reportDir = test.info().outputPath('blob-report');
+  const { exitCode, stdout } = await mergeReports(reportDir, undefined, { additionalArgs: ['--reporter', 'json'] });
+  expect(exitCode).toBe(0);
+  const report = JSON.parse(stdout);
+  expect(report.suites[0].specs[0].tags).toEqual(['env-a', 'env-b']);
+});
