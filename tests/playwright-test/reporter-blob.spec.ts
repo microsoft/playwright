@@ -22,7 +22,7 @@ import { extractZip } from '../../packages/utils/third_party/extractZip';
 import * as yazl from 'yazl';
 import { utils, getUserAgent } from '../../packages/playwright-core/lib/coreBundle';
 import { Readable } from 'stream';
-import type { FullResult, JSONReportTestResult } from '../../packages/playwright-test/reporter';
+import type { FullResult, JSONReport, JSONReportTestResult } from '../../packages/playwright-test/reporter';
 
 type HttpServer = utils.HttpServer;
 
@@ -1465,6 +1465,47 @@ test('keep projects with same name different global tag separate', async ({ runI
   await page.goBack();
   await page.getByText(/test 1.*second/).getByRole('link', { name: 'test' }).click();
   await expect(page.getByText('Errors')).not.toBeVisible();
+});
+
+test('preserve per-test tags when merging same-project runs into json', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45229' } }, async ({ runInlineTest, mergeReports }) => {
+  const files = {
+    'playwright.config.ts': `
+      export default {
+        reporter: 'blob',
+        tag: process.env.GLOBAL_TAG,
+        projects: [{ name: 'foo' }],
+      };
+    `,
+    'a.test.js': `
+      import { test, expect } from '@playwright/test';
+      test('test 1 @smoke', { tag: '@common' }, async () => {
+        expect(process.env.GLOBAL_TAG).not.toBe('@QA-C');
+      });
+    `,
+  };
+  for (const tag of ['@QA-A', '@QA-C', '@QA-B']) {
+    const result = await runInlineTest(files, undefined, { GLOBAL_TAG: tag, PWTEST_BLOB_DO_NOT_REMOVE: '1' });
+    expect(result.exitCode).toBe(tag === '@QA-C' ? 1 : 0);
+  }
+
+  const { exitCode } = await mergeReports(test.info().outputPath('blob-report'), {
+    PLAYWRIGHT_JSON_OUTPUT_NAME: 'merged.json',
+  }, { additionalArgs: ['--reporter', 'json'] });
+  expect(exitCode).toBe(0);
+  const report: JSONReport = JSON.parse(fs.readFileSync(test.info().outputPath('merged.json'), 'utf8'));
+  expect(report.stats).toEqual(expect.objectContaining({ expected: 2, unexpected: 1 }));
+  const spec = report.suites[0].specs[0];
+  expect(spec.ok).toBe(false);
+  expect(spec.tests.map(t => ({
+    tags: t.tags,
+    projectName: t.projectName,
+    status: t.results[0].status,
+  }))).toEqual(expect.arrayContaining([
+    { tags: ['QA-A', 'smoke', 'common'], projectName: 'foo', status: 'passed' },
+    { tags: ['QA-B', 'smoke', 'common'], projectName: 'foo', status: 'passed' },
+    { tags: ['QA-C', 'smoke', 'common'], projectName: 'foo', status: 'failed' },
+  ]));
+  expect(spec.tests).toHaveLength(3);
 });
 
 test('no reports error', async ({ runInlineTest, mergeReports }) => {

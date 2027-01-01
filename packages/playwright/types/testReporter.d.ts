@@ -312,6 +312,7 @@ export interface JSONReportSpec {
 }
 
 export interface JSONReportTest {
+  tags: string[];
   timeout: number;
   annotations: TestAnnotation[],
   expectedStatus: TestStatus;
