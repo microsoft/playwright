@@ -378,6 +378,33 @@ it('HA-088 should round-trip har with postData', async ({ contextFactory, server
   expect(await page2.evaluate(fetchFunction, '4').catch(e => e)).toBeTruthy();
 });
 
+it('HA-125 should distinguish POST requests with and without a body', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45235' }
+}, async ({ contextFactory, server }, testInfo) => {
+  const harPath = testInfo.outputPath('requests.har');
+  server.setRoute('/save', (req, res) => res.end('saved'));
+  server.setRoute('/clear', (req, res) => res.end('cleared'));
+  const recording = await contextFactory({ recordHar: { path: harPath } });
+  const page = await recording.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  const post = ({ url, body }: { url: string, body?: string }) => fetch(url, { method: 'POST', body }).then(r => r.text());
+  await page.evaluate(post, { url: '/save', body: 'data' });
+  await page.evaluate(post, { url: '/clear' });
+  await recording.close();
+
+  const replay = await contextFactory();
+  await replay.routeFromHAR(harPath, { notFound: 'fallback' });
+  server.setRoute('/save', (req, res) => res.end('fallback'));
+  server.setRoute('/clear', (req, res) => res.end('fallback'));
+  const replayPage = await replay.newPage();
+  await replayPage.goto(server.EMPTY_PAGE);
+  expect(await replayPage.evaluate(post, { url: '/save', body: 'data' })).toBe('saved');
+  expect(await replayPage.evaluate(post, { url: '/clear' })).toBe('cleared');
+  expect(await replayPage.evaluate(post, { url: '/clear', body: '' })).toBe('cleared');
+  expect(await replayPage.evaluate(post, { url: '/save' })).toBe('fallback');
+  expect(await replayPage.evaluate(post, { url: '/clear', body: 'data' })).toBe('fallback');
+});
+
 it('HA-089 should record overridden requests to har', async ({ contextFactory, server }, testInfo) => {
   it.info().annotations.push({ type: 'issue', description: 'https://github.com/microsoft/playwright/issues/29190' });
   server.setRoute('/echo', async (req, res) => {

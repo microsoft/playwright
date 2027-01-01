@@ -101,9 +101,12 @@ export class HarBackend {
       for (const candidate of harLog.entries) {
         if (candidate.request.url !== url || candidate.request.method !== method)
           continue;
-        if (method === 'POST' && postData && candidate.request.postData) {
-          const buffer = await this._loadContent(candidate.request.postData);
-          if (!buffer.equals(postData)) {
+        if (method === 'POST') {
+          const buffer = candidate.request.postData && await this._loadContent(candidate.request.postData);
+          if (!buffer || !postData) {
+            if (buffer?.length || postData?.length)
+              continue;
+          } else if (!buffer.equals(postData)) {
             const boundary = multipartBoundary(headers);
             if (!boundary)
               continue;
