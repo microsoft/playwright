@@ -245,13 +245,9 @@ class JSONReporter implements ReporterV2 {
   }
 
   private _serializeTestSteps(steps: TestStep[]): JSONReportTestStep[] | undefined {
-    const result = steps.flatMap(step => {
-      if (step.category === 'test.step')
-        return [this._serializeTestStep(step)];
-      if (step.category === 'hook' || step.category === 'fixture')
-        return this._serializeTestSteps(step.steps) ?? [];
-      return [];
-    });
+    const result = steps
+        .filter(step => step.category === 'test.step' || step.category === 'hook' || (step.category === 'fixture' && step.location))
+        .map(step => this._serializeTestStep(step));
     return result.length ? result : undefined;
   }
 }
