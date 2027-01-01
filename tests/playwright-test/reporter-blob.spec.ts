@@ -1096,6 +1096,70 @@ test('preserve config fields', { annotation: { type: 'issue', description: 'http
   expect(json.quiet).toEqual(mergeConfig.quiet);
 });
 
+test('preserve project ids in merged JSON', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45230' },
+}, async ({ runInlineTest, mergeReports }) => {
+  const { exitCode, report } = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        reporter: [['blob']],
+        projects: [
+          { name: 'foo', testMatch: 'a.test.js' },
+          { name: 'foo', testMatch: 'b.test.js' },
+          { name: 'foo', testMatch: 'a.test.js' },
+          { name: 'foo1', testMatch: 'a.test.js' },
+          { name: '' },
+        ],
+      };
+    `,
+    'a.test.js': `
+      import { test } from '@playwright/test';
+      test('passing', async () => {});
+    `,
+  });
+  expect(exitCode).toBe(0);
+  expect(report.config.projects.map(project => project.id)).toEqual(['foo', 'foo1', 'foo2', 'foo11', '']);
+  expect(report.suites[0].specs[0].tests.map(test => test.projectId)).toEqual(['foo', 'foo2', 'foo11', '']);
+  const merged = await mergeReports(test.info().outputPath('blob-report'), {}, { additionalArgs: ['--reporter', 'json'] });
+  expect(merged.exitCode).toBe(0);
+  const json: JSONReport = JSON.parse(merged.output);
+  expect(json.config.projects.map(project => project.id)).toEqual(['foo', 'foo2', 'foo11', '']);
+  expect(json.suites[0].specs[0].tests.map(test => test.projectId)).toEqual(['foo', 'foo2', 'foo11', '']);
+});
+
+test('preserve project ids across merged shards', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45230' },
+}, async ({ runInlineTest, mergeReports }) => {
+  const files = {
+    'playwright.config.ts': `
+      export default {
+        reporter: [['blob']],
+        projects: [{ name: 'foo' }, { name: 'foo' }, { name: '' }],
+      };
+    `,
+    'a.test.js': `
+      import { test } from '@playwright/test';
+      test('first', async () => {});
+    `,
+    'b.test.js': `
+      import { test } from '@playwright/test';
+      test('second', async () => {});
+    `,
+  };
+  for (let shard = 1; shard <= 2; ++shard) {
+    const { exitCode } = await runInlineTest(files, { shard: `${shard}/2` }, { PWTEST_BLOB_DO_NOT_REMOVE: '1' });
+    expect(exitCode).toBe(0);
+  }
+  const reportDir = test.info().outputPath('blob-report');
+  const merged = await mergeReports(reportDir, {}, { additionalArgs: ['--reporter', 'json'] });
+  expect(merged.exitCode).toBe(0);
+  const json: JSONReport = JSON.parse(merged.output);
+  expect(json.config.projects.map(project => project.id)).toEqual(['foo', 'foo1', 'foo1', '']);
+  expect(json.suites.map(suite => suite.file)).toEqual(['a.test.js', 'b.test.js']);
+  for (const suite of json.suites)
+    expect(suite.specs[0].tests.map(test => test.projectId)).toEqual(['foo', 'foo1', '']);
+});
+
 test('preserve stdout and stderr', async ({ runInlineTest, mergeReports }) => {
   const reportDir = test.info().outputPath('blob-report');
   const files = {

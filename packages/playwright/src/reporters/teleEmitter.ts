@@ -19,6 +19,7 @@ import path from 'path';
 import { createGuid } from '@utils/crypto';
 
 import { serializeRegexPatterns } from '../isomorphic/teleReceiver';
+import { config } from '../common';
 
 import type { ReporterV2 } from './reporterV2';
 import type * as reporterTypes from '../../types/testReporter';
@@ -190,6 +191,7 @@ export class TeleReporterEmitter implements ReporterV2 {
   private _serializeProject(suite: reporterTypes.Suite): teleReceiver.JsonProject {
     const project = suite.project()!;
     const report: teleReceiver.JsonProject = {
+      id: config.getProjectId(project),
       metadata: project.metadata,
       name: project.name,
       outputDir: this._relativePath(project.outputDir),
