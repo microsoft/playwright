@@ -193,6 +193,7 @@ class JSONReporter implements ReporterV2 {
 
   private _serializeTest(projectId: string, projectName: string, test: TestCase): JSONReportTest {
     return {
+      tags: test.tags.map(tag => tag.substring(1)),
       timeout: test.timeout,
       annotations: test.annotations,
       expectedStatus: test.expectedStatus,

@@ -187,7 +187,7 @@ test('should show steps', async ({ runInlineTest }) => {
   expect(snippet).toContain('expect(2 + 2).toBe(5)');
 });
 
-test('should display tags separately from title', async ({ runInlineTest }) => {
+test('should display tags separately from title', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45229' } }, async ({ runInlineTest }) => {
   const result = await runInlineTest({
     'a.test.js': `
       import { test, expect } from '@playwright/test';
@@ -200,6 +200,7 @@ test('should display tags separately from title', async ({ runInlineTest }) => {
 
   expect(result.exitCode).toBe(0);
   expect(result.report.suites[0].specs[0].tags).toEqual(['USR-MATH-001', 'USR-MATH-002', 'foo']);
+  expect(result.report.suites[0].specs[0].tests[0].tags).toEqual(['USR-MATH-001', 'USR-MATH-002', 'foo']);
 });
 
 test('should have relative always-posix paths', async ({ runInlineTest }) => {
