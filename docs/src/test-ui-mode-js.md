@@ -119,7 +119,7 @@ For Docker and GitHub Codespaces environments, you can run UI mode in the browse
 npx playwright test --ui-host=0.0.0.0
 ```
 
-In the case of GitHub Codespaces, the port gets [forwarded automatically](https://docs.github.com/en/codespaces/developing-in-codespaces/forwarding-ports-in-your-codespace#about-forwarded-ports), so you can open UI mode in the browser by clicking on the link in the terminal.
+In the case of GitHub Codespaces, the port gets [forwarded automatically](https://docs.github.com/en/codespaces/developing-in-codespaces/forwarding-ports-in-your-codespace#about-forwarded-ports), so you can open UI mode in the browser by clicking on the link in the terminal. UI mode refuses links from other web pages, for example from a terminal that is a web page itself. In this case, paste the address into the address bar of the browser.
 
 To have a static port, you can pass the `--ui-port` flag:
 

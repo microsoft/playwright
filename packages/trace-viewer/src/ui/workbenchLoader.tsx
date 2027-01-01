@@ -26,6 +26,7 @@ import { DefaultSettingsView } from './defaultSettingsView';
 export const WorkbenchLoader: React.FunctionComponent<{
 }> = () => {
   const [isServer, setIsServer] = React.useState<boolean>(false);
+  const [isHosted, setIsHosted] = React.useState<boolean>(false);
   const [traceURL, setTraceURL] = React.useState<string>();
   const [uploadedTraceName, setUploadedTraceName] = React.useState<string>();
   const [model, setModel] = React.useState<TraceModel>(emptyModel);
@@ -68,8 +69,12 @@ export const WorkbenchLoader: React.FunctionComponent<{
     return () => document.removeEventListener('paste', listener);
   });
   React.useEffect(() => {
+    // Without an answer, the page does not know where it is, and stays as on a local server.
+    isLocalServer().then(isLocal => setIsHosted(!isLocal)).catch(() => {});
+  }, []);
+  React.useEffect(() => {
     // Only a hosted viewer takes a trace from the page that embeds or opens it.
-    if (new URL(window.location.href).searchParams.has('localServer'))
+    if (!isHosted)
       return;
     const listener = (e: MessageEvent) => {
       const { method, params } = e.data;
@@ -89,7 +94,7 @@ export const WorkbenchLoader: React.FunctionComponent<{
     if (window.parent !== window)
       window.parent.postMessage({ method: 'ready' }, '*');
     return () => window.removeEventListener('message', listener);
-  }, [processTraceFiles]);
+  }, [isHosted, processTraceFiles]);
 
   const handleDropEvent = React.useCallback((event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -249,5 +254,14 @@ export const WorkbenchLoader: React.FunctionComponent<{
     </div>}
   </div>;
 };
+
+// Any page can link to the viewer with any address, so the address does not tell where the viewer is.
+// Only the servers that Playwright starts for the viewer have this file, see startTraceViewerServer().
+async function isLocalServer(): Promise<boolean> {
+  const response = await fetch('localServer.json');
+  // A static server can answer with a page when it does not have the file.
+  const json = response.ok ? await response.json().catch(() => undefined) : undefined;
+  return json?.localServer === true;
+}
 
 export const emptyModel = new TraceModel('', []);

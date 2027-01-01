@@ -25,8 +25,9 @@ import path from 'path';
 import http from 'http';
 import { pathToFileURL } from 'url';
 import { expect, playwrightTest } from '../config/browserTest';
-import type { FrameLocator, Locator, Page } from '@playwright/test';
+import type { FrameLocator, Locator } from '@playwright/test';
 import { parseTrace, rafraf, roundBox } from '../config/utils';
+import type { TestServer } from '../config/testserver';
 
 const test = playwrightTest.extend<TraceViewerFixtures>(traceViewerFixtures);
 
@@ -2356,19 +2357,23 @@ test('TV-101 should force aria mode when there are no dom snapshots', async ({ r
   await expect(traceViewer.displayAriaSetting).toBeChecked({ checked: true });
 });
 
-// A hosted viewer has no localServer parameter.
-function hostedViewerURL(traceViewer: { page: Page }) {
-  const url = new URL(traceViewer.page.url());
-  url.searchParams.delete('localServer');
-  return url.toString();
+// A hosted viewer is a folder with static files, for example https://trace.playwright.dev.
+function hostedViewerURL(server: TestServer) {
+  const folder = path.join(__dirname, '../../packages/playwright-core/lib/vite/traceViewer');
+  for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile())
+      continue;
+    const file = path.join(entry.parentPath, entry.name);
+    server.setRoute('/hosted-viewer/' + path.relative(folder, file).replaceAll(path.sep, '/'), (req, res) => server.serveFile(req, res, file));
+  }
+  return server.PREFIX + '/hosted-viewer/index.html';
 }
 
-test('TV-102 should notify parent when ready to receive messages', async ({ browser, server, showTraceViewer }) => {
-  const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  const traceViewerURL = hostedViewerURL(traceViewer);
+test('TV-102 should notify parent when ready to receive messages', async ({ browser, server }) => {
+  const traceViewerURL = hostedViewerURL(server);
   await using context = await browser.newContext();
   const host = await context.newPage();
-  await host.goto(server.EMPTY_PAGE);
+  await host.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
 
   const readyMessage = await host.evaluate(traceViewerURL => {
     return new Promise(resolve => {
@@ -2394,12 +2399,11 @@ test('TV-102 should notify parent when ready to receive messages', async ({ brow
   expect(readyMessage).toEqual({ method: 'ready' });
 });
 
-test('TV-103 should render blob trace received from opener', async ({ browser, server, showTraceViewer }) => {
-  const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  const traceViewerURL = hostedViewerURL(traceViewer);
+test('TV-103 should render blob trace received from opener', async ({ browser, server }) => {
+  const traceViewerURL = hostedViewerURL(server);
   await using context = await browser.newContext();
   const opener = await context.newPage();
-  await opener.goto(server.EMPTY_PAGE);
+  await opener.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
 
   const [popup] = await Promise.all([
     opener.waitForEvent('popup'),
@@ -2457,14 +2461,25 @@ test('TV-103 should render blob trace received from opener', async ({ browser, s
   ]);
 });
 
-test("TV-104 shouldn't render not-blob trace received from message", async ({ showTraceViewer }) => {
-  const traceViewer = await showTraceViewer(undefined, { host: 'localhost' });
-  await traceViewer.page.goto(hostedViewerURL(traceViewer));
+test("TV-104 shouldn't render not-blob trace received from message", async ({ page: opener, server }) => {
+  const traceViewerURL = hostedViewerURL(server);
+  await opener.goto(server.CROSS_PROCESS_PREFIX + '/empty.html');
+  const [popup] = await Promise.all([
+    opener.waitForEvent('popup'),
+    // Before this message, the viewer ignores all traces.
+    opener.evaluate(traceViewerURL => new Promise<void>(resolve => {
+      window.addEventListener('message', event => {
+        if (event.data?.method === 'ready')
+          resolve();
+      });
+      window.open(traceViewerURL);
+    }), traceViewerURL),
+  ]);
 
-  await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
-  await expect(traceViewer.actionTitles).not.toBeVisible();
+  await expect(popup.locator('.drop-target')).toBeVisible();
+  await expect(popup.locator('.action-title')).not.toBeVisible();
 
-  await traceViewer.page.evaluate(trace => {
+  await popup.evaluate(trace => {
     window.postMessage({
       method: 'load',
       params: {
@@ -2473,8 +2488,8 @@ test("TV-104 shouldn't render not-blob trace received from message", async ({ sh
     }, '*');
   }, fs.readFileSync(traceFile, 'base64'));
 
-  await expect(traceViewer.page.locator('.drop-target')).toBeVisible();
-  await expect(traceViewer.actionTitles).not.toBeVisible();
+  await expect(popup.locator('.drop-target')).toBeVisible();
+  await expect(popup.locator('.action-title')).not.toBeVisible();
 });
 
 test('TV-105 should not trip over complex urls in style tags', {
@@ -2937,4 +2952,46 @@ test('TV-142 should not load viewer files in pages of a different origin', async
   expect(await loadScript()).toBe('loaded');
   await page.goto(server.EMPTY_PAGE);
   expect(await loadScript()).toBe('error');
+});
+
+// The server gives the viewer for more than one form of its address.
+for (const pathname of ['/trace/index.html', '/trace//index.html', '/trace../traceViewer/index.html']) {
+  test(`TV-143 local viewer should not take a trace from another page at ${pathname}`, async ({ page: opener, server, showTraceViewer }) => {
+    const { page } = await showTraceViewer(undefined, { host: 'localhost' });
+    const traceViewerURL = new URL(page.url()).origin + pathname;
+    await opener.goto(server.EMPTY_PAGE);
+    const [popup] = await Promise.all([
+      opener.waitForEvent('popup'),
+      opener.evaluate(traceViewerURL => {
+        const messages: any[] = (window as any).messages = [];
+        window.addEventListener('message', event => messages.push(event.data));
+        (window as any).viewer = window.open(traceViewerURL);
+      }, traceViewerURL),
+    ]);
+    await expect(popup.locator('.drop-target')).toBeVisible();
+    await popup.waitForLoadState('networkidle');
+
+    await opener.evaluate(trace => {
+      const uint8Array = Uint8Array.from(atob(trace), c => c.charCodeAt(0));
+      (window as any).viewer.postMessage({
+        method: 'load',
+        params: {
+          trace: new Blob([uint8Array], { type: 'application/zip' }),
+        }
+      }, '*');
+    }, fs.readFileSync(traceFile, 'base64'));
+    await rafraf(popup, 5);
+    await expect(popup.locator('.drop-target')).toBeVisible();
+    // The viewer adds the trace to its address when it takes one.
+    await expect(popup).toHaveURL(traceViewerURL);
+    expect(await opener.evaluate(() => (window as any).messages)).toEqual([]);
+  });
+}
+
+test('TV-144 show-trace should not serve UI mode', async ({ showTraceViewer }) => {
+  const { page } = await showTraceViewer(undefined, { host: 'localhost' });
+  const { origin } = new URL(page.url());
+  expect((await fetch(origin + '/trace/index.html')).status).toBe(200);
+  expect((await fetch(origin + '/trace/uiMode.html')).status).toBe(404);
+  expect((await fetch(origin + '/ui/')).status).toBe(404);
 });

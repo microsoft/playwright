@@ -176,3 +176,28 @@ it('HS-008 should refuse WebSockets from pages of other origins', async ({}, tes
     await server.stop();
   }
 });
+
+it('HS-009 should refuse page loads from pages of other origins when asked to', async ({}, testInfo) => {
+  for (const refuseCrossOriginRequests of [true, false]) {
+    const server = new utils.HttpServer(testInfo.outputDir);
+    server.redirectRoot('/index.html');
+    server.routePath('/index.html', (request, response) => {
+      response.end('inside');
+      return true;
+    });
+    await server.start({ host: '127.0.0.1', refuseCrossOriginRequests });
+    try {
+      const port = server.port();
+      const host = `127.0.0.1:${port}`;
+      for (const [path, status] of [['/', 302], ['/index.html', 200]] as const) {
+        expect(await statusFor(port, { host }, { path }), path).toBe(status);
+        for (const allowed of ['none', 'same-origin'])
+          expect(await statusFor(port, { host, 'sec-fetch-site': allowed }, { path }), `${path} ${allowed}`).toBe(status);
+        for (const refused of ['same-site', 'cross-site', 'unknown'])
+          expect(await statusFor(port, { host, 'sec-fetch-site': refused }, { path }), `${path} ${refused}`).toBe(refuseCrossOriginRequests ? 403 : status);
+      }
+    } finally {
+      await server.stop();
+    }
+  }
+});

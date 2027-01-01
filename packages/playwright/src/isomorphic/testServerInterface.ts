@@ -22,6 +22,17 @@ import type * as reporterTypes from '../../types/testReporter';
 
 export type ReportEntry = JsonEvent;
 
+export type UIModeOptions = {
+  args?: string[];
+  grep?: string;
+  grepInvert?: string;
+  project?: string[];
+  reporter?: string[];
+  pathSeparator: string;
+  // The trace viewer has its own server on the same host.
+  traceViewerPort: number;
+};
+
 export interface TestServerInterface {
   initialize(params: {
     serializer?: string,
@@ -29,6 +40,12 @@ export interface TestServerInterface {
     interceptStdio?: boolean,
     watchTestDirs?: boolean,
   }): Promise<void>;
+
+  /**
+   * Only the server of UI mode has these options. The page does not take them from its address,
+   * because any page can link to that address.
+   */
+  getUIModeOptions(params: {}): Promise<UIModeOptions>;
 
   ping(params: {}): Promise<void>;
 

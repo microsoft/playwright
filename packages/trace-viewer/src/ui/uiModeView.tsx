@@ -33,6 +33,7 @@ import { clsx, settings, useSetting } from '@web/uiUtils';
 import { statusEx, TestTree } from '@testIsomorphic/testTree';
 import type { TreeItem  } from '@testIsomorphic/testTree';
 import { TestServerConnection, WebSocketTestServerTransport } from '@testIsomorphic/testServerConnection';
+import type { UIModeOptions } from '@testIsomorphic/testServerInterface';
 import { FiltersView } from './uiModeFiltersView';
 import { TestListView } from './uiModeTestListView';
 import { TraceView } from './uiModeTraceView';
@@ -48,23 +49,8 @@ const xtermDataSource: XtermDataSource = {
   resize: () => {},
 };
 
-const searchParams = new URLSearchParams(window.location.search);
-const testServerBaseUrl = new URL(searchParams.get('server') ?? '../', window.location.href);
-const wsURL = new URL('ws', testServerBaseUrl);
+const wsURL = new URL('../ws', window.location.href);
 wsURL.protocol = (wsURL.protocol === 'https:' ? 'wss:' : 'ws:');
-const queryParams = {
-  args: searchParams.getAll('arg'),
-  grep: searchParams.get('grep') || undefined,
-  grepInvert: searchParams.get('grepInvert') || undefined,
-  projects: searchParams.getAll('project'),
-  workers: searchParams.get('workers') || undefined,
-  headed: searchParams.has('headed'),
-  updateSnapshots: (searchParams.get('updateSnapshots') as reporterTypes.FullConfig['updateSnapshots'] | undefined) || undefined,
-  reporters: searchParams.has('reporter') ? searchParams.getAll('reporter') : undefined,
-  pathSeparator: searchParams.get('pathSeparator') || '/',
-};
-if (queryParams.updateSnapshots && !['all', 'changed', 'none', 'missing', 'default'].includes(queryParams.updateSnapshots))
-  queryParams.updateSnapshots = undefined;
 
 const isMac = navigator.platform === 'MacIntel';
 
@@ -123,6 +109,7 @@ export const UIModeView: React.FC<{}> = ({
   const [isDisconnected, setIsDisconnected] = React.useState(false);
   const [hasBrowsers, setHasBrowsers] = React.useState(true);
   const [testServerConnection, setTestServerConnection] = React.useState<TestServerConnection>();
+  const [options, setOptions] = React.useState<UIModeOptions>();
   const [teleSuiteUpdater, setTeleSuiteUpdater] = React.useState<TeleSuiteUpdater>();
   const [settingsVisible, setSettingsVisible] = React.useState(false);
   const [testingOptionsVisible, setTestingOptionsVisible] = React.useState(false);
@@ -155,6 +142,12 @@ export const UIModeView: React.FC<{}> = ({
     reloadTests();
   }, [reloadTests]);
 
+  // The options are the same while the server runs, so the page only asks for them once.
+  React.useEffect(() => {
+    if (testServerConnection && !options)
+      testServerConnection.getUIModeOptions({}).then(setOptions);
+  }, [testServerConnection, options]);
+
   // Wire server connection to the auxiliary UI features.
   React.useEffect(() => {
     if (!testServerConnection)
@@ -184,7 +177,7 @@ export const UIModeView: React.FC<{}> = ({
   // This is the main routine, every time connection updates it starts the
   // whole workflow.
   React.useEffect(() => {
-    if (!testServerConnection)
+    if (!testServerConnection || !options)
       return;
 
     let throttleTimer: NodeJS.Timeout | undefined;
@@ -204,7 +197,7 @@ export const UIModeView: React.FC<{}> = ({
         xtermDataSource.write((error.stack || error.value || '') + '\n');
         setOutputContainsError(true);
       },
-      pathSeparator: queryParams.pathSeparator,
+      pathSeparator: options.pathSeparator,
     });
 
     setTeleSuiteUpdater(teleSuiteUpdater);
@@ -223,7 +216,7 @@ export const UIModeView: React.FC<{}> = ({
         if (status !== 'passed')
           return;
 
-        const result = await testServerConnection.listTests({ projects: queryParams.projects, locations: queryParams.args, grep: queryParams.grep, grepInvert: queryParams.grepInvert, onlyChanged });
+        const result = await testServerConnection.listTests({ projects: options.project, locations: options.args, grep: options.grep, grepInvert: options.grepInvert, onlyChanged });
         teleSuiteUpdater.processListReport(result.report);
 
         testServerConnection.onReport(params => {
@@ -239,7 +232,7 @@ export const UIModeView: React.FC<{}> = ({
     return () => {
       clearTimeout(throttleTimer);
     };
-  }, [onlyChanged, testServerConnection]);
+  }, [onlyChanged, testServerConnection, options]);
 
   // Update project filter default values.
   React.useEffect(() => {
@@ -273,18 +266,18 @@ export const UIModeView: React.FC<{}> = ({
 
   // Test tree is built from the model and filters.
   const { testTree } = React.useMemo(() => {
-    if (!testModel)
-      return { testTree: new TestTree('', new TeleSuite('', 'root'), [], projectFilters, queryParams.pathSeparator, mergeFiles) };
-    const testTree = new TestTree('', testModel.rootSuite, testModel.loadErrors, projectFilters, queryParams.pathSeparator, mergeFiles);
+    if (!testModel || !options)
+      return { testTree: new TestTree('', new TeleSuite('', 'root'), [], projectFilters, '/', mergeFiles) };
+    const testTree = new TestTree('', testModel.rootSuite, testModel.loadErrors, projectFilters, options.pathSeparator, mergeFiles);
     testTree.filterTree(filterText, statusFilters, isRunningTest ? runningState?.testIds : undefined);
     testTree.sortAndPropagateStatus();
     testTree.shortenRoot();
     testTree.flattenForSingleProject();
     return { testTree };
-  }, [filterText, testModel, statusFilters, projectFilters, runningState, isRunningTest, mergeFiles]);
+  }, [filterText, testModel, statusFilters, projectFilters, runningState, isRunningTest, mergeFiles, options]);
 
   const runTests = React.useCallback((mode: 'queue-if-busy' | 'bounce-if-busy', filter: { testIds: Iterable<string>, locations: Iterable<string> }) => {
-    if (!testServerConnection || !testModel)
+    if (!testServerConnection || !testModel || !options)
       return;
     if (mode === 'bounce-if-busy' && isRunningTest)
       return;
@@ -318,12 +311,12 @@ export const UIModeView: React.FC<{}> = ({
 
       await testServerConnection.runTests({
         locations: [...locations].map(escapeRegex),
-        grep: queryParams.grep,
-        grepInvert: queryParams.grepInvert,
+        grep: options.grep,
+        grepInvert: options.grepInvert,
         testIds: [...testIds],
         projects: [...projectFilters].filter(([_, v]) => v).map(([p]) => p),
         updateSnapshots,
-        reporters: queryParams.reporters,
+        reporters: options.reporter,
         workers: singleWorker ? 1 : undefined,
         maxFailures: stopOnFailure ? 1 : undefined,
         trace: 'on',
@@ -336,19 +329,19 @@ export const UIModeView: React.FC<{}> = ({
       setTestModel({ ...testModel });
       setRunningState(oldState => oldState ? ({ ...oldState, completed: true }) : undefined);
     });
-  }, [projectFilters, isRunningTest, testModel, testServerConnection, updateSnapshots, singleWorker, stopOnFailure]);
+  }, [projectFilters, isRunningTest, testModel, testServerConnection, options, updateSnapshots, singleWorker, stopOnFailure]);
 
   const runVisibleTests = React.useCallback(() => runTests('bounce-if-busy', testTree.collectTestIds(testTree.rootItem)), [runTests, testTree]);
 
   React.useEffect(() => {
-    if (!testServerConnection || !teleSuiteUpdater)
+    if (!testServerConnection || !teleSuiteUpdater || !options)
       return;
     const disposable = testServerConnection.onTestFilesChanged(async params => {
       // fetch the new list of tests
       commandQueue.current = commandQueue.current.then(async () => {
         setIsLoading(true);
         try {
-          const result = await testServerConnection.listTests({ projects: queryParams.projects, locations: queryParams.args, grep: queryParams.grep, grepInvert: queryParams.grepInvert, onlyChanged });
+          const result = await testServerConnection.listTests({ projects: options.project, locations: options.args, grep: options.grep, grepInvert: options.grepInvert, onlyChanged });
           teleSuiteUpdater.processListReport(result.report);
         } catch (e) {
           // eslint-disable-next-line no-console
@@ -364,7 +357,7 @@ export const UIModeView: React.FC<{}> = ({
 
       // run affected watched tests
       const testModel = teleSuiteUpdater.asModel();
-      const testTree = new TestTree('', testModel.rootSuite, testModel.loadErrors, projectFilters, queryParams.pathSeparator, mergeFiles);
+      const testTree = new TestTree('', testModel.rootSuite, testModel.loadErrors, projectFilters, options.pathSeparator, mergeFiles);
 
       const locations: string[] = [];
       const testIds: string[] = [];
@@ -402,7 +395,7 @@ export const UIModeView: React.FC<{}> = ({
       runTests('queue-if-busy', { locations, testIds });
     });
     return () => disposable.dispose();
-  }, [runTests, testServerConnection, watchAll, watchedTreeIds, teleSuiteUpdater, projectFilters, mergeFiles, onlyChanged]);
+  }, [runTests, testServerConnection, options, watchAll, watchedTreeIds, teleSuiteUpdater, projectFilters, mergeFiles, onlyChanged]);
 
   // Shortcuts.
   React.useEffect(() => {
@@ -480,14 +473,15 @@ export const UIModeView: React.FC<{}> = ({
           <XtermWrapper source={xtermDataSource}></XtermWrapper>
         </div>
         <div className={clsx('vbox', isShowingOutput && 'hidden')}>
-          <TraceView
-            pathSeparator={queryParams.pathSeparator}
+          {options && <TraceView
+            pathSeparator={options.pathSeparator}
+            traceViewerPort={options.traceViewerPort}
             item={selectedItem}
             onTraceInfoChange={setTraceInfo}
             rootDir={testModel?.config?.rootDir}
             revealSource={revealSource}
             onOpenExternally={onOpenExternally}
-          />
+          />}
         </div>
       </div>}
       sidebar={<div className='vbox ui-mode-sidebar'>
