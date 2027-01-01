@@ -1238,6 +1238,16 @@ Use "chromium" to [opt in to new headless mode](../browsers.md#chromium-new-head
 
 Use "chrome", "chrome-beta", "chrome-dev", "chrome-canary", "msedge", "msedge-beta", "msedge-dev", or "msedge-canary" to use branded [Google Chrome and Microsoft Edge](../browsers.md#google-chrome--microsoft-edge).
 
+## browser-option-background
+- `background` <[boolean]>
+
+Whether to open browser windows and pages in the background, without bringing the browser to the front or taking keyboard
+focus. Defaults to `false`. Currently only supported in Chromium, without Selenium.
+
+This also sets the default for [`option: BrowserContext.newPage.background`]. Pass `background: false` when creating a page
+to override it, or use [`method: Page.bringToFront`] to bring an existing page to the front. This option has no effect in
+headless mode.
+
 ## browser-option-chromiumsandbox
 - `chromiumSandbox` <[boolean]>
 

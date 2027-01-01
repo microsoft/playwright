@@ -657,6 +657,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-115` | `library/browsertype-connect.spec.ts` | run-server should refuse web pages on {localhost, 0.0.0.0} *(2 copies)* |
 | `BT-116` | `library/browsertype-connect.spec.ts` | run-server should accept any Host header on all interfaces |
 | `BT-117` | `library/browsertype-connect.spec.ts` | run-server should refuse all kinds of web page origins |
+| `BT-118` | `library/browsertype-launch.spec.ts` | should reject background launch in unsupported browsers |
+| `BT-119` | `library/browsertype-launch.spec.ts` | should reject background launch through Selenium |
 
 ### BU — Before unload
 
@@ -3300,6 +3302,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HE-014` | `library/headful.spec.ts` | should click bottom row w/ infobar in OOPIF |
 | `HE-015` | `library/headful.spec.ts` | headless and headful should use same default fonts |
 | `HE-016` | `library/headful.spec.ts` | should have the same hyphen rendering on headless and headed |
+| `HE-017` | `library/headful.spec.ts` | should launch a persistent context without taking focus |
+| `HE-018` | `library/headful.spec.ts` | should launch a browser without taking focus when creating its first page |
+| `HE-019` | `library/headful.spec.ts` | should allow overriding the background launch option for a new page |
 
 ### HS — HTTP server
 

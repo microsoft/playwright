@@ -66,7 +66,7 @@ export function decorateMCPCommand(command: Command) {
       .option('--isolated', 'keep the browser profile in memory, do not save it to disk.')
       .option('--image-responses <mode>', 'whether to send image responses to the client. Can be "allow", "omit" or "only". With "only", a response that carries an image consists of the image parts alone, without the text part. Defaults to "allow".', enumParser.bind(null, '--image-responses', ['allow', 'omit', 'only']))
       .option('--no-sandbox', 'disable the sandbox for all process types that are normally sandboxed.')
-      .option('--background', 'do not activate controlled tabs or focus the browser window when using --extension.')
+      .option('--background', 'launch Chromium in the background; with --extension, do not activate controlled tabs or focus the browser window.')
       .option('--no-tab-group', 'do not group controlled tabs when using --extension.')
       .option('--session-name <name>', 'name of the session. With --extension, it is the title of the tab group for controlled tabs.')
       .option('--resume-session', 'only with --extension and a token: resume the only free gray tab group with the title given by --session-name, otherwise start with a blank tab.')

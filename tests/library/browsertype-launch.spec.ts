@@ -37,6 +37,25 @@ it('BT-005 should throw if userDataDir option is passed', async ({ browserType }
   expect(waitError!.message).toContain('userDataDir option is not supported in `browserType.launch`. Use `browserType.launchPersistentContext` instead');
 });
 
+it('BT-118 should reject background launch in unsupported browsers', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45263' },
+}, async ({ browserType, browserName }) => {
+  it.skip(browserName === 'chromium', 'Background launch is supported in Chromium');
+  await expect(browserType.launch({ background: true })).rejects.toThrow('background is only supported in Chromium');
+});
+
+it('BT-119 should reject background launch through Selenium', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45263' },
+}, async ({ browserType, browserName, mode }) => {
+  it.skip(browserName !== 'chromium');
+  it.skip(mode !== 'default', 'Requires a local launch test hook');
+  const options: Parameters<typeof browserType.launch>[0] & { __testHookSeleniumRemoteURL: string } = {
+    background: true,
+    __testHookSeleniumRemoteURL: 'http://localhost:4444',
+  };
+  await expect(browserType.launch(options)).rejects.toThrow('background is not supported when launching through Selenium');
+});
+
 it('BT-006 should throw if userDataDir is passed as an argument', async ({ browserType }) => {
   let waitError: Error | undefined;
   await browserType.launch({ args: ['--user-data-dir=random-path', '--profile=random-path'] } as any).catch(e => waitError = e);

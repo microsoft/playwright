@@ -328,7 +328,7 @@ export class Chromium extends BrowserType {
     const chromeArguments = this._innerDefaultArgs(options);
     chromeArguments.push(`--user-data-dir=${userDataDir}`);
     chromeArguments.push('--remote-debugging-pipe');
-    if (isPersistent)
+    if (isPersistent && (!options.background || options.headless))
       chromeArguments.push('about:blank');
     else
       chromeArguments.push('--no-startup-window');

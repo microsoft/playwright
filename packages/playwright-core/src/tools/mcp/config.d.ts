@@ -152,7 +152,7 @@ export type Config = {
   sessionColor?: string;
 
   /**
-   * Do not activate controlled tabs or focus the browser window when using the extension.
+   * Launch Chromium in the background. With the extension, do not activate controlled tabs or focus the browser window.
    * Defaults to false.
    */
   background?: boolean;

@@ -86,6 +86,7 @@ LaunchOptions:
       type: array?
       items: NameValue
     headless: boolean?
+    background: boolean?
     proxy:
       type: object?
       properties:

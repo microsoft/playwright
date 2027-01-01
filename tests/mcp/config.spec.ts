@@ -18,7 +18,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { test, expect, parseResponse } from './fixtures';
+import type { BrowserContextOptions } from 'playwright';
 import type { Config } from '../../packages/playwright-core/src/tools/mcp/config.d';
+
+for (const isolated of [false, true]) {
+  test(`--background keeps the ${isolated ? 'isolated' : 'persistent'} browser behind the active window`, {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45263' },
+  }, async ({ browser, startClient, mcpBrowser, mcpHeadless, server }) => {
+    test.skip(mcpHeadless, 'Requires headed browser windows');
+    test.skip(!['chromium', 'chrome', 'msedge'].includes(mcpBrowser!), 'Background launch is only supported in Chromium');
+    const options: BrowserContextOptions & { __testHookNoFocusEmulation: boolean } = { __testHookNoFocusEmulation: true };
+    await using context = await browser.newContext(options);
+    const page = await context.newPage();
+    await page.bringToFront();
+    await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+
+    const { client } = await startClient({ args: ['--background', ...isolated ? ['--isolated'] : []] });
+    expect(await client.callTool({
+      name: 'browser_navigate',
+      arguments: { url: server.HELLO_WORLD },
+    })).toHaveResponse({
+      snapshot: expect.stringContaining('Hello, world!'),
+    });
+    expect(await page.evaluate(() => document.hasFocus())).toBe(true);
+  });
+}
 
 test('config user data dir', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1836' },

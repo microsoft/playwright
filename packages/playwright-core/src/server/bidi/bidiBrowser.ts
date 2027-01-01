@@ -97,7 +97,7 @@ export class BidiBrowser extends Browser {
       browser._defaultContext = context;
       await context.initialize();
       // Create default page as we cannot get access to the existing one.
-      const page = await browser._defaultContext.doCreateNewPage({});
+      const page = await browser._defaultContext.doCreateNewPage({ background: options.headful ? options.originalLaunchOptions.background : undefined });
       await page.waitForInitializedOrError();
     }
     return browser;

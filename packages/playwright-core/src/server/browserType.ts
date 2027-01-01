@@ -66,6 +66,8 @@ export abstract class BrowserType extends SdkObject {
   async launch(progress: Progress, options: types.LaunchOptions, protocolLogger?: types.ProtocolLogger): Promise<Browser> {
     options = this._validateLaunchOptions(options);
     const seleniumHubUrl = (options as any).__testHookSeleniumRemoteURL || process.env.SELENIUM_REMOTE_URL;
+    if (seleniumHubUrl && options.background)
+      throw new Error('background is not supported when launching through Selenium');
     if (seleniumHubUrl)
       return this.launchWithSeleniumHub(progress, seleniumHubUrl, options);
     return this._innerLaunchWithRetries(progress, options, undefined, helper.debugProtocolLogger(protocolLogger)).catch(e => { throw this._rewriteStartupLog(e); });
@@ -137,8 +139,11 @@ export abstract class BrowserType extends SdkObject {
       const browser = await progress.race(this.connectToTransport(transport, browserOptions, browserLogsCollector));
       (browser as any)._userDataDirForTest = userDataDir;
       // We assume no control when using custom arguments, and do not prepare the default context in that case.
-      if (persistent && !options.ignoreAllDefaultArgs)
+      if (persistent && !options.ignoreAllDefaultArgs) {
+        if (options.background && !options.headless && !browser._defaultContext!.possiblyUninitializedPages().length)
+          await browser._defaultContext!.newPage(progress, { background: true });
         await browser._defaultContext!.loadDefaultContext(progress);
+      }
       return browser;
     } catch (error) {
       await progress.race(browserProcess.close().catch(() => {}));
@@ -302,6 +307,8 @@ export abstract class BrowserType extends SdkObject {
   }
 
   private _validateLaunchOptions(options: types.LaunchOptions): types.LaunchOptions {
+    if (options.background && this._name !== 'chromium')
+      throw new Error('background is only supported in Chromium');
     let { headless = true, downloadsPath, proxy } = options;
     if (debugMode() === 'inspector')
       headless = false;

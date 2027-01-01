@@ -17,8 +17,10 @@
 import { utils } from '../../packages/playwright-core/lib/coreBundle';
 import { PNG } from 'playwright-core/lib/utilsBundle';
 import { expect, playwrightTest as it } from '../config/browserTest';
+import type { BrowserContextOptions } from '@playwright/test';
 
 const { compare } = utils;
+const noFocusEmulation: BrowserContextOptions & { __testHookNoFocusEmulation: boolean } = { __testHookNoFocusEmulation: true };
 
 it.skip(({ headless }) => headless, 'avoid popping windows in headless mode');
 it.skip(({ channel }) => channel === 'chromium-headless-shell', 'shell is never headed');
@@ -27,6 +29,55 @@ it('HE-001 should have default url when launching browser @smoke', async ({ laun
   const { context } = await launchPersistent();
   const urls = context.pages().map(page => page.url());
   expect(urls).toEqual(['about:blank']);
+});
+
+it('HE-017 should launch a persistent context without taking focus', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45263' },
+}, async ({ browserName, contextFactory, launchPersistent }) => {
+  it.skip(browserName !== 'chromium', 'Background launch is only supported in Chromium');
+  const page = await (await contextFactory(noFocusEmulation)).newPage();
+  await page.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+
+  const { context, page: backgroundPage } = await launchPersistent({ background: true });
+  expect(context.pages().map(page => page.url())).toEqual(['about:blank']);
+  expect(await page.evaluate(() => document.hasFocus())).toBe(true);
+
+  await backgroundPage.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+});
+
+it('HE-018 should launch a browser without taking focus when creating its first page', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45263' },
+}, async ({ browserName, browserType, contextFactory }) => {
+  it.skip(browserName !== 'chromium', 'Background launch is only supported in Chromium');
+  const page = await (await contextFactory(noFocusEmulation)).newPage();
+  await page.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+
+  await using browser = await browserType.launch({ background: true });
+  const backgroundPage = await browser.newPage();
+  expect(await page.evaluate(() => document.hasFocus())).toBe(true);
+
+  await backgroundPage.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+});
+
+it('HE-019 should allow overriding the background launch option for a new page', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45263' },
+}, async ({ browserName, browserType, contextFactory }) => {
+  it.skip(browserName !== 'chromium', 'Background launch is only supported in Chromium');
+  const page = await (await contextFactory(noFocusEmulation)).newPage();
+  await page.bringToFront();
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+
+  await using browser = await browserType.launch({ background: true });
+  const context = await browser.newContext();
+  await context.newPage();
+  expect(await page.evaluate(() => document.hasFocus())).toBe(true);
+
+  await context.newPage({ background: false });
+  await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
 });
 
 it('HE-002 should close browser with beforeunload page', async ({ launchPersistent, server }) => {

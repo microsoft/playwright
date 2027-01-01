@@ -1045,6 +1045,7 @@ scheme.BrowserTypeLaunchParams = tObject({}, {
   handleSIGHUP: tBoolean,
   env: tArray(tType('NameValue')),
   headless: tBoolean,
+  background: tBoolean,
   proxy: tObject({
     server: tString,
   }, {
@@ -1077,6 +1078,7 @@ scheme.BrowserTypeLaunchPersistentContextParams = tObject({
   handleSIGHUP: tBoolean,
   env: tArray(tType('NameValue')),
   headless: tBoolean,
+  background: tBoolean,
   proxy: tObject({
     server: tString,
   }, {

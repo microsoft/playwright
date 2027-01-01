@@ -117,6 +117,7 @@ const longhandTypes: Record<string, LonghandType> = {
   // browser.launchOptions
   'browser.launchOptions.channel': 'string',
   'browser.launchOptions.headless': 'boolean',
+  'browser.launchOptions.background': 'boolean',
   'browser.launchOptions.executablePath': 'string',
   'browser.launchOptions.env.*': 'string',
   'browser.launchOptions.chromiumSandbox': 'boolean',

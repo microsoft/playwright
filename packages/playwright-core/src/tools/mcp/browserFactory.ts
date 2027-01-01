@@ -132,6 +132,7 @@ async function createIsolatedBrowser(config: FullConfig, clientInfo: ClientInfo)
   const browser = await browserType.launch({
     tracesDir,
     ...config.browser.launchOptions,
+    background: config.background ?? config.browser.launchOptions.background,
     handleSIGINT: false,
     handleSIGTERM: false,
   }).catch(error => {
@@ -219,6 +220,7 @@ async function createPersistentBrowser(config: FullConfig, clientInfo: ClientInf
     tracesDir,
     ...config.browser.launchOptions,
     ...config.browser.contextOptions,
+    background: config.background ?? config.browser.launchOptions.background,
     handleSIGINT: false,
     handleSIGTERM: false,
     ignoreDefaultArgs: configIgnoreDefaultArgs === true

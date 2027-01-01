@@ -580,7 +580,8 @@ export abstract class BrowserContext<EM extends EventMap = EventMap> extends Sdk
     let page: Page | undefined;
     try {
       this._creatingStorageStatePage = !!options.forStorageState;
-      page = await progress.race(this.doCreateNewPage({ background: options.background }));
+      const background = options.background ?? (this._browser.options.headful ? this._browser.options.originalLaunchOptions?.background : undefined);
+      page = await progress.race(this.doCreateNewPage({ background }));
       const pageOrError = await progress.race(page.waitForInitializedOrError());
       if (pageOrError instanceof Page) {
         if (pageOrError.isClosed())

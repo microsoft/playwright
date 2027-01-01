@@ -1834,6 +1834,7 @@ export type BrowserTypeLaunchParams = {
   handleSIGHUP?: boolean,
   env?: NameValue[],
   headless?: boolean,
+  background?: boolean,
   proxy?: {
     server: string,
     bypass?: string,
@@ -1860,6 +1861,7 @@ export type BrowserTypeLaunchOptions = {
   handleSIGHUP?: boolean,
   env?: NameValue[],
   headless?: boolean,
+  background?: boolean,
   proxy?: {
     server: string,
     bypass?: string,
@@ -1889,6 +1891,7 @@ export type BrowserTypeLaunchPersistentContextParams = {
   handleSIGHUP?: boolean,
   env?: NameValue[],
   headless?: boolean,
+  background?: boolean,
   proxy?: {
     server: string,
     bypass?: string,
@@ -1980,6 +1983,7 @@ export type BrowserTypeLaunchPersistentContextOptions = {
   handleSIGHUP?: boolean,
   env?: NameValue[],
   headless?: boolean,
+  background?: boolean,
   proxy?: {
     server: string,
     bypass?: string,

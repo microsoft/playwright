@@ -1042,7 +1042,8 @@ Creates a new page in the browser context.
 * since: v1.66
 - `background` <[boolean]>
 
-Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
+Whether to open the page in the background, without selecting it and bringing it to front. Defaults to the
+[`option: BrowserType.launch.background`] option, or `false` if it is not set.
 
 ## method: BrowserContext.pages
 * since: v1.8

@@ -10582,7 +10582,9 @@ export interface BrowserContext {
    */
   newPage(options?: {
     /**
-     * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
+     * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to the
+     * [`background`](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-option-background) option, or
+     * `false` if it is not set.
      */
     background?: boolean;
   }): Promise<Page>;
@@ -18043,6 +18045,18 @@ export interface BrowserType<Unused = {}> {
     artifactsDir?: string;
 
     /**
+     * Whether to open browser windows and pages in the background, without bringing the browser to the front or taking
+     * keyboard focus. Defaults to `false`. Currently only supported in Chromium, without Selenium.
+     *
+     * This also sets the default for
+     * [`background`](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page-option-background).
+     * Pass `background: false` when creating a page to override it, or use
+     * [page.bringToFront()](https://playwright.dev/docs/api/class-page#page-bring-to-front) to bring an existing page to
+     * the front. This option has no effect in headless mode.
+     */
+    background?: boolean;
+
+    /**
      * When using [page.goto(url[, options])](https://playwright.dev/docs/api/class-page#page-goto),
      * [page.route(url, handler[, options])](https://playwright.dev/docs/api/class-page#page-route),
      * [page.waitForURL(url[, options])](https://playwright.dev/docs/api/class-page#page-wait-for-url),
@@ -18683,6 +18697,18 @@ export interface BrowserType<Unused = {}> {
      * browser closes.
      */
     artifactsDir?: string;
+
+    /**
+     * Whether to open browser windows and pages in the background, without bringing the browser to the front or taking
+     * keyboard focus. Defaults to `false`. Currently only supported in Chromium, without Selenium.
+     *
+     * This also sets the default for
+     * [`background`](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page-option-background).
+     * Pass `background: false` when creating a page to override it, or use
+     * [page.bringToFront()](https://playwright.dev/docs/api/class-page#page-bring-to-front) to bring an existing page to
+     * the front. This option has no effect in headless mode.
+     */
+    background?: boolean;
 
     /**
      * Browser distribution channel.
@@ -26540,6 +26566,18 @@ export interface LaunchOptions {
   artifactsDir?: string;
 
   /**
+   * Whether to open browser windows and pages in the background, without bringing the browser to the front or taking
+   * keyboard focus. Defaults to `false`. Currently only supported in Chromium, without Selenium.
+   *
+   * This also sets the default for
+   * [`background`](https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page-option-background).
+   * Pass `background: false` when creating a page to override it, or use
+   * [page.bringToFront()](https://playwright.dev/docs/api/class-page#page-bring-to-front) to bring an existing page to
+   * the front. This option has no effect in headless mode.
+   */
+  background?: boolean;
+
+  /**
    * Browser distribution channel.
    *
    * Use "chromium" to [opt in to new headless mode](https://playwright.dev/docs/browsers#chromium-new-headless-mode).
@@ -26772,6 +26810,12 @@ export interface ConnectOptions {
      * If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
      */
     artifactsDir?: string;
+
+    /**
+     * Whether to open browser windows and pages without bringing the browser to the front or taking keyboard focus. Only
+     * supported in Chromium.
+     */
+    background?: boolean;
 
     /**
      * Browser distribution channel.

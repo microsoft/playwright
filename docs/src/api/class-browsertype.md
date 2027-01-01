@@ -112,6 +112,7 @@ Additional HTTP headers to be sent with web socket connect request. Optional.
 - `launchOptions` "ConnectLaunchOptions" <[Object]>
   - `args` ?<[Array]<[string]>> Additional arguments to pass to the browser instance.
   - `artifactsDir` ?<[path]> If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
+  - `background` ?<[boolean]> Whether to open browser windows and pages without bringing the browser to the front or taking keyboard focus. Only supported in Chromium.
   - `channel` ?<[string]> Browser distribution channel.
   - `chromiumSandbox` ?<[boolean]> Enable Chromium sandboxing. Defaults to `false`.
   - `downloadsPath` ?<[path]> If specified, accepted downloads are downloaded into this directory.
@@ -355,6 +356,9 @@ describes some differences for Linux users.
 ### option: BrowserType.launch.-inline- = %%-shared-browser-options-list-v1.8-%%
 * since: v1.8
 
+### option: BrowserType.launch.background = %%-browser-option-background-%%
+* since: v1.67
+
 ### option: BrowserType.launch.firefoxUserPrefs = %%-js-python-browser-option-firefoxuserprefs-%%
 * since: v1.8
 
@@ -406,6 +410,9 @@ Chromium/Chrome: Due to recent Chrome policy changes, automating the default Chr
 
 ### option: BrowserType.launchPersistentContext.-inline- = %%-shared-browser-options-list-v1.8-%%
 * since: v1.8
+
+### option: BrowserType.launchPersistentContext.background = %%-browser-option-background-%%
+* since: v1.67
 
 ### option: BrowserType.launchPersistentContext.slowMo = %%-browser-option-slowmo-%%
 * since: v1.8
@@ -464,6 +471,9 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
 
 ### option: BrowserType.launchServer.-inline- = %%-shared-browser-options-list-v1.8-%%
 * since: v1.8
+
+### option: BrowserType.launchServer.background = %%-browser-option-background-%%
+* since: v1.67
 
 ### option: BrowserType.launchServer.firefoxUserPrefs = %%-js-python-browser-option-firefoxuserprefs-%%
 * since: v1.8
