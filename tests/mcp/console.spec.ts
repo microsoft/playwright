@@ -616,7 +616,7 @@ test('browser_console_messages all option for service worker messages', async ({
   });
 });
 
-test('failed console.assert is counted as an error', async ({ client, server }) => {
+test('failed console.assert is counted as an error', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45285' } }, async ({ client, server }) => {
   server.setContent('/', `
     <script>
       console.assert(false, 'wrong total');
