@@ -186,3 +186,30 @@ it('UA-006 should work for navigator.userAgentData and sec-ch-ua headers', async
     await context.close();
   }
 });
+
+it('UA-009 should preserve userAgentData in dedicated workers', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45280' },
+}, async ({ browserName, browser, contextFactory, server }) => {
+  it.skip(browserName !== 'chromium', 'This API is Chromium-only');
+
+  const userAgent = browser.userAgent().replace('HeadlessChrome', 'Chrome');
+  const context = await contextFactory({ userAgent, locale: 'fr-FR' });
+  const page = await context.newPage();
+  const script = `navigator.userAgentData.getHighEntropyValues(['bitness', 'fullVersionList', 'formFactors'])`;
+  server.setRoute('/worker.js', (req, res) => {
+    res.setHeader('Content-Type', 'application/javascript');
+    res.end(`${script}.then(metadata => postMessage({ metadata, userAgent: navigator.userAgent, language: navigator.language }));`);
+  });
+  await page.goto(server.EMPTY_PAGE);
+  const metadata = await page.evaluate(script);
+  expect(metadata).toMatchObject({
+    brands: expect.arrayContaining([expect.objectContaining({ brand: 'Chromium' })]),
+    fullVersionList: expect.arrayContaining([expect.objectContaining({ brand: 'Chromium' })]),
+    bitness: expect.stringMatching(/^(32|64)$/),
+  });
+  const workerMetadata = await page.evaluate(() => new Promise(resolve => {
+    const worker = new Worker('/worker.js');
+    worker.onmessage = event => resolve(event.data);
+  }));
+  expect(workerMetadata).toEqual({ metadata, userAgent, language: 'fr-FR' });
+});
