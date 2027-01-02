@@ -942,8 +942,8 @@ class FrameSession {
     // Dedicated workers inherit the user agent, but not the Accept-Language and
     // navigator.languages that the page's user agent override sets from the locale.
     const options = this._crPage._browserContext._options;
-    if (options.userAgent || options.locale)
-      this._updateUserAgent(session).catch(() => {});
+    if (options.locale)
+      void session._sendMayFail('Emulation.setUserAgentOverride', { userAgent: '', acceptLanguage: options.locale });
     const workerFrame = event.targetInfo.parentFrameId ? this._page.frameManager.frame(event.targetInfo.parentFrameId) : this._localRoot();
     this._crPage._networkManager.addSession(session, workerFrame ?? undefined, false, worker).catch(() => {});
     void session._sendMayFail('Runtime.runIfWaitingForDebugger');
@@ -1222,9 +1222,9 @@ class FrameSession {
     await this._client.send('Emulation.setEmulatedMedia', { media, features });
   }
 
-  async _updateUserAgent(session: CRSession = this._client): Promise<void> {
+  async _updateUserAgent(): Promise<void> {
     const options = this._crPage._browserContext._options;
-    await session.send('Emulation.setUserAgentOverride', {
+    await this._client.send('Emulation.setUserAgentOverride', {
       userAgent: options.userAgent || '',
       acceptLanguage: options.locale,
       userAgentMetadata: calculateUserAgentMetadata(options),
