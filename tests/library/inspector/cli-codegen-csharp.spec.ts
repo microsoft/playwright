@@ -136,7 +136,7 @@ var context = await browser.NewContextAsync(new()
     IsMobile = true,`}
     Locale = "es",
     Permissions = new[] { "geolocation" },
-    Screen = new()
+    ScreenSize = new()
     {
         Height = 896,
         Width = 414,

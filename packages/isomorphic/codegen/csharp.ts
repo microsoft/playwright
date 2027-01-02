@@ -293,6 +293,7 @@ function getEnumName(value: string): string {
 
 function getPropertyName(key: string): string {
   switch (key) {
+    case 'screen': return 'ScreenSize';
     case 'storageState': return 'StorageStatePath';
     case 'viewport': return 'ViewportSize';
     default: return toPascal(key);
