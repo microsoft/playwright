@@ -957,6 +957,7 @@ class TextAssertionTool implements RecorderTool {
           name: 'assertValue',
           selector,
           value: (target as (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement)).value,
+          ...(target.nodeName === 'SELECT' ? { assertEmptyValue: true } : {}),
         };
       }
     } else if (this._kind === 'snapshot') {

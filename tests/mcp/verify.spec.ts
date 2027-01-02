@@ -598,3 +598,33 @@ test('browser_verify_value (combobox)', async ({ client, server }) => {
     code: expect.stringContaining(`await expect(page.getByRole('combobox')).toHaveValue('United States');`),
   });
 });
+
+test('browser_verify_value (combobox empty value)', async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <form>
+      <select name="country">
+        <option value="">Choose a country</option>
+        <option>United States</option>
+      </select>
+    </form>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_value',
+    arguments: {
+      type: 'combobox',
+      element: 'Country select',
+      target: 'e3',
+      value: '',
+    },
+  })).toHaveResponse({
+    result: 'Done',
+    code: expect.stringContaining(`await expect(page.getByRole('combobox')).toHaveValue('');`),
+  });
+});

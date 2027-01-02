@@ -129,7 +129,12 @@ const verifyValue = defineTabTool({
         response.addError(`Expected value "${params.value}", but got "${value}"`);
         return;
       }
-      response.addAction({ name: 'assertValue', selector, value: params.value });
+      response.addAction({
+        name: 'assertValue',
+        selector,
+        value: params.value,
+        ...(params.type === 'combobox' ? { assertEmptyValue: true } : {}),
+      });
     } else if (params.type === 'checkbox' || params.type === 'radio') {
       const value = await locator.isChecked(tab.expectTimeoutOptions);
       if (value !== (params.value === 'true')) {

@@ -850,6 +850,29 @@ await page.GetByTestId("testid").HoverAsync();`);
     expect.soft(sources4.get('C#')!.text).toContain(`await Expect(page.Locator("#fourth")).ToBeCheckedAsync()`);
   });
 
+  test('should assert empty value on select', async ({ openRecorder }) => {
+    const { recorder } = await openRecorder();
+
+    await recorder.setContentAndWait(`
+      <select id=country>
+        <option value="">Choose</option>
+        <option value="us">United States</option>
+      </select>
+    `);
+
+    await recorder.page.click('x-pw-tool-item.value');
+    await recorder.hoverOverElement('#country');
+    const [sources] = await Promise.all([
+      recorder.waitForOutput('JavaScript', '#country'),
+      recorder.trustedClick(),
+    ]);
+    expect.soft(sources.get('JavaScript')!.text).toContain(`await expect(page.locator('#country')).toHaveValue('')`);
+    expect.soft(sources.get('Python')!.text).toContain(`expect(page.locator("#country")).to_have_value("")`);
+    expect.soft(sources.get('Python Async')!.text).toContain(`await expect(page.locator("#country")).to_have_value("")`);
+    expect.soft(sources.get('Java')!.text).toContain(`assertThat(page.locator("#country")).hasValue("")`);
+    expect.soft(sources.get('C#')!.text).toContain(`await Expect(page.Locator("#country")).ToHaveValueAsync("")`);
+  });
+
   test('CG-084 should assert value on disabled input', async ({ openRecorder, browserName }) => {
     test.skip(browserName === 'firefox', 'pointerup event is not dispatched on a disabled input');
 

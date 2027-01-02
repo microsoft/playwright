@@ -109,6 +109,7 @@ export type AssertTextAction = ActionWithSelector & {
 export type AssertValueAction = ActionWithSelector & {
   name: 'assertValue',
   value: string,
+  assertEmptyValue?: boolean,
 };
 
 export type AssertCheckedAction = ActionWithSelector & {
