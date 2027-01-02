@@ -484,3 +484,21 @@ test('test_debug (custom fixture with browser.newContext)', async ({ startClient
     inlineSnapshot: expect.stringContaining(`- button "Submit" [ref=e2]`),
   });
 });
+
+test('test_debug rejects an unknown test id', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45265' } }, async ({ startClient }) => {
+  await writeFiles({
+    'a.spec.ts': `
+      import { test } from '@playwright/test';
+      test('example', () => {});
+    `,
+  });
+
+  const { client } = await startClient();
+  expect(await client.callTool({
+    name: 'test_debug',
+    arguments: { test: { id: 'unknown', title: 'example' } },
+  })).toEqual({
+    content: [{ type: 'text', text: 'Error: Test with ID "unknown" not found.' }],
+    isError: true,
+  });
+});

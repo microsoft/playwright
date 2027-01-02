@@ -25,7 +25,7 @@ import { ManualPromise, signalToPromise } from '@isomorphic/manualPromise';
 import { escapeRegExp } from '@isomorphic/stringUtils';
 import { toPosixPath } from '@utils/fileUtils';
 
-import { base, ListReporter, testRunner } from '../../runner';
+import { base, ListReporter, projectUtils, testRunner } from '../../runner';
 import { StringWriteStream } from './streams';
 import { fileExistsAsync } from '../../util';
 import { ensureSeedFile, seedProject } from './seed';
@@ -201,17 +201,20 @@ export class TestContext {
     return result;
   }
 
-  async runTestsWithGlobalSetupAndPossiblePause(params: testRunner.RunTestsParams, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused' }> {
+  async runTestsWithGlobalSetupAndPossiblePause(params: testRunner.RunTestsParams, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused', noTests?: boolean }> {
     return this._enqueue(() => this._runTestsImpl(params, signal));
   }
 
-  private async _runTestsImpl(params: testRunner.RunTestsParams, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused' }> {
+  private async _runTestsImpl(params: testRunner.RunTestsParams, signal?: AbortSignal): Promise<{ output: string, status: testRunner.FullResultStatus | 'paused', noTests?: boolean }> {
     const configDir = this._configLocation.configDir;
     const testRunnerAndScreen = await this.createTestRunner();
     const { testRunner: runner, screen, claimStdio, releaseStdio } = testRunnerAndScreen;
 
     claimStdio();
     try {
+      if (params.projects?.length)
+        projectUtils.filterProjects((await runner.loadConfig()).projects, params.projects);
+
       const setupReporter = new ListReporter({ configDir, screen, includeTestId: true });
       const { status } = await runner.runGlobalSetup([setupReporter]);
       if (status !== 'passed')
@@ -238,8 +241,8 @@ export class TestContext {
       ? abort.promise.then(() => 'interrupted' as const)
       : new Promise<never>(() => {});
 
+    const reporter = new ListReporter({ configDir, screen, includeTestId: true });
     try {
-      const reporter = new ListReporter({ configDir, screen, includeTestId: true });
       status = await Promise.race([
         runner.runTests(reporter, params).then(result => result.status),
         testRunnerAndScreen.waitForTestPaused().then(() => 'paused' as const),
@@ -269,7 +272,7 @@ export class TestContext {
     }
 
     await cleanup();
-    return { output: testRunnerAndScreen.output.join('\n'), status };
+    return { output: testRunnerAndScreen.output.join('\n'), status, noTests: status === 'passed' && !reporter.totalTestCount };
   }
 
   async close() {
