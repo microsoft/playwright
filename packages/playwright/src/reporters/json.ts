@@ -205,7 +205,6 @@ class JSONReporter implements ReporterV2 {
   }
 
   private _serializeTestResult(result: TestResult, test: TestCase): JSONReportTestResult {
-    const steps = result.steps.filter(s => s.category === 'test.step');
     const jsonResult: JSONReportTestResult = {
       workerIndex: result.workerIndex,
       parallelIndex: result.parallelIndex,
@@ -216,7 +215,7 @@ class JSONReporter implements ReporterV2 {
       stdout: result.stdout.map(s => stdioEntry(s)),
       stderr: result.stderr.map(s => stdioEntry(s)),
       retry: result.retry,
-      steps: steps.length ? steps.map(s => this._serializeTestStep(s)) : undefined,
+      steps: this._serializeTestSteps(result.steps),
       startTime: result.startTime.toISOString(),
       annotations: result.annotations,
       attachments: result.attachments.map(a => ({
@@ -236,14 +235,20 @@ class JSONReporter implements ReporterV2 {
   }
 
   private _serializeTestStep(step: TestStep): JSONReportTestStep {
-    const steps = step.steps.filter(s => s.category === 'test.step');
     return {
       title: step.title,
       subtitle: step.subtitle,
       duration: step.duration,
       error: step.error,
-      steps: steps.length ? steps.map(s => this._serializeTestStep(s)) : undefined,
+      steps: this._serializeTestSteps(step.steps),
     };
+  }
+
+  private _serializeTestSteps(steps: TestStep[]): JSONReportTestStep[] | undefined {
+    const result = steps
+        .filter(step => step.category === 'test.step' || step.category === 'hook' || (step.category === 'fixture' && step.location))
+        .map(step => this._serializeTestStep(step));
+    return result.length ? result : undefined;
   }
 }
 

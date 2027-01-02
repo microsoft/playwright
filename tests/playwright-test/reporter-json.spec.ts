@@ -176,15 +176,115 @@ test('should show steps', async ({ runInlineTest }) => {
   expect(result.report.suites[0].specs.length).toBe(1);
   const testResult = result.report.suites[0].specs[0].tests[0].results[0];
   const steps = testResult.steps!;
-  expect(steps[0].title).toBe('math works in a step');
-  expect(steps[0].steps![0].title).toBe('nested step');
-  expect(steps[0].steps![0].steps![0].title).toBe('deeply nested step');
-  expect(steps[0].steps![0].steps![0].steps).toBeUndefined();
-  expect(steps[1].error).not.toBeUndefined();
+  expect(steps[0].title).toBe('Before Hooks');
+  expect(steps[1].title).toBe('math works in a step');
+  expect(steps[1].steps![0].title).toBe('nested step');
+  expect(steps[1].steps![0].steps![0].title).toBe('deeply nested step');
+  expect(steps[1].steps![0].steps![0].steps).toBeUndefined();
+  expect(steps[2].error).not.toBeUndefined();
+  expect(steps[3].title).toBe('After Hooks');
   expect(testResult.errors).toHaveLength(1);
   const snippet = stripAnsi(testResult.errors[0].message);
   expect(snippet).toContain('failing step');
   expect(snippet).toContain('expect(2 + 2).toBe(5)');
+});
+
+test('should show steps inside hooks and fixtures', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45223' } }, async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'a.test.ts': `
+      import { test as base, expect } from '@playwright/test';
+      const test = base.extend<{ data: string }>({
+        data: async ({}, use) => {
+          await test.step('prepare fixture', async () => {});
+          await use('data');
+          await test.step('release fixture', async () => {});
+        },
+      });
+      test.beforeEach(async ({ data }) => {
+        await test.step('seed data', async () => {
+          await test.step('nested seed', async () => {});
+          let attempts = 0;
+          await expect(async () => {
+            await test.step('retry seed', async () => {
+              expect(++attempts).toBe(2);
+            });
+          }).toPass({ intervals: [0] });
+        });
+      });
+      test('checkout', async () => {
+        await test.step('place order', async () => {});
+        let attempts = 0;
+        await expect(async () => {
+          await test.step('retry order', async () => {
+            expect(++attempts).toBe(2);
+          });
+        }).toPass({ intervals: [0] });
+      });
+      test.afterEach(async () => {
+        await test.step('clean up', async () => {});
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.report.suites[0].specs[0].tests[0].results[0].steps).toEqual([
+    { title: 'Before Hooks', duration: expect.any(Number), steps: [
+      { title: 'beforeEach hook', duration: expect.any(Number), steps: [
+        { title: 'Fixture "data"', duration: expect.any(Number), steps: [
+          { title: 'prepare fixture', duration: expect.any(Number) },
+        ] },
+        { title: 'seed data', duration: expect.any(Number), steps: [
+          { title: 'nested seed', duration: expect.any(Number) },
+        ] },
+      ] },
+    ] },
+    { title: 'place order', duration: expect.any(Number) },
+    { title: 'After Hooks', duration: expect.any(Number), steps: [
+      { title: 'afterEach hook', duration: expect.any(Number), steps: [
+        { title: 'clean up', duration: expect.any(Number) },
+      ] },
+      { title: 'Fixture "data"', duration: expect.any(Number), steps: [
+        { title: 'release fixture', duration: expect.any(Number) },
+      ] },
+    ] },
+  ]);
+});
+
+test('should not show default or hidden fixtures', async ({ runInlineTest }) => {
+  const result = await runInlineTest({
+    'playwright.config.ts': `
+      export default {
+        projects: ['chromium', 'firefox', 'webkit'].map(browserName => ({
+          name: browserName,
+          use: { browserName },
+        })),
+      };
+    `,
+    'a.test.ts': `
+      import { test as base } from '@playwright/test';
+      const test = base.extend({
+        hidden: [async ({}, use) => {
+          await test.step('hidden setup', async () => {});
+          await use();
+          await test.step('hidden teardown', async () => {});
+        }, { auto: true, box: true }],
+      });
+      test('checkout', async ({ page }) => {
+        await page.setContent('<button>Checkout</button>');
+        await test.step('place order', async () => {
+          await page.getByRole('button').click();
+        });
+      });
+    `,
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.report.suites[0].specs[0].tests).toHaveLength(3);
+  for (const test of result.report.suites[0].specs[0].tests) {
+    expect(test.results[0].steps).toEqual([
+      { title: 'Before Hooks', duration: expect.any(Number) },
+      { title: 'place order', duration: expect.any(Number) },
+      { title: 'After Hooks', duration: expect.any(Number) },
+    ]);
+  }
 });
 
 test('should display tags separately from title', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45229' } }, async ({ runInlineTest }) => {
