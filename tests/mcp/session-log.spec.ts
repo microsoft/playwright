@@ -136,3 +136,44 @@ test('session log should recover after write failure', async ({ startClient, ser
 async function readSessionLog(sessionFolder: string): Promise<string> {
   return await fs.promises.readFile(path.join(sessionFolder, 'session.md'), 'utf8').catch(() => '');
 }
+
+test('session log should record failed tool calls', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1947' } }, async ({ startClient, server }, testInfo) => {
+  const { client, stderr } = await startClient({
+    args: [
+      '--save-session',
+      '--output-dir', testInfo.outputPath('output'),
+    ],
+  });
+
+  server.setContent('/', `<button>Submit</button>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+  expect(await client.callTool({
+    name: 'browser_click',
+    arguments: { target: '#missing' },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('"#missing" does not match any elements.'),
+  });
+
+  const output = stderr().split('\n').filter(line => line.startsWith('Session: '))[0];
+  const sessionFolder = output.substring('Session: '.length);
+  await expect.poll(() => readSessionLog(sessionFolder)).toContain(`
+### Tool call: browser_click
+- Args
+\`\`\`json
+{
+  "target": "#missing"
+}
+\`\`\`
+- Result
+\`\`\`json
+{
+  "error": "Error: \\"#missing\\" does not match any elements.",
+  "isError": true
+}
+\`\`\`
+`);
+});
