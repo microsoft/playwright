@@ -97,7 +97,15 @@ const verifyList = defineTabTool({
         response.addError(`Item "${item}" not found`);
         return;
       }
-      itemTexts.push((await itemLocator.textContent(tab.expectTimeoutOptions))!);
+      const exactLocator = locator.getByText(item, { exact: true }).filter({ visible: true });
+      const exactCount = await exactLocator.count();
+      const resolvedLocator = exactCount ? exactLocator.first() : itemLocator;
+      const text = (await resolvedLocator.textContent(tab.expectTimeoutOptions))!;
+      if (itemTexts.filter(t => t === text).length >= (exactCount || 1)) {
+        response.addError(`Item "${item}" not found`);
+        return;
+      }
+      itemTexts.push(text);
     }
     const ariaSnapshot = `- list:
 ${itemTexts.map(t => `  - listitem: ${escapeWithQuotes(t, '"')}`).join('\n')}`;

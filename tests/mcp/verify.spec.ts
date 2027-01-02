@@ -302,7 +302,37 @@ test('browser_verify_list_visible (partial items)', async ({ client, server }) =
   });
 });
 
-test('browser_verify_list_visible (item not found)', async ({ client, server }) => {
+test('browser_verify_list_visible (overlapping item text)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', '<ul><li>Apple pie</li><li>Apple</li><li>Apple</li></ul>', 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Apple pie', 'Apple', 'Apple'],
+    },
+  })).toHaveResponse({
+    result: 'Done',
+    code: expect.stringContaining(`await expect(page.locator('body')).toMatchAriaSnapshot(\`
+  - list:
+    - listitem: "Apple pie"
+    - listitem: "Apple"
+    - listitem: "Apple"
+  \`);`),
+  });
+});
+
+test('browser_verify_list_visible (item not found)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
   server.setContent('/', `
     <title>Test Page</title>
     <ul>
@@ -326,6 +356,18 @@ test('browser_verify_list_visible (item not found)', async ({ client, server }) 
   })).toHaveResponse({
     isError: true,
     error: 'Item "Cherry" not found',
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Apple', 'Apple'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Item "Apple" not found',
   });
 });
 
