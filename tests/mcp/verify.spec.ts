@@ -88,7 +88,7 @@ test('browser_verify_element_visible (not found)', async ({ client, server }) =>
   });
 });
 
-test('browser_verify_element_visible (name is a part of another name)', async ({ client, server }) => {
+test('browser_verify_element_visible (name is a part of another name)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45281' } }, async ({ client, server }) => {
   server.setContent('/', `
     <title>Test Page</title>
     <button>Disconnect</button>
