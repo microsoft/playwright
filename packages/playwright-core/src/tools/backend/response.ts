@@ -379,10 +379,10 @@ export class Response {
       for (const event of tabSnapshot.events) {
         if (event.type === 'download-start')
           text.push(`- Downloading file ${event.download.download.suggestedFilename()} ...`);
+        else if (event.type === 'download-finish' && event.error)
+          text.push(`- Failed to download file ${event.download.download.suggestedFilename()}: ${event.error}`);
         else if (event.type === 'download-finish')
           text.push(`- Downloaded file ${event.download.download.suggestedFilename()} to "${this._printablePath(event.download.outputFile)}"`);
-        else if (event.type === 'download-fail')
-          text.push(`- Failed to download file ${event.download.download.suggestedFilename()}: ${event.error}`);
       }
     }
     if (text.length)

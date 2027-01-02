@@ -67,13 +67,7 @@ type DownloadFinishLogEntry = {
   type: 'download-finish';
   wallTime: number;
   download: Download;
-};
-
-type DownloadFailLogEntry = {
-  type: 'download-fail';
-  wallTime: number;
-  download: Download;
-  error: string;
+  error?: string;
 };
 
 type RequestLogEntry = {
@@ -82,7 +76,7 @@ type RequestLogEntry = {
   request: playwright.Request;
 };
 
-type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | DownloadFailLogEntry | RequestLogEntry;
+type EventEntry = ConsoleLogEntry | DownloadStartLogEntry | DownloadFinishLogEntry | RequestLogEntry;
 
 type RequestEntry = {
   index: number;
@@ -298,15 +292,14 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     };
     this._downloads.push(entry);
     this._addLogEntry({ type: 'download-start', wallTime: Date.now(), download: entry });
+    let error: string | undefined;
     try {
       await download.saveAs(entry.outputFile);
     } catch (e) {
-      const error = await download.failure().catch(() => null) ?? (e instanceof Error ? e.message : String(e));
-      this._addLogEntry({ type: 'download-fail', wallTime: Date.now(), download: entry, error });
-      return;
+      error = await download.failure().catch(() => null) ?? (e instanceof Error ? e.message : String(e));
     }
     entry.finished = true;
-    this._addLogEntry({ type: 'download-finish', wallTime: Date.now(), download: entry });
+    this._addLogEntry({ type: 'download-finish', wallTime: Date.now(), download: entry, error });
   }
 
   private _clearCollectedArtifacts(navigation?: PendingNavigation) {
