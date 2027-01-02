@@ -477,4 +477,7 @@ test('codegen escapes single quotes in user input', async ({ cli, server }) => {
   await cli('open', server.PREFIX);
   const { output } = await cli('type', "it's working");
   expect(output).toContain(`await page.keyboard.type('it\\'s working');`);
+
+  const { output: multilineOutput } = await cli('type', 'Hello\nworld');
+  expect(multilineOutput).toContain(`// Press Hello world\nawait page.keyboard.type('Hello\\nworld');`);
 });
