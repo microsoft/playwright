@@ -267,6 +267,56 @@ test.describe(() => {
     }
   });
 
+  test('LE-018 should collect requests after cache revalidation', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45269' },
+  }, async ({ page, server, isBidi }) => {
+    test.fixme(isBidi, 'BiDi still retains completed cache-revalidation requests.');
+
+    let revalidations = 0;
+    server.setRoute('/cached', (request, response) => {
+      const revalidated = request.headers['if-none-match'] === '"v1"';
+      if (revalidated)
+        ++revalidations;
+      response.writeHead(revalidated ? 304 : 200, {
+        'Content-Type': 'text/plain',
+        'Cache-Control': 'max-age=0, must-revalidate',
+        'ETag': '"v1"',
+      });
+      response.end(revalidated ? undefined : 'cached-body');
+    });
+    page.on('request', () => {});
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(async () => {
+      for (let i = 0; i < 200; ++i) {
+        const response = await fetch('/cached', {
+          headers: i ? { 'If-None-Match': '"v1"' } : {},
+        });
+        await response.text();
+      }
+    });
+
+    expect(revalidations).toBe(199);
+    expect(await queryObjectCount(coreServer.Request)).toBeLessThan(150);
+  });
+
+  test('LE-019 should collect requests after manual redirects', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45269' },
+  }, async ({ page, server, isBidi, browserName }) => {
+    test.fixme(isBidi && browserName === 'firefox', 'Firefox BiDi still retains completed manual redirects.');
+
+    server.setRedirect('/redirect', '/empty.html');
+    page.on('request', () => {});
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(async () => {
+      for (let i = 0; i < 200; ++i) {
+        const response = await fetch('/redirect', { redirect: 'manual' });
+        await response.text();
+      }
+    });
+
+    expect(await queryObjectCount(coreServer.Request)).toBeLessThan(150);
+  });
+
   test('LE-013 should collect frames', async ({ page, server }) => {
     test.slow();
 

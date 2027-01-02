@@ -3616,6 +3616,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LE-015` | `library/heap.spec.ts` | should not leak pages with web sockets while tracing |
 | `LE-016` | `page/page-leaks.spec.ts` | setInputFiles should not leak |
 | `LE-017` | `page/page-leaks.spec.ts` | setInputFiles with directory should not leak |
+| `LE-018` | `library/heap.spec.ts` | should collect requests after cache revalidation |
+| `LE-019` | `library/heap.spec.ts` | should collect requests after manual redirects |
 
 ### LG — Logger
 
