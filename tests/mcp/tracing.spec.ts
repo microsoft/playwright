@@ -18,7 +18,9 @@ import fs from 'fs';
 import path from 'path';
 import { test, expect } from './fixtures';
 
-test('check that trace is saved with browser_start_tracing', async ({ startClient, server }, testInfo) => {
+test('check that trace is saved with browser_start_tracing', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45291' },
+}, async ({ startClient, server }, testInfo) => {
   const outputDir = testInfo.outputPath('output');
 
   const { client } = await startClient({ args: [`--output-dir=${outputDir}`, '--caps=tracing'] });
@@ -50,6 +52,9 @@ test('check that trace is saved with browser_start_tracing', async ({ startClien
     expect.stringMatching(/trace-\d+\.stacks/),
     expect.stringMatching(/trace-\d+\.trace/),
   ]);
+  const traceFile = files.find(file => /^trace-\d+\.trace$/.test(file));
+  const trace = await fs.promises.readFile(path.join(outputDir, 'traces', traceFile!), 'utf-8');
+  expect(trace).not.toContain('"method":"webmcpTools"');
 });
 
 test('check that trace is saved with browser_start_tracing (no output dir)', async ({ startClient, server }, testInfo) => {

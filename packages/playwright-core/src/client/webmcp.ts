@@ -61,7 +61,7 @@ export class WebMCP extends EventEmitter implements api.WebMCP {
   }
 
   async tools(options: { timeout?: number } = {}): Promise<WebMCPTool[]> {
-    const { tools } = await this._frame._channel.webmcpTools({}, this._frame._timeout(options));
+    const { tools } = await this._frame._wrapApiCall(() => this._frame._channel.webmcpTools({}, this._frame._timeout(options)), { internal: true });
     return tools;
   }
 
