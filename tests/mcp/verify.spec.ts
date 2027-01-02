@@ -276,8 +276,6 @@ test('browser_verify_list_visible (partial items)', async ({ client, server }) =
       <li>Apple</li>
       <li>Banana</li>
       <li>Cherry</li>
-      <li>Date cake</li>
-      <li>Date</li>
       <li>Date</li>
     </ul>
   `, 'text/html');
@@ -302,24 +300,6 @@ test('browser_verify_list_visible (partial items)', async ({ client, server }) =
     - listitem: "Cherry"
   \`);`),
   });
-
-  // The text of one item is a part of another one, and two items have the same text.
-  expect(await client.callTool({
-    name: 'browser_verify_list_visible',
-    arguments: {
-      element: 'Fruit list',
-      target: 'e2',
-      items: ['Date cake', 'Date', 'Date'],
-    },
-  })).toHaveResponse({
-    result: 'Done',
-    code: expect.stringContaining(`await expect(page.locator('body')).toMatchAriaSnapshot(\`
-  - list:
-    - listitem: "Date cake"
-    - listitem: "Date"
-    - listitem: "Date"
-  \`);`),
-  });
 });
 
 test('browser_verify_list_visible (item not found)', async ({ client, server }) => {
@@ -328,10 +308,6 @@ test('browser_verify_list_visible (item not found)', async ({ client, server }) 
     <ul>
       <li>Apple</li>
       <li>Banana</li>
-      <li>Banana split</li>
-      <li hidden>Banana</li>
-      <li>Date cake</li>
-      <li>Date pie</li>
     </ul>
   `, 'text/html');
 
@@ -350,32 +326,6 @@ test('browser_verify_list_visible (item not found)', async ({ client, server }) 
   })).toHaveResponse({
     isError: true,
     error: 'Item "Cherry" not found',
-  });
-
-  // Only one of the two is visible.
-  expect(await client.callTool({
-    name: 'browser_verify_list_visible',
-    arguments: {
-      element: 'Fruit list',
-      target: 'e2',
-      items: ['Banana', 'split', 'Banana'],
-    },
-  })).toHaveResponse({
-    isError: true,
-    error: 'Item "Banana" not found',
-  });
-
-  // No item has this text, and two contain it.
-  expect(await client.callTool({
-    name: 'browser_verify_list_visible',
-    arguments: {
-      element: 'Fruit list',
-      target: 'e2',
-      items: ['Date cake', 'Date'],
-    },
-  })).toHaveResponse({
-    isError: true,
-    error: expect.stringContaining('strict mode violation'),
   });
 });
 
@@ -405,6 +355,99 @@ test('browser_verify_list_visible (hidden item)', {
   })).toHaveResponse({
     isError: true,
     error: 'Item "Banana" not found',
+  });
+});
+
+test('browser_verify_list_visible (item is a part of another)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Date cake</li>
+      <li>Date</li>
+      <li>Date</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Date cake', 'Date', 'Date'],
+    },
+  })).toHaveResponse({
+    result: 'Done',
+    code: expect.stringContaining(`await expect(page.locator('body')).toMatchAriaSnapshot(\`
+  - list:
+    - listitem: "Date cake"
+    - listitem: "Date"
+    - listitem: "Date"
+  \`);`),
+  });
+});
+
+test('browser_verify_list_visible (hidden duplicate)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Banana</li>
+      <li hidden>Banana</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Banana', 'Banana'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Item "Banana" not found',
+  });
+});
+
+test('browser_verify_list_visible (ambiguous item)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Date cake</li>
+      <li>Date pie</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Date'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('strict mode violation'),
   });
 });
 
