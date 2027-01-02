@@ -4707,6 +4707,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-207` | `library/unroute-behavior.spec.ts` | context.unrouteAll should not wait for a handler that caught a failed route call |
 | `RO-208` | `library/unroute-behavior.spec.ts` | page.unrouteAll should wait for a handler that completes the request after a failed route call |
 | `RO-209` | `library/unroute-behavior.spec.ts` | page.unrouteAll should wait for the abort of a request whose handler failed |
+| `RO-210` | `page/interception.spec.ts` | should match origins in a glob brace group |
+| `RO-211` | `page/interception.spec.ts` | should match origins in a glob brace group after an IDN host |
 
 ### SC — Screencast
 

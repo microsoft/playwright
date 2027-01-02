@@ -160,6 +160,9 @@ it('RO-153 should work with glob', {
   expect(urlMatches(undefined, 'http://localhost/', 'http://localhost:80/**')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/foo%20bar', 'http://example.com/foo bar')).toBeTruthy();
   expect(urlMatches(undefined, 'http://xn--mnchen-3ya.de/', 'http://münchen.de/')).toBeTruthy();
+  expect(urlMatches(undefined, new URL('http://example.com/a^b,c:/d').href, 'http://example.com/a^b,c:/d')).toBeTruthy();
+  expect(urlMatches(undefined, 'http://one.example,https/resource', 'http://one.example,https:/resource')).toBeTruthy();
+  expect(urlMatches(undefined, 'https://one.example,https/resource', '{http,https}://one.example,https:/resource')).toBeTruthy();
   // https://github.com/microsoft/playwright/issues/44650
   expect(urlMatches(undefined, 'http://example.com/caf%C3%A9-noir', 'http://example.com/caf\u00e9-*')).toBeTruthy();
   expect(urlMatches(undefined, 'http://example.com/search?q=caf%C3%A9', 'http://example.com/search?q=caf\u00e9')).toBeTruthy();
@@ -210,6 +213,25 @@ it('RO-153 should work with glob', {
     expect(urlMatches(undefined, `${prefix}:blank`, `${prefix}:blank`)).toBeTruthy();
     expect(urlMatches(undefined, `${prefix}:blank`, `${prefix}:*`)).toBeTruthy();
     expect(urlMatches(undefined, `not${prefix}:blank`, `${prefix}:*`)).toBeFalsy();
+  }
+});
+
+it('RO-210 should match origins in a glob brace group', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45151' } }, async ({ page }) => {
+  await page.route('**/*', route => route.fulfill({ body: 'not matched' }));
+  await page.route('{https://one.example,https://two.example}/**', route => route.fulfill({ body: 'matched' }));
+  for (const url of ['https://one.example/', 'https://two.example/']) {
+    await page.goto(url);
+    await expect(page.locator('body')).toHaveText('matched');
+  }
+});
+
+it('RO-211 should match origins in a glob brace group after an IDN host', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45151' } }, async ({ page }) => {
+  await page.route('**/*', route => route.fulfill({ body: 'not matched' }));
+  await page.route('{https://例え.テスト,https://three.example}/**', route => route.fulfill({ body: 'matched' }));
+  await page.route('{https://עברית.example,https://four.example}/**', route => route.fulfill({ body: 'matched' }));
+  for (const url of ['https://例え.テスト/', 'https://three.example/', 'https://עברית.example/', 'https://four.example/']) {
+    await page.goto(url);
+    await expect(page.locator('body')).toHaveText('matched');
   }
 });
 
