@@ -154,7 +154,7 @@ export class FFNetworkManager {
     response.setEncodedBodySize(event.encodedBodySize);
 
     // Keep redirected requests in the map for future reference as redirectedFrom.
-    const isRedirected = response.status() >= 300 && response.status() <= 399;
+    const isRedirected = response.status() >= 300 && response.status() <= 399 && response.status() !== 304;
     const responseEndTime = event.responseEndTime ? event.responseEndTime / 1000 - response.timing().startTime : -1;
     if (isRedirected) {
       response._requestFinished(responseEndTime);

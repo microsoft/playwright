@@ -170,7 +170,7 @@ export class BidiNetworkManager {
     response.setEncodedBodySize(params.response.bodySize);
 
     // Keep redirected requests in the map for future reference as redirectedFrom.
-    const isRedirected = response.status() >= 300 && response.status() <= 399;
+    const isRedirected = response.status() >= 300 && response.status() <= 399 && response.status() !== 304;
     const responseEndTime = params.request.timings.responseEnd - response.timing().startTime;
     if (isRedirected) {
       response._requestFinished(responseEndTime);
