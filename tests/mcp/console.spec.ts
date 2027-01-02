@@ -615,3 +615,25 @@ test('browser_console_messages all option for service worker messages', async ({
 [LOG] service worker fetch data.json @ ${prefix}/sw.js:13`,
   });
 });
+
+test('failed console.assert is counted as an error', async ({ client, server }) => {
+  server.setContent('/', `
+    <script>
+      console.assert(false, 'wrong total');
+    </script>
+  `, 'text/html');
+
+  expect(await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  })).toHaveResponse({
+    page: expect.stringContaining('- Console: 1 errors, 0 warnings'),
+  });
+
+  expect(await client.callTool({
+    name: 'browser_console_messages',
+    arguments: { level: 'error' },
+  })).toHaveResponse({
+    result: expect.stringContaining('Total messages: 1 (Errors: 1, Warnings: 0)'),
+  });
+});

@@ -534,9 +534,10 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     let errors = 0;
     let warnings = 0;
     for (const message of messages) {
-      if (message.type === 'error')
+      const level = consoleLevelForMessageType(message.type);
+      if (level === 'error')
         errors++;
-      else if (message.type === 'warning')
+      else if (level === 'warning')
         warnings++;
     }
     return {
