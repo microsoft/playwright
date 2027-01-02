@@ -36,7 +36,7 @@ const verifyElement = defineTabTool({
 
   handle: async (tab, params, response) => {
     for (const frame of tab.page.frames()) {
-      const locator = frame.getByRole(params.role as Parameters<playwright.Frame['getByRole']>[0], { name: params.accessibleName });
+      const locator = frame.getByRole(params.role as Parameters<playwright.Frame['getByRole']>[0], { name: params.accessibleName, exact: true });
       if (await locator.count() > 0) {
         const resolved = await locator.normalize();
         response.addAction({ name: 'assertVisible', selector: locatorSelector(resolved) });

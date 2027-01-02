@@ -88,6 +88,29 @@ test('browser_verify_element_visible (not found)', async ({ client, server }) =>
   });
 });
 
+test('browser_verify_element_visible (name is a part of another name)', async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <button>Disconnect</button>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_element_visible',
+    arguments: {
+      role: 'button',
+      accessibleName: 'Connect',
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Element with role "button" and accessible name "Connect" not found',
+  });
+});
+
 test('browser_verify_element_visible (iframe)', async ({ client, server }) => {
   server.setContent('/', `
     <title>Test Page</title>
