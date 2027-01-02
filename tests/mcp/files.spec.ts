@@ -312,6 +312,37 @@ test('closing browser during download does not crash the server', async ({ start
   });
 });
 
+test('failed download is reported', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1950' } }, async ({ startClient, server }, testInfo) => {
+  const { client } = await startClient({
+    config: { outputDir: testInfo.outputPath('output') },
+  });
+
+  server.setContent('/', `<a href="/download" download="test.txt">Download</a>`, 'text/html');
+  server.setRoute('/download', (req, res) => {
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': 'attachment; filename=test.txt',
+      'Content-Length': '100000',
+    });
+    // Drop the connection in the middle of the file. Chromium tries several times before it gives up.
+    res.write('a'.repeat(4096), () => setTimeout(() => req.socket.destroy(), 100));
+  });
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+  let events = parseResponse(await client.callTool({
+    name: 'browser_click',
+    arguments: { element: 'Download link', target: 'e2' },
+  })).events ?? '';
+  await expect.poll(async () => {
+    events += parseResponse(await client.callTool({ name: 'browser_snapshot' })).events ?? '';
+    return events;
+  }, { timeout: 15000 }).toMatch(/- Failed to download file test\.txt: .+/);
+  expect(events).not.toContain('- Downloaded file');
+});
+
 test('file upload restricted to roots by default', async ({ startClient, server }, testInfo) => {
   const rootDir = testInfo.outputPath('workspace');
   await fs.mkdir(rootDir, { recursive: true });

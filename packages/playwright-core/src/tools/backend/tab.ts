@@ -67,6 +67,7 @@ type DownloadFinishLogEntry = {
   type: 'download-finish';
   wallTime: number;
   download: Download;
+  error?: string;
 };
 
 type RequestLogEntry = {
@@ -291,9 +292,14 @@ export class Tab extends EventEmitter<TabEventsInterface> {
     };
     this._downloads.push(entry);
     this._addLogEntry({ type: 'download-start', wallTime: Date.now(), download: entry });
-    await download.saveAs(entry.outputFile);
+    let error: string | undefined;
+    try {
+      await download.saveAs(entry.outputFile);
+    } catch (e) {
+      error = await download.failure().catch(() => null) ?? (e instanceof Error ? e.message : String(e));
+    }
     entry.finished = true;
-    this._addLogEntry({ type: 'download-finish', wallTime: Date.now(), download: entry });
+    this._addLogEntry({ type: 'download-finish', wallTime: Date.now(), download: entry, error });
   }
 
   private _clearCollectedArtifacts(navigation?: PendingNavigation) {
