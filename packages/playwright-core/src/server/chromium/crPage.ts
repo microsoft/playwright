@@ -942,7 +942,7 @@ class FrameSession {
     // Dedicated workers inherit the user agent, but not the Accept-Language and
     // navigator.languages that the page's user agent override sets from the locale.
     const options = this._crPage._browserContext._options;
-    if (options.userAgent || options.locale)
+    if (options.locale)
       this._updateUserAgent(session).catch(() => {});
     const workerFrame = event.targetInfo.parentFrameId ? this._page.frameManager.frame(event.targetInfo.parentFrameId) : this._localRoot();
     this._crPage._networkManager.addSession(session, workerFrame ?? undefined, false, worker).catch(() => {});

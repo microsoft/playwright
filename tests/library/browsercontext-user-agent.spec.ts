@@ -186,3 +186,27 @@ it('UA-006 should work for navigator.userAgentData and sec-ch-ua headers', async
     await context.close();
   }
 });
+
+it('UA-009 should preserve userAgentData in dedicated workers', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45280' },
+}, async ({ browser, browserName, server }) => {
+  it.skip(browserName !== 'chromium', 'This API is Chromium-only');
+  server.setRoute('/worker.js', (req, res) => {
+    res.setHeader('Content-Type', 'text/javascript');
+    res.end(`navigator.userAgentData.getHighEntropyValues(['bitness', 'fullVersionList']).then(data => postMessage(data));`);
+  });
+  const major = browser.version().split('.')[0];
+  const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  const context = await browser.newContext({ userAgent });
+  const page = await context.newPage();
+  await page.goto(server.EMPTY_PAGE);
+  const pageData = await page.evaluate(() => (window.navigator as any).userAgentData.getHighEntropyValues(['bitness', 'fullVersionList']));
+  const workerData = await page.evaluate(() => new Promise<any>(resolve => {
+    const worker = new Worker('/worker.js');
+    worker.onmessage = event => resolve(event.data);
+  }));
+  expect(workerData.brands).toEqual(pageData.brands);
+  expect(workerData.fullVersionList).toEqual(pageData.fullVersionList);
+  expect(workerData.bitness).toBe(pageData.bitness);
+  await context.close();
+});
