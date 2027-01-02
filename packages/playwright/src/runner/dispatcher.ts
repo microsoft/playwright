@@ -735,7 +735,7 @@ class JobDispatcher {
 
   private _reportTestEnd(test: testNs.TestCase, result: TestResult) {
     if (result.status !== test.expectedStatus)
-      test.retries = computeRetries(test._retries, result.errors);
+      test.retries = this._failedWithNonRetriableError.has(test) ? result.retry : computeRetries(test._retries, result.errors);
     this._testRun.reporter.onTestEnd?.(test, result);
     const hadMaxFailures = this._testRun.hasReachedMaxFailures();
     // Test is considered failing after the last retry.
