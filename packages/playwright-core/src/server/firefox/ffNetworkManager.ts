@@ -29,6 +29,7 @@ import type { Protocol } from './protocol';
 export class FFNetworkManager {
   private _session: FFSession;
   private _requests: Map<string, InterceptableRequest>;
+  private _lastFinishedRequest: InterceptableRequest | null = null;
   private _page: FFPage;
   private _eventListeners: RegisteredListener[];
   private _webSocketRequestIds = new Set<string>();
@@ -49,6 +50,8 @@ export class FFNetworkManager {
 
   dispose() {
     eventsHelper.removeEventListeners(this._eventListeners);
+    this._requests.clear();
+    this._lastFinishedRequest = null;
   }
 
   async setRequestInterception(enabled: boolean, bypassServiceWorker: boolean) {
@@ -59,6 +62,9 @@ export class FFNetworkManager {
   }
 
   _onRequestWillBeSent(event: Protocol.Network.requestWillBeSentPayload) {
+    // Firefox finishes a redirected request immediately before sending the next request.
+    const redirectedFrom = event.redirectedFrom ? (this._requests.get(event.redirectedFrom) || (this._lastFinishedRequest?._id === event.redirectedFrom ? this._lastFinishedRequest : null)) : null;
+    this._lastFinishedRequest = null;
     // WebSocket handshakes can arrive after their frame has been detached.
     // Align with Chromium and WebKit by handling them separately from other network activity.
     if (event.cause === 'TYPE_WEBSOCKET') {
@@ -66,7 +72,6 @@ export class FFNetworkManager {
       this._page._onWebSocketRequestWillBeSent(event.requestId, event.url, event.headers);
       return;
     }
-    const redirectedFrom = event.redirectedFrom ? (this._requests.get(event.redirectedFrom) || null) : null;
     const frame = redirectedFrom ? redirectedFrom.request.frame() : (event.frameId ? this._page._page.frameManager.frame(event.frameId) : null);
     if (!frame)
       return;
@@ -153,15 +158,10 @@ export class FFNetworkManager {
     response.setTransferSize(event.transferSize);
     response.setEncodedBodySize(event.encodedBodySize);
 
-    // Keep redirected requests in the map for future reference as redirectedFrom.
-    const isRedirected = response.status() >= 300 && response.status() <= 399 && response.status() !== 304;
     const responseEndTime = event.responseEndTime ? event.responseEndTime / 1000 - response.timing().startTime : -1;
-    if (isRedirected) {
-      response._requestFinished(responseEndTime);
-    } else {
-      this._requests.delete(request._id);
-      response._requestFinished(responseEndTime);
-    }
+    this._requests.delete(request._id);
+    this._lastFinishedRequest = request;
+    response._requestFinished(responseEndTime);
     response._setHttpVersion(event.protocolVersion ?? null);
     this._page._page.frameManager.reportRequestFinished(request.request, response);
   }

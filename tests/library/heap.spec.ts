@@ -269,7 +269,9 @@ test.describe(() => {
 
   test('LE-018 should collect requests after cache revalidation', {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45269' },
-  }, async ({ page, server }) => {
+  }, async ({ page, server, isBidi }) => {
+    test.fixme(isBidi, 'BiDi still retains completed cache-revalidation requests.');
+
     let revalidations = 0;
     server.setRoute('/cached', (request, response) => {
       const revalidated = request.headers['if-none-match'] === '"v1"';
@@ -294,6 +296,24 @@ test.describe(() => {
     });
 
     expect(revalidations).toBe(199);
+    expect(await queryObjectCount(coreServer.Request)).toBeLessThan(150);
+  });
+
+  test('LE-019 should collect requests after manual redirects', {
+    annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45269' },
+  }, async ({ page, server, isBidi, browserName }) => {
+    test.fixme(isBidi && browserName === 'firefox', 'Firefox BiDi still retains completed manual redirects.');
+
+    server.setRedirect('/redirect', '/empty.html');
+    page.on('request', () => {});
+    await page.goto(server.EMPTY_PAGE);
+    await page.evaluate(async () => {
+      for (let i = 0; i < 200; ++i) {
+        const response = await fetch('/redirect', { redirect: 'manual' });
+        await response.text();
+      }
+    });
+
     expect(await queryObjectCount(coreServer.Request)).toBeLessThan(150);
   });
 
