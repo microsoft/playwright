@@ -154,7 +154,7 @@ export class JavaLanguageGenerator implements LanguageGenerator {
       case 'assertVisible':
         return `assertThat(${subject}.${this._asLocator(action.selector)}).isVisible();`;
       case 'assertValue': {
-        const assertion = action.value ? `hasValue(${quote(action.value)})` : `isEmpty()`;
+        const assertion = `hasValue(${quote(action.value)})`;
         return `assertThat(${subject}.${this._asLocator(action.selector)}).${assertion};`;
       }
       case 'assertSnapshot':

@@ -145,7 +145,7 @@ export class PythonLanguageGenerator implements LanguageGenerator {
       case 'assertVisible':
         return `expect(${subject}.${this._asLocator(action.selector)}).to_be_visible()`;
       case 'assertValue': {
-        const assertion = action.value ? `to_have_value(${quote(action.value)})` : `to_be_empty()`;
+        const assertion = `to_have_value(${quote(action.value)})`;
         return `expect(${subject}.${this._asLocator(action.selector)}).${assertion}`;
       }
       case 'assertSnapshot':

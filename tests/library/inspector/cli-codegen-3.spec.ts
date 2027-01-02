@@ -831,11 +831,11 @@ await page.GetByTestId("testid").HoverAsync();`);
       recorder.waitForOutput('JavaScript', '#third'),
       recorder.trustedClick(),
     ]);
-    expect.soft(sources3.get('JavaScript')!.text).toContain(`await expect(page.locator('#third')).toBeEmpty()`);
-    expect.soft(sources3.get('Python')!.text).toContain(`expect(page.locator("#third")).to_be_empty()`);
-    expect.soft(sources3.get('Python Async')!.text).toContain(`await expect(page.locator("#third")).to_be_empty()`);
-    expect.soft(sources3.get('Java')!.text).toContain(`assertThat(page.locator("#third")).isEmpty()`);
-    expect.soft(sources3.get('C#')!.text).toContain(`await Expect(page.Locator("#third")).ToBeEmptyAsync()`);
+    expect.soft(sources3.get('JavaScript')!.text).toContain(`await expect(page.locator('#third')).toHaveValue('')`);
+    expect.soft(sources3.get('Python')!.text).toContain(`expect(page.locator("#third")).to_have_value("")`);
+    expect.soft(sources3.get('Python Async')!.text).toContain(`await expect(page.locator("#third")).to_have_value("")`);
+    expect.soft(sources3.get('Java')!.text).toContain(`assertThat(page.locator("#third")).hasValue("")`);
+    expect.soft(sources3.get('C#')!.text).toContain(`await Expect(page.Locator("#third")).ToHaveValueAsync("")`);
 
     await recorder.page.click('x-pw-tool-item.value');
     await recorder.hoverOverElement('#fourth');

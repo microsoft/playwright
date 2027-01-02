@@ -598,3 +598,27 @@ test('browser_verify_value (combobox)', async ({ client, server }) => {
     code: expect.stringContaining(`await expect(page.getByRole('combobox')).toHaveValue('United States');`),
   });
 });
+
+test('browser_verify_value (combobox empty value)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45286' },
+}, async ({ client, server }) => {
+  server.setContent('/', `<select><option value="">Choose</option><option>A</option></select>`, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_value',
+    arguments: {
+      type: 'combobox',
+      element: 'Choice',
+      target: 'select',
+      value: '',
+    },
+  })).toHaveResponse({
+    result: 'Done',
+    code: `await expect(page.locator('select')).toHaveValue('');`,
+  });
+});
