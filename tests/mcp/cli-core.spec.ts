@@ -478,3 +478,15 @@ test('codegen escapes single quotes in user input', async ({ cli, server }) => {
   const { output } = await cli('type', "it's working");
   expect(output).toContain(`await page.keyboard.type('it\\'s working');`);
 });
+
+test('codegen keeps multiline typed text in a single-line comment', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-cli/issues/578' },
+}, async ({ cli, server }) => {
+  server.setContent('/', `<textarea></textarea>`, 'text/html');
+  await cli('open', server.PREFIX);
+  await cli('click', 'e2');
+  const { output } = await cli('type', 'Hello\nworld');
+  expect(output).toContain(`// Press Hello world\nawait page.keyboard.type('Hello\\nworld');`);
+  const { output: value } = await cli('eval', '--raw', '() => document.querySelector("textarea").value');
+  expect(value).toBe('"Hello\\nworld"');
+});
