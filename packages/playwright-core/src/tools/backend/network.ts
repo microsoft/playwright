@@ -62,6 +62,8 @@ const requests = defineTabTool({
       const optionName = tab.context.config.skillMode ? '--static' : '"static"';
       lines.push(`\nNote: ${hiddenStaticCount} static request${hiddenStaticCount === 1 ? '' : 's'} not shown, run with ${optionName} option to see ${hiddenStaticCount === 1 ? 'it' : 'them'}.`);
     }
+    if (!lines.length)
+      lines.push(params.filter ? `No requests match "${params.filter}".` : 'No requests found.');
     await response.addResult('Network', lines.join('\n'), { prefix: 'network', ext: 'log', suggestedFilename: params.filename });
   },
 });

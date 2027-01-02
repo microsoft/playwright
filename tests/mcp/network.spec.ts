@@ -675,3 +675,23 @@ test('browser_network_request reads the body of a finished SSE stream', async ({
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+test('browser_network_requests reports that there are no requests', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1948' } }, async ({ client, server }) => {
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: false },
+  })).toHaveResponse({
+    result: 'No requests found.',
+  });
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.EMPTY_PAGE },
+  });
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+    arguments: { static: true, filter: '/api/users' },
+  })).toHaveResponse({
+    result: 'No requests match "/api/users".',
+  });
+});
