@@ -66,7 +66,7 @@ test('browser_network_requests', async ({ client, server }) => {
   }
 });
 
-test('browser_network_requests lists a submitted form', async ({ client, server }) => {
+test('browser_network_requests lists a submitted form', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45283' } }, async ({ client, server }) => {
   server.setContent('/', `
     <form method="post" action="/login">
       <button>Sign in</button>
