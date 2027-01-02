@@ -358,6 +358,99 @@ test('browser_verify_list_visible (hidden item)', {
   });
 });
 
+test('browser_verify_list_visible (item is a part of another)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Date cake</li>
+      <li>Date</li>
+      <li>Date</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Date cake', 'Date', 'Date'],
+    },
+  })).toHaveResponse({
+    result: 'Done',
+    code: expect.stringContaining(`await expect(page.locator('body')).toMatchAriaSnapshot(\`
+  - list:
+    - listitem: "Date cake"
+    - listitem: "Date"
+    - listitem: "Date"
+  \`);`),
+  });
+});
+
+test('browser_verify_list_visible (hidden duplicate)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Banana</li>
+      <li hidden>Banana</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Banana', 'Banana'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Item "Banana" not found',
+  });
+});
+
+test('browser_verify_list_visible (ambiguous item)', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1951' },
+}, async ({ client, server }) => {
+  server.setContent('/', `
+    <title>Test Page</title>
+    <ul>
+      <li>Date cake</li>
+      <li>Date pie</li>
+    </ul>
+  `, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Date'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('strict mode violation'),
+  });
+});
+
 test('browser_verify_value (textbox)', async ({ client, server }) => {
   server.setContent('/', `
     <title>Test Page</title>
