@@ -184,6 +184,16 @@ export function deserializeURLMatch(match: { glob?: string, regexSource?: string
 export function urlMatchesEqual(match1: URLMatch, match2: URLMatch) {
   if (isRegExp(match1) && isRegExp(match2))
     return match1.source === match2.source && match1.flags === match2.flags;
+  if (isURLPattern(match1) && isURLPattern(match2)) {
+    return match1.hash === match2.hash &&
+      match1.hostname === match2.hostname &&
+      match1.password === match2.password &&
+      match1.pathname === match2.pathname &&
+      match1.port === match2.port &&
+      match1.protocol === match2.protocol &&
+      match1.search === match2.search &&
+      match1.username === match2.username;
+  }
   return match1 === match2;
 }
 
