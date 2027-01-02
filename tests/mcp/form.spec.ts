@@ -46,6 +46,10 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
             <input type="checkbox" name="subscribe" value="newsletter" />
             Subscribe to newsletter
           </label>
+          <label>
+            <input type="radio" name="plan" value="free" />
+            Free plan
+          </label>
         </form>
       </body>
     </html>
@@ -90,6 +94,12 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
           target: 'e12',
           value: 'true'
         },
+        {
+          name: 'Free plan radio',
+          type: 'radio',
+          target: 'e14',
+          value: 'true'
+        },
       ]
     },
   })).toHaveResponse({
@@ -97,7 +107,24 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
 await page.getByRole('textbox', { name: 'Email' }).fill('john.doe@example.com');
 await page.getByRole('slider', { name: 'Age' }).fill('25');
 await page.getByLabel('Choose a country United').selectOption('United States');
-await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
+await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();
+await page.getByRole('radio', { name: 'Free plan' }).check();`,
+  });
+
+  // Nothing is filled when a value is invalid.
+  expect(await client.callTool({
+    name: 'browser_fill_form',
+    arguments: {
+      fields: [
+        { name: 'Name textbox', type: 'textbox', target: 'e4', value: 'Jane Doe' },
+        { name: 'Subscribe checkbox', type: 'checkbox', target: 'e12', value: 'checked' },
+        { name: 'Free plan radio', type: 'radio', target: 'e14', value: 'free' },
+      ]
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: `Invalid value "checked" for the checkbox "Subscribe checkbox", expected "true" or "false".
+Invalid value "free" for the radio "Free plan radio", expected "true" or "false".`,
   });
 
   const response = await client.callTool({
@@ -119,6 +146,9 @@ await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
   });
   expect.soft(response).toHaveResponse({
     inlineSnapshot: expect.stringContaining('checkbox \"Subscribe to newsletter\" [checked]'),
+  });
+  expect.soft(response).toHaveResponse({
+    inlineSnapshot: expect.stringContaining('radio \"Free plan\" [checked]'),
   });
 });
 

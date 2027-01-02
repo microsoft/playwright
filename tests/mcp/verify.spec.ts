@@ -508,6 +508,19 @@ test('browser_verify_value (checkbox wrong value)', async ({ client, server }) =
     isError: true,
     error: 'Expected value "false", but got "true"',
   });
+
+  expect(await client.callTool({
+    name: 'browser_verify_value',
+    arguments: {
+      type: 'checkbox',
+      element: 'Subscribe checkbox',
+      target: 'e3',
+      value: 'checked',
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Invalid value "checked" for the checkbox "Subscribe checkbox", expected "true" or "false".',
+  });
 });
 
 test('browser_verify_value (radio checked)', async ({ client, server }) => {

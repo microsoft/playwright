@@ -18,6 +18,7 @@ import * as z from 'zod';
 
 import { defineTabTool } from './tool';
 import { elementSchema } from './snapshot';
+import { invalidCheckedValues } from './utils';
 
 const fillForm = defineTabTool({
   capability: 'core',
@@ -30,13 +31,19 @@ const fillForm = defineTabTool({
       fields: z.array(elementSchema.extend({
         name: z.string().describe('Human-readable field name'),
         type: z.enum(['textbox', 'checkbox', 'radio', 'combobox', 'slider']).describe('Type of the field'),
-        value: z.string().describe('Value to fill in the field. If the field is a checkbox, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.'),
+        value: z.string().describe('Value to fill in the field. If the field is a checkbox or a radio button, the value should be `true` or `false`. If the field is a combobox, the value should be the text of the option.'),
       })).describe('Fields to fill in'),
     }),
     type: 'input',
   },
 
   handle: async (tab, params, response, signal) => {
+    const errors = invalidCheckedValues(params.fields);
+    if (errors.length) {
+      response.addError(errors.join('\n'));
+      return;
+    }
+
     for (const field of params.fields) {
       signal.throwIfAborted();
       const { locator, selector } = await tab.targetLocator({ element: field.name, target: field.target });
