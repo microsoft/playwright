@@ -66,6 +66,30 @@ test('browser_network_requests', async ({ client, server }) => {
   }
 });
 
+test('browser_network_requests lists a submitted form', async ({ client, server }) => {
+  server.setContent('/', `
+    <form method="post" action="/login">
+      <button>Sign in</button>
+    </form>
+  `, 'text/html');
+  server.setContent('/login', `<h1>Welcome</h1>`, 'text/html');
+
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+  await client.callTool({
+    name: 'browser_click',
+    arguments: { element: 'Sign in', target: 'button' },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_network_requests',
+  })).toHaveResponse({
+    result: expect.stringContaining(`[POST] ${server.PREFIX}/login => [200] OK`),
+  });
+});
+
 test('browser_network_requests does not duplicate popup requests during initialization', {
   annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1912' },
 }, async ({ client, server }) => {
