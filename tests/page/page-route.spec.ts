@@ -70,6 +70,24 @@ it('RO-002 should unroute', async ({ page, server }) => {
   await page.unroute('**/empty.html');
   await page.goto(server.EMPTY_PAGE);
   expect(intercepted).toEqual([1]);
+
+  if (globalThis.URLPattern !== undefined) {
+    intercepted = [];
+    // @ts-ignore URLPattern is not in @types/node yet
+    await page.route(new URLPattern(server.PREFIX + '/empty.html'), route => {
+      intercepted.push(5);
+      void route.fallback();
+    });
+    await page.goto(server.EMPTY_PAGE);
+    expect(intercepted).toEqual([5, 1]);
+
+    intercepted = [];
+    // Unrouting with a different URLPattern instance matching the same components should remove that route.
+    // @ts-ignore URLPattern is not in @types/node yet
+    await page.unroute(new URLPattern(server.PREFIX + '/empty.html'));
+    await page.goto(server.EMPTY_PAGE);
+    expect(intercepted).toEqual([1]);
+  }
 });
 
 it('RO-003 should not support ? in glob pattern', async ({ page, server }) => {
@@ -1201,35 +1219,6 @@ it('RO-056 should respect URLPattern ignoreCase', async ({ page, server }) => {
   const response = await page.goto(server.EMPTY_PAGE);
   expect(await response!.text()).toBe('mock');
   expect(intercepted).toEqual(['ignoreCase']);
-});
-
-it('RO-212 should unroute with an equivalent URLPattern', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45273' } }, async ({ page, server }) => {
-  it.skip(globalThis.URLPattern === undefined, 'URLPattern is not supported in this environment');
-
-  const intercepted: string[] = [];
-  const handler = route => {
-    intercepted.push('empty');
-    return route.fulfill({ body: 'mocked' });
-  };
-  // @ts-ignore URLPattern is not in @types/node yet
-  await page.route(new URLPattern(server.PREFIX + '/empty.html'), handler);
-  // @ts-ignore URLPattern is not in @types/node yet
-  await page.route(new URLPattern(server.PREFIX + '/one-style.html'), route => {
-    intercepted.push('style');
-    return route.fulfill({ body: 'mocked-style' });
-  });
-
-  // Unrouting with a different URLPattern instance matching the same components should remove only that route.
-  // @ts-ignore URLPattern is not in @types/node yet
-  await page.unroute(new URLPattern(server.PREFIX + '/empty.html'), handler);
-
-  const response = await page.goto(server.EMPTY_PAGE);
-  expect(await response!.text()).not.toBe('mocked');
-  expect(intercepted).toEqual([]);
-
-  const styleResponse = await page.goto(server.PREFIX + '/one-style.html');
-  expect(await styleResponse!.text()).toBe('mocked-style');
-  expect(intercepted).toEqual(['style']);
 });
 
 it('RO-202 should continue a request reported while interception was disabled', {
