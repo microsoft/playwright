@@ -19,7 +19,7 @@ import { escapeWithQuotes } from '@isomorphic/stringUtils';
 
 import { defineTabTool } from './tool';
 import { locatorSelector } from './tab';
-import { parseChecked } from './utils';
+import { invalidCheckedValues } from './utils';
 import type * as playwright from '../../..';
 
 const verifyElement = defineTabTool({
@@ -132,9 +132,13 @@ const verifyValue = defineTabTool({
       }
       response.addAction({ name: 'assertValue', selector, value: params.value });
     } else if (params.type === 'checkbox' || params.type === 'radio') {
-      const expected = parseChecked(params.type, params.value);
+      const errors = invalidCheckedValues([{ name: params.element, type: params.type, value: params.value }]);
+      if (errors.length) {
+        response.addError(errors[0]);
+        return;
+      }
       const value = await locator.isChecked(tab.expectTimeoutOptions);
-      if (value !== expected) {
+      if (value !== (params.value === 'true')) {
         response.addError(`Expected value "${params.value}", but got "${value}"`);
         return;
       }

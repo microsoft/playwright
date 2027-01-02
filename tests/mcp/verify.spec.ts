@@ -610,12 +610,33 @@ test('browser_verify_value rejects an invalid value for a radio button', { annot
     name: 'browser_verify_value',
     arguments: {
       type: 'radio',
-      element: 'Red',
+      element: 'Red color',
       target: 'getByLabel("Red")',
       value: 'Red',
     },
   })).toHaveResponse({
     isError: true,
-    error: expect.stringContaining('Invalid value "Red" for a radio, expected "true" or "false".'),
+    error: 'Invalid value "Red" for the radio "Red color", expected "true" or "false".',
+  });
+});
+
+test('browser_verify_value rejects an invalid value for a checkbox', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
+  server.setContent('/', `<label><input type="checkbox">News</label>`, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_verify_value',
+    arguments: {
+      type: 'checkbox',
+      element: 'News checkbox',
+      target: 'getByLabel("News")',
+      value: 'checked',
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Invalid value "checked" for the checkbox "News checkbox", expected "true" or "false".',
   });
 });

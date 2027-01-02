@@ -158,7 +158,65 @@ test('browser_fill_form should stop when dialog opens', { annotation: { type: 'i
   });
 });
 
-test('browser_fill_form rejects an invalid value for a checkbox and a radio button', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
+test('browser_fill_form reports all invalid checkbox and radio button values', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <label><input type="checkbox">News</label>
+    <label><input type="radio" name="color" value="red">Red</label>
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_fill_form',
+    arguments: {
+      fields: [
+        { name: 'News checkbox', type: 'checkbox', target: 'getByLabel("News")', value: 'checked' },
+        { name: 'Red color', type: 'radio', target: 'getByLabel("Red")', value: 'Red' },
+      ],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: [
+      'Invalid value "checked" for the checkbox "News checkbox", expected "true" or "false".',
+      'Invalid value "Red" for the radio "Red color", expected "true" or "false".',
+    ].join('\n'),
+  });
+});
+
+test('browser_fill_form does not fill any field when a value is invalid', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <input type="text" aria-label="Name">
+    <input type="checkbox" aria-label="News" checked>
+  `, 'text/html');
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.PREFIX },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_fill_form',
+    arguments: {
+      fields: [
+        { name: 'Name textbox', type: 'textbox', target: 'getByLabel("Name")', value: 'John' },
+        { name: 'News checkbox', type: 'checkbox', target: 'getByLabel("News")', value: 'checked' },
+      ],
+    },
+  })).toHaveResponse({
+    isError: true,
+    code: undefined,
+  });
+  expect(await client.callTool({
+    name: 'browser_snapshot',
+  })).toHaveResponse({
+    inlineSnapshot: `- generic [active] [ref=e1]:
+  - textbox "Name" [ref=e2]
+  - checkbox "News" [checked] [ref=e3]`,
+  });
+});
+
+test('browser_fill_form sets a radio button and clears a checkbox', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
   server.setContent('/', `
     <label><input type="checkbox" checked>News</label>
     <label><input type="radio" name="color" value="red">Red</label>
@@ -171,24 +229,13 @@ test('browser_fill_form rejects an invalid value for a checkbox and a radio butt
   expect(await client.callTool({
     name: 'browser_fill_form',
     arguments: {
-      fields: [{ name: 'News', type: 'checkbox', target: 'getByLabel("News")', value: 'checked' }],
+      fields: [
+        { name: 'News checkbox', type: 'checkbox', target: 'getByLabel("News")', value: 'false' },
+        { name: 'Red color', type: 'radio', target: 'getByLabel("Red")', value: 'true' },
+      ],
     },
   })).toHaveResponse({
-    isError: true,
-    error: expect.stringContaining('Invalid value "checked" for a checkbox, expected "true" or "false".'),
-  });
-  expect(await client.callTool({
-    name: 'browser_fill_form',
-    arguments: {
-      fields: [{ name: 'Red', type: 'radio', target: 'getByLabel("Red")', value: 'Red' }],
-    },
-  })).toHaveResponse({
-    isError: true,
-    error: expect.stringContaining('Invalid value "Red" for a radio, expected "true" or "false".'),
-  });
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-  })).toHaveResponse({
-    inlineSnapshot: expect.stringContaining('checkbox "News" [checked]'),
+    code: `await page.getByLabel('News').uncheck();
+await page.getByLabel('Red').check();`,
   });
 });

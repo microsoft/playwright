@@ -56,10 +56,10 @@ export async function waitForCompletion<R>(tab: Tab, callback: () => Promise<R>)
   return result;
 }
 
-export function parseChecked(type: 'checkbox' | 'radio', value: string): boolean {
-  if (value !== 'true' && value !== 'false')
-    throw new Error(`Invalid value "${value}" for a ${type}, expected "true" or "false".`);
-  return value === 'true';
+export function invalidCheckedValues(fields: { name: string, type: string, value: string }[]): string[] {
+  return fields
+      .filter(({ type, value }) => (type === 'checkbox' || type === 'radio') && value !== 'true' && value !== 'false')
+      .map(({ name, type, value }) => `Invalid value "${value}" for the ${type} "${name}", expected "true" or "false".`);
 }
 
 export function eventWaiter<T>(page: playwright.Page, event: string, timeout: number): { promise: Promise<T | undefined>, abort: () => void } {

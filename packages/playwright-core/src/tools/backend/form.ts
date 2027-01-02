@@ -18,7 +18,7 @@ import * as z from 'zod';
 
 import { defineTabTool } from './tool';
 import { elementSchema } from './snapshot';
-import { parseChecked } from './utils';
+import { invalidCheckedValues } from './utils';
 
 const fillForm = defineTabTool({
   capability: 'core',
@@ -38,6 +38,12 @@ const fillForm = defineTabTool({
   },
 
   handle: async (tab, params, response, signal) => {
+    const errors = invalidCheckedValues(params.fields);
+    if (errors.length) {
+      response.addError(errors.join('\n'));
+      return;
+    }
+
     for (const field of params.fields) {
       signal.throwIfAborted();
       const { locator, selector } = await tab.targetLocator({ element: field.name, target: field.target });
@@ -46,9 +52,8 @@ const fillForm = defineTabTool({
         response.addAction({ name: 'fill', selector, text: secret.isSecret ? `SECRET_${field.value}` : field.value });
         await locator.fill(secret.value, tab.actionTimeoutOptions);
       } else if (field.type === 'checkbox' || field.type === 'radio') {
-        const checked = parseChecked(field.type, field.value);
-        response.addAction({ name: checked ? 'check' : 'uncheck', selector });
-        await locator.setChecked(checked, tab.actionTimeoutOptions);
+        response.addAction({ name: field.value === 'true' ? 'check' : 'uncheck', selector });
+        await locator.setChecked(field.value === 'true', tab.actionTimeoutOptions);
       } else if (field.type === 'combobox') {
         response.addAction({ name: 'select', selector, options: [field.value] });
         await locator.selectOption({ label: field.value }, tab.actionTimeoutOptions);
