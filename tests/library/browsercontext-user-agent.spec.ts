@@ -186,3 +186,44 @@ it('UA-006 should work for navigator.userAgentData and sec-ch-ua headers', async
     await context.close();
   }
 });
+
+it('UA-009 should preserve userAgentData in dedicated workers', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45280' },
+}, async ({ browser, browserName, browserMajorVersion, server }) => {
+  it.skip(browserName !== 'chromium', 'This API is Chromium-only');
+
+  const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browserMajorVersion}.0.0.0 Safari/537.36`;
+  const readHighEntropy = () => (navigator as any).userAgentData.getHighEntropyValues(['bitness', 'fullVersionList']).then(
+      ({ brands, fullVersionList, bitness }: any) => ({ brands, fullVersionList, bitness })
+  );
+
+  for (const options of [{ userAgent }, { userAgent, locale: 'fr-FR' }]) {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    await page.goto(server.EMPTY_PAGE);
+
+    const pageData = await page.evaluate(readHighEntropy);
+    expect(pageData.brands.length).toBeGreaterThan(0);
+    expect(pageData.fullVersionList.length).toBeGreaterThan(0);
+    expect(pageData.bitness).toBeTruthy();
+
+    const [worker, request] = await Promise.all([
+      page.waitForEvent('worker'),
+      server.waitForRequest('/empty.html'),
+      page.evaluate(url => {
+        const script = `fetch(${JSON.stringify(url)});`;
+        (window as any).__w = new Worker(URL.createObjectURL(new Blob([script], { type: 'application/javascript' })));
+      }, server.EMPTY_PAGE),
+    ]);
+
+    const workerData = await worker.evaluate(readHighEntropy);
+    expect(workerData).toEqual(pageData);
+    expect(await worker.evaluate(() => navigator.userAgent)).toBe(userAgent);
+    expect(request.headers['user-agent']).toBe(userAgent);
+    if (options.locale) {
+      expect(await worker.evaluate(() => navigator.languages)).toEqual(['fr-FR']);
+      expect(request.headers['accept-language']).toContain('fr-FR');
+    }
+    await context.close();
+  }
+});

@@ -939,11 +939,15 @@ class FrameSession {
     // This might fail if the target is closed before we initialize.
     void session._sendMayFail('Runtime.enable');
     void session._sendMayFail('Runtime.setMaxCallStackSizeToCapture', { size: 10 });
-    // Dedicated workers inherit the user agent, but not the Accept-Language and
-    // navigator.languages that the page's user agent override sets from the locale.
+    // Dedicated workers inherit the user agent and its metadata from the page,
+    // but not the Accept-Language and navigator.languages set from the locale.
     const options = this._crPage._browserContext._options;
-    if (options.userAgent || options.locale)
-      this._updateUserAgent(session).catch(() => {});
+    if (options.locale) {
+      session.send('Emulation.setUserAgentOverride', {
+        userAgent: '',
+        acceptLanguage: options.locale,
+      }).catch(() => {});
+    }
     const workerFrame = event.targetInfo.parentFrameId ? this._page.frameManager.frame(event.targetInfo.parentFrameId) : this._localRoot();
     this._crPage._networkManager.addSession(session, workerFrame ?? undefined, false, worker).catch(() => {});
     void session._sendMayFail('Runtime.runIfWaitingForDebugger');
