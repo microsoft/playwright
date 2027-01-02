@@ -46,6 +46,31 @@ test('should detect untracked files', async ({ runInlineTest, git, writeFiles })
   expect(result.output).toContain('c.spec.ts');
 });
 
+test('should detect untracked files outside the config directory', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45307' } }, async ({ runInlineTest, git, writeFiles }) => {
+  await writeFiles({
+    'config/playwright.config.ts': `export default { testDir: '../tests' };`,
+    'tests/a.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('fails', () => { expect(1).toBe(2); });
+    `,
+  });
+
+  git(`add .`);
+  git(`commit -m init`);
+
+  const result = await runInlineTest({
+    'tests/b.spec.ts': `
+      import { test, expect } from '@playwright/test';
+      test('fails', () => { expect(1).toBe(2); });
+    `
+  }, { 'config': 'config/playwright.config.ts', 'only-changed': true });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.failed).toBe(1);
+  expect(result.passed).toBe(0);
+  expect(result.output).toContain('b.spec.ts');
+});
+
 
 test('should detect changed files', async ({ runInlineTest, git, writeFiles }) => {
   await writeFiles({
