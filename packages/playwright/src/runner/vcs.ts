@@ -24,7 +24,7 @@ export async function detectChangedTestFiles(baseCommit: string, configDir: stri
     try {
       return childProcess.execFileSync(
           'git', args,
-          { encoding: 'utf-8', stdio: 'pipe', cwd: configDir }
+          { encoding: 'utf-8', stdio: 'pipe', cwd: configDir, maxBuffer: 64 << 20 }
       ).split(separator).filter(Boolean);
     } catch (_error) {
       const error = _error as childProcess.SpawnSyncReturns<string>;
@@ -49,7 +49,7 @@ export async function detectChangedTestFiles(baseCommit: string, configDir: stri
     }
   }
 
-  const untrackedFiles = gitFileList(['ls-files', '--others', '--exclude-standard', '-z'], '\0').map(file => path.join(configDir, file));
+  const untrackedFiles = gitFileList(['ls-files', '--others', '--exclude-standard', '-z', ':(top)'], '\0').map(file => path.join(configDir, file));
 
   const [gitRoot] = gitFileList(['rev-parse', '--show-toplevel']);
   const trackedFilesWithChanges = gitFileList(['diff', baseCommit, '--name-only', '-z'], '\0').map(file => path.join(gitRoot, file));
