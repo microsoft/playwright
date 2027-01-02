@@ -328,6 +328,10 @@ test('browser_verify_list_visible (item not found)', async ({ client, server }) 
     <ul>
       <li>Apple</li>
       <li>Banana</li>
+      <li>Banana split</li>
+      <li hidden>Banana</li>
+      <li>Date cake</li>
+      <li>Date pie</li>
     </ul>
   `, 'text/html');
 
@@ -346,6 +350,32 @@ test('browser_verify_list_visible (item not found)', async ({ client, server }) 
   })).toHaveResponse({
     isError: true,
     error: 'Item "Cherry" not found',
+  });
+
+  // Only one of the two is visible.
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Banana', 'split', 'Banana'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Item "Banana" not found',
+  });
+
+  // No item has this text, and two contain it.
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Date cake', 'Date'],
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: expect.stringContaining('strict mode violation'),
   });
 });
 
