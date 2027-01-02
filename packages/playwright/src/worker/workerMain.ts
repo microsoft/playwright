@@ -554,6 +554,11 @@ export class WorkerMain extends ProcessRunner {
       const annotations: TestAnnotation[] = [];
       try {
         await this._recordNewAnnotations(testInfo, annotations, () => this._fixtureRunner.setupFixture(registration, testInfo, runnable));
+      } catch (error) {
+        // A shared fixture failure is not the expected failure of the test.
+        if (!(error instanceof TestSkipError) && testInfo.expectedStatus === 'failed')
+          testInfo.expectedStatus = 'passed';
+        throw error;
       } finally {
         if (annotations.length)
           this._workerFixtureIdToAnnotations.set(registration.id, annotations);
@@ -651,8 +656,12 @@ export class WorkerMain extends ProcessRunner {
         }
       }
     }
-    if (firstError)
+    if (firstError) {
+      // A shared hook failure is not the expected failure of the test.
+      if (!(firstError instanceof TestSkipError) && testInfo.expectedStatus === 'failed')
+        testInfo.expectedStatus = 'passed';
       throw firstError;
+    }
   }
 
   private async _runAfterAllHooksForSuite(suite: testNs.Suite, testInfo: TestInfoImpl) {
