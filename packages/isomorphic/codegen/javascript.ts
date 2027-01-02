@@ -135,7 +135,7 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
       case 'assertVisible':
         return `${this._isTest ? '' : '// '}await expect(${subject}.${this._asLocator(action.selector)}).toBeVisible();`;
       case 'assertValue': {
-        const assertion = action.value ? `toHaveValue(${quote(action.value)})` : `toBeEmpty()`;
+        const assertion = `toHaveValue(${quote(action.value)})`;
         return `${this._isTest ? '' : '// '}await expect(${subject}.${this._asLocator(action.selector)}).${assertion};`;
       }
       case 'assertSnapshot': {
