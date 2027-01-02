@@ -57,6 +57,14 @@ const disabledFeatures = [
   'msEdgeUpdateLaunchServicesPreferredVersion',
 ].filter(Boolean);
 
+// Avoid failed Windows logons during Autofill initialization with a fresh profile.
+// See https://issues.chromium.org/541310282
+const windowsChromiumDisabledFeatures = [
+  ...disabledFeatures,
+  'AutofillAiWalletPrivatePasses',
+  'AutofillAmbientAutofill',
+];
+
 const enabledFeatures = () => [
   process.env.PLAYWRIGHT_LEGACY_SCREENSHOT ? '' : 'CDPScreenshotNewSurface',
   // Prevents /ListAccounts requests to accounts.google.com on startup.
@@ -64,7 +72,7 @@ const enabledFeatures = () => [
   'SkipListAccountsWithoutGaiaCookies',
 ].filter(Boolean);
 
-export const chromiumSwitches = (options?: { android?: boolean }) => [
+export const chromiumSwitches = (target: 'chromium' | 'electron' | 'android') => [
   '--disable-field-trial-config', // https://source.chromium.org/chromium/chromium/src/+/main:testing/variations/README.md
   '--disable-background-networking',
   '--disable-background-timer-throttling',
@@ -78,7 +86,7 @@ export const chromiumSwitches = (options?: { android?: boolean }) => [
   '--disable-dev-shm-usage',
   '--disable-edgeupdater', // Disables Edge-specific updater on mac.
   '--disable-extensions',
-  '--disable-features=' + disabledFeatures.join(','),
+  '--disable-features=' + (target === 'chromium' && process.platform === 'win32' ? windowsChromiumDisabledFeatures : disabledFeatures).join(','),
   '--enable-features=' + enabledFeatures().join(','),
   '--allow-pre-commit-input',
   '--disable-hang-monitor',
@@ -112,7 +120,7 @@ export const chromiumSwitches = (options?: { android?: boolean }) => [
   // The switch is ignored everywhere else, including Chromium/Chrome/Edge.
   '--disable-infobars',
   // Prevents the "three dots" menu crash in IdentityManager::HasPrimaryAccount for ephemeral contexts.
-  options?.android ? '' : '--disable-sync',
+  target === 'android' ? '' : '--disable-sync',
   // Prevents relaunching as non-admin when started from an elevated process on Windows.
   // See https://issues.chromium.org/u/1/issues/435410220
   '--do-not-de-elevate',

@@ -114,7 +114,7 @@ export class BidiChromium extends BrowserType {
       throw new Error('Playwright manages remote debugging connection itself.');
     if (args.find(arg => !arg.startsWith('-')))
       throw new Error('Arguments can not specify page to be opened');
-    const chromeArguments = [...chromiumSwitches()];
+    const chromeArguments = [...chromiumSwitches('chromium')];
 
     if (options.headless) {
       chromeArguments.push('--headless');

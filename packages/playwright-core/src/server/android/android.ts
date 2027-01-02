@@ -298,7 +298,7 @@ export class AndroidDevice extends SdkObject {
       '--disable-fre',
       '--no-default-browser-check',
       `--remote-debugging-socket-name=${socketName}`,
-      ...chromiumSwitches({ android: true }),
+      ...chromiumSwitches('android'),
       ...this._innerDefaultArgs(options)
     ];
     return chromeArguments;

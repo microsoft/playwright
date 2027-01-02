@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { chromiumSwitches } from '../../../packages/playwright-core/src/server/chromium/chromiumSwitches';
 import { playwrightTest as it, expect } from '../../config/browserTest';
 
 it('CR-033 should throw with remote-debugging-pipe argument', async ({ browserType, mode }) => {
@@ -46,4 +47,15 @@ it('CR-035 should not create pages automatically', async ({ browserType }) => {
   await browser.newContext();
   await browser.close();
   expect(targets.length).toBe(0);
+});
+
+it('CR-050 should scope the Autofill workaround to desktop Chromium on Windows', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/43036' } }, async ({ isWindows }) => {
+  for (const target of ['chromium', 'electron', 'android'] as const) {
+    const switches = chromiumSwitches(target).filter(arg => arg.startsWith('--disable-features='));
+    expect(switches).toHaveLength(1);
+    const disabled = switches[0].slice('--disable-features='.length).split(',');
+    const expected = isWindows && target === 'chromium';
+    expect(disabled.includes('AutofillAiWalletPrivatePasses')).toBe(expected);
+    expect(disabled.includes('AutofillAmbientAutofill')).toBe(expected);
+  }
 });
