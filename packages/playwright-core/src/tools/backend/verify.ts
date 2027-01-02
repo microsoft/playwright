@@ -97,7 +97,10 @@ const verifyList = defineTabTool({
         response.addError(`Item "${item}" not found`);
         return;
       }
-      itemTexts.push((await itemLocator.textContent(tab.expectTimeoutOptions))!);
+      // The text of one item can be a part of another one, prefer the exact match.
+      const exactLocator = locator.getByText(item, { exact: true }).filter({ visible: true });
+      const bestLocator = await exactLocator.count() ? exactLocator : itemLocator;
+      itemTexts.push((await bestLocator.first().textContent(tab.expectTimeoutOptions))!);
     }
     const ariaSnapshot = `- list:
 ${itemTexts.map(t => `  - listitem: ${escapeWithQuotes(t, '"')}`).join('\n')}`;

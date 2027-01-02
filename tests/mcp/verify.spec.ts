@@ -276,6 +276,8 @@ test('browser_verify_list_visible (partial items)', async ({ client, server }) =
       <li>Apple</li>
       <li>Banana</li>
       <li>Cherry</li>
+      <li>Date cake</li>
+      <li>Date</li>
       <li>Date</li>
     </ul>
   `, 'text/html');
@@ -298,6 +300,24 @@ test('browser_verify_list_visible (partial items)', async ({ client, server }) =
   - list:
     - listitem: "Apple"
     - listitem: "Cherry"
+  \`);`),
+  });
+
+  // The text of one item is a part of another one, and two items have the same text.
+  expect(await client.callTool({
+    name: 'browser_verify_list_visible',
+    arguments: {
+      element: 'Fruit list',
+      target: 'e2',
+      items: ['Date cake', 'Date', 'Date'],
+    },
+  })).toHaveResponse({
+    result: 'Done',
+    code: expect.stringContaining(`await expect(page.locator('body')).toMatchAriaSnapshot(\`
+  - list:
+    - listitem: "Date cake"
+    - listitem: "Date"
+    - listitem: "Date"
   \`);`),
   });
 });
