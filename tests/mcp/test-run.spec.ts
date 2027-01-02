@@ -230,3 +230,25 @@ test('test_run reports an unknown project and a location without tests', { annot
     isError: true,
   });
 });
+
+test('test_run keeps the output of the config out of the protocol stream', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45265' } }, async ({ startClient }) => {
+  await writeFiles({
+    'playwright.config.ts': `
+      console.log('config is loaded');
+      module.exports = { projects: [{ name: 'foo' }] };
+    `,
+  });
+
+  const { client } = await startClient();
+  const protocolErrors: string[] = [];
+  client.onerror = error => protocolErrors.push(error.message);
+
+  expect(await client.callTool({
+    name: 'test_run',
+    arguments: { projects: ['bar'] },
+  })).toEqual({
+    content: [{ type: 'text', text: `Error: Project(s) "bar" not found. Available projects: "foo"` }],
+    isError: true,
+  });
+  expect(protocolErrors).toEqual([]);
+});

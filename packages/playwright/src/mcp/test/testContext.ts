@@ -210,11 +210,11 @@ export class TestContext {
     const testRunnerAndScreen = await this.createTestRunner();
     const { testRunner: runner, screen, claimStdio, releaseStdio } = testRunnerAndScreen;
 
-    if (params.projects?.length)
-      projectUtils.filterProjects((await runner.loadConfig()).projects, params.projects);
-
     claimStdio();
     try {
+      if (params.projects?.length)
+        projectUtils.filterProjects((await runner.loadConfig()).projects, params.projects);
+
       const setupReporter = new ListReporter({ configDir, screen, includeTestId: true });
       const { status } = await runner.runGlobalSetup([setupReporter]);
       if (status !== 'passed')
