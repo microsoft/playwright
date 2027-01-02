@@ -225,17 +225,20 @@ class JUnitReporter implements ReporterV2 {
     if (properties.children?.length)
       entry.children!.push(properties);
 
-    if (test.outcome() === 'skipped') {
+    const skipped = test.outcome() === 'skipped';
+    const failedResults = test.results.filter(result => result.status !== test.expectedStatus && result.status !== 'skipped' && result.status !== 'interrupted');
+    let results = test.results;
+    if (this.includeRetries && !skipped)
+      results = [test.ok() ? results.findLast(result => result.status === test.expectedStatus)! : failedResults[0]];
+    entry.attributes!.time = results.reduce((acc, value) => acc + value.duration, 0) / 1000;
+    await this._appendStdIO(entry, results);
+
+    if (skipped) {
       entry.children!.push({ name: 'skipped' });
       return null;
     }
 
-    const failedResults = test.results.filter(result => result.status !== test.expectedStatus && result.status !== 'skipped' && result.status !== 'interrupted');
-
     if (this.includeRetries && test.ok()) {
-      const passResult = test.results.findLast(result => result.status === test.expectedStatus)!;
-      entry.attributes!.time = passResult.duration / 1000;
-      await this._appendStdIO(entry, [passResult]);
       // Add <flakyFailure>/<flakyError> for each failed retry.
       for (const result of failedResults)
         entry.children!.push(await this._buildRetryEntry(test, result, 'flaky'));
@@ -245,16 +248,12 @@ class JUnitReporter implements ReporterV2 {
 
     if (this.includeRetries) {
       const [firstResult, ...reruns] = failedResults;
-      entry.attributes!.time = firstResult.duration / 1000;
-      await this._appendStdIO(entry, [firstResult]);
       // Add <rerunFailure>/<rerunError> for each subsequent retry.
       for (const result of reruns)
         entry.children!.push(await this._buildRetryEntry(test, result, 'rerun'));
       return this._addFailureEntry(test, classifyError(firstResult.error), entry);
     }
 
-    entry.attributes!.time = test.results.reduce((acc, value) => acc + value.duration, 0) / 1000;
-    await this._appendStdIO(entry, test.results);
     if (test.ok())
       return null;
     return this._addFailureEntry(test, classifyTestError(test), entry);
