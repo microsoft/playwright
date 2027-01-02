@@ -22,6 +22,8 @@ import type { AriaNodeJSON, AriaSnapshotJSON } from './ariaSnapshot';
 export type AriaSnapshotYamlOptions = {
   convertStringsToRegex?: boolean;
   lineToNode?: Map<number, AriaNodeJSON>;
+  // Strings rendered in every line, as they were before the escaping.
+  lineToStrings?: Map<number, string[]>;
 };
 
 export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: AriaSnapshotYamlOptions = {}): string {
@@ -29,10 +31,17 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
   const includeText = options.convertStringsToRegex ? textContributesInfo : () => true;
   const renderString = options.convertStringsToRegex ? convertToBestGuessRegex : (str: string) => str;
 
+  // Should be called before pushing the line.
+  const addLineString = (str: string) => {
+    options.lineToStrings?.set(lines.length, [...options.lineToStrings.get(lines.length) || [], str]);
+  };
+
   const visitText = (text: string, depth: number) => {
     const escaped = yamlEscapeValueIfNeeded(renderString(text));
-    if (escaped)
+    if (escaped) {
+      addLineString(text);
       lines.push(indent(depth) + '- text: ' + escaped);
+    }
   };
 
   const createKey = (node: AriaNodeJSON): string => {
@@ -41,6 +50,7 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
     if (node.name && node.name.length <= 900) {
       const name = renderString(node.name);
       if (name) {
+        addLineString(node.name);
         // Only a name that was actually converted to a regex may be left unquoted.
         const isRegex = options.convertStringsToRegex && name !== node.name;
         key += ' ' + (isRegex ? name : JSON.stringify(name));
@@ -103,15 +113,18 @@ export function renderAriaSnapshotAsYaml(snapshot: AriaSnapshotJSON, options: Ar
       lines.push(escapedKey);
     } else if (node.text !== undefined && !props.length) {
       // Leaf node with just some text inside.
-      if (includeText(node, node.text))
+      if (includeText(node, node.text)) {
+        addLineString(node.text);
         lines.push(escapedKey + ': ' + yamlEscapeValueIfNeeded(renderString(node.text)));
-      else
+      } else {
         lines.push(escapedKey);
+      }
     } else {
       // Node with (optional) props and some children.
       lines.push(escapedKey + ':');
       for (const [name, value] of props) {
         const escapedValue = value.startsWith('/') && value.endsWith('/') && value.length > 1 ? JSON.stringify(value) : yamlEscapeValueIfNeeded(value);
+        addLineString(value);
         lines.push(indent(depth + 1) + '- /' + name + ': ' + escapedValue);
       }
       if (node.text !== undefined) {

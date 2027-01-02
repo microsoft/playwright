@@ -46,16 +46,6 @@ export function yamlEscapeValueIfNeeded(str: string): string {
   }) + '"';
 }
 
-// Reverts yamlEscapeKeyIfNeeded() and yamlEscapeValueIfNeeded().
-export function yamlUnescape(str: string): string {
-  if (str.startsWith(`'`))
-    return str.slice(1, -1).replace(/''/g, `'`);
-  // A double-quoted value is a JSON string, except for the \xNN escapes.
-  if (str.startsWith('"'))
-    return JSON.parse(str.replace(/\\(?:x(..)|.)/g, (escape, hex) => hex ? '\\u00' + hex : escape));
-  return str;
-}
-
 function yamlStringNeedsQuotes(str: string): boolean {
   if (str.length === 0)
     return true;

@@ -16,7 +16,7 @@
 
 import * as z from 'zod';
 
-import { yamlUnescape } from '@isomorphic/yaml';
+import { renderAriaSnapshotAsYaml } from '@isomorphic/ariaSnapshotRenderer';
 
 import { defineTabTool } from './tool';
 
@@ -67,12 +67,15 @@ const find = defineTabTool({
       matches = line => line.toLowerCase().includes(needle);
     }
 
-    const snapshot = await tab.page.ariaSnapshot({ mode: 'ai' });
-    const lines = snapshot.split('\n');
+    const snapshot = await tab.page.ariaSnapshotJSON({ mode: 'ai' });
+    const lineToStrings = new Map<number, string[]>();
+    const lines = renderAriaSnapshotAsYaml(snapshot, { lineToStrings }).split('\n');
     const indents = lines.map(indentOf);
     const matchedLines: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (matches(lines[i]) || matches(unescapeLine(lines[i])))
+      // Strings that are escaped in the line are also matched as they are on the page.
+      const escapedStrings = lineToStrings.get(i)?.filter(str => !lines[i].includes(str)) || [];
+      if ([lines[i], ...escapedStrings].some(matches))
         matchedLines.push(i);
     }
 
@@ -146,16 +149,6 @@ function isValidRegex(source: string): boolean {
   } catch {
     return false;
   }
-}
-
-// Returns the "- key: value" line with the name and the text as they are on the page.
-function unescapeLine(line: string): string {
-  const match = /^(\s*- )('(?:[^']|'')*'|.*?)(: |:?$)(.*)$/s.exec(line);
-  if (!match)
-    return line;
-  const [, dash, key, separator, value] = match;
-  const unescapedKey = yamlUnescape(key).replace(/"(?:[^"\\]|\\.)*"/, name => `"${JSON.parse(name)}"`);
-  return dash + unescapedKey + separator + yamlUnescape(value);
 }
 
 function indentOf(line: string): number {
