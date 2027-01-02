@@ -452,6 +452,24 @@ it('RO-185 should respect URLPattern ignoreCase', async ({ context, page, server
   expect(intercepted).toEqual(['ignoreCase']);
 });
 
+it('RO-213 should unroute with an equivalent URLPattern', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45273' } }, async ({ context, page, server }) => {
+  it.skip(globalThis.URLPattern === undefined, 'URLPattern is not supported in this environment');
+
+  const intercepted: string[] = [];
+  // @ts-ignore URLPattern is not in @types/node yet
+  await context.route(new URLPattern(server.PREFIX + '/empty.html'), route => {
+    intercepted.push('empty');
+    return route.fulfill({ body: 'mocked' });
+  });
+
+  // @ts-ignore URLPattern is not in @types/node yet
+  await context.unroute(new URLPattern(server.PREFIX + '/empty.html'));
+
+  const response = await page.goto(server.EMPTY_PAGE);
+  expect(await response!.text()).not.toBe('mocked');
+  expect(intercepted).toEqual([]);
+});
+
 it('RO-206 should emit error on the context when the context handler fails', async ({ context, page, server }) => {
   const contextErrors: Error[] = [];
   const pageErrors: Error[] = [];
