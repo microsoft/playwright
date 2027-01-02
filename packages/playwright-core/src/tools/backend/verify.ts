@@ -125,11 +125,13 @@ const verifyValue = defineTabTool({
     const { locator, selector } = await tab.targetLocator(params);
     if (params.type === 'textbox' || params.type === 'slider' || params.type === 'combobox') {
       const value = await locator.inputValue(tab.expectTimeoutOptions);
-      if (value !== params.value) {
+      // The snapshot shows the text of the selected option, and not its value.
+      const optionText = params.type === 'combobox' ? await locator.evaluate(e => e.nodeName === 'SELECT' ? (e as HTMLSelectElement).selectedOptions[0]?.label : undefined) : undefined;
+      if (value !== params.value && optionText !== params.value) {
         response.addError(`Expected value "${params.value}", but got "${value}"`);
         return;
       }
-      response.addAction({ name: 'assertValue', selector, value: params.value });
+      response.addAction({ name: 'assertValue', selector, value });
     } else if (params.type === 'checkbox' || params.type === 'radio') {
       const value = await locator.isChecked(tab.expectTimeoutOptions);
       if (value !== (params.value === 'true')) {
