@@ -28,6 +28,9 @@ export type RequestCheckOptions = {
   allowedHostsOption?: string;
   // By default, the server refuses all browsers. A server with pages uses isOwnPage().
   isAllowedOrigin?: (origin: string, request: http.IncomingMessage) => boolean;
+  // By default, all pages can link to the pages of the server, and can show them in a frame. A server must refuse this
+  // when its page starts work as soon as it loads.
+  refuseCrossOriginRequests?: boolean;
 };
 
 // Returns the reason to refuse the request.
@@ -56,8 +59,12 @@ export function createRequestCheck(options: RequestCheckOptions): RequestCheck {
     if (origin !== undefined && !options.isAllowedOrigin?.(origin, request))
       return `Web pages from "${origin}" are not allowed.`;
     // A GET can come from a page without Origin. 'none' is a navigation by the user.
-    if (!options.isAllowedOrigin && (request.headers['sec-fetch-site'] ?? 'none') !== 'none')
+    const site = request.headers['sec-fetch-site'] ?? 'none';
+    if (!options.isAllowedOrigin && site !== 'none')
       return `Web pages are not allowed.`;
+    // 'same-site' is also a different origin, for example another port of localhost.
+    if (options.refuseCrossOriginRequests && site !== 'none' && site !== 'same-origin')
+      return `Links and frames of other web pages are not allowed. To open this page, paste its address into the address bar.`;
   };
 }
 

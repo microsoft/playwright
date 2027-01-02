@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import path from 'path';
 import util from 'util';
 import debug from 'debug';
 import open from 'open';
@@ -35,12 +36,11 @@ import { wrapReporterAsV2 } from '../reporters/reporterV2';
 import type { Transport } from '@utils/httpServer';
 import type * as reporterTypes from '../../types/testReporter';
 import type { ConfigLocation } from '../common';
-import type { ReportEntry, TestServerInterface, TestServerInterfaceEventEmitters } from '../isomorphic/testServerInterface';
+import type { ReportEntry, TestServerInterface, TestServerInterfaceEventEmitters, UIModeOptions } from '../isomorphic/testServerInterface';
 import type { ReporterV2 } from '../reporters/reporterV2';
 
-type TraceViewerRedirectOptions = coreServer.TraceViewerRedirectOptions;
-type TraceViewerServerOptions = coreServer.TraceViewerServerOptions;
-type ServerListenOptions = Pick<TraceViewerServerOptions, 'host' | 'port' | 'allowedHosts'>;
+type ServerListenOptions = Pick<coreServer.TraceViewerServerOptions, 'host' | 'port' | 'allowedHosts'>;
+type UIModeCLIOptions = Omit<UIModeOptions, 'pathSeparator' | 'traceViewerPort'>;
 
 const originalDebugLog = debug.log;
 // eslint-disable-next-line no-restricted-properties
@@ -76,17 +76,18 @@ class TestServer {
   // UI mode embeds the trace viewer, which shows content from the pages under test.
   // The trace viewer has its own server on a different port, so the browser keeps it in a different origin.
   // The UI mode server has the WebSocket, and it does not give files.
-  async startUIMode(options: ServerListenOptions): Promise<{ server: HttpServer, traceViewerServer: HttpServer }> {
-    this._dispatcher = new TestServerDispatcher(this._configLocation, this._configCLIOverrides);
+  async startUIMode(options: ServerListenOptions & UIModeCLIOptions): Promise<HttpServer> {
+    const uiModeOptions = new ManualPromise<UIModeOptions>();
+    this._dispatcher = new TestServerDispatcher(this._configLocation, this._configCLIOverrides, uiModeOptions);
     const [server, traceViewerServer] = await Promise.all([
-      coreServer.startTraceViewerServer({
+      coreServer.startUIModeServer({
         host: options.host,
         port: options.port,
         allowedHosts: options.allowedHosts,
         allowedHostsOption: '--ui-allowed-hosts',
-        allowedFileRoots: () => [],
         transport: this._dispatcher.transport,
       }),
+      // UI mode shows this one in a frame.
       coreServer.startTraceViewerServer({
         host: options.host,
         allowedHosts: options.allowedHosts,
@@ -94,7 +95,9 @@ class TestServer {
         allowedFileRoots: () => this._allowedFileRoots(),
       }),
     ]);
-    return { server, traceViewerServer };
+    const { args, grep, grepInvert, project, reporter } = options;
+    uiModeOptions.resolve({ args, grep, grepInvert, project, reporter, pathSeparator: path.sep, traceViewerPort: traceViewerServer.port() });
+    return server;
   }
 
   private _allowedFileRoots(): string[] {
@@ -145,8 +148,10 @@ export class TestServerDispatcher implements TestServerInterface {
   _testRunner: TestRunner;
   private _globalSetupReport: ReportEntry[] | undefined;
   readonly _dispatchEvent: TestServerInterfaceEventEmitters['dispatchEvent'];
+  private _uiModeOptions: Promise<UIModeOptions> | undefined;
 
-  constructor(configLocation: ConfigLocation, configCLIOverrides: ipc.ConfigCLIOverrides) {
+  constructor(configLocation: ConfigLocation, configCLIOverrides: ipc.ConfigCLIOverrides, uiModeOptions?: Promise<UIModeOptions>) {
+    this._uiModeOptions = uiModeOptions;
     this._testRunner = new TestRunner(configLocation, configCLIOverrides);
     this.transport = {
       onconnect: () => {},
@@ -182,6 +187,12 @@ export class TestServerDispatcher implements TestServerInterface {
       ...params,
     });
     this._setInterceptStdio(!!params.interceptStdio);
+  }
+
+  async getUIModeOptions(): ReturnType<TestServerInterface['getUIModeOptions']> {
+    if (!this._uiModeOptions)
+      throw new Error('This server does not run UI mode');
+    return await this._uiModeOptions;
   }
 
   async ping() {}
@@ -305,12 +316,10 @@ export class TestServerDispatcher implements TestServerInterface {
   }
 }
 
-export async function runUIMode(configFile: string | undefined, configCLIOverrides: ipc.ConfigCLIOverrides, options: TraceViewerServerOptions & TraceViewerRedirectOptions): Promise<reporterTypes.FullResult['status']> {
+export async function runUIMode(configFile: string | undefined, configCLIOverrides: ipc.ConfigCLIOverrides, options: ServerListenOptions & UIModeCLIOptions): Promise<reporterTypes.FullResult['status']> {
   const configLocation = configLoader.resolveConfigLocation(configFile);
   return await innerRunTestServer(configLocation, configCLIOverrides, async (testServer, cancelPromise) => {
-    const { server, traceViewerServer } = await testServer.startUIMode(options);
-    // The page gets to the two servers through the same host, so it only needs the port.
-    server.redirectRoot(coreServer.traceViewerPath(undefined, { ...options, webApp: 'uiMode.html' }) + '&traceViewerPort=' + traceViewerServer.port());
+    const server = await testServer.startUIMode(options);
     if (options.host !== undefined || options.port !== undefined) {
       await coreServer.openTraceInBrowser(server.urlPrefix('human-readable'));
     } else {

@@ -22,25 +22,9 @@ import type { SourceLocation } from '@isomorphic/trace/traceModel';
 import type { AriaModeInfo } from './ariaModeView';
 import type { SerializedSettings, UIModeTraceEvent, UIModeTraceParams, UIModeTraceRequest } from './uiModeTraceProtocol';
 
-const searchParams = new URLSearchParams(window.location.search);
-// The trace viewer has its own server on a different port, so it has a different origin.
-// The browser gets to the two servers through the same host.
-const traceViewerPort = searchParams.get('traceViewerPort') ?? '';
-if (!/^\d+$/.test(traceViewerPort))
-  throw new Error('UI mode does not have the port of the trace viewer');
-const traceViewerBase = new URL(`${window.location.protocol}//${window.location.hostname}:${traceViewerPort}/trace/`);
-const traceViewerOrigin = traceViewerBase.origin;
 const traceViewerSettingsKey = 'traceViewerSettings';
-const traceViewerParams = new URLSearchParams();
-if (searchParams.has('isUnderTest'))
-  traceViewerParams.set('isUnderTest', 'true');
-// The frame applies the theme before it gets the first message.
-traceViewerParams.set('theme', settings.getString('theme', 'system'));
-const traceViewerUrl = new URL('uiModeTrace.html?' + traceViewerParams, traceViewerBase).toString();
 // The settings that UI mode shows, and the trace viewer uses.
 const sharedSettings = ['theme', 'shouldPopulateCanvasFromScreenshot', 'displayAriaMode'];
-// Chromium does not match an origin with an IPv6 address in the "allow" list.
-const clipboardAllowList = traceViewerOrigin.includes('[') ? '*' : traceViewerOrigin;
 
 // The UI mode side of the trace viewer frame.
 export const TraceView: React.FC<{
@@ -49,8 +33,10 @@ export const TraceView: React.FC<{
   onOpenExternally?: (location: SourceLocation) => void,
   revealSource?: boolean,
   pathSeparator: string,
+  traceViewerPort: number,
   onTraceInfoChange?: (info: AriaModeInfo | undefined) => void,
-}> = ({ item, rootDir, onOpenExternally, revealSource, pathSeparator, onTraceInfoChange }) => {
+}> = ({ item, rootDir, onOpenExternally, revealSource, pathSeparator, traceViewerPort, onTraceInfoChange }) => {
+  const { href: traceViewerUrl, origin: traceViewerOrigin } = React.useMemo(() => traceViewerURL(traceViewerPort), [traceViewerPort]);
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   // The frame is ready again each time it loads.
   const [readyCount, setReadyCount] = React.useState(0);
@@ -58,7 +44,7 @@ export const TraceView: React.FC<{
 
   const sendRequest = React.useCallback((request: UIModeTraceRequest) => {
     frameRef.current?.contentWindow?.postMessage(request, traceViewerOrigin);
-  }, []);
+  }, [traceViewerOrigin]);
 
   React.useEffect(() => {
     const listener = (event: MessageEvent) => {
@@ -84,7 +70,7 @@ export const TraceView: React.FC<{
     };
     window.addEventListener('message', listener);
     return () => window.removeEventListener('message', listener);
-  }, [sendRequest, onTraceInfoChange, onOpenExternally]);
+  }, [traceViewerOrigin, sendRequest, onTraceInfoChange, onOpenExternally]);
 
   React.useEffect(() => {
     if (!ready)
@@ -127,6 +113,9 @@ export const TraceView: React.FC<{
       sendRequest({ method: 'update', params });
   }, [readyCount, sendRequest, params]);
 
+  // Chromium does not match an origin with an IPv6 address in the "allow" list.
+  const clipboardAllowList = traceViewerOrigin.includes('[') ? '*' : traceViewerOrigin;
+
   return <iframe
     ref={frameRef}
     name='trace-viewer'
@@ -137,6 +126,17 @@ export const TraceView: React.FC<{
     src={traceViewerUrl}
   ></iframe>;
 };
+
+// The trace viewer has its own server on a different port, so it has a different origin.
+// The browser gets to the two servers through the same host.
+function traceViewerURL(port: number): URL {
+  const url = new URL(`${window.location.protocol}//${window.location.hostname}:${port}/trace/uiModeTrace.html`);
+  if (new URLSearchParams(window.location.search).has('isUnderTest'))
+    url.searchParams.set('isUnderTest', 'true');
+  // The frame applies the theme before it gets the first message.
+  url.searchParams.set('theme', settings.getString('theme', 'system'));
+  return url;
+}
 
 function serializeSharedSettings(): SerializedSettings {
   const result: SerializedSettings = {};

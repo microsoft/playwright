@@ -28,9 +28,9 @@ export { Page, Worker } from './page';
 export { createPlaywright } from './playwright';
 export { nullProgress } from './progress';
 export { WebSocketTransport } from './transport';
-export { openTraceInBrowser, openTraceViewerApp, startTraceViewerServer, runTraceViewerApp, traceViewerPath } from './trace/viewer/traceViewer';
+export { openTraceInBrowser, openTraceViewerApp, startTraceViewerServer, startUIModeServer, runTraceViewerApp } from './trace/viewer/traceViewer';
 
 export type { DispatcherScope } from './dispatchers/dispatcher';
 export type { Frame } from './frames';
 export type { Playwright } from './playwright';
-export type { TraceViewerRedirectOptions, TraceViewerServerOptions } from './trace/viewer/traceViewer';
+export type { TraceViewerServerOptions } from './trace/viewer/traceViewer';

@@ -354,7 +354,7 @@ for (const useWeb of [true, false]) {
       }, undefined, { useWeb });
       await expect(page.getByTitle('Run all')).toBeVisible();
       const url = new URL(page.url());
-      expect(url.pathname).toBe('/trace/uiMode.html');
+      expect(url.pathname).toBe('/ui/');
 
       // The trace viewer is in a frame from a different server, so it has a different origin.
       const traceViewer = traceFrame(page).locator('body');
@@ -364,7 +364,7 @@ for (const useWeb of [true, false]) {
 
       // Only the trace viewer server gives project files. They do not run as pages in its origin, and do not load in frames.
       const filePath = '/trace/file?path=' + encodeURIComponent(test.info().outputPath('a.test.js'));
-      expect((await fetch(url.origin + filePath)).status).toBe(403);
+      expect((await fetch(url.origin + filePath)).status).toBe(404);
       const fileResponse = await fetch(traceViewerUrl.origin + filePath);
       expect(fileResponse.status).toBe(200);
       expect(fileResponse.headers.get('content-security-policy')).toBe('sandbox');

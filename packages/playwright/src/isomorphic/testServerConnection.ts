@@ -167,6 +167,10 @@ export class TestServerConnection implements TestServerInterface, TestServerInte
     await this._sendMessage('initialize', params);
   }
 
+  async getUIModeOptions(params: Parameters<TestServerInterface['getUIModeOptions']>[0]): ReturnType<TestServerInterface['getUIModeOptions']> {
+    return await this._sendMessage('getUIModeOptions', params);
+  }
+
   async ping(params: Parameters<TestServerInterface['ping']>[0]): ReturnType<TestServerInterface['ping']> {
     await this._sendMessage('ping', params);
   }

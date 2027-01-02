@@ -53,6 +53,8 @@ export type HttpServerStartOptions = {
   allowedHosts?: string[];
   // Where the user sets allowedHosts, for the error message.
   allowedHostsOption?: string;
+  // Only the user can open the pages of this server. Other pages cannot link to them.
+  refuseCrossOriginRequests?: boolean;
 };
 
 export class HttpServer {
@@ -180,6 +182,7 @@ export class HttpServer {
       allowedHosts: options.allowedHosts,
       allowedHostsOption: options.allowedHostsOption,
       isAllowedOrigin: isOwnPage,
+      refuseCrossOriginRequests: options.refuseCrossOriginRequests,
     });
     if (options.preferredPort) {
       try {

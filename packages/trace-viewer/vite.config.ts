@@ -51,9 +51,26 @@ export default defineConfig({
         rollupOptions: {
           input: {
             index: path.resolve(__dirname, 'index.html'),
-            uiMode: path.resolve(__dirname, 'uiMode.html'),
             uiModeTrace: path.resolve(__dirname, 'uiModeTrace.html'),
             snapshot: path.resolve(__dirname, 'snapshot.html'),
+          },
+          output: {
+            entryFileNames: () => '[name].[hash].js',
+            assetFileNames: () => '[name].[hash][extname]',
+            manualChunks: undefined,
+          },
+        },
+      },
+    },
+    // Only the UI mode server has this folder. The trace viewer folder is also in HTML reports and on trace.playwright.dev.
+    uiMode: {
+      consumer: 'client',
+      build: {
+        outDir: path.resolve(__dirname, '../playwright-core/lib/vite/uiMode'),
+        emptyOutDir: true,
+        rollupOptions: {
+          input: {
+            uiMode: path.resolve(__dirname, 'uiMode.html'),
           },
           output: {
             entryFileNames: () => '[name].[hash].js',
