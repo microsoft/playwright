@@ -47,7 +47,7 @@ const requests = defineTabTool({
     const lines: string[] = [];
     let hiddenStaticCount = 0;
     for (const { index, request } of entries) {
-      if (!params.static && !isFetch(request) && isSuccessfulResponse(request)) {
+      if (!params.static && !isFetch(request) && request.method() !== 'POST' && isSuccessfulResponse(request)) {
         hiddenStaticCount++;
         continue;
       }
