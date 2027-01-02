@@ -50,6 +50,8 @@ test('check that trace is saved with browser_start_tracing', async ({ startClien
     expect.stringMatching(/trace-\d+\.stacks/),
     expect.stringMatching(/trace-\d+\.trace/),
   ]);
+
+  expect(await fs.promises.readFile(path.join(outputDir, 'traces', files[4]), 'utf-8')).not.toContain('webmcpTools');
 });
 
 test('check that trace is saved with browser_start_tracing (no output dir)', async ({ startClient, server }, testInfo) => {
