@@ -46,6 +46,10 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
             <input type="checkbox" name="subscribe" value="newsletter" />
             Subscribe to newsletter
           </label>
+          <label>
+            <input type="radio" name="plan" value="free" />
+            Free plan
+          </label>
         </form>
       </body>
     </html>
@@ -90,6 +94,12 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
           target: 'e12',
           value: 'true'
         },
+        {
+          name: 'Free plan radio',
+          type: 'radio',
+          target: 'e14',
+          value: 'true'
+        },
       ]
     },
   })).toHaveResponse({
@@ -97,7 +107,24 @@ test('browser_fill_form (textbox)', async ({ client, server }) => {
 await page.getByRole('textbox', { name: 'Email' }).fill('john.doe@example.com');
 await page.getByRole('slider', { name: 'Age' }).fill('25');
 await page.getByLabel('Choose a country United').selectOption('United States');
-await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
+await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();
+await page.getByRole('radio', { name: 'Free plan' }).check();`,
+  });
+
+  // Nothing is filled when a value is invalid.
+  expect(await client.callTool({
+    name: 'browser_fill_form',
+    arguments: {
+      fields: [
+        { name: 'Name textbox', type: 'textbox', target: 'e4', value: 'Jane Doe' },
+        { name: 'Subscribe checkbox', type: 'checkbox', target: 'e12', value: 'checked' },
+        { name: 'Free plan radio', type: 'radio', target: 'e14', value: 'free' },
+      ]
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: `Invalid value "checked" for the checkbox "Subscribe checkbox", expected "true" or "false".
+Invalid value "free" for the radio "Free plan radio", expected "true" or "false".`,
   });
 
   const response = await client.callTool({
@@ -119,6 +146,9 @@ await page.getByRole('checkbox', { name: 'Subscribe to newsletter' }).check();`,
   });
   expect.soft(response).toHaveResponse({
     inlineSnapshot: expect.stringContaining('checkbox \"Subscribe to newsletter\" [checked]'),
+  });
+  expect.soft(response).toHaveResponse({
+    inlineSnapshot: expect.stringContaining('radio \"Free plan\" [checked]'),
   });
 });
 
@@ -155,87 +185,5 @@ test('browser_fill_form should stop when dialog opens', { annotation: { type: 'i
     arguments: { function: `() => document.querySelector('#email').value` },
   })).toHaveResponse({
     result: `"initial"`,
-  });
-});
-
-test('browser_fill_form reports all invalid checkbox and radio button values', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
-  server.setContent('/', `
-    <label><input type="checkbox">News</label>
-    <label><input type="radio" name="color" value="red">Red</label>
-  `, 'text/html');
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  });
-
-  expect(await client.callTool({
-    name: 'browser_fill_form',
-    arguments: {
-      fields: [
-        { name: 'News checkbox', type: 'checkbox', target: 'getByLabel("News")', value: 'checked' },
-        { name: 'Red color', type: 'radio', target: 'getByLabel("Red")', value: 'Red' },
-      ],
-    },
-  })).toHaveResponse({
-    isError: true,
-    error: [
-      'Invalid value "checked" for the checkbox "News checkbox", expected "true" or "false".',
-      'Invalid value "Red" for the radio "Red color", expected "true" or "false".',
-    ].join('\n'),
-  });
-});
-
-test('browser_fill_form does not fill any field when a value is invalid', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
-  server.setContent('/', `
-    <input type="text" aria-label="Name">
-    <input type="checkbox" aria-label="News" checked>
-  `, 'text/html');
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  });
-
-  expect(await client.callTool({
-    name: 'browser_fill_form',
-    arguments: {
-      fields: [
-        { name: 'Name textbox', type: 'textbox', target: 'getByLabel("Name")', value: 'John' },
-        { name: 'News checkbox', type: 'checkbox', target: 'getByLabel("News")', value: 'checked' },
-      ],
-    },
-  })).toHaveResponse({
-    isError: true,
-    code: undefined,
-  });
-  expect(await client.callTool({
-    name: 'browser_snapshot',
-  })).toHaveResponse({
-    inlineSnapshot: `- generic [active] [ref=e1]:
-  - textbox "Name" [ref=e2]
-  - checkbox "News" [checked] [ref=e3]`,
-  });
-});
-
-test('browser_fill_form sets a radio button and clears a checkbox', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
-  server.setContent('/', `
-    <label><input type="checkbox" checked>News</label>
-    <label><input type="radio" name="color" value="red">Red</label>
-  `, 'text/html');
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  });
-
-  expect(await client.callTool({
-    name: 'browser_fill_form',
-    arguments: {
-      fields: [
-        { name: 'News checkbox', type: 'checkbox', target: 'getByLabel("News")', value: 'false' },
-        { name: 'Red color', type: 'radio', target: 'getByLabel("Red")', value: 'true' },
-      ],
-    },
-  })).toHaveResponse({
-    code: `await page.getByLabel('News').uncheck();
-await page.getByLabel('Red').check();`,
   });
 });

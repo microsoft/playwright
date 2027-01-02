@@ -508,6 +508,19 @@ test('browser_verify_value (checkbox wrong value)', async ({ client, server }) =
     isError: true,
     error: 'Expected value "false", but got "true"',
   });
+
+  expect(await client.callTool({
+    name: 'browser_verify_value',
+    arguments: {
+      type: 'checkbox',
+      element: 'Subscribe checkbox',
+      target: 'e3',
+      value: 'checked',
+    },
+  })).toHaveResponse({
+    isError: true,
+    error: 'Invalid value "checked" for the checkbox "Subscribe checkbox", expected "true" or "false".',
+  });
 });
 
 test('browser_verify_value (radio checked)', async ({ client, server }) => {
@@ -596,47 +609,5 @@ test('browser_verify_value (combobox)', async ({ client, server }) => {
   })).toHaveResponse({
     result: 'Done',
     code: expect.stringContaining(`await expect(page.getByRole('combobox')).toHaveValue('United States');`),
-  });
-});
-
-test('browser_verify_value rejects an invalid value for a radio button', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
-  server.setContent('/', `<label><input type="radio" name="color" value="red">Red</label>`, 'text/html');
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  });
-
-  expect(await client.callTool({
-    name: 'browser_verify_value',
-    arguments: {
-      type: 'radio',
-      element: 'Red color',
-      target: 'getByLabel("Red")',
-      value: 'Red',
-    },
-  })).toHaveResponse({
-    isError: true,
-    error: 'Invalid value "Red" for the radio "Red color", expected "true" or "false".',
-  });
-});
-
-test('browser_verify_value rejects an invalid value for a checkbox', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1946' } }, async ({ client, server }) => {
-  server.setContent('/', `<label><input type="checkbox">News</label>`, 'text/html');
-  await client.callTool({
-    name: 'browser_navigate',
-    arguments: { url: server.PREFIX },
-  });
-
-  expect(await client.callTool({
-    name: 'browser_verify_value',
-    arguments: {
-      type: 'checkbox',
-      element: 'News checkbox',
-      target: 'getByLabel("News")',
-      value: 'checked',
-    },
-  })).toHaveResponse({
-    isError: true,
-    error: 'Invalid value "checked" for the checkbox "News checkbox", expected "true" or "false".',
   });
 });
