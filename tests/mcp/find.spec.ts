@@ -362,50 +362,21 @@ test('browser_find maxResults option', async ({ client, server }) => {
   });
 });
 
-test('browser_find matches text with quotes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1949' } }, async ({ client, server }) => {
-  server.setContent('/', `<button>Save "Draft" copy</button>`, 'text/html');
+test('browser_find matches text escaped in the snapshot', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1949' } }, async ({ client, server }) => {
+  server.setContent('/', `
+    <button>Save "Draft" copy</button>
+    <button>Open C:\\temp</button>
+    <button>Don't show: again</button>
+    <p>Saved to: "C:\\temp"</p>
+  `, 'text/html');
   await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
 
-  expect(await client.callTool({
-    name: 'browser_find',
-    arguments: { text: 'Save "Draft"' },
-  })).toHaveResponse({
-    result: expect.stringContaining(`button "Save \\"Draft\\" copy"`),
-  });
-});
-
-test('browser_find matches a regular expression with quotes', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1949' } }, async ({ client, server }) => {
-  server.setContent('/', `<button>Save "Draft" copy</button>`, 'text/html');
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
-
-  expect(await client.callTool({
-    name: 'browser_find',
-    arguments: { regex: 'Save "\\w+" copy' },
-  })).toHaveResponse({
-    result: expect.stringContaining(`button "Save \\"Draft\\" copy"`),
-  });
-});
-
-test('browser_find matches text with a backslash', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1949' } }, async ({ client, server }) => {
-  server.setContent('/', `<button>Open C:\\temp</button>`, 'text/html');
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
-
-  expect(await client.callTool({
-    name: 'browser_find',
-    arguments: { text: 'C:\\temp' },
-  })).toHaveResponse({
-    result: expect.stringContaining(`button "Open C:\\\\temp"`),
-  });
-});
-
-test('browser_find matches text with an apostrophe in a quoted line', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-mcp/issues/1949' } }, async ({ client, server }) => {
-  server.setContent('/', `<button>Don't show: again</button>`, 'text/html');
-  await client.callTool({ name: 'browser_navigate', arguments: { url: server.PREFIX } });
-
-  expect(await client.callTool({
-    name: 'browser_find',
-    arguments: { text: `Don't show: again` },
-  })).toHaveResponse({
-    result: expect.stringContaining(`button "Don''t show: again"`),
-  });
+  const find = (args: { text?: string, regex?: string }) => client.callTool({ name: 'browser_find', arguments: args });
+  const draft = `button "Save \\"Draft\\" copy"`;
+  expect(await find({ text: 'Save "Draft"' })).toHaveResponse({ result: expect.stringContaining(draft) });
+  expect(await find({ regex: 'Save "\\w+" copy' })).toHaveResponse({ result: expect.stringContaining(draft) });
+  expect(await find({ text: draft })).toHaveResponse({ result: expect.stringContaining(draft) });
+  expect(await find({ text: 'Open C:\\temp' })).toHaveResponse({ result: expect.stringContaining(`button "Open C:\\\\temp"`) });
+  expect(await find({ text: `Don't show: again` })).toHaveResponse({ result: expect.stringContaining(`button "Don''t show: again"`) });
+  expect(await find({ text: 'Saved to: "C:\\temp"' })).toHaveResponse({ result: expect.stringContaining(`"Saved to: \\"C:\\\\temp\\""`) });
 });

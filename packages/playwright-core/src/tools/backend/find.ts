@@ -16,6 +16,8 @@
 
 import * as z from 'zod';
 
+import { yamlUnescape } from '@isomorphic/yaml';
+
 import { defineTabTool } from './tool';
 
 // Number of context lines to show around each match, like `grep -C`.
@@ -66,8 +68,6 @@ const find = defineTabTool({
     }
 
     const snapshot = await tab.page.ariaSnapshot({ mode: 'ai' });
-    // Quoted strings in the snapshot have escaped quotes and backslashes.
-    const unescapeLine = (line: string) => line.replace(/''/g, `'`).replace(/\\(["\\])/g, '$1');
     const lines = snapshot.split('\n');
     const indents = lines.map(indentOf);
     const matchedLines: number[] = [];
@@ -146,6 +146,16 @@ function isValidRegex(source: string): boolean {
   } catch {
     return false;
   }
+}
+
+// Returns the "- key: value" line with the name and the text as they are on the page.
+function unescapeLine(line: string): string {
+  const match = /^(\s*- )('(?:[^']|'')*'|.*?)(: |:?$)(.*)$/s.exec(line);
+  if (!match)
+    return line;
+  const [, dash, key, separator, value] = match;
+  const unescapedKey = yamlUnescape(key).replace(/"(?:[^"\\]|\\.)*"/, name => `"${JSON.parse(name)}"`);
+  return dash + unescapedKey + separator + yamlUnescape(value);
 }
 
 function indentOf(line: string): number {
