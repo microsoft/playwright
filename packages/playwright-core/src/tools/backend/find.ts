@@ -16,6 +16,8 @@
 
 import * as z from 'zod';
 
+import { renderAriaSnapshotAsYaml } from '@isomorphic/ariaSnapshotRenderer';
+
 import { defineTabTool } from './tool';
 
 // Number of context lines to show around each match, like `grep -C`.
@@ -65,12 +67,15 @@ const find = defineTabTool({
       matches = line => line.toLowerCase().includes(needle);
     }
 
-    const snapshot = await tab.page.ariaSnapshot({ mode: 'ai' });
-    const lines = snapshot.split('\n');
+    const snapshot = await tab.page.ariaSnapshotJSON({ mode: 'ai' });
+    const lineToStrings = new Map<number, string[]>();
+    const lines = renderAriaSnapshotAsYaml(snapshot, { lineToStrings }).split('\n');
     const indents = lines.map(indentOf);
     const matchedLines: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (matches(lines[i]))
+      // Strings that are escaped in the line are also matched as they are on the page.
+      const escapedStrings = lineToStrings.get(i)?.filter(str => !lines[i].includes(str)) || [];
+      if ([lines[i], ...escapedStrings].some(matches))
         matchedLines.push(i);
     }
 
