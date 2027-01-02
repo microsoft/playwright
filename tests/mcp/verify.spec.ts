@@ -599,7 +599,7 @@ test('browser_verify_value (combobox)', async ({ client, server }) => {
   });
 });
 
-test('browser_verify_value (combobox option text)', async ({ client, server }) => {
+test('browser_verify_value (combobox option text)', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/45284' } }, async ({ client, server }) => {
   server.setContent('/', `
     <title>Test Page</title>
     <select name="country">
