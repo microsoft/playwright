@@ -17,14 +17,16 @@
 
 import { browserTest as it, expect } from '../config/browserTest';
 
-it('LC-001 should affect accept-language header @smoke', async ({ browser, server }) => {
+it('LC-001 should affect accept-language header @smoke', async ({ browser, server, browserName }) => {
   const context = await browser.newContext({ locale: 'fr-CH' });
   const page = await context.newPage();
   const [request] = await Promise.all([
     server.waitForRequest('/empty.html'),
     page.goto(server.EMPTY_PAGE),
   ]);
-  expect((request.headers['accept-language'] as string).substr(0, 5)).toBe('fr-CH');
+  // WebKit uses the same reduced language as Safari.
+  const expected = browserName === 'webkit' ? 'fr-FR' : 'fr-CH';
+  expect((request.headers['accept-language'] as string).substr(0, 5)).toBe(expected);
   await context.close();
 });
 
@@ -181,15 +183,11 @@ it('LC-010 should propagate locale to workers', {
       fetch(${JSON.stringify(url)});
     `], { type: 'application/javascript' }))), server.PREFIX + '/title.html'),
   ]);
-  if (browserName === 'webkit') {
-    // Webkit on Ubuntu is "ru-RU", and on other platforms is "ru"
-    expect(msg.text()).toContain('locale:ru');
-    expect(languages.text()).toContain('languages:ru');
-  } else {
-    expect(msg.text()).toBe('locale:ru-RU');
-    expect(languages.text()).toBe('languages:ru-RU');
-  }
-  expect(request.headers['accept-language']).toContain('ru-RU');
+  // WebKit uses the same reduced language as Safari.
+  const expected = browserName === 'webkit' ? 'ru' : 'ru-RU';
+  expect(msg.text()).toBe('locale:' + expected);
+  expect(languages.text()).toBe('languages:' + expected);
+  expect(request.headers['accept-language']).toContain(expected);
   await context.close();
 });
 
@@ -370,7 +368,6 @@ for (const stock of stockLocales) {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
   }, async ({ browser, server, browserName, isFrozenWebkit }) => {
     it.skip(isFrozenWebkit);
-    it.fixme(browserName === 'webkit', 'Only the emulated locale is sent, Safari reduces it and adds the fallback languages');
     it.fail(browserName === 'chromium' || browserName === 'firefox', 'Only the emulated locale is sent, without the fallback languages');
 
     const context = await browser.newContext({ locale });
@@ -385,9 +382,8 @@ for (const stock of stockLocales) {
 
   it(`LC-016 should have the same navigator.language as the stock browser for ${locale}`, {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
-  }, async ({ browser, browserName, isMac, isFrozenWebkit }) => {
+  }, async ({ browser, browserName, isFrozenWebkit }) => {
     it.skip(isFrozenWebkit);
-    it.fixme(browserName === 'webkit' && !isMac, 'The emulated locale is not reduced in the same way as in Safari');
     it.fail((browserName === 'chromium' || browserName === 'firefox') && ['de-CH', 'fr-CA', 'ja-JP', 'zh-Hans-CN', 'ar-EG'].includes(locale), 'The emulated locale is used as is');
 
     const context = await browser.newContext({ locale });
@@ -398,9 +394,8 @@ for (const stock of stockLocales) {
 
   it(`LC-017 should have the same default Intl locale as the stock browser for ${locale}`, {
     annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44630' },
-  }, async ({ browser, browserName, isMac, isFrozenWebkit }) => {
+  }, async ({ browser, browserName, isFrozenWebkit }) => {
     it.skip(isFrozenWebkit);
-    it.fixme(browserName === 'webkit' && !isMac, 'The emulated locale is not reduced in the same way as in Safari');
     it.fail(browserName === 'chromium' && ['de-CH', 'fr-CA', 'ru-RU', 'ja-JP', 'zh-Hans-CN', 'ar-EG'].includes(locale), 'Chrome uses its UI language');
 
     const context = await browser.newContext({ locale });
