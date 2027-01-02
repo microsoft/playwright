@@ -246,6 +246,57 @@ test('browser_evaluate format', { annotation: { type: 'issue', description: 'htt
   expect(await fs.promises.readFile(testInfo.outputPath('eval-object.txt'), 'utf8')).toBe(JSON.stringify({ a: 1 }, null, 2));
 });
 
+test('browser_evaluate shared object reference', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: '() => { const shared = { x: 1 }; return { a: shared, b: shared }; }',
+    },
+  })).toHaveResponse({
+    result: JSON.stringify({ a: { x: 1 }, b: { x: 1 } }, null, 2),
+  });
+});
+
+test('browser_evaluate shared array reference', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: '() => { const shared = [1, 2]; return { a: shared, b: shared }; }',
+    },
+  })).toHaveResponse({
+    result: JSON.stringify({ a: [1, 2], b: [1, 2] }, null, 2),
+  });
+});
+
+test('browser_evaluate circular reference', async ({ client, server }) => {
+  await client.callTool({
+    name: 'browser_navigate',
+    arguments: { url: server.HELLO_WORLD },
+  });
+
+  expect(await client.callTool({
+    name: 'browser_evaluate',
+    arguments: {
+      function: '() => { const result = { x: 1 }; result.self = result; return result; }',
+    },
+  })).toHaveResponse({
+    result: `<ref *1> {
+  x: 1,
+  self: [Circular *1]
+}`,
+  });
+});
+
 test('browser_evaluate rejects dangling output symlinks outside the workspace', { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/44825' } }, async ({ startClient }, testInfo) => {
   test.skip(process.platform === 'win32', 'Creating symlinks requires elevated privileges on Windows');
 

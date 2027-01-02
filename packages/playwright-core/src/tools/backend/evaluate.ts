@@ -106,7 +106,9 @@ function isJSONValue(value: unknown, seen = new Set<object>()): boolean {
   if (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype)
     return false;
   seen.add(value);
-  return Object.values(value).every(item => isJSONValue(item, seen));
+  const result = Object.values(value).every(item => isJSONValue(item, seen));
+  seen.delete(value);
+  return result;
 }
 
 export default [
